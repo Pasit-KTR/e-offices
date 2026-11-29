@@ -2,6 +2,7 @@
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 mo_require_admin_pin(2); // ต้องผ่าน Admin PIN ระดับ 2 (จัดการฐานข้อมูล)
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/schema_upgrader.in.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/sql_importer.in.php');
 
 $mo_msg = '';
 $mo_err = '';
@@ -345,6 +346,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 				}
 			}
 		}
+
+		// 9) นำเข้าไฟล์ฐานข้อมูลเก่า (.sql / .sql.gz) อัตโนมัติ (แก้แถวซ้ำ #1062 + อัปเกรดโครงสร้างให้อัตโนมัติ)
+		elseif ($act === 'import_legacy_sql') {
+			$target_yr    = trim((string)($_POST['target_year'] ?? ''));
+			$server_file  = basename(trim((string)($_POST['server_sql_file'] ?? '')));
+			$auto_upgrade = !empty($_POST['auto_upgrade_schema']);
+			$bkp_dir      = dirname(dirname(dirname(__FILE__))) . '/backups';
+
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'กรุณาเลือกปี พ.ศ. ที่ต้องการนำเข้าไฟล์ SQL';
+			} else {
+				$sql_path = '';
+				$is_gz = false;
+				$src_label = '';
+
+				if (!empty($_FILES['sql_file']['tmp_name']) && is_uploaded_file($_FILES['sql_file']['tmp_name'])) {
+					$sql_path = $_FILES['sql_file']['tmp_name'];
+					$orig_name = (string)($_FILES['sql_file']['name'] ?? 'upload.sql');
+					$is_gz = (strtolower(pathinfo($orig_name, PATHINFO_EXTENSION)) === 'gz');
+					$src_label = $orig_name;
+				} elseif ($server_file !== '' && preg_match('/^[A-Za-z0-9._-]+\.(sql|gz)$/i', $server_file) && is_file($bkp_dir . '/' . $server_file)) {
+					$sql_path = $bkp_dir . '/' . $server_file;
+					$is_gz = (strtolower(pathinfo($server_file, PATHINFO_EXTENSION)) === 'gz');
+					$src_label = 'backups/' . $server_file;
+				} else {
+					$mo_err = 'กรุณาเลือกอัปโหลดไฟล์ .sql / .sql.gz หรือเลือกไฟล์ที่วางไว้ในโฟลเดอร์ backups/';
+				}
+
+				if ($mo_err === '') {
+					$yinfo = $years[$target_yr];
+					$rc = mo_my_connect_year_db($yinfo['db'], $yinfo['db_user'] ?? '', $yinfo['db_pass'] ?? '');
+					if (empty($rc['ok'])) {
+						$mo_err = "เชื่อมต่อฐานข้อมูล {$yinfo['db']} ไม่สำเร็จ: " . $rc['error'];
+					} else {
+						$conn = $rc['conn'];
+						$imp = mo_sql_import_stream($conn, $sql_path, $is_gz);
+						if (!$imp['ok']) {
+							$mo_err = 'นำเข้าไฟล์ SQL ไม่สำเร็จ: ' . $imp['error'];
+						} else {
+							$extra = array("รันคำสั่ง SQL สำเร็จ {$imp['executed']} คำสั่ง");
+							if (!empty($imp['dedup_notes'])) {
+								$extra[] = implode(', ', $imp['dedup_notes']);
+							}
+							if ($auto_upgrade) {
+								$up = mo_schema_upgrade_apply($conn, $yinfo['db']);
+								if ($up['ok']) {
+									$extra[] = "อัปเกรดโครงสร้างใหม่แล้ว (+{$up['tables_added']} ตาราง, +{$up['cols_added']} คอลัมน์, ขยาย {$up['cols_widened']} คอลัมน์)";
+								}
+							}
+							if (!empty($imp['warnings'])) {
+								$extra[] = 'คำเตือนเล็กน้อย: ' . implode(' | ', array_slice($imp['warnings'], 0, 3));
+							}
+							if (function_exists('mo_sec_audit_log')) {
+								mo_sec_audit_log('import_legacy_sql', (string)($_SESSION['admin_user'] ?? 'admin'), "นำเข้า SQL เก่า พ.ศ. {$target_yr} (DB: {$yinfo['db']}, ไฟล์: {$src_label}, {$imp['executed']} คำสั่ง)", 'admin');
+							}
+							$mo_msg = "นำเข้าฐานข้อมูลเก่า ปี พ.ศ. {$target_yr} ({$yinfo['db']}) เสร็จสมบูรณ์! — " . implode(' · ', $extra);
+						}
+						@mysqli_close($conn);
+					}
+				}
+			}
+		}
 	}
 
 	$cfg = mo_years_load_config();
@@ -586,6 +649,74 @@ mo_ui_card_start(
 		</div>
 	</form>
 <?php mo_ui_card_end(); ?>
+</div>
+
+<!-- นำเข้าไฟล์ฐานข้อมูลเก่า (.sql / .sql.gz) อัตโนมัติ (แก้แถวซ้ำ #1062 + อัปเกรดโครงสร้างในขั้นตอนเดียว) -->
+<?php
+$mo_bkp_sql_files = array();
+$__bkp_scan = dirname(dirname(dirname(__FILE__))) . '/backups';
+if (is_dir($__bkp_scan)) {
+	foreach (array_merge((array)glob($__bkp_scan . '/*.sql'), (array)glob($__bkp_scan . '/*.sql.gz')) as $__sf) {
+		if (is_file($__sf)) {
+			$mo_bkp_sql_files[] = array('name' => basename($__sf), 'mb' => round(filesize($__sf) / 1048576, 2));
+		}
+	}
+}
+?>
+<div class="mt-4">
+	<div class="card border-primary shadow-sm">
+		<div class="card-header bg-primary bg-opacity-10 fw-bold text-primary">
+			📥 นำเข้าไฟล์ฐานข้อมูลเก่า (.sql / .sql.gz) อัตโนมัติ (แก้แถวซ้ำ #1062 + อัปเกรดโครงสร้างทันที)
+		</div>
+		<div class="card-body">
+			<p class="small text-muted mb-3">
+				สร้างฐานข้อมูลเปล่าใน aaPanel แล้วเพิ่มการเชื่อมต่อปีด้านบนก่อน จากนั้นนำเข้าไฟล์ <code>.sql</code> หรือ <code>.sql.gz</code> ของปีนั้นผ่านช่องนี้ได้เลย
+				ระบบจะ <strong>ตัดแถวซ้ำอัตโนมัติ (ไม่ติด Error #1062)</strong> และอัปเกรดโครงสร้างให้รองรับระบบใหม่โดยไม่กระทบ <code>myoffices</code> เดิม
+				<br><span class="text-secondary">💡 หากไฟล์ใหญ่กว่าขนาดอัปโหลดของ PHP (<?=mo_e(ini_get('upload_max_filesize'));?>) ให้โยนไฟล์ไปไว้ในโฟลเดอร์ <code>backups/</code> ผ่าน aaPanel แล้วเลือกจากช่องด้านขวาได้เลย</span>
+			</p>
+			<form method="post" action="index.php?name=admin&amp;file=manage_years" enctype="multipart/form-data">
+				<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+				<input type="hidden" name="mo_year_action" value="import_legacy_sql">
+				<div class="row g-3 align-items-end">
+					<div class="col-12 col-md-3">
+						<label class="form-label fw-semibold small">เลือกปี พ.ศ. ปลายทาง</label>
+						<select name="target_year" class="form-select form-select-sm" required>
+							<option value="">-- เลือกปี พ.ศ. --</option>
+							<?php foreach ($years as $yr => $ycfg) { ?>
+								<option value="<?=mo_e($yr);?>">พ.ศ. <?=mo_e($yr);?> (<?=mo_e($ycfg['db']);?>)</option>
+							<?php } ?>
+						</select>
+					</div>
+					<div class="col-12 col-md-4">
+						<label class="form-label fw-semibold small">อัปโหลดไฟล์ .sql หรือ .sql.gz</label>
+						<input type="file" name="sql_file" accept=".sql,.gz" class="form-control form-control-sm">
+					</div>
+					<div class="col-12 col-md-3">
+						<label class="form-label fw-semibold small">หรือเลือกจากโฟลเดอร์ <code>backups/</code></label>
+						<select name="server_sql_file" class="form-select form-select-sm">
+							<option value="">-- ไม่เลือก (ใช้อัปโหลด) --</option>
+							<?php foreach ($mo_bkp_sql_files as $sf) { ?>
+								<option value="<?=mo_e($sf['name']);?>"><?=mo_e($sf['name']);?> (<?=mo_e($sf['mb']);?> MB)</option>
+							<?php } ?>
+						</select>
+					</div>
+					<div class="col-12 col-md-2">
+						<button type="submit" class="btn btn-primary btn-sm fw-bold w-100 py-2" onclick="return confirm('ยืนยันนำเข้าไฟล์ SQL ลงฐานข้อมูลปีที่เลือก? (อาจใช้เวลา 10-60 วินาทีตามขนาดไฟล์)');">
+							🚀 นำเข้าทันที
+						</button>
+					</div>
+					<div class="col-12">
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" id="mo-auto-up" name="auto_upgrade_schema" value="1" checked>
+							<label class="form-check-label small" for="mo-auto-up">
+								อัปเกรดโครงสร้างฐานข้อมูลเก่า → ใหม่ (เพิ่มตาราง <code>*_snapshot</code> และคอลัมน์ใหม่) อัตโนมัติทันทีหลังนำเข้าเสร็จ
+							</label>
+						</div>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
 </div>
 
 <!-- ล้างข้อมูลสำหรับขึ้นปีใหม่ (ต้องพิมพ์คำว่า "เริ่มปีใหม่" ยืนยันซ้ำ) -->

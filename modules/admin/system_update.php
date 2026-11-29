@@ -37,7 +37,7 @@ function mo_upd_is_protected($rel) {
 }
 
 function mo_upd_load_cfg($file) {
-	$def = array('repo' => 'shadowloki/e-offices', 'branch' => 'main', 'token' => '');
+	$def = array('repo' => 'Pasit-KTR/e-offices', 'branch' => 'main', 'token' => '');
 	if (is_file($file)) {
 		$d = @json_decode((string)@file_get_contents($file), true);
 		if (is_array($d)) {

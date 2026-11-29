@@ -45,6 +45,7 @@ function UPLOAD_GUARD(){
 	$allow = array('jpg','jpeg','gif','png','bmp','pdf','doc','docx','xls','xlsx','ppt','pptx','zip','rar','txt','csv');
 	$image = array('jpg','jpeg','gif','png','bmp');
 	$is_admin_font_page = (($_GET['name'] ?? '') === 'admin' && ($_GET['file'] ?? '') === 'font_settings');
+	$is_admin_years_page = (($_GET['name'] ?? '') === 'admin' && ($_GET['file'] ?? '') === 'manage_years');
 	foreach (array('FILE','FILES','files1','filess','filesu','fileso','filesw','namepic','upload_name') as $k) {
 		$GLOBALS[$k] = '';
 		$GLOBALS[$k.'_name'] = '';
@@ -53,7 +54,9 @@ function UPLOAD_GUARD(){
 		if (is_array($f['name'])) { unset($_FILES[$k]); continue; } //ไม่มีฟอร์มไหนใช้ name[]
 		if ($f['tmp_name'] == '') continue; //ไม่ได้เลือกไฟล์ หรืออัปโหลดไม่สำเร็จ
 		$ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
-		$cur_allow = ($is_admin_font_page && $k === 'font_file') ? array('ttf','otf','woff','woff2') : $allow;
+		$cur_allow = ($is_admin_font_page && $k === 'font_file')
+			? array('ttf','otf','woff','woff2')
+			: (($is_admin_years_page && $k === 'sql_file') ? array('sql','gz') : $allow);
 		if (!is_uploaded_file($f['tmp_name']) || !in_array($ext, $cur_allow)
 			|| (in_array($ext, $image) && !@getimagesize($f['tmp_name']))) {
 			@unlink($f['tmp_name']);
