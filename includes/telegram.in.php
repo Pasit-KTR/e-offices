@@ -139,8 +139,10 @@ function mo_telegram_parse_start_command($text) {
 /**
  * เชื่อมต่อ MySQL สำหรับโมดูล Telegram โดยตรวจการเชื่อมต่อที่ยังมีชีวิต
  */
-function mo_telegram_db_connect() {
-	$__tg_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : (defined('DB_NAME') ? DB_NAME : '');
+function mo_telegram_db_connect($db_override = null) {
+	$__tg_db = ($db_override !== null && $db_override !== '')
+		? (string)$db_override
+		: (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : (defined('DB_NAME') ? DB_NAME : ''));
 	$__tgu = defined('DB_USERNAME') ? DB_USERNAME : 'root';
 	$__tgp = defined('DB_PASSWORD') ? DB_PASSWORD : '';
 	if (function_exists('mo_year_creds_for_db') && $__tg_db !== '') {
@@ -168,6 +170,14 @@ function mo_telegram_db_connect() {
 		return null;
 	}
 	return $link;
+}
+
+/**
+ * เชื่อมต่อ MySQL สำหรับตารางบุคลากร/โรงเรียน (web_user, web_usersch) ตาม mo_user_auth_db()
+ */
+function mo_telegram_user_db_connect() {
+	$__udb = function_exists('mo_user_auth_db') ? mo_user_auth_db() : '';
+	return mo_telegram_db_connect($__udb !== '' ? $__udb : null);
 }
 
 /**
@@ -717,7 +727,7 @@ function mo_telegram_delete_webhook($token_override = null) {
  * ตรวจสอบบัญชีผู้ใช้ที่กำลังเข้าสู่ระบบอยู่ใน session (ไม่รวม admin)
  */
 function mo_telegram_current_logged_in_account() {
-	$link = mo_telegram_db_connect();
+	$link = mo_telegram_user_db_connect();
 	if (!$link) return null;
 
 	$uu = isset($_SESSION['user_user']) ? trim((string)$_SESSION['user_user']) : '';
@@ -771,12 +781,15 @@ function mo_telegram_is_current_admin() {
 	$res = @mysqli_query($link, $sql);
 	$row = $res ? mysqli_fetch_assoc($res) : null;
 	if ((!$row || empty($row['id'])) && function_exists('mo_staff_is_admin_id')) {
-		$utbl = defined('TB_user') ? TB_user : 'web_user';
-		$usql = "SELECT id FROM `" . $utbl . "` WHERE username='" . mo_telegram_sql_str($au, $link) . "' AND password='" . mo_telegram_sql_str($ap, $link) . "' AND status<>'2' LIMIT 1";
-		$ures = @mysqli_query($link, $usql);
-		$urow = $ures ? mysqli_fetch_assoc($ures) : null;
-		if ($urow && !empty($urow['id']) && mo_staff_is_admin_id($urow['id'])) {
-			$row = $urow;
+		$ulink = mo_telegram_user_db_connect();
+		if ($ulink) {
+			$utbl = defined('TB_user') ? TB_user : 'web_user';
+			$usql = "SELECT id FROM `" . $utbl . "` WHERE username='" . mo_telegram_sql_str($au, $ulink) . "' AND password='" . mo_telegram_sql_str($ap, $ulink) . "' AND status<>'2' LIMIT 1";
+			$ures = @mysqli_query($ulink, $usql);
+			$urow = $ures ? mysqli_fetch_assoc($ures) : null;
+			if ($urow && !empty($urow['id']) && mo_staff_is_admin_id($urow['id'])) {
+				$row = $urow;
+			}
 		}
 	}
 	if (!$row || empty($row['id'])) return false;
@@ -793,7 +806,7 @@ function mo_telegram_fetch_active_account($account_type, $user_id) {
 	$uid = intval($user_id);
 	if ($uid <= 0) return null;
 	$acct = mo_telegram_norm_account_type($account_type);
-	$link = mo_telegram_db_connect();
+	$link = mo_telegram_user_db_connect();
 	if (!$link) return null;
 
 	$tbl = ($acct === 'usersch') ? (defined('TB_usersch') ? TB_usersch : 'web_usersch') : (defined('TB_user') ? TB_user : 'web_user');
@@ -817,7 +830,7 @@ function mo_telegram_find_linked_account_by_username($username) {
 	if ($uname === '') return null;
 	if (!mo_telegram_ensure_schema()) return null;
 
-	$link = mo_telegram_db_connect();
+	$link = mo_telegram_user_db_connect();
 	if (!$link) return null;
 	$esc = mo_telegram_sql_str($uname, $link);
 
@@ -1466,7 +1479,11 @@ function mo_telegram_complete_login($account_type, $user_row) {
 			@mysqli_query($link, "INSERT INTO `" . $online_tbl . "` (`post_date`, `useronline`) VALUES ('" . $now_ts . "', '" . $safe_u . "')");
 		}
 		@mysqli_query($link, "DELETE FROM `" . $online_tbl . "` WHERE post_date < '" . $timeout . "'");
-		@mysqli_query($link, "UPDATE `" . $target_tbl . "` SET last_date = update_date, pageview = pageview+1, ip = '" . $safe_ip . "' WHERE id='" . $uid . "'");
+	}
+	$user_link = mo_telegram_user_db_connect();
+	if ($user_link) {
+		$safe_ip_u = mo_telegram_sql_str($ip, $user_link);
+		@mysqli_query($user_link, "UPDATE `" . $target_tbl . "` SET last_date = update_date, pageview = pageview+1, ip = '" . $safe_ip_u . "' WHERE id='" . $uid . "'");
 	}
 }
 

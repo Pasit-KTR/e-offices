@@ -188,24 +188,90 @@ function ThaiTimeConvert($timestamp="",$full="",$showtime=""){
 	}
 }
 
-//ตรวจสอบว่าเป็น Admin จริงหรือไม่จริง (ยึดฐานข้อมูลกลาง AUTH_DB_NAME)
+//ค้นหาบุคลากรที่มีสิทธิ์ Admin แบบ User เดียว (ยึดฐานข้อมูลปีหลัก Login และ includes/staff_admins.json)
+function mo_find_staff_admin($user = "", $pwd = null) {
+	global $db;
+	if (!function_exists('mo_staff_is_admin_id')) return null;
+	$u_raw = trim((string)$user);
+	if ($u_raw === '') return null;
+	$user_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
+	$u = mysql_real_escape_string($u_raw);
+	$pwd_sql = '';
+	if ($pwd !== null) {
+		$p_raw = (string)$pwd;
+		if ($p_raw === '') {
+			if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			return null;
+		}
+		$pwd_sql = " AND password='" . mysql_real_escape_string($p_raw) . "'";
+	}
+	$res_sa = $db->select_query("SELECT id FROM " . TB_user . " WHERE username='{$u}'{$pwd_sql} AND username<>'' AND status<>'2' LIMIT 1");
+	$row_sa = $res_sa ? $db->fetch($res_sa) : null;
+	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	if ($row_sa && !empty($row_sa['id']) && mo_staff_is_admin_id($row_sa['id'])) {
+		return $row_sa;
+	}
+	return null;
+}
+
+//ซิงค์สถานะสิทธิ์ Admin แบบ User เดียวกับ session ปัจจุบัน (รองรับทั้งเพิ่มสิทธิ์และถอนสิทธิ์แบบทันที)
+function mo_sync_staff_admin_session() {
+	if (session_status() !== PHP_SESSION_ACTIVE) return;
+	if (empty($_SESSION['user_user']) || empty($_SESSION['user_pwd'])) return;
+	if (!function_exists('mo_staff_is_admin_id')) return;
+	$uu = (string)$_SESSION['user_user'];
+	$up = (string)$_SESSION['user_pwd'];
+	$cur_admin = isset($_SESSION['admin_user']) ? (string)$_SESSION['admin_user'] : '';
+	if ($cur_admin === '' && function_exists('mo_staff_admin_ids') && empty(mo_staff_admin_ids())) {
+		return;
+	}
+	$sa = mo_find_staff_admin($uu, $up);
+	if ($sa) {
+		if ($cur_admin === '' || $cur_admin === $uu) {
+			$_SESSION['admin_user'] = $uu;
+			$_SESSION['admin_pwd']  = $up;
+		}
+	} elseif ($cur_admin !== '' && $cur_admin === $uu) {
+		global $db;
+		$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+		$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
+		$res_adm = $db->select_query("SELECT id FROM " . TB_ADMIN . " WHERE username='" . mysql_real_escape_string($cur_admin) . "' AND password='" . mysql_real_escape_string((string)($_SESSION['admin_pwd'] ?? '')) . "' LIMIT 1");
+		$row_adm = $res_adm ? $db->fetch($res_adm) : null;
+		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (!$row_adm || empty($row_adm['id'])) {
+			unset($_SESSION['admin_user'], $_SESSION['admin_pwd'], $_SESSION['mo_admin_pin']);
+		}
+	}
+}
+
+//ตรวจสอบว่าเป็น Admin จริงหรือไม่จริง (ยึดฐานข้อมูลกลาง AUTH_DB_NAME และ Staff Admin ใน mo_user_auth_db)
 function CheckAdmin($user = "", $pwd =""){
 	global $db ;
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
+	if (($user === '' || $pwd === '') && !empty($_SESSION['user_user']) && !empty($_SESSION['user_pwd'])) {
+		mo_sync_staff_admin_session();
+		if (!empty($_SESSION['admin_user']) && !empty($_SESSION['admin_pwd'])) {
+			$user = $_SESSION['admin_user'];
+			$pwd  = $_SESSION['admin_pwd'];
+		}
+	}
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
-	$user = mysql_real_escape_string($user);
-	$pwd = mysql_real_escape_string($pwd);
-	$res['user'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$user' AND password='$pwd' ");
-	$arr['user'] = $db->fetch($res['user']);
-	if ((!$arr['user'] || empty($arr['user']['id'])) && function_exists('mo_staff_is_admin_id')) {
-		$res_sa = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$user' AND password='$pwd' AND status<>'2' LIMIT 1");
-		$row_sa = $res_sa ? $db->fetch($res_sa) : null;
-		if ($row_sa && !empty($row_sa['id']) && mo_staff_is_admin_id($row_sa['id'])) {
+	$u_esc = mysql_real_escape_string((string)$user);
+	$p_esc = mysql_real_escape_string((string)$pwd);
+	$arr['user'] = false;
+	if ($u_esc !== '' && $p_esc !== '') {
+		$res['user'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$u_esc' AND password='$p_esc' AND username<>'' AND password<>'' ");
+		$arr['user'] = $res['user'] ? $db->fetch($res['user']) : false;
+	}
+	if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	if (!$arr['user'] || empty($arr['user']['id'])) {
+		$row_sa = mo_find_staff_admin($user, $pwd);
+		if ($row_sa) {
 			$arr['user'] = $row_sa;
 		}
 	}
-	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	if(!$arr['user'] || empty($arr['user']['id'])){
 		echo "<script language='javascript'>" ;
 		echo "alert('ท่านไม่ใช่ผู้ดูแลระบบ')" ;
@@ -394,30 +460,30 @@ function CheckUsersch($usersch = "", $pwd =""){
 	}
 }
 
-//ตรวจสอบระดับของผู้ดูแลระบบ (ยึดฐานข้อมูลกลาง AUTH_DB_NAME)
+//ตรวจสอบระดับของผู้ดูแลระบบ (ยึดฐานข้อมูลกลาง AUTH_DB_NAME และ Staff Admin ใน mo_user_auth_db)
 function CheckLevel($Username = "", $Action = ""){
 	global $db ;
 	$mo_raw_user = $Username;
 	//Check Level
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
-	$Username = mysql_real_escape_string($Username);
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_ADMIN." WHERE username='$Username' ");
-	$arr['user'] = $db->fetch($res['user']);
+	$Username = mysql_real_escape_string((string)$Username);
+	$arr['user'] = false;
+	if ($Username !== '') {
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_ADMIN." WHERE username='$Username' ");
+		$arr['user'] = $res['user'] ? $db->fetch($res['user']) : false;
+	}
 	$adm_level = (!empty($arr['user']['level'])) ? $arr['user']['level'] : '';
-	if ($adm_level === '' && function_exists('mo_staff_is_admin_id')) {
-		$res_sa = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$Username' AND status<>'2' LIMIT 1");
-		$row_sa = $res_sa ? $db->fetch($res_sa) : null;
-		if ($row_sa && !empty($row_sa['id']) && mo_staff_is_admin_id($row_sa['id'])) {
-			$adm_level = 1;
-		}
+	if ($adm_level === '' && mo_find_staff_admin($mo_raw_user, null)) {
+		$adm_level = 1;
+		$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
 	}
 	//Check Action
-	$res['action'] = $db->select_query("SELECT * FROM ".TB_ADMIN_GROUP." WHERE id='".$adm_level."' ");
-	$arr['action'] = $db->fetch($res['action']);
-	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	if($arr['action'][$Action]){
+	$res['action'] = $db->select_query("SELECT * FROM ".TB_ADMIN_GROUP." WHERE id='".intval($adm_level)."' ");
+	$arr['action'] = $res['action'] ? $db->fetch($res['action']) : false;
+	if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	if(!empty($arr['action'][$Action])){
 		//SEC-050: สิทธิ์ที่ได้จาก session ผู้ดูแล ต้องผ่าน PIN ด้วย (การตรวจด้วยชื่อผู้ใช้ทั่วไปไม่เกี่ยว)
 		if ($mo_raw_user != '' && !empty($_SESSION['admin_user']) && $mo_raw_user === $_SESSION['admin_user'] && empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
 		return True;
@@ -875,25 +941,37 @@ function mo_set_captcha_open($open) {
 //director (work 2), the deputies (work 3) and admins. Anyone else gets the same refusal as CheckUser.
 function CheckSecretReader(){
 	global $db ;
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
+	$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
 	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
 	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
-	$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
-	$arr['admin'] = $db->fetch($res['admin']);
+	$arr['admin'] = false;
+	if ($au !== '' && $ap !== '') {
+		$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
+		$arr['admin'] = $res['admin'] ? $db->fetch($res['admin']) : false;
+	}
 	if ($arr['admin'] && !empty($arr['admin']['id'])) {
-		if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
 		return;
 	}
+	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
+		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
+		return;
+	}
+	$db->connectdb($user_db,DB_USERNAME,DB_PASSWORD);
 	$uu = mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '');
 	$up = mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '');
-	$__lab_col = $db->select_query("SHOW COLUMNS FROM ".TB_user." LIKE 'lab'");
-	$__has_lab = ($__lab_col && $db->fetch($__lab_col));
-	$__cols = $__has_lab ? "id, work, level, odgroup, lab" : "id, work, level, odgroup";
-	$res['user'] = $db->select_query("SELECT {$__cols} FROM ".TB_user." WHERE username='$uu' AND password='$up' AND username<>'' AND status='1' LIMIT 1");
-	$arr['user'] = $db->fetch($res['user']);
-	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$arr['user'] = false;
+	if ($uu !== '' && $up !== '') {
+		$__lab_col = $db->select_query("SHOW COLUMNS FROM ".TB_user." LIKE 'lab'");
+		$__has_lab = ($__lab_col && $db->fetch($__lab_col));
+		$__cols = $__has_lab ? "id, work, level, odgroup, lab" : "id, work, level, odgroup";
+		$res['user'] = $db->select_query("SELECT {$__cols} FROM ".TB_user." WHERE username='$uu' AND password='$up' AND username<>'' AND status='1' LIMIT 1");
+		$arr['user'] = $res['user'] ? $db->fetch($res['user']) : false;
+	}
+	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$__allow_secret = false;
 	if ($arr['user'] && !empty($arr['user']['id'])) {
 		$__allow_secret = mo_role_can($arr['user'], 'secret_docs')
@@ -911,40 +989,49 @@ function CheckSecretReader(){
 
 function mo_require_any_login() {
 	global $db;
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-	$db->connectdb($auth_db, DB_USERNAME, DB_PASSWORD);
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
+
+	$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
 	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
 	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
 	if ($au !== '' && $ap !== '') {
-		$res = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' ");
-		$arr = $db->fetch($res);
+		$res = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
+		$arr = $res ? $db->fetch($res) : false;
 		if ($arr && !empty($arr['id'])) {
-			if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 			if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
 			return;
 		}
 	}
+
+	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
+		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
+		return;
+	}
+
+	$db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
 	$uu = mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '');
 	$up = mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '');
 	if ($uu !== '' && $up !== '') {
-		$res = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$uu' AND password='$up' AND status<>'2' ");
-		$arr = $db->fetch($res);
+		$res = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$uu' AND password='$up' AND username<>'' AND status<>'2' ");
+		$arr = $res ? $db->fetch($res) : false;
 		if ($arr && !empty($arr['id'])) {
-			if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 			return;
 		}
 	}
 	$su = mysql_real_escape_string(isset($_SESSION['usersch_user']) ? $_SESSION['usersch_user'] : '');
 	$sp = mysql_real_escape_string(isset($_SESSION['usersch_pwd']) ? $_SESSION['usersch_pwd'] : '');
 	if ($su !== '' && $sp !== '') {
-		$res = $db->select_query("SELECT id FROM ".TB_usersch." WHERE username='$su' AND password='$sp' AND status<>'2' ");
-		$arr = $db->fetch($res);
+		$res = $db->select_query("SELECT id FROM ".TB_usersch." WHERE username='$su' AND password='$sp' AND username<>'' AND status<>'2' ");
+		$arr = $res ? $db->fetch($res) : false;
 		if ($arr && !empty($arr['id'])) {
-			if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 			return;
 		}
 	}
-	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	echo "<script language='javascript'>alert('กรุณาเข้าสู่ระบบก่อนใช้งาน');</script>";
 	echo "<script language='javascript'>javascript:history.go(-1)</script>";
 	exit();
@@ -977,12 +1064,6 @@ function mo_login_rate_file($username) {
 	return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'mo2570_rl_' . $key . '.json';
 }
 function mo_login_rate_check($username) {
-	// ใช้ระบบ Security Center (includes/security_locks.json) เป็นตัวหลักเพียงตัวเดียว เพื่อให้ Admin เห็นและปลดล็อกได้ทุกบัญชี
-	if (function_exists('mo_sec_login_check_locked')) {
-		$file = mo_login_rate_file($username);
-		if (is_file($file)) @unlink($file);
-		return 0;
-	}
 	$file = mo_login_rate_file($username);
 	if (!is_file($file)) return 0;
 	$data = @json_decode((string)@file_get_contents($file), true);
@@ -993,9 +1074,6 @@ function mo_login_rate_check($username) {
 	return 0;
 }
 function mo_login_rate_fail($username) {
-	if (function_exists('mo_sec_login_check_locked')) {
-		return array('fail' => 0, 'lock' => 0, 'left' => MO_LOGIN_MAX_FAIL);
-	}
 	$file = mo_login_rate_file($username);
 	$now = time();
 	$data = is_file($file) ? @json_decode((string)@file_get_contents($file), true) : array();

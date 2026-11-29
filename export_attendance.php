@@ -13,10 +13,11 @@ if (empty($_SESSION['user_user']) && empty($_SESSION['admin_user'])) {
 	exit();
 }
 
-$__auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+$__admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+$__user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $__admin_db;
 $__is_admin = false;
 if (!empty($_SESSION['admin_user']) && !empty($_SESSION['admin_pwd'])) {
-	$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+	$db->connectdb($__admin_db, DB_USERNAME, DB_PASSWORD);
 	$__au = mysql_real_escape_string((string)$_SESSION['admin_user']);
 	$__ap = mysql_real_escape_string((string)$_SESSION['admin_pwd']);
 	$__ra = $db->select_query("SELECT id FROM " . TB_ADMIN . " WHERE username='{$__au}' AND password='{$__ap}' LIMIT 1");
@@ -24,6 +25,7 @@ if (!empty($_SESSION['admin_user']) && !empty($_SESSION['admin_pwd'])) {
 	if ($__ar && !empty($__ar['id'])) {
 		$__is_admin = true;
 	} elseif (function_exists('mo_staff_is_admin_id')) {
+		$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
 		$__rs = $db->select_query("SELECT id FROM " . TB_user . " WHERE username='{$__au}' AND password='{$__ap}' AND status<>'2' LIMIT 1");
 		$__sr = $__rs ? $db->fetch($__rs) : null;
 		if ($__sr && !empty($__sr['id']) && mo_staff_is_admin_id($__sr['id'])) {
@@ -34,7 +36,7 @@ if (!empty($_SESSION['admin_user']) && !empty($_SESSION['admin_pwd'])) {
 
 if (!$__is_admin) {
 	CheckUser($_SESSION['user_user'] ?? '', $_SESSION['user_pwd'] ?? '');
-	$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+	$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
 	$__uu = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
 	$__ru = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__uu}' AND status<>'2' LIMIT 1");
 	$__u  = $__ru ? $db->fetch($__ru) : null;

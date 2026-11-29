@@ -42,15 +42,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $matrix = mo_role_permissions_load(true);
 
-// นับจำนวนบุคลากรที่ใช้งานอยู่ในแต่ละระดับสิทธิ์
+// นับจำนวนบุคลากรที่ใช้งานอยู่ในแต่ละระดับสิทธิ์ (web_user อยู่ในฐานข้อมูลบุคลากร mo_user_auth_db)
 $tier_counts = array();
 foreach ($tiers as $tk => $tinfo) $tier_counts[$tk] = 0;
+$user_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $auth_db;
+if ($user_db !== $auth_db) $db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
 $q_u = $db->select_query("SELECT work, level FROM `" . TB_user . "` WHERE status='1'");
 while ($q_u && ($ur = $db->fetch($q_u))) {
 	$ut = mo_get_user_tier($ur);
 	if (isset($tier_counts[$ut])) $tier_counts[$ut]++;
 }
-if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
 $extra_role_list = array(
 	array('icon' => '📥', 'name' => 'สารบรรณกลาง',         'desc' => 'รับหนังสือจากหน่วยงานภายนอก/โรงเรียน และจัดการทะเบียนรับกลาง'),

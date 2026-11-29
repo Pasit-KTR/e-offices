@@ -53,14 +53,42 @@ if ($is_data_root && $folder === 'newsicon') {
 } elseif ($is_data_root && in_array($folder, array('lab','sent','sang'))) {
 	CheckSecretReader(); //exits with its own refusal
 } else {
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
-	$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='".mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '')."' AND password='".mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '')."' AND username<>'' ");
-	$arr['admin'] = $db->fetch($res['admin']);
-	$res['user'] = $db->select_query("SELECT id FROM ".TB_user." WHERE username='".mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '')."' AND password='".mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '')."' AND username<>'' AND status<>'2' ");
-	$arr['user'] = $db->fetch($res['user']);
-	$res['usersch'] = $db->select_query("SELECT id FROM ".TB_usersch." WHERE username='".mysql_real_escape_string(isset($_SESSION['usersch_user']) ? $_SESSION['usersch_user'] : '')."' AND password='".mysql_real_escape_string(isset($_SESSION['usersch_pwd']) ? $_SESSION['usersch_pwd'] : '')."' AND username<>'' AND status<>'2' ");
-	$arr['usersch'] = $db->fetch($res['usersch']);
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
+
+	$arr['admin'] = false;
+	$arr['user'] = false;
+	$arr['usersch'] = false;
+
+	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
+	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
+	if ($au !== '' && $ap !== '') {
+		$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
+		$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
+		$arr['admin'] = $res['admin'] ? $db->fetch($res['admin']) : false;
+	}
+
+	$db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
+	if ((!$arr['admin'] || empty($arr['admin']['id'])) && $au !== '' && $ap !== '' && function_exists('mo_staff_is_admin_id')) {
+		$res_sa = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$au' AND password='$ap' AND username<>'' AND status<>'2' LIMIT 1");
+		$row_sa = $res_sa ? $db->fetch($res_sa) : null;
+		if ($row_sa && !empty($row_sa['id']) && mo_staff_is_admin_id($row_sa['id'])) {
+			$arr['admin'] = $row_sa;
+		}
+	}
+	$uu = mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '');
+	$up = mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '');
+	if ($uu !== '' && $up !== '') {
+		$res['user'] = $db->select_query("SELECT id FROM ".TB_user." WHERE username='$uu' AND password='$up' AND username<>'' AND status<>'2' ");
+		$arr['user'] = $res['user'] ? $db->fetch($res['user']) : false;
+	}
+	$su = mysql_real_escape_string(isset($_SESSION['usersch_user']) ? $_SESSION['usersch_user'] : '');
+	$sp = mysql_real_escape_string(isset($_SESSION['usersch_pwd']) ? $_SESSION['usersch_pwd'] : '');
+	if ($su !== '' && $sp !== '') {
+		$res['usersch'] = $db->select_query("SELECT id FROM ".TB_usersch." WHERE username='$su' AND password='$sp' AND username<>'' AND status<>'2' ");
+		$arr['usersch'] = $res['usersch'] ? $db->fetch($res['usersch']) : false;
+	}
+	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	if (!($arr['admin'] && $arr['admin']['id']) && !($arr['user'] && $arr['user']['id']) && !($arr['usersch'] && $arr['usersch']['id'])) DataRefuse('403 Forbidden', 'กรุณาเข้าสู่ระบบก่อนเปิดไฟล์แนบ');
 }
 

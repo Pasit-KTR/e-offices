@@ -65,9 +65,11 @@ class Security
 			exit;
 		}
 
+		$userPdo = Database::connection(function_exists('mo_user_auth_db') && mo_user_auth_db() !== '' ? mo_user_auth_db() : null);
 		$user = Database::fetchOne(
 			'SELECT * FROM `' . TB_user . '` WHERE username = ? LIMIT 1',
-			[(string)($_SESSION['user_user'] ?? '')]
+			[(string)($_SESSION['user_user'] ?? '')],
+			$userPdo
 		);
 		if (!$user) {
 			echo '<div class="alert alert-danger m-3">ไม่พบข้อมูลผู้ใช้งานในระบบ</div>';

@@ -113,6 +113,9 @@ html:root {
 			</a>
 
 <?php
+if (function_exists('mo_sync_staff_admin_session')) {
+	mo_sync_staff_admin_session();
+}
 $mo_is_logged_in = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
 if ($mo_is_logged_in) {
 ?>
