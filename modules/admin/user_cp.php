@@ -601,6 +601,17 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				"update_date"   => (string)TIMESTAMP,
 				"status"        => (string)($_POST['STATUS'] ?? '1'),
 			);
+			// กรองเฉพาะคอลัมน์ที่มีอยู่จริงในตาราง web_user ของปีนั้น (ป้องกัน UPDATE ล้มเหลวบนฐานปีเก่า)
+			$__existing_cols = array();
+			$__col_q = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
+			while ($__col_q && ($__cr = $db->fetch($__col_q))) {
+				if (!empty($__cr['Field'])) $__existing_cols[$__cr['Field']] = true;
+			}
+			if (!empty($__existing_cols)) {
+				foreach (array_keys($update_fields) as $__uk) {
+					if (!isset($__existing_cols[$__uk])) unset($update_fields[$__uk]);
+				}
+			}
 			$db->update_db(TB_user, $update_fields, " id='{$edit_id}' ");
 			$db->closedb ();
 

@@ -275,6 +275,26 @@ function mo_data_dir($sub = '') {
     return $sub === '' ? $base : ($base . '/' . $sub);
 }
 
+/**
+ * ฐานข้อมูลหลักสำหรับผู้ดูแลระบบ (Admin / Groups / Role Permissions / Telegram)
+ */
+function mo_admin_auth_db() {
+    if (defined('CORE_DB_NAME') && CORE_DB_NAME !== '') return CORE_DB_NAME;
+    if (defined('AUTH_DB_NAME') && AUTH_DB_NAME !== '') return AUTH_DB_NAME;
+    return defined('DB_NAME') ? DB_NAME : '';
+}
+
+/**
+ * ฐานข้อมูลหลักสำหรับบุคลากร (web_user) และโรงเรียน (web_usersch)
+ * ยึดตาม "ปีหลัก Login" (MO_LATEST_YEAR) ที่ตั้งไว้ในหน้าจัดการปี หากยังไม่มีปีใดเลยจะ fallback ไปฐานหลัก
+ */
+function mo_user_auth_db() {
+    if (!empty($GLOBALS['MO_YEARS']) && defined('MO_LATEST_YEAR') && isset($GLOBALS['MO_YEARS'][MO_LATEST_YEAR]['db']) && $GLOBALS['MO_YEARS'][MO_LATEST_YEAR]['db'] !== '') {
+        return $GLOBALS['MO_YEARS'][MO_LATEST_YEAR]['db'];
+    }
+    return mo_admin_auth_db();
+}
+
 function mo_year_creds_for_db($db_name) {
     $db_name = trim((string)$db_name);
     if ($db_name !== '' && !empty($GLOBALS['MO_YEARS']) && is_array($GLOBALS['MO_YEARS'])) {

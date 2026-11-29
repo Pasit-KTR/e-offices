@@ -55,35 +55,43 @@ if (!$__is_post) {
 	$__safe_user = mysql_real_escape_string($__login_user);
 	$__pwd_hash = '';
 
-	$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
-	if (!empty($_SESSION['user_user'])) {
-		$db->del(TB_useronline," useronline='".mysql_real_escape_string($_SESSION['user_user'])."' ");
-	}
+	$__admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : AUTH_DB_NAME;
+	$__user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : AUTH_DB_NAME;
 
 	$arr['admin'] = false;
 	$arr['user'] = false;
 	$arr['usersch'] = false;
 
+	// 1) ตรวจ Admin ในฐานหลัก (Core DB)
+	$db->connectdb($__admin_db, DB_USERNAME, DB_PASSWORD);
+	if (!empty($_SESSION['user_user'])) {
+		$db->del(TB_useronline," useronline='".mysql_real_escape_string($_SESSION['user_user'])."' ");
+	}
 	$res['admin'] = $db->select_query("SELECT * FROM ".TB_ADMIN." WHERE username='".$__safe_user."' LIMIT 1");
 	$__cand_admin = $res['admin'] ? $db->fetch($res['admin']) : false;
 	if ($__cand_admin && ($__h = mo_password_verify_and_upgrade(TB_ADMIN, $__cand_admin, $__login_pass)) !== false) {
 		$arr['admin'] = $__cand_admin;
 		$__pwd_hash = $__h;
 	}
+
+	// 2) ตรวจบุคลากร (web_user) และโรงเรียน (web_usersch) ในฐานปีหลัก Login (MO_LATEST_YEAR)
 	if (!$arr['admin']) {
+		if ($__user_db !== $__admin_db) {
+			$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
+		}
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$__safe_user."' AND status<>'2' LIMIT 1");
 		$__cand_user = $res['user'] ? $db->fetch($res['user']) : false;
 		if ($__cand_user && ($__h = mo_password_verify_and_upgrade(TB_user, $__cand_user, $__login_pass)) !== false) {
 			$arr['user'] = $__cand_user;
 			$__pwd_hash = $__h;
 		}
-	}
-	if (!$arr['admin'] && !$arr['user']) {
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$__safe_user."' AND status<>'2' LIMIT 1");
-		$__cand_sch = $res['usersch'] ? $db->fetch($res['usersch']) : false;
-		if ($__cand_sch && ($__h = mo_password_verify_and_upgrade(TB_usersch, $__cand_sch, $__login_pass)) !== false) {
-			$arr['usersch'] = $__cand_sch;
-			$__pwd_hash = $__h;
+		if (!$arr['user']) {
+			$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$__safe_user."' AND status<>'2' LIMIT 1");
+			$__cand_sch = $res['usersch'] ? $db->fetch($res['usersch']) : false;
+			if ($__cand_sch && ($__h = mo_password_verify_and_upgrade(TB_usersch, $__cand_sch, $__login_pass)) !== false) {
+				$arr['usersch'] = $__cand_sch;
+				$__pwd_hash = $__h;
+			}
 		}
 	}
 	$db->closedb();

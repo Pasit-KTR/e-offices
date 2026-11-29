@@ -348,10 +348,10 @@ function mo_password_verify_and_upgrade($table, $row, $plain_password) {
 	return $stored;
 }
 
-//ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลกลาง AUTH_DB_NAME)
+//ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลปีหลัก Login)
 function CheckUser($user = "", $pwd =""){
 	global $db ;
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
 	$user = mysql_real_escape_string($user);
@@ -371,7 +371,7 @@ function CheckUser($user = "", $pwd =""){
 //ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลกลาง AUTH_DB_NAME)
 function CheckUsersch($usersch = "", $pwd =""){
 	global $db ;
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
 	$usersch = mysql_real_escape_string($usersch);
@@ -432,7 +432,7 @@ function CheckLevelUser($Username = "", $Action = ""){
 	}
 
 	//Check Level
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
 	$Username = mysql_real_escape_string($Username);
@@ -453,7 +453,7 @@ function CheckLevelUser($Username = "", $Action = ""){
 function CheckLevelUsersch($Username = "", $Action = ""){
 	global $db ;
 	//Check Level
-	$auth_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$db->connectdb($auth_db,DB_USERNAME,DB_PASSWORD);
 	//SEC-007: escape the session values before they reach SQL
 	$Username = mysql_real_escape_string($Username);

@@ -67,7 +67,7 @@ if ($__is_post) {
 			exit();
 		}
 	}
-	$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$db->connectdb(function_exists('mo_user_auth_db') ? mo_user_auth_db() : AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$__sch_pwd_hash = '';
 	$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".mysql_real_escape_string($__login_user)."' AND status<>'2' LIMIT 1");
 	$__cand_sch = $res['usersch'] ? $db->fetch($res['usersch']) : false;
@@ -98,7 +98,7 @@ if($arr['usersch'] && !empty($arr['usersch']['id'])){
 	session_write_close();
 	ob_end_flush();
 //////////////////////		 เพิ่ม  สมาชิกออนไลน์   ////////////////////////////
-			$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
+			$db->connectdb(function_exists('mo_user_auth_db') ? mo_user_auth_db() : AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
 			$res['user2'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
 			$rows['user2'] = $db->rows($res['user2']); 
 			
