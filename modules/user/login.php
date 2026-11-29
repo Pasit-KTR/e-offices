@@ -155,7 +155,7 @@ if (!$__is_post) {
 		session_write_close();
 		ob_end_flush();
 
-		$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
 		$res['user2'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
 		$rows['user2'] = $db->rows($res['user2']);
 		if ($rows['user2']) {
@@ -196,7 +196,7 @@ if (!$__is_post) {
 		session_write_close();
 		ob_end_flush();
 
-		$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
 		$res['user2'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
 		$rows['user2'] = $db->rows($res['user2']);
 		if ($rows['user2']) {

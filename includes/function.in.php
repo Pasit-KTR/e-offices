@@ -318,12 +318,18 @@ function mo_password_verify_and_upgrade($table, $row, $plain_password) {
 		return password_verify($plain, $stored) ? $stored : false;
 	}
 
-	// กรณีเป็น MD5 เดิม -> ตรวจด้วย hash_equals แล้วอัปเกรดอัตโนมัติ
+	// กรณีเป็น MD5 เดิม -> ตรวจด้วย hash_equals
 	if (!hash_equals(strtolower($stored), md5($plain))) {
 		return false;
 	}
 
+	// อัปเกรด MD5 -> bcrypt เฉพาะตาราง Admin (ใน Core DB)
+	// สำหรับ web_user / web_usersch ที่แชร์ฐานข้อมูลรายปีร่วมกับระบบ myoffices เดิม ไม่เขียนทับ MD5 เพื่อให้ระบบเก่ายัง Login ได้ร่วมกัน
 	$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$table);
+	$adm_tbl = defined('TB_ADMIN') ? TB_ADMIN : 'web_admin';
+	if ($tbl !== $adm_tbl) {
+		return $stored;
+	}
 	$uid = intval($row['id']);
 	if ($tbl !== '' && $uid > 0 && function_exists('password_hash')) {
 		static $widened = array();
