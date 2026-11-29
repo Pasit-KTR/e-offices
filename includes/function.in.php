@@ -977,6 +977,12 @@ function mo_login_rate_file($username) {
 	return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'mo2570_rl_' . $key . '.json';
 }
 function mo_login_rate_check($username) {
+	// ใช้ระบบ Security Center (includes/security_locks.json) เป็นตัวหลักเพียงตัวเดียว เพื่อให้ Admin เห็นและปลดล็อกได้ทุกบัญชี
+	if (function_exists('mo_sec_login_check_locked')) {
+		$file = mo_login_rate_file($username);
+		if (is_file($file)) @unlink($file);
+		return 0;
+	}
 	$file = mo_login_rate_file($username);
 	if (!is_file($file)) return 0;
 	$data = @json_decode((string)@file_get_contents($file), true);
@@ -987,6 +993,9 @@ function mo_login_rate_check($username) {
 	return 0;
 }
 function mo_login_rate_fail($username) {
+	if (function_exists('mo_sec_login_check_locked')) {
+		return array('fail' => 0, 'lock' => 0, 'left' => MO_LOGIN_MAX_FAIL);
+	}
 	$file = mo_login_rate_file($username);
 	$now = time();
 	$data = is_file($file) ? @json_decode((string)@file_get_contents($file), true) : array();
