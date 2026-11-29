@@ -1,0 +1,536 @@
+<?php 
+CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+?>
+<link href="style.css" rel="stylesheet" type="text/css">
+
+
+<script type="text/javascript">
+function myoffice(val, group_num)
+{
+if(val==true)
+{
+	document.getElementById("group"+group_num+"").style.display="";
+}
+else
+{
+	document.getElementById("group"+group_num+"").style.display="none";
+}
+
+}
+</script>
+<script type="text/javascript">
+function myoffice1(val, group_num)
+{
+if(val==true)
+{
+	document.getElementById("group1"+group_num+"").style.display="";
+}
+else
+{
+	document.getElementById("group1"+group_num+"").style.display="none";
+}
+
+}
+</script>
+<script>
+    function checkall(formname,checkname,thestate){
+      var el_collection=eval("document.forms."+formname+"."+checkname)
+      for (c=0;c<el_collection.length;c++)
+      el_collection[c].checked=thestate
+    }
+ </script>
+<script language="JavaScript">
+
+//******************************************
+function checkregis() {
+
+if(document.myform.TOPIC.value=="") {
+alert("กรุณาใส่ชื่อเรื่อง") ;
+document.myform.TOPIC.select() ;
+return false ;
+}
+
+if(document.myform.NAMECOM.value=="") {
+alert("กรุณากรอกวันเดือนปี") ;
+document.myform.NAMECOM.select() ;
+return false ;
+}
+//********************************************
+}
+</script>
+	<TABLE align="center" cellSpacing=0 cellPadding=0 width=1000 height=420 border=0>
+      <TBODY>
+        <TR>
+          <TD vAlign=top>
+
+<?php 
+ if($_GET['op'] == "tkk9_add" AND $_GET['action'] == "add"){
+	//////////////////////////////////////////// กรณีเพิ่ม Database
+	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+		//	CheckUser($_SESSION['user_user']);
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$arr['user'] = $db->fetch($res['user']);
+			$FILE = $_FILES['files1'];
+			$FILE = $_FILES['files2'];
+			$FILE = $_FILES['files3'];
+			$FILE = $_FILES['files4'];
+		if (!$_POST['CATEGORY'] OR !$_POST['TOPIC'] OR !$_POST['NAMECOM']){
+			echo "<script language='javascript'>" ;
+			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน หรือไฟล์มีขนาดใหญ่กว่า 2 MB')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.back()</script>";
+			exit();
+		}
+//==========================================================================================
+//======================================================== BEGIN ===== UPLOAD 1 ============
+//==========================================================================================
+// นำฟังก์ชั่น Ramdom password มาใช้เพื่อกำหนดชื่อไฟล์ป้องกันการซ้ำกัน
+  if($_FILES["files1"]["tmp_name"] != "")
+{
+			$upload = $_FILES["files1"]["tmp_name"];
+			$upload_file = $_FILES["files1"]["type"];
+			require 'includes/gen_file_name.php';
+			$upload_time=$gen_file_name;
+//ตรวจสอบชนิดของไฟล์
+	if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
+			echo "<script language='javascript'>" ;
+			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.back()</script>";
+			exit();
+		}
+
+#แปลงนามสกุล และทำการ upload
+if( $upload_file == "application/pdf" )
+				{
+						$filename = $upload_name.".pdf";
+				}
+if( $upload_file == "application/msword" )
+				{
+						$filename = $upload_name.".doc";
+				}
+		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
+				{
+						$filename = $upload_name.".docx";
+				}
+				if( $upload_file == "application/vnd.ms-excel" )
+				{
+						$filename = $upload_name.".xls";
+				}
+				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
+				{
+						$filename = $upload_name.".xlsx";
+				}
+				if( $upload_file == "application/x-zip-compressed" )
+				{
+						$filename = $upload_name.".zip";
+				}
+
+							if( $upload_file == "application/octet-stream" )
+				{
+						$filename = $upload_name.".rar";
+				}
+				$new1_upload = $upload_time.$filename;
+copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk9/$new1_upload");		
+//======================================================== END ======= UPLOAD 4 ============
+// เร่อม
+  if($_FILES["files2"]["tmp_name"] != "")
+{
+			$upload = $_FILES["files2"]["tmp_name"];
+			$upload_file = $_FILES["files2"]["type"];
+			require 'includes/gen_file_name.php';
+			$upload_time=$gen_file_name;
+//ตรวจสอบชนิดของไฟล์
+		if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
+			echo "<script language='javascript'>" ;
+			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.back()</script>";
+			exit();
+		}
+#แปลงนามสกุล และทำการ upload
+if( $upload_file == "application/pdf" )
+				{
+						$filename = $upload_name.".pdf";
+				}
+if( $upload_file == "application/msword" )
+				{
+						$filename = $upload_name.".doc";
+				}
+		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
+				{
+						$filename = $upload_name.".docx";
+				}
+				if( $upload_file == "application/vnd.ms-excel" )
+				{
+						$filename = $upload_name.".xls";
+				}
+				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
+				{
+						$filename = $upload_name.".xlsx";
+				}
+				if( $upload_file == "application/x-zip-compressed" )
+				{
+						$filename = $upload_name.".zip";
+				}
+					if( $upload_file == "application/octet-stream" )
+				{
+						$filename = $upload_name.".rar";
+				}
+					$new2_upload = $upload_time.$filename;
+			
+copy($_FILES["files2"]["tmp_name"], DATA_DIR."/tkk9/$new2_upload");		
+//======================================================== BEGIN ===== UPLOAD 3 ============
+ if($_FILES["files3"]["tmp_name"] != "")
+{
+			$upload = $_FILES["files3"]["tmp_name"];
+			$upload_file = $_FILES["files3"]["type"];
+			require 'includes/gen_file_name.php';
+			$upload_time=$gen_file_name;
+//ตรวจสอบชนิดของไฟล์
+		if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
+			echo "<script language='javascript'>" ;
+			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.back()</script>";
+			exit();
+		}
+#แปลงนามสกุล และทำการ upload
+if( $upload_file == "application/pdf" )
+				{
+						$filename = $upload_name.".pdf";
+				}
+if( $upload_file == "application/msword" )
+				{
+						$filename = $upload_name.".doc";
+				}
+		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
+				{
+						$filename = $upload_name.".docx";
+				}
+				if( $upload_file == "application/vnd.ms-excel" )
+				{
+						$filename = $upload_name.".xls";
+				}
+				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
+				{
+						$filename = $upload_name.".xlsx";
+				}
+				if( $upload_file == "application/x-zip-compressed" )
+				{
+						$filename = $upload_name.".zip";
+				}
+					if( $upload_file == "application/octet-stream" )
+				{
+						$filename = $upload_name.".rar";
+				}
+						$new3_upload = $upload_time.$filename;
+			
+copy($_FILES["files3"]["tmp_name"], DATA_DIR."/tkk9/$new3_upload");		
+//======================================================== BEGIN ===== UPLOAD 4 ============
+ if($_FILES["files4"]["tmp_name"] != "")
+{
+			$upload = $_FILES["files4"]["tmp_name"];
+			$upload_file = $_FILES["files4"]["type"];
+			require 'includes/gen_file_name.php';
+			$upload_time=$gen_file_name;
+//ตรวจสอบชนิดของไฟล์
+	if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
+			echo "<script language='javascript'>" ;
+			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.back()</script>";
+			exit();
+		}
+#แปลงนามสกุล และทำการ upload
+if( $upload_file == "application/pdf" )
+				{
+						$filename = $upload_name.".pdf";
+				}
+if( $upload_file == "application/msword" )
+				{
+						$filename = $upload_name.".doc";
+				}
+		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
+				{
+						$filename = $upload_name.".docx";
+				}
+				if( $upload_file == "application/vnd.ms-excel" )
+				{
+						$filename = $upload_name.".xls";
+				}
+				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
+				{
+						$filename = $upload_name.".xlsx";
+				}
+				if( $upload_file == "application/x-zip-compressed" )
+				{
+						$filename = $upload_name.".zip";
+				}
+					if( $upload_file == "application/octet-stream" )
+				{
+						$filename = $upload_name.".rar";
+				}
+							$new4_upload = $upload_time.$filename;
+			
+copy($_FILES["files4"]["tmp_name"], DATA_DIR."/tkk9/$new4_upload");		
+//======================================================== END ======= UPLOAD 4 ============
+}
+}
+}
+//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$db->add_db(TB_TKK9,array(
+			"year"=>$_POST['YEAR'],
+			"category"=>",".implode(",", $_POST['CATEGORY']).",",
+			"cat"=>"$_POST[CAT]",
+			"topic"=>"$_POST[TOPIC]",
+			"namecom"=>"$_POST[NAMECOM]",
+			"posted"=>"$_POST[POSTED]",
+			"post_date"=>"".TIMESTAMP."",
+			"update_date"=>"".TIMESTAMP."",
+			"enable_comment"=>"$_POST[ENABLE_COMMENT]",
+			"full_text"=>"$new1_upload",
+			"full_texts"=>"$new2_upload",
+			"full_textu"=>"$new3_upload",
+			"full_texto"=>"$new4_upload"));
+		$db->closedb ();
+} else {
+			//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$db->add_db(TB_TKK9,array(
+			"year"=>$_POST['YEAR'],
+			"category"=>",".implode(",", $_POST['CATEGORY']).",",
+			"cat"=>"$_POST[CAT]",
+			"topic"=>"$_POST[TOPIC]",
+			"namecom"=>"$_POST[NAMECOM]",
+			"posted"=>"$_POST[POSTED]",
+			"post_date"=>"".TIMESTAMP."",
+			"update_date"=>"".TIMESTAMP."",
+			"enable_comment"=>"$_POST[ENABLE_COMMENT]"));
+		$db->closedb ();
+}
+//ทำการสร้างไฟล์ text ของข่าวสาร
+		$Filename = TIMESTAMP.".txt";
+		$txt_name = DATA_DIR."/tkk9text/".$Filename."";
+		$txt_open = @fopen("$txt_name", "w");
+		is_resource($txt_open) && @fwrite($txt_open, "".$_POST['DETAIL']."");
+		if (is_resource($txt_open)) @fclose($txt_open);
+		$ProcessOutput .= "<BR><BR>";
+		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk9&file=bookperson&op=tkk9_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "</CENTER>";
+		$ProcessOutput .= "<BR><BR>";
+	}else{
+		//กรณีไม่ผ่าน
+		$ProcessOutput = $PermissionFalse ;
+	}
+	echo $ProcessOutput ;
+}
+else if($_GET['op'] == "tkk9_add"){
+	//////////////////////////////////////////// กรณีเพิ่ม Form
+	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+	//	CheckUser($_SESSION['user_user']);
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$arr['user'] = $db->fetch($res['user']);
+//ดึงค่า
+//ดึงค่า
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1");
+		$arr['year'] = $db->fetch($res['year']);
+		?>
+<FORM NAME="myform" METHOD=POST ACTION="?name=tkk9&file=addbook&op=tkk9_add&action=add" enctype="multipart/form-data" id="myform">
+<center><B>ระบบส่งเอกสารส่วนบุคคล</B></center>
+<INPUT TYPE="hidden" NAME="YEAR" size="80" VALUE="<?=$arr['year']['name'];?>" >
+<BR>
+<table width="1004" height="438">
+  <tr> 
+    <td width="200" height="22" align="right" valign="top"><strong>เรื่อง :</strong></td>
+    <td width="800" align="left" valign="top">
+	<INPUT TYPE="text" NAME="TOPIC" size="90" VALUE="<?=$arr['tkk9']['topic'];?>" >
+	</td>
+  </tr>
+  <tr> 
+    <td height="22" align="right" valign="top"><strong>รายละเอียด :</strong></td>
+    <td align="left" valign="top">
+	<?php 
+include("includes/ckeditor5.php") ;
+$oFCKeditor = new FCKeditor('DETAIL') ;
+$oFCKeditor->BasePath	= 'FCKeditor/' ;
+$oFCKeditor->Width	= '85%' ;
+$oFCKeditor->Height	= '200' ;
+$oFCKeditor->Value		= $TextContent ;
+$oFCKeditor->Create() ;
+?>
+	</td>
+  </tr>
+
+  <tr> 
+    <td height="24" align="right" valign="top"><strong>ผู้ส่ง 
+      : </strong></td>
+    <td align="left" valign="top">
+	<select NAME="NAMECOM">
+                            <option></option>
+ <?php 
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE status='1' ORDER BY id ");
+while ($arr['category'] = $db->fetch($res['category'])){
+	   echo "<option value=\"".$arr['category']['category_name']."\"";
+	   echo ">".$arr['category']['category_name']."</option>";
+}
+$db->closedb ();
+?>
+</select>
+	</td>
+  </tr>
+  <tr> 
+    <td height="24" align="right" valign="top"><strong>ส่งถึง :</strong></td>
+    <td align="left" valign="top">
+	<TABLE width=700 align="left" border=0 cellPadding=0 cellSpacing=0>
+<tr>
+<td>
+<?php 
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT."  WHERE status='1' or status='2' ORDER by id ");
+		while ($arr['category'] = $db->fetch($res['category'])){
+?>
+<font color=blue><B><u><input type="checkbox"  onclick="myoffice(this.checked, '<?=$arr['category']['id'];?>')" /><?=$arr['category']['category_name'];?></u></B></font><BR>
+
+<div id="group<?=$arr['category']['id'];?>" style="display:none;">
+<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',true)">เลือกทั้งหมด</a>  &nbsp;&nbsp;
+<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',false)">เอาออกทั้งหมด</a> <BR>
+<TABLE WIDTH="700" align="center" bgcolor="#FFFFcd" border=0 cellspacing="0" cellpadding="0">
+<tr>
+<?php 
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE working='".$arr['category']['id']."' and status='1' ORDER BY id  ");
+while ($arr['user'] = $db->fetch($res['user'])){
+?>
+<td width="25%"  valign="top">
+<input type="checkbox" name="CATEGORY[]"  id="v<?=$arr['category']['id'];?>"  value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
+<?php 
+$count++;
+
+if (($count%3) == 0) { echo "<TR><TD></TD></TR>"; $count=0; 
+} else{
+	echo "</TD>";
+} 
+?>
+<?php 
+}
+$db->closedb ();
+?>
+    </tr>
+  </table>
+</div>
+
+<?php 
+}
+?>
+</td>
+ </tr>
+  </table>
+</td>
+  </tr>	
+ <tr> 
+    <td  height="22" align="right" valign="top"><strong>แนบเอกสาร 1 :</strong></td>
+    <td align="left" valign="top">
+	<?php 
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$arr['user'] = $db->fetch($res['user']);
+?>
+		<INPUT TYPE="hidden" NAME="ENABLE_COMMENT" size="5" VALUE="1">
+	<INPUT TYPE="hidden" NAME="POSTED" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
+	<INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">
+	<input type="file" name="files1" size="50">
+	</td>
+  </tr>
+<tr> 
+    <td  height="22" align="right" valign="top"><strong>แนบเอกสาร 2 :</strong></td>
+    <td align="left" valign="top">
+	<input type="file" name="files2" size="50">
+	</td>
+  </tr>
+<tr> 
+    <td  height="22" align="right" valign="top"><strong>แนบเอกสาร 3 :</strong></td>
+    <td align="left" valign="top">
+	<input type="file" name="files3" size="50">
+	</td>
+  </tr>
+<tr> 
+    <td  height="22" align="right" valign="top"><strong>แนบเอกสาร 4 :</strong></td>
+    <td align="left" valign="top">
+	<input type="file" name="files4" size="50">
+	</td>
+  </tr>
+  <tr> 
+    <td height="24" colspan="2" align="right" valign="top">
+	<div align="center">
+	<INPUT TYPE="submit" value=" บันทึกการส่ง" name="submit"style="background-color:#FFFF99">
+ 
+	</div></td>
+  </tr>
+  <tr> 
+    <td height="24" colspan="2" align="right" valign="top"><div align="center"></div></td>
+  </tr>
+</table>
+</FORM>
+<?php 
+	}else{
+		//กรณีไม่ผ่าน
+		echo  $PermissionFalse ;
+	}
+}else if($_GET['op'] == "tkk9_del" AND $_GET['action'] == "multidel"){
+	//////////////////////////////////////////// กรณีลบ Multi
+	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+		foreach ((array)($_POST['list'] ?? []) as $key => $value){
+			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+			$res['tkk9'] = $db->select_query("SELECT * FROM ".TB_TKK9." WHERE id='".$value."' ");
+			$arr['tkk9'] = $db->fetch($res['tkk9']);
+			$db->del(TB_TKK9," id='".$value."' "); 
+
+			@unlink("tkk9data/".$arr['tkk9']['post_date'].".txt");
+			@unlink("tkk9icon/".$arr['tkk9']['post_date'].".jpg");
+			@unlink("tkk9/".$arr['tkk9']['full_text']);
+			$db->closedb ();
+		}
+
+	}else{
+	}
+}
+else if($_GET['op'] == "tkk9_del"){
+	//////////////////////////////////////////// กรณีลบ Form
+	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+//		$db->del(TB_TKK9," id='".$_GET[id]."' ");
+			$res['tkk9'] = $db->select_query("SELECT * FROM ".TB_TKK9." WHERE id='".$_GET['id']."' ");
+			$arr['tkk9'] = $db->fetch($res['tkk9']);
+			$db->del(TB_TKK9," id='".$_GET['id']."' "); 
+
+			@unlink("tkk9data/".$arr['tkk9']['post_date'].".txt");
+			@unlink("tkk9icon/".$arr['tkk9']['post_date'].".jpg");
+			@unlink("tkk9/".$arr['tkk9']['full_text']);
+		$db->closedb ();
+		$ProcessOutput .= "<BR><BR>";
+		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<A HREF=\"?name=user&file=tkk9\"><B>กลับหน้า จัดการขุมความรู้</B></A>";
+		$ProcessOutput .= "</CENTER>";
+		$ProcessOutput .= "<BR><BR>";
+	}else{
+		//กรณีไม่ผ่าน
+		$ProcessOutput = $PermissionFalse ;
+	}
+	echo $ProcessOutput ;
+}
+?>
+
+			<!-- user -->
+		  </TD>
+        </TR>
+      </TBODY>
+    </TABLE>

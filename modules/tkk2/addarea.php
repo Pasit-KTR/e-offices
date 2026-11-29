@@ -1,0 +1,349 @@
+<?php
+CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
+require_once __DIR__ . '/_tkk2_helpers.php';
+
+if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_tkk2_ensure_schema();
+
+		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
+		$res['usersch'] = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
+		$arr['usersch'] = $db->fetch($res['usersch']);
+		$sch_id   = intval($arr['usersch']['id'] ?? 0);
+		$sch_name = trim((string)($arr['usersch']['name'] ?? ($_POST['SCHOOL'] ?? '')));
+
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+		$arr['year'] = $db->fetch($res['year']);
+		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
+
+		$res['tkk2'] = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+		$arr['tkk2'] = $db->fetch($res['tkk2']);
+		$newid = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
+
+		$tabain_val = trim((string)($_POST['TABAIN'] ?? ''));
+		$topic_val  = trim((string)($_POST['TOPIC'] ?? ''));
+		$date_val   = trim((string)($_POST['DATE'] ?? ''));
+		$group_ska  = intval($_POST['GROUP_SKA'] ?? 0);
+		$send_target = trim((string)($_POST['SEND_TARGET'] ?? 'saraban')); // 'saraban' or 'group'
+
+		if ($tabain_val === '' || $topic_val === '' || $date_val === '' || ($send_target === 'group' && $group_ska <= 0)) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลให้ครบถ้วน');history.back();</script>";
+			exit();
+		}
+
+		$res['dup'] = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE tabain='" . mysql_real_escape_string($tabain_val) . "' AND year='" . mysql_real_escape_string($year_name) . "' LIMIT 1");
+		if ($res['dup'] && $db->rows($res['dup'])) {
+			$db->closedb();
+			$safe_tab = str_replace(array('\\', "\r", "\n", "'"), '', htmlspecialchars($tabain_val, ENT_QUOTES, 'UTF-8'));
+			echo "<script language='javascript'>alert('เลขที่หนังสือ {$safe_tab} มีในระบบแล้ว คลิกตกลงลงทะเบียนใหม่');history.back();</script>";
+			exit();
+		}
+
+		$new1_upload = mo_tkk2_upload_file('files1', 'tkk2', true);
+		$new2_upload = mo_tkk2_upload_file('files2', 'tkk2', false);
+		$new3_upload = mo_tkk2_upload_file('files3', 'tkk2', false);
+		$new4_upload = mo_tkk2_upload_file('files4', 'tkk2', false);
+
+		// Req #8: ผ่านสารบรรณกลาง OR ส่งตรงถึงกลุ่มงานโดยตรง
+		if ($send_target === 'group') {
+			$wgInfo      = mo_tkk2_workgroup_category_value($group_ska);
+			$target_cat  = $wgInfo['category'];
+			$edit_val    = 'จัดเก็บ';
+			$namecom_val = (string)$sch_id;
+			$to_label    = 'กลุ่มงาน' . $wgInfo['wg_name'];
+			$hist_rid    = 'G' . $group_ska;
+			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → กลุ่มงาน{$wgInfo['wg_name']} (ส่งตรง)";
+		} else {
+			$group_ska   = 0;
+			$target_cat  = 'B1';
+			$edit_val    = 'นำส่งกลุ่ม';
+			$namecom_val = 'o';
+			$to_label    = 'สารบรรณกลาง';
+			$hist_rid    = 'B1';
+			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → สารบรรณกลาง";
+		}
+
+		$db->add_db(TB_TKK2, array(
+			"idtabain"       => (string)$newid,
+			"year"           => $year_name,
+			"category"       => $target_cat,
+			"cateschool"     => (string)$sch_id,
+			"praphet"        => (string)($_POST['PRAPHET'] ?? '1'),
+			"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
+			"date"           => $date_val,
+			"group_ska"      => (string)$group_ska,
+			"school"         => mb_substr($sch_name, 0, 100, 'UTF-8'),
+			"topic"          => mb_substr($topic_val, 0, 255, 'UTF-8'),
+			"post_date"      => (string)TIMESTAMP,
+			"update_date"    => (string)TIMESTAMP,
+			"last_date"      => (string)TIMESTAMP,
+			"enable_comment" => "1",
+			"namecom"        => $namecom_val,
+			"cat"            => (string)($_POST['CAT'] ?? ''),
+			"edit"           => $edit_val,
+			"sentback"       => "ส่งคืน",
+			"posted"         => (string)$sch_id,
+			"status"         => "2",
+			"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
+			"full_text"      => $new1_upload,
+			"full_texts"     => $new2_upload,
+			"full_textu"     => $new3_upload,
+			"full_texto"     => $new4_upload,
+		));
+
+		$inserted_id = function_exists('mysql_insert_id') ? intval(@mysql_insert_id()) : 0;
+		if ($inserted_id <= 0) {
+			$ri = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE idtabain='" . intval($newid) . "' AND year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+			$ir = $ri ? $db->fetch($ri) : false;
+			$inserted_id = intval($ir['id'] ?? 0);
+		}
+
+		mo_tkk2_log_history($inserted_id, 'school_send', $sch_id, $sch_name, 'โรงเรียน' . $sch_name, $to_label, $note_txt, 'SCH:' . $sch_id, $hist_rid);
+		$db->closedb();
+		?>
+		<div class="container py-5" style="max-width:520px;">
+			<div class="card border-0 shadow-sm text-center p-4">
+				<div class="mb-2" style="font-size:2.4rem;">✅</div>
+				<h5 class="fw-bold text-success mb-2">ส่งหนังสือถึงสำนักงานเรียบร้อยแล้ว</h5>
+				<div class="text-muted small mb-1">ปลายทาง: <strong><?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?></strong></div>
+				<div class="text-muted small">กำลังนำทาง...</div>
+			</div>
+		</div>
+		<meta http-equiv="refresh" content="1;url=?name=tkk2&file=index2&category=<?= $sch_id ?>">
+		<?php
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_add") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
+		$res['usersch'] = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
+		$arr['usersch'] = $db->fetch($res['usersch']);
+
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+		$arr['year'] = $db->fetch($res['year']);
+
+		$__workings = mo_tkk2_get_workgroups();
+		$db->closedb();
+
+		$__default_date = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
+		?>
+<style>
+.mo-tkk2-pill { display:flex; align-items:center; gap:8px; padding:10px 12px; border:1.5px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; transition:all .15s ease; font-weight:600; font-size:0.92rem; user-select:none; margin:0; min-height:44px; }
+.mo-tkk2-pill:hover { border-color:#93c5fd; background:#f8fafc; }
+.mo-tkk2-pill.is-active { border-color:var(--mo-primary,#0b5cad); background:var(--mo-primary-soft,#eff6ff); color:var(--mo-primary-dark,#073f78); box-shadow:0 0 0 2px rgba(11,92,173,0.14); }
+</style>
+<div class="container-md py-3 px-2 px-md-3" style="max-width:860px;">
+	<form name="myform" method="post" action="?name=tkk2&file=addarea&op=tkk2_add&action=add" enctype="multipart/form-data" id="myform" onsubmit="return checkregis()">
+		<input type="hidden" name="YEAR" value="<?= htmlspecialchars((string)($arr['year']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+		<input type="hidden" name="POSTED" value="<?= htmlspecialchars((string)($arr['usersch']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+		<input type="hidden" name="SCHOOL" value="<?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+
+		<div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
+			<div class="card-header bg-light border-bottom py-3 px-3 px-md-4">
+				<h5 class="mb-0 fw-bold text-dark">📤 ส่งหนังสือถึงสำนักงาน</h5>
+				<div class="text-muted small">ปี พ.ศ. <?= htmlspecialchars((string)($arr['year']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?> — ผู้ส่ง: <?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
+			</div>
+			<div class="card-body p-3 p-md-4">
+				<div class="mb-3">
+					<label class="form-label fw-semibold small text-secondary mb-2">⚡ ประเภท / ชั้นความเร็ว</label>
+					<div class="row g-2">
+						<?php
+						$__priorities = array('1' => 'ปกติ', '2' => 'ด่วน', '3' => 'ด่วนมาก', '4' => 'ด่วนที่สุด');
+						foreach ($__priorities as $__pv => $__plbl): ?>
+							<div class="col-6 col-sm-3">
+								<label class="mo-tkk2-pill <?= $__pv === '1' ? 'is-active' : ''; ?>" for="pr_<?= $__pv; ?>">
+									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $__pv; ?>" value="<?= $__pv; ?>" <?= $__pv === '1' ? 'checked' : ''; ?> onchange="moTkk2PrHighlight(this)">
+									<img src="myoffice/<?= $__pv; ?>.png" width="18" height="18" alt="">
+									<span><?= $__plbl; ?></span>
+								</label>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+
+				<div class="mb-3">
+					<label for="inp_topic" class="form-label fw-semibold small text-secondary">เรื่อง <span class="text-danger">*</span></label>
+					<input type="text" name="TOPIC" id="inp_topic" class="form-control" placeholder="ระบุชื่อเรื่องของหนังสือ" required>
+				</div>
+
+				<div class="row g-3 mb-3">
+					<div class="col-12 col-md-6">
+						<label for="inp_tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
+						<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/..." required>
+					</div>
+					<div class="col-12 col-md-6">
+						<label for="inp_date" class="form-label fw-semibold small text-secondary">ลงวันที่ <span class="text-danger">*</span></label>
+						<input type="date" name="DATE" id="inp_date" class="form-control" value="<?= htmlspecialchars($__default_date, ENT_QUOTES, 'UTF-8'); ?>" required>
+					</div>
+				</div>
+
+				<!-- Req #8: ช่องทางการส่ง (ผ่านสารบรรณกลาง หรือ ส่งตรงถึงกลุ่มงานโดยตรง) -->
+				<div class="mb-3 pt-2 border-top">
+					<label class="form-label fw-semibold small text-secondary mb-2">🚀 ช่องทางการนำส่ง <span class="text-danger">*</span></label>
+					<div class="row g-2">
+						<div class="col-12 col-md-6">
+							<label class="mo-tkk2-pill is-active" for="tgt_saraban">
+								<input type="radio" class="form-check-input m-0 mo-tgt-radio" name="SEND_TARGET" id="tgt_saraban" value="saraban" checked onchange="moTkk2TgtHighlight(this)">
+								<span>📬 ส่งผ่านสารบรรณกลาง</span>
+							</label>
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="mo-tkk2-pill" for="tgt_group">
+								<input type="radio" class="form-check-input m-0 mo-tgt-radio" name="SEND_TARGET" id="tgt_group" value="group" onchange="moTkk2TgtHighlight(this)">
+								<span>🏢 ส่งตรงถึงกลุ่มงานโดยตรง</span>
+							</label>
+						</div>
+					</div>
+					<div id="mo-tgt-hint" class="form-text mt-1">ส่งเข้าสารบรรณกลางเพื่อตรวจสอบและกระจายต่อให้กลุ่มงาน</div>
+				</div>
+
+				<div class="row g-3 mb-3">
+					<div class="col-12 col-md-6">
+						<label class="form-label fw-semibold small text-secondary">ผู้ส่ง</label>
+						<input type="text" class="form-control bg-light" value="<?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" readonly>
+					</div>
+					<div class="col-12 col-md-6">
+						<label for="inp_group_ska" class="form-label fw-semibold small text-secondary">ถึงกลุ่มงาน <span id="mo-grp-req" class="text-danger d-none">*</span></label>
+						<select name="GROUP_SKA" id="inp_group_ska" class="form-select bg-light text-muted" disabled>
+							<option value="">-- เลือกกลุ่มงาน --</option>
+							<?php foreach ($__workings as $__w): ?>
+								<option value="<?= intval($__w['id']); ?>" <?= (($_GET['working'] ?? '') == $__w['id'] ? 'selected' : ''); ?>>
+									<?= htmlspecialchars((string)$__w['category_name'], ENT_QUOTES, 'UTF-8'); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+				</div>
+
+				<div class="mb-3 pt-2 border-top">
+					<label class="form-label fw-semibold small text-secondary mb-2">📎 แนบไฟล์เอกสาร (หนังสือนำต้องเป็น .pdf)</label>
+					<div class="row g-2">
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">หนังสือนำ (.pdf) <span class="text-danger">*</span></label>
+							<input type="file" name="files1" class="form-control form-control-sm" accept=".pdf,application/pdf" required>
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 1</label>
+							<input type="file" name="files2" class="form-control form-control-sm">
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 2</label>
+							<input type="file" name="files3" class="form-control form-control-sm">
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 3</label>
+							<input type="file" name="files4" class="form-control form-control-sm">
+						</div>
+					</div>
+				</div>
+
+				<div class="row g-2 mt-4 pt-3 border-top">
+					<div class="col-6 col-md-auto ms-md-auto">
+						<button type="button" class="btn btn-outline-secondary w-100 px-4 py-2 fw-semibold" style="min-height:44px;" onclick="history.back();">
+							&larr; ย้อนกลับ
+						</button>
+					</div>
+					<div class="col-6 col-md-auto">
+						<button type="submit" name="submit" class="btn btn-primary w-100 px-5 py-2 fw-semibold" style="min-height:44px;">
+							📤 บันทึกส่งเอกสาร
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</form>
+</div>
+<script type="text/javascript">
+function moTkk2PrHighlight(el) {
+	var all = document.querySelectorAll('.mo-pr-radio');
+	for (var i = 0; i < all.length; i++) {
+		var p = all[i].closest('.mo-tkk2-pill');
+		if (p) p.classList.toggle('is-active', all[i].checked);
+	}
+}
+function moTkk2TgtHighlight(el) {
+	var all = document.querySelectorAll('.mo-tgt-radio');
+	for (var i = 0; i < all.length; i++) {
+		var p = all[i].closest('.mo-tkk2-pill');
+		if (p) p.classList.toggle('is-active', all[i].checked);
+	}
+	var isGroup = el && el.value === 'group';
+	var hint = document.getElementById('mo-tgt-hint');
+	if (hint) {
+		hint.textContent = isGroup
+			? 'ส่งตรงถึงบุคลากรในกลุ่มงานที่เลือกทันที โดยไม่ต้องรอผ่านสารบรรณกลาง'
+			: 'ส่งเข้าสารบรรณกลางเพื่อตรวจสอบและกระจายต่อให้กลุ่มงาน';
+	}
+	var sel = document.getElementById('inp_group_ska');
+	var reqStar = document.getElementById('mo-grp-req');
+	if (sel) {
+		sel.disabled = !isGroup;
+		sel.required = isGroup;
+		sel.classList.toggle('bg-light', !isGroup);
+		sel.classList.toggle('text-muted', !isGroup);
+		if (!isGroup) sel.value = '';
+	}
+	if (reqStar) {
+		reqStar.classList.toggle('d-none', !isGroup);
+	}
+}
+function checkregis() {
+	if (!document.myform.TOPIC.value.trim()) { alert("กรุณาใส่ชื่อเรื่อง"); document.myform.TOPIC.focus(); return false; }
+	if (!document.myform.TABAIN.value.trim()) { alert("กรุณาใส่เลขที่หนังสือ"); document.myform.TABAIN.focus(); return false; }
+	if (!document.myform.DATE.value.trim()) { alert("กรุณาใส่วันเดือนปี"); document.myform.DATE.focus(); return false; }
+	var tgtGroup = document.getElementById('tgt_group');
+	if (tgtGroup && tgtGroup.checked && !document.myform.GROUP_SKA.value) {
+		alert("กรุณาเลือกกลุ่มงาน");
+		document.myform.GROUP_SKA.focus();
+		return false;
+	}
+	if (!document.myform.files1.value) { alert("กรุณาแนบไฟล์หนังสือนำ (.pdf)"); document.myform.files1.focus(); return false; }
+	return true;
+}
+</script>
+<?php
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_del" && ($_GET['action'] ?? '') == "multidel") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		foreach ((array)($_POST['list'] ?? array()) as $value) {
+			$vid = intval($value);
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$vid}'");
+			$arr['tkk2'] = $db->fetch($res['tkk2']);
+			$db->del(TB_TKK2, " id='{$vid}' ");
+			if (!empty($arr['tkk2']['post_date'])) {
+				@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
+				@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
+			}
+			if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+			$db->closedb();
+		}
+		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=tkk4&category=1" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_del") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		$vid = intval($_GET['id'] ?? 0);
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$vid}'");
+		$arr['tkk2'] = $db->fetch($res['tkk2']);
+		$db->del(TB_TKK2, " id='{$vid}' ");
+		if (!empty($arr['tkk2']['post_date'])) {
+			@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
+			@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
+		}
+		if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+		$db->closedb();
+		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=tkk4&category=1" class="btn btn-outline-primary btn-sm">กลับหน้ารับหนังสือ</a></div>';
+	} else {
+		echo $PermissionFalse;
+	}
+}
+?>

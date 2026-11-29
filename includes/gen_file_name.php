@@ -1,0 +1,10 @@
+<?php 
+	$y=date("Y")+543;
+	$m=date("m");
+	$d=date("d");
+	$h=date("H");
+	$mn=date("i");
+	$s=str_pad(date("s"),2,"0",STR_PAD_LEFT);
+	$gen_file_name=$y.$m.$d."_".$h.$mn.$s."_".str_pad(rand(0000,9999),4,"0",STR_PAD_LEFT);
+	$gen_filename=$h.$mn.$s.str_pad(rand(0000,9999),4,"0",STR_PAD_LEFT);
+?>

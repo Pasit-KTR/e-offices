@@ -1,0 +1,54 @@
+# Disable directory listing across the application
+Options -Indexes
+
+# Turn off Apache gzip (mod_deflate) for this app.
+# mod_proxy_fcgi + mod_deflate fail when PHP-FPM writes to stderr mid-page
+# (AH01386 Zlib error -2 / AH01075) and cut the response off. Cloudflare compresses for users anyway.
+<IfModule mod_env.c>
+	SetEnv no-gzip 1
+</IfModule>
+
+# v2027.2: browsers must recheck CSS/JS before reusing a cached copy (cheap 304 when unchanged).
+# The old stylesheet stubs (style.css, css/template*.css, ...) @import assets/css/app.css without a
+# version stamp, so without this a stale cached app.css can override the new one after a deploy.
+<IfModule mod_headers.c>
+	<FilesMatch "(?i)\.(css|js)$">
+		Header set Cache-Control "no-cache"
+		# A ?v=<file time> URL never changes content: let browsers/Cloudflare keep it for a year.
+		# Version-guarded: servers without "expr=" support skip this instead of failing.
+		<IfModule mod_version.c>
+			<IfVersion >= 2.4.10>
+				Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{QUERY_STRING} =~ /^v=[0-9]+$/"
+			</IfVersion>
+		</IfModule>
+	</FilesMatch>
+</IfModule>
+
+# SEC-004: never serve database dumps, backups, archives or interrupted uploads.
+# (Attachments use zip/rar/pdf/office types, which stay downloadable.)
+<FilesMatch "(?i)\.(sql|bak|gz|tgz|tar|filepart)$">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</FilesMatch>
+
+<Files "index - Copy.php">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</Files>
+
+# Multi-year data routing: send data/... and data25XX/... through download.php
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule ^data/(.+)$ download.php [L,NC]
+	RewriteRule ^data25[0-9]{2}/(.+)$ download.php [L,NC]
+</IfModule>

@@ -1,0 +1,86 @@
+<?php 
+CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+?>
+<TABLE cellSpacing=0 cellPadding=0 width=100%  height=500 align=center  border=0>
+      <TBODY>
+		<TR>
+          <TD vAlign=top>
+<?php 
+//	CheckUser($_SESSION['user_user']);
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$arr['user'] = $db->fetch($res['user']);
+		$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
+		$arr['category'] = $db->fetch($res['category']);
+?> 
+<form name="form3" method="post" action="?name=tkk3&file=tabaingroup">
+  <table width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
+    <tr class="unnamed1">
+<td align=left width="65%" class="unnamed2"><A HREF="?name=tkk3&file=tabaingroup">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<font color=red><B>ทะเบียนหนังสือราชการภายในของ  <?php  echo $arr['category']['category_name'];?></font></B></td>
+<td width="20%"align="right"><B>ระบุชื่อหนังสือที่ต้องการค้นหา&nbsp;&nbsp;</B></td>
+<td width="10%"><input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($_REQUEST['search'] ?? ''), ENT_QUOTES, 'UTF-8');?>"></td>
+ <td width="5%"><div align="left">&nbsp;&nbsp;<input type="submit" name="Submit2" value="ค้นหา"></div></td>
+    </tr>
+  </table>
+  </form>
+  </TD>
+  </TR>
+  <TR>
+  <TD>
+<table width=100%  height=500 border="0" align="right" cellpadding="0" cellspacing="0"Valign="top">
+<tr>
+<td Valign="top">
+<table width="100%"  border="0" align="center" cellpadding="2" cellspacing="2" bordercolor="#ccdd3d" bordercolordark="#FFFFFF">
+	<tr bgcolor="#336633">
+   <td  align=center width="65%"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
+   <td width="15%"  align=center ><font color="#FFFFFF"><B>วัน-เดือน-ปี</B></font></td>
+   <td width="20%"  align=center ><font color="#FFFFFF"><B>ผู้ส่ง</B></font></td>
+	</tr>
+<?php 
+//	CheckUser($_SESSION['user_user']);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$arr['user'] = $db->fetch($res['user']);
+		$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
+		$arr['category'] = $db->fetch($res['category']);
+//แสดงบทความ
+$limit = 10 ;
+$SUMPAGE = $db->num_rows(TB_TKK3,"id","$SQLwhere topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' and namecom='".$arr['category']['category_name']."' ");
+$page=$_GET['page'];
+if (empty($page)){
+	$page=1;
+}
+$rt = $SUMPAGE%$limit ;
+$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
+$goto = ($page-1)*$limit ;
+
+$res['tkk3'] = $db->select_query("SELECT * FROM ".TB_TKK3." WHERE  topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' and namecom='".$arr['category']['category_name']."' ORDER BY id DESC LIMIT $goto, $limit ");
+$count=0;
+while($arr['tkk3'] = $db->fetch($res['tkk3'])){
+  ?>
+<tr bgcolor="#FFFFFF">
+	<td class="unnamed2"><div align="left"><img src="images/krut.png" width=15 align="absmiddle">&nbsp;&nbsp;<A HREF="popup.php?name=tkk3&file=readtkk3_1&id=<?php echo $arr['tkk3']['id'];?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600} )" class="highslide"><?php echo $arr['tkk3']['topic'];?></A></div></td>
+	<td class="unnamed2"><div align="center">&nbsp;<?php echo ThaiTimeConvert($arr['tkk3']['post_date'],'','');?></div></td>
+	<td class="unnamed2"><div align="left">&nbsp;<?php  echo $arr['tkk3']['posted'];?></div></td>
+  </tr>
+<?php 
+	$i++;
+}
+?>
+</table>
+&nbsp;&nbsp;
+				<?php 
+				SplitPage($page,$totalpage,"?name=tkk3&file=tabaingroup&search=$search");
+				echo $ShowSumPages ;
+				echo $ShowPages ;
+				?>
+		</td>
+	</tr>
+</table>
+		  </TD>
+        </TR>
+    </TABLE>
+		  </TD>
+        </TR>
+      </TBODY>
+    </TABLE>

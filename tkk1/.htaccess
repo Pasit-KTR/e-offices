@@ -1,0 +1,28 @@
+# Upload folder: never execute PHP here (a web shell was planted in adminicon/).
+# Also matches double extensions like x.php.jpg. Works on Apache 2.2 and 2.4.
+<FilesMatch "(?i)\.(php\d?|phtml|pht|phar)(\.|$)">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</FilesMatch>
+
+# SEC-044: files here go through download.php, which serves them to signed-in users only (see data/.htaccess).
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteCond $0#%{REQUEST_URI} ^([^#]*)#(.*)tkk1/\1$ [NC]
+	RewriteRule ^.+$ %2download.php [L]
+	RewriteRule ^ - [F]
+</IfModule>
+<IfModule !mod_rewrite.c>
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</IfModule>

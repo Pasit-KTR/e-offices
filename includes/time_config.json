@@ -1,0 +1,19 @@
+{
+    "office_lat": 14.020733,
+    "office_lng": 99.531284,
+    "radius_meters": 50,
+    "enforce_geofence": true,
+    "allow_wfh": true,
+    "telegram_receipt": true,
+    "print_checker_name": "นางสาวจันทิมา อาจสม",
+    "print_checker_pos": "นักจัดการงานทั่วไปปฏิบัติการ",
+    "print_approver_name": "นายไพชยา พิมพ์สารี",
+    "print_approver_pos": "ผู้อำนวยการ",
+    "office_ips": [
+        "203.172.244.72",
+        "203.172.233.192",
+        "203.172.233.199",
+        "203.172.233.205"
+    ],
+    "updated_at": 1795450630
+}

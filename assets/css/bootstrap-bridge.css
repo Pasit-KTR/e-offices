@@ -1,0 +1,898 @@
+/*
+ * Bootstrap 5.3.9 <-> MyOffice Bridge + Per-Year Theme + Responsive Shell & Login
+ * Loaded AFTER bootstrap.min.css and app.css
+ */
+
+:root {
+	--bs-body-font-family: var(--mo-font);
+	--bs-body-bg: var(--mo-surface);
+	--bs-body-color: var(--mo-text);
+	--bs-primary: var(--mo-primary);
+	--bs-primary-rgb: var(--mo-primary-rgb, 11, 92, 173);
+	--bs-link-color: var(--mo-primary);
+	--bs-link-hover-color: var(--mo-primary-dark);
+	--bs-border-color: var(--mo-border);
+}
+
+/* Protect Bootstrap 5 components from legacy element rules in app.css */
+.btn {
+	font-family: var(--mo-font);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+}
+.btn-primary {
+	--bs-btn-bg: var(--mo-primary);
+	--bs-btn-border-color: var(--mo-primary);
+	--bs-btn-hover-bg: var(--mo-primary-dark);
+	--bs-btn-hover-border-color: var(--mo-primary-dark);
+	--bs-btn-active-bg: var(--mo-primary-dark);
+	--bs-btn-active-border-color: var(--mo-primary-dark);
+	background-color: var(--mo-primary);
+	border-color: var(--mo-primary);
+	color: #fff;
+}
+.btn-primary:hover, .btn-primary:focus {
+	background-color: var(--mo-primary-dark);
+	border-color: var(--mo-primary-dark);
+	color: #fff;
+}
+.btn-outline-primary {
+	background-color: transparent;
+	border-color: var(--mo-primary);
+	color: var(--mo-primary);
+}
+.btn-outline-primary:hover, .btn-outline-primary:focus {
+	background-color: var(--mo-primary);
+	border-color: var(--mo-primary);
+	color: #fff;
+}
+.btn-outline-secondary {
+	background-color: #fff;
+	border-color: var(--mo-border);
+	color: var(--mo-text);
+}
+.btn-outline-secondary:hover, .btn-outline-secondary:focus {
+	background-color: var(--mo-subtle);
+	border-color: var(--mo-border-strong);
+	color: var(--mo-text);
+}
+.btn-light {
+	background-color: #f8fafc;
+	border-color: var(--mo-border);
+	color: var(--mo-text);
+}
+.btn-light:hover {
+	background-color: #eef2f7;
+	border-color: var(--mo-border-strong);
+	color: var(--mo-text);
+}
+button.navbar-toggler {
+	background-color: var(--mo-primary-soft);
+	border: 1px solid var(--mo-border);
+	color: var(--mo-primary);
+	padding: 0.35rem 0.6rem;
+}
+button.navbar-toggler:hover {
+	background-color: var(--mo-primary);
+	border-color: var(--mo-primary);
+	color: #fff;
+}
+.form-control, .form-select {
+	font-family: var(--mo-font);
+	border-color: var(--mo-border);
+	background-color: #fff;
+	color: var(--mo-text);
+}
+.form-control:focus, .form-select:focus {
+	border-color: var(--mo-primary);
+	box-shadow: 0 0 0 0.22rem rgba(var(--mo-primary-rgb, 11, 92, 173), 0.2);
+}
+
+/* ---------- Per-Year Accent Top Strip & Responsive Header ---------- */
+.mo-year-ribbon {
+	background: linear-gradient(90deg, var(--mo-primary-dark) 0%, var(--mo-primary) 100%);
+	color: #fff;
+	font-size: 0.875rem;
+}
+.mo-year-ribbon__inner {
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0.35rem 1rem;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+}
+.mo-year-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+}
+.mo-year-pill__dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
+	flex: none;
+}
+.mo-year-ribbon .mo-year-switcher {
+	background: rgba(255, 255, 255, 0.14);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	color: #fff;
+	padding: 2px 6px 2px 10px;
+	border-radius: 999px;
+}
+.mo-year-ribbon .mo-year-switcher label {
+	color: #fff;
+	font-size: 0.84rem;
+	font-weight: 600;
+}
+.mo-year-ribbon .mo-year-switcher select {
+	border: 0;
+	border-radius: 999px;
+	padding: 2px 10px;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--mo-text);
+	background: #fff;
+}
+
+.mo-header {
+	border-bottom: 3px solid var(--mo-primary);
+}
+.mo-navbar {
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0.5rem 1rem;
+}
+.mo-navbar .navbar-brand {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0;
+	margin-right: 1rem;
+}
+.mo-navbar .navbar-brand img {
+	max-height: 62px;
+	width: auto;
+	display: block;
+}
+.mo-navbar__title {
+	font-size: 1.25rem;
+	font-weight: 700;
+	color: var(--mo-primary);
+	line-height: 1.25;
+	margin: 0;
+}
+.mo-navbar__subtitle {
+	font-size: 0.82rem;
+	color: var(--mo-muted);
+	margin: 0;
+}
+.mo-navbar .nav-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	color: var(--mo-text);
+	font-weight: 600;
+	font-size: 0.95rem;
+	padding: 0.45rem 0.75rem;
+	border-radius: var(--mo-radius-sm);
+	transition: background-color 0.15s, color 0.15s;
+}
+.mo-navbar .nav-link:hover {
+	background-color: var(--mo-primary-soft);
+	color: var(--mo-primary-dark);
+	text-decoration: none;
+}
+.mo-navbar .nav-link.active,
+.mo-navbar .nav-link[aria-current="page"] {
+	background-color: var(--mo-primary);
+	color: #fff;
+}
+.mo-navbar .nav-link.active:hover,
+.mo-navbar .nav-link[aria-current="page"]:hover {
+	background-color: var(--mo-primary-dark);
+	color: #fff;
+}
+
+@media (max-width: 991.98px) {
+	.mo-navbar .navbar-brand img { max-height: 46px; }
+	.mo-navbar__title { font-size: 1.05rem; }
+	.mo-navbar .navbar-collapse {
+		padding-top: 0.75rem;
+		margin-top: 0.5rem;
+		border-top: 1px solid var(--mo-border);
+	}
+	.mo-navbar .nav-link {
+		width: 100%;
+		padding: 0.55rem 0.85rem;
+	}
+}
+
+/* ---------- Modern Responsive Bootstrap 5 Login Card ---------- */
+.mo-login-wrap {
+	width: 100%;
+	max-width: 460px;
+	margin: 0.75rem auto 1.25rem auto;
+	text-align: left;
+}
+.mo-login-wrap--standalone {
+	max-width: 480px;
+	margin: 2rem auto 2.5rem auto;
+	padding: 0 0.75rem;
+}
+.mo-login-card {
+	border: 1px solid var(--mo-border);
+	border-radius: 1rem;
+	overflow: hidden;
+	background: #fff;
+	box-shadow: 0 10px 30px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.04);
+}
+.mo-login-card__head {
+	background: linear-gradient(135deg, var(--mo-primary-dark) 0%, var(--mo-primary) 100%);
+	color: #fff;
+	padding: 1.25rem 1.5rem;
+	position: relative;
+}
+.mo-login-card__badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	background: rgba(255, 255, 255, 0.18);
+	border: 1px solid rgba(255, 255, 255, 0.3);
+	color: #fff;
+	font-size: 0.78rem;
+	font-weight: 700;
+	padding: 0.2rem 0.65rem;
+	border-radius: 999px;
+	margin-bottom: 0.45rem;
+}
+.mo-login-card__title {
+	margin: 0;
+	font-size: 1.3rem;
+	font-weight: 700;
+	color: #fff;
+	line-height: 1.3;
+}
+.mo-login-card__sub {
+	margin: 0.2rem 0 0 0;
+	font-size: 0.88rem;
+	color: rgba(255, 255, 255, 0.88);
+}
+.mo-login-card__body {
+	padding: 1.4rem 1.5rem 1.25rem 1.5rem;
+}
+.mo-login-card .input-group-text {
+	background-color: var(--mo-primary-soft);
+	border-color: var(--mo-border);
+	color: var(--mo-primary);
+}
+.mo-login-card .mo-pass-toggle {
+	background-color: #fff;
+	border: 1px solid var(--mo-border);
+	border-left: 0;
+	color: var(--mo-muted);
+	padding: 0.375rem 0.75rem;
+}
+.mo-login-card .mo-pass-toggle:hover {
+	background-color: var(--mo-subtle);
+	border-color: var(--mo-border);
+	color: var(--mo-primary);
+}
+.mo-captcha-box {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	background: var(--mo-surface);
+	border: 1px solid var(--mo-border);
+	border-radius: 0.5rem;
+	padding: 0.5rem;
+}
+.mo-captcha-box img {
+	border-radius: 0.35rem;
+	border: 1px solid var(--mo-border);
+	background: #fff;
+	height: 38px;
+	width: auto;
+}
+.mo-captcha-box input {
+	flex: 1 1 110px;
+	min-width: 100px;
+}
+.mo-login-divider {
+	display: flex;
+	align-items: center;
+	text-align: center;
+	color: var(--mo-muted);
+	font-size: 0.82rem;
+	margin: 1rem 0 0.75rem 0;
+}
+.mo-login-divider::before,
+.mo-login-divider::after {
+	content: '';
+	flex: 1;
+	border-bottom: 1px solid var(--mo-border);
+}
+.mo-login-divider span {
+	padding: 0 0.65rem;
+}
+.mo-login-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-top: 0.9rem;
+	padding-top: 0.85rem;
+	border-top: 1px solid var(--mo-subtle);
+	font-size: 0.9rem;
+}
+.mo-login-links a {
+	font-weight: 600;
+	color: var(--mo-primary);
+}
+.mo-login-links a:hover {
+	color: var(--mo-primary-dark);
+}
+
+@media (max-width: 575.98px) {
+	.mo-login-card__head { padding: 1rem 1.15rem; }
+	.mo-login-card__body { padding: 1.15rem; }
+	.mo-login-card__title { font-size: 1.15rem; }
+}
+
+/* ---------- Protect additional Bootstrap 5 button variants & close button from app.css ---------- */
+button.btn-success, a.btn-success {
+	background-color: #198754;
+	border-color: #198754;
+	color: #fff;
+}
+button.btn-success:hover, a.btn-success:hover {
+	background-color: #157347;
+	border-color: #146c43;
+	color: #fff;
+}
+button.btn-warning, a.btn-warning {
+	background-color: #ffc107;
+	border-color: #ffc107;
+	color: #1f2933;
+}
+button.btn-warning:hover, a.btn-warning:hover {
+	background-color: #ffca2c;
+	border-color: #ffc720;
+	color: #1f2933;
+}
+button.btn-danger, a.btn-danger {
+	background-color: #dc3545;
+	border-color: #dc3545;
+	color: #fff;
+}
+button.btn-danger:hover, a.btn-danger:hover {
+	background-color: #bb2d3b;
+	border-color: #b02a37;
+	color: #fff;
+}
+button.btn-outline-danger, a.btn-outline-danger {
+	background-color: transparent;
+	border-color: #dc3545;
+	color: #dc3545;
+}
+button.btn-outline-danger:hover, a.btn-outline-danger:hover {
+	background-color: #dc3545;
+	border-color: #dc3545;
+	color: #fff;
+}
+button.btn-close {
+	background-color: transparent;
+	border: 0;
+	padding: 0.25em;
+}
+button.btn-close:hover {
+	background-color: transparent;
+	border: 0;
+}
+
+/* ---------- Bootstrap 5 Table & Pagination harmonized with Year Theme ---------- */
+.table > thead > tr > th {
+	background-color: var(--mo-primary-soft);
+	color: var(--mo-primary-dark);
+	border-bottom-color: var(--mo-border);
+}
+.pagination .page-item.active .page-link {
+	background-color: var(--mo-primary);
+	border-color: var(--mo-primary);
+	color: #fff;
+}
+.pagination .page-link {
+	color: var(--mo-primary);
+}
+.pagination .page-link:hover {
+	color: var(--mo-primary-dark);
+	background-color: var(--mo-primary-soft);
+}
+
+/* ---------- Global Responsive Polish for Legacy Modules inside .mo-content ---------- */
+.mo-content {
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0.5rem 0.75rem 1.5rem 0.75rem;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+@media (max-width: 767.98px) {
+	.mo-content {
+		padding: 0.35rem 0.5rem 1rem 0.5rem;
+	}
+	.mo-year-ribbon__inner {
+		justify-content: center;
+		text-align: center;
+	}
+}
+
+/* ---------- Mobile Priority: Keep Left Sidebar (เอกสารรอดำเนินการ) ALWAYS Open ---------- */
+.mo-menu > summary {
+	display: none !important;
+}
+.mo-menu:not([open]) > :not(summary) {
+	display: block !important;
+}
+
+/* ---------- Collapsible Report Cards (Open on PC, Collapsed on Mobile) ---------- */
+details.mo-report-fold {
+	background: #fff;
+	border: 1px solid var(--mo-border);
+	border-radius: 0.5rem;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+	margin-bottom: 0.85rem;
+	text-align: left;
+	overflow: hidden;
+}
+details.mo-report-fold > summary.mo-report-fold__head {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.6rem 0.9rem;
+	background: var(--mo-primary-soft);
+	color: var(--mo-primary-dark);
+	font-weight: 700;
+	font-size: 0.98rem;
+	cursor: pointer;
+	user-select: none;
+}
+details.mo-report-fold > summary.mo-report-fold__head::-webkit-details-marker {
+	display: none;
+}
+details.mo-report-fold > summary.mo-report-fold__head::after {
+	content: '▾';
+	font-size: 0.9rem;
+	color: var(--mo-primary);
+	transition: transform 0.15s ease;
+}
+details.mo-report-fold[open] > summary.mo-report-fold__head {
+	border-bottom: 1px solid var(--mo-border);
+}
+details.mo-report-fold[open] > summary.mo-report-fold__head::after {
+	transform: rotate(180deg);
+}
+details.mo-report-fold > .mo-report-fold__body {
+	padding: 0.65rem 0.85rem;
+}
+details.mo-report-fold > .mo-report-fold__body table {
+	margin-bottom: 0 !important;
+	box-shadow: none !important;
+	border: 0 !important;
+	padding: 0 !important;
+}
+/* ปุ่มรายงานทุกระดับ: กรอบสี่เหลี่ยม + ขึ้นกรอบสีน้ำเงินและเงาเมื่อเมาส์ชี้ (สไตล์เดียวกับ .mo-tile ระบบสารบรรณอิเลกทรอนิกส์) */
+details.mo-report-fold > .mo-report-fold__body a.d-block,
+details.mo-report-fold > .mo-report-fold__body td a {
+	display: block;
+	padding: 0.5rem 0.7rem;
+	background: var(--mo-card, #ffffff) !important;
+	border: 1px solid var(--mo-border, #dce5f0) !important;
+	border-radius: var(--mo-radius, 0.5rem) !important;
+	box-shadow: var(--mo-shadow, 0 1px 2px rgba(16, 24, 40, 0.05));
+	color: var(--mo-text, #1e293b);
+	font-weight: 600;
+	text-decoration: none !important;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+details.mo-report-fold > .mo-report-fold__body a.d-block:hover,
+details.mo-report-fold > .mo-report-fold__body td a:hover {
+	border-color: var(--mo-primary, #0b5cad) !important;
+	background: var(--mo-primary-soft, #eef6ff) !important;
+	box-shadow: var(--mo-shadow-md, 0 4px 12px rgba(11, 92, 173, 0.14)) !important;
+	color: var(--mo-primary-dark, #084480);
+	transform: translateY(-1px);
+	text-decoration: none !important;
+}
+details.mo-report-fold > .mo-report-fold__body a.text-danger {
+	color: #dc2626 !important;
+}
+details.mo-report-fold > .mo-report-fold__body a.text-danger:hover {
+	border-color: #dc2626 !important;
+	background: #fef2f2 !important;
+	color: #b91c1c !important;
+}
+details.mo-report-fold > .mo-report-fold__body td {
+	padding: 4px !important;
+}
+details.mo-report-fold > .mo-report-fold__body td img[src*="arrow2.gif"] {
+	display: none !important;
+}
+
+/* จัดหัวตาราง (thead th) ทุกหน้าให้อยู่กึ่งกลางทั้งหมด */
+.mo-content table.table thead th,
+.mo-content table.mo-table thead th,
+table.table thead th {
+	text-align: center !important;
+	vertical-align: middle !important;
+}
+
+/* ---------- Modern Post-Submit Confirmation Card (Auto-upgrades legacy login-welcome.gif) ---------- */
+.mo-result-wrap {
+	max-width: 460px;
+	margin: 2.5rem auto;
+	padding: 0 0.75rem;
+}
+.mo-result-card {
+	background: #fff;
+	border: 1px solid var(--mo-border);
+	border-radius: 1rem;
+	box-shadow: 0 12px 32px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.04);
+	padding: 2rem 1.75rem 1.6rem 1.75rem;
+	text-align: center;
+	animation: moResultPop 0.25s ease-out both;
+}
+@keyframes moResultPop {
+	from { opacity: 0; transform: translateY(10px) scale(0.98); }
+	to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mo-result-card__icon {
+	width: 64px;
+	height: 64px;
+	margin: 0 auto 1rem auto;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #dcfce7;
+	color: #15803d;
+}
+.mo-result-card--danger .mo-result-card__icon {
+	background: #fee2e2;
+	color: #dc2626;
+}
+.mo-result-card__title {
+	font-size: 1.15rem;
+	font-weight: 700;
+	color: #14532d;
+	margin: 0 0 0.35rem 0;
+	line-height: 1.45;
+}
+.mo-result-card--danger .mo-result-card__title {
+	color: #991b1b;
+}
+.mo-result-card__sub {
+	font-size: 0.9rem;
+	color: var(--mo-muted);
+	margin: 0 0 1rem 0;
+}
+.mo-result-card__bar {
+	height: 4px;
+	border-radius: 999px;
+	background: var(--mo-subtle);
+	overflow: hidden;
+	margin: 0 auto 1.15rem auto;
+	max-width: 240px;
+}
+.mo-result-card__bar > span {
+	display: block;
+	height: 100%;
+	width: 100%;
+	background: linear-gradient(90deg, var(--mo-primary), #16a34a);
+	animation: moResultProgress 1.6s linear forwards;
+	transform-origin: left center;
+}
+@keyframes moResultProgress {
+	from { transform: scaleX(0); }
+	to   { transform: scaleX(1); }
+}
+
+/* ---------- Redesigned Sidebar-Free Guest Login Landing Page ---------- */
+.mo-guest-hero {
+	background:
+		radial-gradient(circle at 12% 18%, rgba(var(--mo-primary-rgb, 11, 92, 173), 0.09) 0%, transparent 45%),
+		radial-gradient(circle at 88% 82%, rgba(var(--mo-primary-rgb, 11, 92, 173), 0.07) 0%, transparent 45%),
+		var(--mo-surface);
+	min-height: calc(100vh - 220px);
+	display: flex;
+	align-items: center;
+}
+.mo-guest-hero .mo-login-wrap {
+	margin: 0;
+	max-width: 100%;
+	width: 100%;
+	display: flex;
+}
+.mo-guest-hero .mo-login-card {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+}
+.mo-guest-hero .mo-login-card__body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+.mo-guest-panel {
+	background: #fff;
+	border: 1px solid var(--mo-border);
+	border-radius: 1rem;
+	padding: 1.75rem;
+	box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+	text-align: left;
+}
+.mo-guest-emblem {
+	width: 78px;
+	height: auto;
+	flex: none;
+	border-radius: 0.75rem;
+}
+.mo-guest-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.2rem 0.75rem;
+	border-radius: 999px;
+	background: var(--mo-primary-soft);
+	color: var(--mo-primary-dark);
+	font-size: 0.82rem;
+	font-weight: 700;
+}
+.mo-guest-title {
+	font-size: 1.55rem;
+	font-weight: 700;
+	color: var(--mo-primary-dark);
+	line-height: 1.25;
+}
+.mo-guest-desc {
+	font-size: 0.98rem;
+	color: var(--mo-muted);
+}
+.mo-guest-duties {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+}
+.mo-guest-duty-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding: 0.55rem 0.8rem;
+	border-radius: 0.5rem;
+	background: var(--mo-primary-soft);
+	color: var(--mo-primary-dark);
+	font-size: 0.9rem;
+	line-height: 1.45;
+}
+.mo-stat-card {
+	background: var(--mo-surface);
+	border: 1px solid var(--mo-border);
+	border-radius: 0.75rem;
+	padding: 0.9rem 0.75rem;
+	text-align: center;
+	transition: border-color 0.15s, transform 0.15s;
+}
+.mo-stat-card:hover {
+	border-color: var(--mo-primary);
+	transform: translateY(-2px);
+}
+.mo-stat-card__num {
+	font-size: 1.65rem;
+	font-weight: 700;
+	color: var(--mo-primary);
+	line-height: 1.15;
+	font-variant-numeric: tabular-nums;
+}
+.mo-stat-card__label {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: var(--mo-muted);
+	margin-top: 0.25rem;
+}
+@media (max-width: 575.98px) {
+	.mo-guest-panel { padding: 1.25rem; }
+	.mo-guest-title { font-size: 1.25rem; }
+}
+
+/* ---------- Harmonize legacy blue <font> headings on home page with active year theme ---------- */
+.mo-home font[color="blue" i] {
+	color: var(--mo-primary) !important;
+}
+
+/* สวิตช์เปิด-ปิดชัดเจนทั้งระบบ: ปิด = สีแดง, เปิด = สีเขียว */
+.form-switch .form-check-input {
+	background-color: #ef4444;
+	border-color: #dc2626;
+	background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e");
+	cursor: pointer;
+}
+.form-switch .form-check-input:focus {
+	border-color: #dc2626;
+	box-shadow: 0 0 0 0.2rem rgba(239, 68, 68, 0.25);
+	background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e");
+}
+.form-switch .form-check-input:checked {
+	background-color: #16a34a;
+	border-color: #15803d;
+	background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e");
+}
+.form-switch .form-check-input:checked:focus {
+	border-color: #15803d;
+	box-shadow: 0 0 0 0.2rem rgba(22, 163, 74, 0.25);
+}
+
+
+/* ---------- Responsive Polish สำหรับมือถือและแท็บเล็ต (< 992px) ---------- */
+@media (max-width: 991.98px) {
+	.mo-content {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+	.mo-content input[type="text"],
+	.mo-content input[type="password"],
+	.mo-content input[type="email"],
+	.mo-content input[type="number"],
+	.mo-content select,
+	.mo-content textarea {
+		max-width: 100%;
+	}
+	.mo-mobile-card {
+		border: 1px solid #e2e8f0 !important;
+	}
+	.mo-mobile-actions .btn {
+		border-radius: 10px;
+	}
+}
+@media (max-width: 575.98px) {
+	.mo-content table[width="750"],
+	.mo-content table[width="800"],
+	.mo-content table[width="850"],
+	.mo-content table[width="900"],
+	.mo-content table[width="1005"] {
+		width: 100% !important;
+		max-width: 100% !important;
+	}
+}
+
+/* ป้องกันสีลิงก์ (a:link/a:visited) ทับสีตัวอักษรขาวบนปุ่ม Bootstrap 5 ทุกหน้า */
+a.btn-primary, a.btn-primary:link, a.btn-primary:visited, a.btn-primary:hover, a.btn-primary:focus,
+a.btn-secondary, a.btn-secondary:link, a.btn-secondary:visited, a.btn-secondary:hover, a.btn-secondary:focus,
+a.btn-success, a.btn-success:link, a.btn-success:visited, a.btn-success:hover, a.btn-success:focus,
+a.btn-danger, a.btn-danger:link, a.btn-danger:visited, a.btn-danger:hover, a.btn-danger:focus,
+a.btn-dark, a.btn-dark:link, a.btn-dark:visited, a.btn-dark:hover, a.btn-dark:focus {
+	color: #ffffff !important;
+	text-decoration: none !important;
+}
+
+/* มือถือ (< 768px): เมนูในรายงานระดับส่วนตัว / ระดับกลุ่ม / ระดับสำนักงาน เรียง 1 เมนูต่อ 1 บรรทัด กดง่ายเต็มความกว้าง */
+@media (max-width: 767.98px) {
+	.mo-report-fold__body {
+		padding: 0.25rem 0.5rem !important;
+	}
+	.mo-report-fold__body table,
+	.mo-report-fold__body tbody,
+	.mo-report-fold__body tr,
+	.mo-report-fold__body td {
+		display: block !important;
+		width: 100% !important;
+		height: auto !important;
+		padding: 0 !important;
+		margin: 0 !important;
+		border: 0 !important;
+		text-align: left !important;
+		font-size: 0 !important;
+		line-height: 0 !important;
+	}
+	.mo-report-fold__body td:empty {
+		display: none !important;
+	}
+	.mo-report-fold__body a {
+		display: flex !important;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 10px 12px !important;
+		margin-bottom: 4px;
+		font-size: 0.96rem !important;
+		line-height: 1.4 !important;
+		text-decoration: none;
+		box-sizing: border-box;
+	}
+	.mo-report-fold__body a:not(.d-block)::before {
+		content: "▸";
+		color: var(--mo-primary, #0b5cad);
+		font-weight: 700;
+		flex-shrink: 0;
+	}
+	.mo-report-fold__body img[src*="arrow2.gif"],
+	.mo-report-fold__body br {
+		display: none !important;
+	}
+	td.mo-col-main table:has(> tbody > tr:first-child > td font[size="5px" i]):not(:has(.cpanel)) > tbody > tr {
+		grid-template-columns: 1fr !important;
+	}
+}
+@media (min-width: 768px) {
+	.mo-report-fold__body > table {
+		width: 100% !important;
+		table-layout: fixed !important;
+	}
+	.mo-report-fold__body > table > tbody > tr > td:not([colspan]) {
+		width: 33.3333% !important;
+		vertical-align: top;
+	}
+}
+
+/* ---------- Global Legacy Report Table Modernizer (ครอบคลุมหน้ารายงานเก่าทุกเมนู) ---------- */
+.mo-content table tr[bgcolor="#009900" i],
+.mo-content table tr[bgcolor="#336633" i],
+.mo-content table tr[bgcolor="#006600" i],
+.mo-content table tr[bgcolor="6dbae0" i],
+.mo-content table tr[bgcolor="#6dbae0" i],
+.mo-content table tr[bgcolor="#6fd1dc" i],
+.mo-content table tr[bgcolor="#99ccff" i] {
+	background-color: #f1f5f9 !important;
+	border-bottom: 2px solid #cbd5e1 !important;
+}
+.mo-content table tr[bgcolor="#009900" i] td,
+.mo-content table tr[bgcolor="#009900" i] font,
+.mo-content table tr[bgcolor="#336633" i] td,
+.mo-content table tr[bgcolor="#336633" i] font,
+.mo-content table tr[bgcolor="#006600" i] td,
+.mo-content table tr[bgcolor="#006600" i] font,
+.mo-content table tr[bgcolor="6dbae0" i] td,
+.mo-content table tr[bgcolor="6dbae0" i] font,
+.mo-content table tr[bgcolor="#6dbae0" i] td,
+.mo-content table tr[bgcolor="#6dbae0" i] font,
+.mo-content table tr[bgcolor="#6fd1dc" i] td,
+.mo-content table tr[bgcolor="#6fd1dc" i] font,
+.mo-content table tr[bgcolor="#99ccff" i] td,
+.mo-content table tr[bgcolor="#99ccff" i] font {
+	color: #334155 !important;
+	font-weight: 700 !important;
+	padding-top: 8px !important;
+	padding-bottom: 8px !important;
+}
+.mo-content table tr[bgcolor="#FFFFCC" i],
+.mo-content table tr[bgcolor="FFFFCC" i],
+.mo-content table tr[bgcolor="#FFFFC6" i],
+.mo-content table tr[bgcolor="#C9FBC8" i],
+.mo-content table tr[bgcolor="#E6FE99" i],
+.mo-content table[bgcolor="#FFFFCC" i],
+.mo-content table[bgcolor="FFFFCC" i],
+.mo-content table[bgcolor="#FFFFA0" i] {
+	background-color: #f8fafc !important;
+}
+.mo-content table tr[bgcolor="#FFFFFF" i]:hover,
+.mo-content table tr[bgcolor="ffffff" i]:hover,
+.mo-content table tr[bgcolor="#FFFFC6" i]:hover,
+.mo-content table tr[bgcolor="#FFFFCC" i]:hover {
+	background-color: #eff6ff !important;
+}
+.mo-content td.dotline {
+	background: #e2e8f0 !important;
+	height: 1px !important;
+	padding: 0 !important;
+}

@@ -1,0 +1,35 @@
+<?php
+$__logout_u = '';
+if (!empty($_SESSION['user_user'])) $__logout_u = (string)$_SESSION['user_user'];
+elseif (!empty($_SESSION['usersch_user'])) $__logout_u = (string)$_SESSION['usersch_user'];
+elseif (!empty($_SESSION['admin_user'])) $__logout_u = (string)$_SESSION['admin_user'];
+
+if ($__logout_u !== '') {
+	$db->connectdb(AUTH_DB_NAME, DB_USERNAME, DB_PASSWORD);
+	$db->del(TB_useronline, " useronline='" . mysql_real_escape_string($__logout_u) . "' ");
+	$db->closedb();
+}
+
+session_unset();
+session_destroy();
+?>
+<div class="container py-5">
+	<div class="row justify-content-center">
+		<div class="col-12 col-sm-9 col-md-6 col-lg-5">
+			<div class="card shadow-sm border text-center p-4">
+				<div class="mb-3 text-success">
+					<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<circle cx="12" cy="12" r="10"/>
+						<path d="M9 12l2 2 4-4"/>
+					</svg>
+				</div>
+				<h2 class="h5 fw-bold text-success mb-2">ออกจากระบบเรียบร้อยแล้ว</h2>
+				<p class="text-muted small mb-3">กำลังนำท่านกลับสู่หน้าหลักโดยอัตโนมัติ...</p>
+				<div class="d-grid">
+					<a href="index.php" class="btn btn-primary text-white fw-semibold" style="color:#ffffff !important;">กลับสู่หน้าหลักทันที</a>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<meta http-equiv="refresh" content="2;url=index.php">

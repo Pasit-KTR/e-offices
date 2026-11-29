@@ -1,0 +1,30 @@
+<?php 
+// นับจำนวน
+function tkk6_count_unread($u_id){
+	$u_esc = mysql_real_escape_string((string)$u_id);
+	$user_tbl = defined('TB_user') ? TB_user : 'web_user';
+	$tkk6_tbl = defined('TB_TKK6') ? TB_TKK6 : 'web_tkk6';
+
+	$is_la_officer = false;
+	if ($u_esc !== '') {
+		$uq = @mysql_query("SELECT la, work FROM {$user_tbl} WHERE id='{$u_esc}' LIMIT 1");
+		if ($uq && ($ur = @mysql_fetch_assoc($uq))) {
+			if ((string)($ur['la'] ?? '') === '10' || (string)($ur['work'] ?? '') === '10') {
+				$is_la_officer = true;
+			}
+		}
+	}
+
+	if ($is_la_officer) {
+		$sql = "SELECT id FROM {$tkk6_tbl} WHERE (category='{$u_esc}' OR category='LA_POOL' OR (comment1='3' AND category IN ('LA_POOL','0',''))) AND comment1!=''";
+	} else {
+		$sql = "SELECT id FROM {$tkk6_tbl} WHERE category='{$u_esc}' AND comment1!=''";
+	}
+
+	$result = @mysql_query($sql);
+	$num_rows = $result ? intval(mysql_num_rows($result)) : 0;
+
+	return $num_rows;
+}
+// นับจำนวน
+?>

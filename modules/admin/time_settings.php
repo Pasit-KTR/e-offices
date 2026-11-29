@@ -1,0 +1,117 @@
+<?php
+CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
+require_once("includes/time_config.in.php");
+
+$mo_msg = '';
+$mo_err = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_time_save'])) {
+	if (!mo_form_token_ok('admin_time_settings', isset($_POST['mo_token']) ? $_POST['mo_token'] : '')) {
+		$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
+	} else {
+		$res = mo_time_save_config($_POST);
+		if (!empty($res['ok'])) $mo_msg = $res['message'];
+		else $mo_err = $res['error'];
+	}
+}
+
+$tcfg = mo_time_load_config();
+$cur_ip = mo_time_client_ip();
+$mo_token = mo_form_token_new('admin_time_settings');
+?>
+<div class="container-lg py-3 px-2 px-md-3" style="max-width:920px;">
+<?php
+mo_ui_page_header(
+	'ตั้งค่าระบบลงเวลาปฏิบัติราชการ (GPS & IP สำนักงาน)',
+	'กำหนดพิกัดสำนักงาน รัศมีที่อนุญาต รายการ IP อินเทอร์เน็ตสำนักงาน และตัวเลือก WFH',
+	array(
+		array('label' => 'ตั้งค่าผู้ลงนามบัญชีลงเวลา', 'href' => 'index.php?name=admin&file=time_signers', 'class' => 'btn-outline-primary'),
+		array('label' => '← กลับหน้าจัดการระบบ', 'href' => 'index.php?name=admin&file=main', 'class' => 'btn-outline-secondary'),
+	)
+);
+mo_ui_alert($mo_msg, 'success');
+mo_ui_alert($mo_err, 'danger');
+
+mo_ui_card_start('การตั้งค่าพิกัดสำนักงานและเงื่อนไขการลงเวลา');
+?>
+	<form method="post" action="index.php?name=admin&amp;file=time_settings">
+		<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+		<input type="hidden" name="mo_time_save" value="1">
+
+		<div class="row g-3">
+			<div class="col-12 col-md-4">
+				<label class="form-label fw-semibold small" for="office_lat">ละติจูดสำนักงาน (Latitude)</label>
+				<input id="office_lat" type="text" name="office_lat" class="form-control font-monospace" value="<?=mo_e($tcfg['office_lat']);?>" required>
+			</div>
+			<div class="col-12 col-md-4">
+				<label class="form-label fw-semibold small" for="office_lng">ลองจิจูดสำนักงาน (Longitude)</label>
+				<input id="office_lng" type="text" name="office_lng" class="form-control font-monospace" value="<?=mo_e($tcfg['office_lng']);?>" required>
+			</div>
+			<div class="col-12 col-md-4">
+				<label class="form-label fw-semibold small" for="radius_meters">รัศมีที่อนุญาต (เมตร)</label>
+				<input id="radius_meters" type="number" name="radius_meters" class="form-control" min="10" max="50000" step="5" value="<?=intval($tcfg['radius_meters']);?>" required>
+			</div>
+
+			<div class="col-12 d-flex flex-wrap gap-2">
+				<button type="button" id="btn-grab-gps" class="btn btn-outline-primary btn-sm">📍 ใช้พิกัดปัจจุบันของเครื่องนี้</button>
+				<a id="btn-open-map" href="https://maps.google.com/?q=<?=urlencode($tcfg['office_lat'] . ',' . $tcfg['office_lng']);?>" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">เปิดดูพิกัดบน Google Maps</a>
+			</div>
+
+			<div class="col-12">
+				<label class="form-label fw-semibold small" for="office_ips_text">IP อินเทอร์เน็ตสำนักงาน (1 IP ต่อบรรทัด — หากต่อ Wi-Fi/LAN สำนักงานจะผ่านการตรวจทันที)</label>
+				<textarea id="office_ips_text" name="office_ips_text" rows="4" class="form-control font-monospace small"><?=mo_e(implode("\n", $tcfg['office_ips']));?></textarea>
+				<div class="form-text d-flex flex-wrap align-items-center gap-2 mt-1">
+					<span>IP ปัจจุบันของคุณ: <code><?=mo_e($cur_ip);?></code></span>
+					<?php if ($cur_ip !== '' && filter_var($cur_ip, FILTER_VALIDATE_IP)) { ?>
+					<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="var ta=document.getElementById('office_ips_text');if(ta.value.indexOf('<?=mo_e($cur_ip);?>')===-1){ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+'<?=mo_e($cur_ip);?>';}">+ เพิ่ม IP นี้</button>
+					<?php } ?>
+				</div>
+			</div>
+
+			<div class="col-12">
+				<div class="form-check form-switch mb-2">
+					<input class="form-check-input" type="checkbox" role="switch" id="enforce_geofence" name="enforce_geofence" value="1"<?=$tcfg['enforce_geofence'] ? ' checked' : '';?>>
+					<label class="form-check-label fw-semibold" for="enforce_geofence">บังคับตรวจสอบพิกัด GPS / IP สำนักงาน (สำหรับการลงเวลา "มาปฏิบัติราชการ")</label>
+				</div>
+				<div class="form-check form-switch mb-2">
+					<input class="form-check-input" type="checkbox" role="switch" id="allow_wfh" name="allow_wfh" value="1"<?=$tcfg['allow_wfh'] ? ' checked' : '';?>>
+					<label class="form-check-label fw-semibold" for="allow_wfh">อนุญาตให้เลือก "ปฏิบัติงานนอกสถานที่ (WFH)" ได้ (พร้อมกรอกรายละเอียดงานตอนเลิกงาน)</label>
+				</div>
+				<div class="form-check form-switch">
+					<input class="form-check-input" type="checkbox" role="switch" id="telegram_receipt" name="telegram_receipt" value="1"<?=$tcfg['telegram_receipt'] ? ' checked' : '';?>>
+					<label class="form-check-label fw-semibold" for="telegram_receipt">ส่งใบเสร็จยืนยันการลงเวลาเข้า/เลิกงานทาง Telegram ให้ผู้ลงเวลา</label>
+				</div>
+			</div>
+
+			<div class="col-12 pt-1">
+				<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกการตั้งค่าระบบลงเวลา</button>
+			</div>
+		</div>
+	</form>
+<?php mo_ui_card_end(); ?>
+</div>
+<script>
+(function(){
+	var btn = document.getElementById('btn-grab-gps');
+	if (!btn) return;
+	btn.addEventListener('click', function(){
+		if (!navigator.geolocation) { alert('เบราว์เซอร์นี้ไม่รองรับ GPS'); return; }
+		btn.disabled = true;
+		btn.textContent = 'กำลังดึงพิกัด...';
+		navigator.geolocation.getCurrentPosition(function(pos){
+			var lat = pos.coords.latitude.toFixed(6);
+			var lng = pos.coords.longitude.toFixed(6);
+			document.getElementById('office_lat').value = lat;
+			document.getElementById('office_lng').value = lng;
+			var mapBtn = document.getElementById('btn-open-map');
+			if (mapBtn) mapBtn.href = 'https://maps.google.com/?q=' + encodeURIComponent(lat + ',' + lng);
+			btn.disabled = false;
+			btn.textContent = '📍 ดึงพิกัดสำเร็จแล้ว';
+		}, function(){
+			alert('ไม่สามารถดึงพิกัดได้ กรุณาอนุญาตตำแหน่งในเบราว์เซอร์');
+			btn.disabled = false;
+			btn.textContent = '📍 ใช้พิกัดปัจจุบันของเครื่องนี้';
+		}, { enableHighAccuracy: true, timeout: 8000 });
+	});
+})();
+</script>

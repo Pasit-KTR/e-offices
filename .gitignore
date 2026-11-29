@@ -1,0 +1,25 @@
+# Local installation & secrets (never commit to GitHub)
+includes/config.local.php
+includes/admin_pin.in.php
+includes/years_config.json
+includes/installed.lock
+includes/security_audit.jsonl
+includes/security_locks.json
+includes/staff_admins.json
+includes/google_calendar_config.json
+
+# Runtime logs & backups
+audit_log/*.log
+backups/*.sql
+backups/*.sql.gz
+backups/*.zip
+
+# Yearly attachment folders (stored per server / symlink / NAS)
+/data/
+/data25*/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

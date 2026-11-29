@@ -1,0 +1,665 @@
+<?php
+CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
+mo_require_admin_pin(2); // ต้องผ่าน Admin PIN ระดับ 2 (จัดการฐานข้อมูล)
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/schema_upgrader.in.php');
+
+$mo_msg = '';
+$mo_err = '';
+$mo_schema_report = null;
+
+$cfg = mo_years_load_config();
+$years = $cfg['years'];
+$latest_year = $cfg['latest_year'];
+
+// ตารางเอกสารรายปีที่จะล้างเมื่อกดปุ่ม "ล้างข้อมูลสำหรับขึ้นปีใหม่" (เก็บผู้ใช้/โรงเรียน/หมวดหมู่ไว้ครบ)
+$mo_new_year_wipe_tables = array(
+	'web_tkk1', 'web_tkk1file', 'web_tkk2', 'web_tkk3', 'web_tkk4', 'web_tkk5', 'web_approval', 'web_tkk7', 'web_tkk8', 'web_tkk9',
+	'web_number', 'web_numbook', 'web_tkk1_comment', 'web_tkk2_comment', 'web_tkk3_comment', 'web_tkk4_comment', 'web_approval_comment',
+	'web_tkk7_comment', 'web_tkk8_comment', 'web_tkk9_comment', 'web_publish', 'web_kamsang', 'web_calendar', 'web_calendars',
+	'web_supper', 'web_supperfile', 'web_news', 'web_news_comment', 'web_report', 'web_report_comment', 'web_reportfile',
+	'web_report_category', 'web_car', 'web_car_comment', 'web_calendarcar', 'web_lab', 'web_sent', 'web_sang', 'web_years_category', 'web_tkk2_history',
+	'web_tkk1_snapshot', 'web_tkk1_comment_snapshot', 'web_approval_snapshot', 'web_approval_comment_snapshot', 'web_comment_snapshot',
+	'web_approvalkru', 'web_approvalkru_comment', 'web_useronline', 'web_calendarswork'
+);
+$mo_leave_tables = array('web_tkk6', 'web_tkk6_comment', 'web_tkknola', 'web_tkknola_comment');
+
+function mo_my_connect_year_db($db_name, $db_user = '', $db_pass = '') {
+	$u = trim((string)$db_user) !== '' ? trim((string)$db_user) : DB_USERNAME;
+	$p = trim((string)$db_user) !== '' ? (string)$db_pass : DB_PASSWORD;
+	mysqli_report(MYSQLI_REPORT_OFF);
+	$c = @mysqli_init();
+	if (!$c) return array('ok' => false, 'error' => 'ไม่สามารถเริ่มต้น mysqli ได้');
+	@mysqli_options($c, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+	if (!@mysqli_real_connect($c, DB_HOST, $u, $p, $db_name)) {
+		return array('ok' => false, 'error' => mysqli_connect_error());
+	}
+	@mysqli_set_charset($c, 'utf8');
+	@mysqli_query($c, "SET SESSION sql_mode=''");
+	return array('ok' => true, 'conn' => $c);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
+	$token_ok = mo_form_token_ok('manage_years', isset($_POST['mo_token']) ? $_POST['mo_token'] : '');
+	if (!$token_ok) {
+		$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
+	} else {
+		$act = (string)$_POST['mo_year_action'];
+
+		// 1) สลับโหมดดูอย่างเดียว / เปิดแก้ไข
+		if ($act === 'toggle_readonly') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการแก้ไข';
+			} else {
+				$years[$target_yr]['readonly'] = empty($years[$target_yr]['readonly']);
+				if (mo_years_save_config($years, $latest_year)) {
+					$status_txt = $years[$target_yr]['readonly'] ? 'ล็อกเป็นโหมดดูอย่างเดียว (Read-only)' : 'ปลดล็อกให้แก้ไขข้อมูลได้';
+					$mo_msg = "อัปเดตสถานะปี พ.ศ. {$target_yr} เป็น \"{$status_txt}\" เรียบร้อยแล้ว";
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// 2) เปลี่ยนสีธีมประจำปี พ.ศ.
+		elseif ($act === 'set_color') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			$new_color = trim((string)($_POST['year_color'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการเปลี่ยนสี';
+			} elseif (!preg_match('/^#[0-9a-fA-F]{6}$/', $new_color)) {
+				$mo_err = 'รูปแบบรหัสสีไม่ถูกต้อง (ต้องเป็น #RRGGBB เช่น #0b5cad)';
+			} else {
+				$years[$target_yr]['color'] = strtolower($new_color);
+				if (mo_years_save_config($years, $latest_year)) {
+					$GLOBALS['MO_YEARS'] = $years;
+					$mo_msg = "อัปเดตสีธีมประจำปี พ.ศ. {$target_yr} เป็น {$years[$target_yr]['color']} เรียบร้อยแล้ว";
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// 3) เพิ่ม Index เร่งความเร็วฐานข้อมูลประจำปี
+		elseif ($act === 'optimize_indexes') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการปรับปรุง Index';
+			} else {
+				$yinfo = $years[$target_yr];
+				$rc = mo_my_connect_year_db($yinfo['db'], $yinfo['db_user'] ?? '', $yinfo['db_pass'] ?? '');
+				if (empty($rc['ok'])) {
+					$mo_err = "เชื่อมต่อฐานข้อมูล {$yinfo['db']} ไม่สำเร็จ: " . $rc['error'];
+				} else {
+					$conn = $rc['conn'];
+					$index_plan = array(
+						'web_tkk1'          => array('category', 'posted', 'comment1'),
+						'web_tkk2'          => array('category', 'namecom', 'cateschool', 'posted'),
+						'web_tkk6'          => array('category', 'cat', 'comment1'),
+						'web_tkknola'       => array('category', 'cat'),
+						'web_approval'      => array('category', 'cat', 'comment'),
+						'web_car'           => array('category', 'posted', 'comment1'),
+						'web_kamsang'       => array('category'),
+						'web_supper'        => array('category'),
+						'web_calendarswork' => array('person', 'date_event'),
+					);
+					$added = 0; $existed = 0;
+					foreach ($index_plan as $tbl => $cols) {
+						$tchk = @mysqli_query($conn, "SHOW TABLES LIKE '{$tbl}'");
+						if (!$tchk || mysqli_num_rows($tchk) === 0) continue;
+						foreach ($cols as $col) {
+							$cchk = @mysqli_query($conn, "SHOW COLUMNS FROM `{$tbl}` LIKE '{$col}'");
+							if (!$cchk || mysqli_num_rows($cchk) === 0) continue;
+							$ichk = @mysqli_query($conn, "SHOW INDEX FROM `{$tbl}` WHERE Column_name = '{$col}' AND Seq_in_index = 1");
+							if ($ichk && mysqli_num_rows($ichk) > 0) { $existed++; continue; }
+							if (@mysqli_query($conn, "ALTER TABLE `{$tbl}` ADD INDEX `idx_mo_{$col}` (`{$col}`)")) $added++;
+						}
+					}
+					@mysqli_close($conn);
+					$mo_msg = "ปรับปรุง Index ฐานข้อมูล {$yinfo['db']} (พ.ศ. {$target_yr}) เสร็จสิ้น: เพิ่มใหม่ {$added} รายการ (มีอยู่แล้ว {$existed} รายการ)";
+				}
+			}
+		}
+
+		// 4) ตั้งเป็นปีปัจจุบัน (ฐานข้อมูล Login กลาง)
+		elseif ($act === 'set_latest') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการตั้งเป็นปีปัจจุบัน';
+			} else {
+				$latest_year = $target_yr;
+				if (mo_years_save_config($years, $latest_year)) {
+					$_SESSION['mo_active_year'] = $latest_year;
+					$mo_msg = "ตั้งปี พ.ศ. {$target_yr} เป็นปีปัจจุบัน (ฐานข้อมูลหลักสำหรับ Login) เรียบร้อยแล้ว";
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// 5) นำปีออกจากรายการ (ไม่ลบฐานข้อมูล/โฟลเดอร์จริง)
+		elseif ($act === 'remove_year') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการนำออก';
+			} elseif ($target_yr === $latest_year) {
+				$mo_err = 'ไม่สามารถนำปีปัจจุบัน (ฐานข้อมูล Login กลาง) ออกจากรายการได้ กรุณาเปลี่ยนปีปัจจุบันก่อน';
+			} else {
+				$old_db = $years[$target_yr]['db'];
+				$old_dir = $years[$target_yr]['data_dir'];
+				unset($years[$target_yr]);
+				if (mo_years_save_config($years, $latest_year)) {
+					if (isset($_SESSION['mo_active_year']) && (string)$_SESSION['mo_active_year'] === $target_yr) {
+						$_SESSION['mo_active_year'] = $latest_year;
+					}
+					$mo_msg = "นำปี พ.ศ. {$target_yr} ออกจากรายการแล้ว (ฐานข้อมูล {$old_db} และโฟลเดอร์ {$old_dir} ยังไม่ได้ถูกลบ)";
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// 6) เพิ่ม / บันทึกการเชื่อมต่อฐานข้อมูลปี พ.ศ. (เจ้าของนำเข้าฐานข้อมูลเองแล้วมากรอกเชื่อมต่อ)
+		elseif ($act === 'save_year_conn') {
+			$yr        = trim((string)($_POST['year_be'] ?? ''));
+			$db_name   = trim((string)($_POST['db_name'] ?? ''));
+			$db_user   = trim((string)($_POST['db_user'] ?? ''));
+			$db_pass   = (string)($_POST['db_pass'] ?? '');
+			$data_dir_raw = trim((string)($_POST['data_dir'] ?? ''));
+			$external_path = '';
+			$data_dir = $data_dir_raw;
+			// รองรับการกรอก Path เต็มโดยตรง (เช่น /www/wwwroot/myoffice65.sesaok.go.th/data หรือ /mnt/nas/data2565)
+			if (preg_match('#^(/|[A-Za-z]:[\\\\/])#', $data_dir_raw)) {
+				$external_path = rtrim($data_dir_raw, "/\\");
+				$data_dir = preg_match('/^25[0-9]{2}$/', $yr) ? ('data' . $yr) : '';
+			}
+			$new_color = mo_year_sanitize_color((string)($_POST['year_color'] ?? ''), $yr);
+			$is_edit   = !empty($_POST['is_edit']);
+			$set_lat   = !empty($_POST['set_as_latest']);
+			$lock_old  = !empty($_POST['lock_old_years']);
+			$skip_test = !empty($_POST['skip_db_test']);
+
+			if ($data_dir === '' && preg_match('/^25[0-9]{2}$/', $yr)) {
+				$data_dir = 'data' . $yr;
+			}
+			// กรณีแก้ไขปีเดิมแล้วเว้นว่างรหัสผ่าน ให้คงรหัสเดิมไว้ (ถ้าไม่ได้เปลี่ยน user)
+			if ($is_edit && isset($years[$yr]) && $db_pass === '' && $db_user === ($years[$yr]['db_user'] ?? '')) {
+				$db_pass = (string)($years[$yr]['db_pass'] ?? '');
+			}
+
+			if (!preg_match('/^25[0-9]{2}$/', $yr)) {
+				$mo_err = 'กรุณาระบุปี พ.ศ. เป็นตัวเลข 4 หลัก (เช่น 2565, 2566, 2569)';
+			} elseif (!$is_edit && isset($years[$yr])) {
+				$mo_err = "ปี พ.ศ. {$yr} มีอยู่ในรายการแล้ว หากต้องการแก้ไขให้กดปุ่มแก้ไขในตารางด้านบน";
+			} elseif (!preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $db_name)) {
+				$mo_err = 'ชื่อฐานข้อมูลไม่ถูกต้อง';
+			} elseif ($external_path !== '' && strpos($external_path, '..') !== false) {
+				$mo_err = 'Path ภายนอกไม่อนุญาตให้มี ".."';
+			} elseif (!preg_match('/^[a-zA-Z0-9_-]{2,40}$/', $data_dir)) {
+				$mo_err = 'ชื่อโฟลเดอร์ไฟล์แนบไม่ถูกต้อง (ใส่ชื่อสั้นเช่น data2566 หรือ Path เต็มเช่น /www/wwwroot/myoffice65.sesaok.go.th/data)';
+			} else {
+				if (!$skip_test) {
+					$rc = mo_my_connect_year_db($db_name, $db_user, $db_pass);
+					if (empty($rc['ok'])) {
+						$mo_err = "เชื่อมต่อฐานข้อมูล {$db_name} ไม่สำเร็จ: " . $rc['error'] . ' (ตรวจสอบชื่อฐานข้อมูล ชื่อผู้ใช้ รหัสผ่าน และสิทธิ์ MySQL)';
+					} else {
+						@mysqli_close($rc['conn']);
+					}
+				}
+				// ถ้ากรอก Path เต็ม ให้สร้าง Symlink อัตโนมัติ (<webroot>/dataXXXX -> $external_path)
+				$symlink_note = '';
+				if ($mo_err === '' && $external_path !== '') {
+					$web_root = dirname(dirname(dirname(__FILE__)));
+					$link_path = $web_root . DIRECTORY_SEPARATOR . $data_dir;
+					if (!@is_dir($external_path)) {
+						$symlink_note = " (⚠️ PHP มองไม่เห็นโฟลเดอร์ {$external_path} — ตรวจสอบว่าปิด open_basedir ใน aaPanel แล้ว หรือรัน: ln -s {$external_path} {$link_path})";
+					} else {
+						$can_link = true;
+						if (is_link($link_path)) {
+							@unlink($link_path);
+						} elseif (is_dir($link_path)) {
+							$items = @scandir($link_path);
+							$non_dot = is_array($items) ? array_diff($items, array('.', '..', '.htaccess')) : array('x');
+							if (empty($non_dot)) {
+								@unlink($link_path . DIRECTORY_SEPARATOR . '.htaccess');
+								@rmdir($link_path);
+							} else {
+								$can_link = false;
+								$symlink_note = " (⚠️ มีโฟลเดอร์ {$data_dir}/ ที่มีไฟล์อยู่แล้ว ระบบจึงไม่เขียนทับ — หากต้องการเชื่อม Symlink กรุณาลบโฟลเดอร์เดิมแล้วรัน: ln -s {$external_path} {$link_path})";
+							}
+						}
+						if ($can_link) {
+							if (function_exists('symlink') && @symlink($external_path, $link_path)) {
+								$symlink_note = " · เชื่อม Symlink อัตโนมัติ → {$external_path} สำเร็จ 🔗";
+							} else {
+								$symlink_note = " (⚠️ ไม่สามารถสร้าง Symlink จาก PHP อัตโนมัติได้ กรุณารันใน Terminal: ln -s {$external_path} {$link_path})";
+							}
+						}
+					}
+				}
+				if ($mo_err === '') {
+					if (!$is_edit && $lock_old) {
+						foreach ($years as $yk => $_) $years[$yk]['readonly'] = true;
+					}
+					$years[$yr] = array(
+						'db'            => $db_name,
+						'db_user'       => $db_user,
+						'db_pass'       => $db_pass,
+						'data_dir'      => $data_dir,
+						'external_path' => $external_path,
+						'readonly'      => ($is_edit && isset($years[$yr])) ? !empty($years[$yr]['readonly']) : false,
+						'color'         => $new_color,
+					);
+					if ($set_lat) $latest_year = $yr;
+					if (mo_years_save_config($years, $latest_year)) {
+						$GLOBALS['MO_YEARS'] = $years;
+						if ($set_lat) $_SESSION['mo_active_year'] = $yr;
+						$mo_msg = ($is_edit ? "อัปเดตการเชื่อมต่อปี พ.ศ. {$yr}" : "เพิ่มปี พ.ศ. {$yr} เข้าระบบ") . " เรียบร้อยแล้ว (ฐานข้อมูล: {$db_name}, โฟลเดอร์: {$data_dir})" . $symlink_note;
+					} else {
+						$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+					}
+				}
+			}
+		}
+
+		// 7) ล้างข้อมูลเอกสารสำหรับขึ้นปีใหม่ (ต้องพิมพ์คำว่า "เริ่มปีใหม่" ยืนยัน)
+		elseif ($act === 'reset_new_year') {
+			$target_yr      = trim((string)($_POST['target_year'] ?? ''));
+			$confirm_phrase = trim((string)($_POST['confirm_phrase'] ?? ''));
+			$wipe_leave     = !empty($_POST['wipe_leave']);
+
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการล้างข้อมูล';
+			} elseif ($confirm_phrase !== 'เริ่มปีใหม่') {
+				$mo_err = 'คำยืนยันไม่ถูกต้อง — กรุณาพิมพ์คำว่า "เริ่มปีใหม่" ให้ตรงทุกตัวอักษรเพื่อยืนยันการล้างข้อมูล';
+			} else {
+				$yinfo = $years[$target_yr];
+				$rc = mo_my_connect_year_db($yinfo['db'], $yinfo['db_user'] ?? '', $yinfo['db_pass'] ?? '');
+				if (empty($rc['ok'])) {
+					$mo_err = "เชื่อมต่อฐานข้อมูล {$yinfo['db']} ไม่สำเร็จ: " . $rc['error'];
+				} else {
+					@set_time_limit(180);
+					$conn = $rc['conn'];
+					$targets = $mo_new_year_wipe_tables;
+					if ($wipe_leave) {
+						$targets = array_merge($targets, $mo_leave_tables);
+					}
+					$wiped = 0;
+					foreach ($targets as $tbl) {
+						$tchk = @mysqli_query($conn, "SHOW TABLES LIKE '{$tbl}'");
+						if (!$tchk || mysqli_num_rows($tchk) === 0) continue;
+						if (@mysqli_query($conn, "TRUNCATE TABLE `{$tbl}`")) {
+							$wiped++;
+						}
+					}
+					// รีเซ็ต pageview ผู้ใช้ และตั้งปีสารบรรณเป็นปีนี้
+					@mysqli_query($conn, "UPDATE `web_user` SET pageview = 0");
+					$esc_yr = mysqli_real_escape_string($conn, $target_yr);
+					$tchk_yc = @mysqli_query($conn, "SHOW TABLES LIKE 'web_years_category'");
+					if ($tchk_yc && mysqli_num_rows($tchk_yc) > 0) {
+						@mysqli_query($conn, "INSERT INTO `web_years_category` (`name`, `level`) VALUES ('{$esc_yr}', '1')");
+					}
+					@mysqli_close($conn);
+					if (function_exists('mo_sec_audit_log')) {
+						mo_sec_audit_log('reset_new_year', (string)($_SESSION['admin_user'] ?? 'admin'), "ล้างข้อมูลขึ้นปีใหม่ พ.ศ. {$target_yr} (DB: {$yinfo['db']}, ล้าง {$wiped} ตาราง)", 'admin');
+					}
+					$mo_msg = "ล้างข้อมูลสำหรับขึ้นปีใหม่ พ.ศ. {$target_yr} (ฐานข้อมูล {$yinfo['db']}) เรียบร้อยแล้ว! ล้างตารางเอกสารไปทั้งหมด {$wiped} ตาราง (รายชื่อบุคลากร โรงเรียน และหมวดหมู่ยังคงอยู่ครบ)";
+				}
+			}
+		}
+
+		// 8) ตรวจสอบหรืออัปเกรดโครงสร้างฐานข้อมูลเก่า (myoffices) -> ใหม่ (new-myoffices-MVC / e-offices) แบบไม่กระทบระบบเดิม
+		elseif ($act === 'check_schema' || $act === 'upgrade_schema') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการตรวจสอบโครงสร้าง';
+			} else {
+				$yinfo = $years[$target_yr];
+				$rc = mo_my_connect_year_db($yinfo['db'], $yinfo['db_user'] ?? '', $yinfo['db_pass'] ?? '');
+				if (empty($rc['ok'])) {
+					$mo_err = "เชื่อมต่อฐานข้อมูล {$yinfo['db']} ไม่สำเร็จ: " . $rc['error'];
+				} else {
+					$conn = $rc['conn'];
+					if ($act === 'check_schema') {
+						$insp = mo_schema_inspect($conn, $yinfo['db']);
+						$mo_schema_report = array(
+							'year' => $target_yr,
+							'db'   => $yinfo['db'],
+							'plan' => $insp,
+						);
+						if ($insp['up_to_date']) {
+							$mo_msg = "ตรวจสอบฐานข้อมูลปี พ.ศ. {$target_yr} ({$yinfo['db']}): โครงสร้างครบถ้วนตามเวอร์ชันใหม่แล้ว ✅";
+						}
+					} else {
+						$res_up = mo_schema_upgrade_apply($conn, $yinfo['db']);
+						if ($res_up['ok']) {
+							$mo_msg = $res_up['message'];
+							if (function_exists('mo_sec_audit_log')) {
+								mo_sec_audit_log('upgrade_legacy_schema', (string)($_SESSION['admin_user'] ?? 'admin'), "อัปเกรดโครงสร้างฐานเก่า พ.ศ. {$target_yr} (DB: {$yinfo['db']}, +{$res_up['tables_added']} ตาราง, +{$res_up['cols_added']} คอลัมน์, ขยาย {$res_up['cols_widened']} คอลัมน์)", 'admin');
+							}
+						} else {
+							$mo_err = "อัปเกรดฐานข้อมูล {$yinfo['db']} พบข้อผิดพลาดบางส่วน: " . implode(' | ', $res_up['errors']);
+						}
+					}
+					@mysqli_close($conn);
+				}
+			}
+		}
+	}
+
+	$cfg = mo_years_load_config();
+	$years = $cfg['years'];
+	$latest_year = $cfg['latest_year'];
+}
+
+$mo_token = mo_form_token_new('manage_years');
+$max_yr = 2568;
+foreach (array_keys($years) as $yk) {
+	if (intval($yk) > $max_yr) $max_yr = intval($yk);
+}
+$suggested_next = (string)($max_yr + 1);
+$suggested_color = mo_year_default_color($suggested_next);
+
+$edit_yr = trim((string)($_GET['edit_year'] ?? ''));
+$edit_cfg = ($edit_yr !== '' && isset($years[$edit_yr])) ? $years[$edit_yr] : null;
+?>
+<div class="container-xl py-3 px-2 px-md-3">
+<?php
+mo_ui_page_header(
+	'จัดการปี พ.ศ. (Multi-Year) & เชื่อมต่อฐานข้อมูล',
+	'ปีที่กำลังใช้งาน: พ.ศ. ' . MO_ACTIVE_YEAR . ' (' . DB_NAME . ' / ' . DATA_DIR . '/) · ปีหลักสำหรับ Login: พ.ศ. ' . $latest_year,
+	array(
+		array('label' => '← กลับหน้าจัดการระบบ', 'href' => 'index.php?name=admin&file=main', 'class' => 'btn-outline-secondary'),
+	)
+);
+mo_ui_alert($mo_msg, 'success');
+mo_ui_alert($mo_err, 'danger');
+
+if (!empty($mo_schema_report) && !$mo_schema_report['plan']['up_to_date']) {
+	$sr_yr = $mo_schema_report['year'];
+	$sr_db = $mo_schema_report['db'];
+	$sr_p  = $mo_schema_report['plan'];
+?>
+<div class="card border-info shadow-sm mb-3">
+	<div class="card-header bg-info bg-opacity-10 fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+		<span>🔍 ผลตรวจสอบโครงสร้างฐานข้อมูลเก่า ปี พ.ศ. <?=mo_e($sr_yr);?> (<code><?=mo_e($sr_db);?></code>) — พบ <?=intval($sr_p['total_changes']);?> รายการที่ต้องเพิ่ม</span>
+		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+			<input type="hidden" name="mo_year_action" value="upgrade_schema">
+			<input type="hidden" name="target_year" value="<?=mo_e($sr_yr);?>">
+			<button type="submit" class="btn btn-primary btn-sm fw-bold" onclick="return confirm('ยืนยันอัปเกรดโครงสร้างฐานข้อมูล <?=mo_e($sr_db);?> ?\n\n(ระบบจะเพิ่มเฉพาะตาราง/คอลัมน์ที่ขาด ไม่ลบข้อมูลเดิม และ myoffices เดิมยังคงใช้งานร่วมได้ปกติ)');">
+				⚡ อัปเกรดโครงสร้างทันที (ปลอดภัยกับ myoffices เดิม)
+			</button>
+		</form>
+	</div>
+	<div class="card-body small">
+		<?php if (!empty($sr_p['missing_tables'])) { ?>
+			<div class="mb-2"><strong>ตารางใหม่ที่จะสร้างเพิ่ม (<?=count($sr_p['missing_tables']);?> ตาราง):</strong> <code><?=mo_e(implode(', ', $sr_p['missing_tables']));?></code></div>
+		<?php } ?>
+		<?php if (!empty($sr_p['missing_cols'])) { ?>
+			<div class="mb-2"><strong>คอลัมน์ใหม่ที่จะเพิ่ม (<?=count($sr_p['missing_cols']);?> คอลัมน์):</strong>
+				<?php foreach ($sr_p['missing_cols'] as $mc) { echo '<code class="me-1">' . mo_e($mc['table'] . '.' . $mc['col']) . '</code>'; } ?>
+			</div>
+		<?php } ?>
+		<?php if (!empty($sr_p['widen_cols'])) { ?>
+			<div class="mb-0"><strong>คอลัมน์ที่จะขยายขนาด (<?=count($sr_p['widen_cols']);?> คอลัมน์):</strong>
+				<?php foreach ($sr_p['widen_cols'] as $wc) { echo '<code class="me-1">' . mo_e($wc['table'] . '.' . $wc['col'] . ' (' . $wc['from'] . ')') . '</code>'; } ?>
+			</div>
+		<?php } ?>
+	</div>
+</div>
+<?php }
+
+mo_ui_card_start('รายการปี พ.ศ. ที่มีในระบบ (' . count($years) . ' ปี)');
+mo_ui_table_start(array(
+	array('label' => 'ปี พ.ศ.', 'class' => 'text-center'),
+	'สีธีมประจำปี',
+	'ฐานข้อมูล / ผู้ใช้ DB',
+	'โฟลเดอร์ไฟล์แนบ',
+	array('label' => 'สถานะการเขียน', 'class' => 'text-center'),
+	array('label' => 'จัดการ', 'class' => 'text-center'),
+));
+foreach ($years as $yr => $ycfg) {
+	$rc_chk = mo_my_connect_year_db($ycfg['db'], $ycfg['db_user'] ?? '', $ycfg['db_pass'] ?? '');
+	$db_ok = !empty($rc_chk['ok']);
+	if ($db_ok) @mysqli_close($rc_chk['conn']);
+	$dir_ok = is_dir(dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . $ycfg['data_dir']);
+	$is_latest = ((string)$yr === (string)$latest_year);
+	$is_active = ((string)$yr === (string)MO_ACTIVE_YEAR);
+	$y_color = mo_year_sanitize_color(isset($ycfg['color']) ? $ycfg['color'] : '', $yr);
+	$y_user_lbl = !empty($ycfg['db_user']) ? $ycfg['db_user'] : (DB_USERNAME . ' (ค่ากลาง)');
+?>
+	<tr class="<?=$is_active ? 'table-primary' : '';?>">
+		<td class="text-center">
+			<div class="fw-bold fs-6">พ.ศ. <?=mo_e($yr);?></div>
+			<div class="d-flex flex-wrap justify-content-center gap-1 mt-1">
+				<?php if ($is_latest) echo mo_ui_badge('ปีหลัก Login', 'primary'); ?>
+				<?php if ($is_active) echo mo_ui_badge('กำลังดูอยู่', 'success'); ?>
+			</div>
+		</td>
+		<td>
+			<form method="post" action="index.php?name=admin&amp;file=manage_years" class="d-flex align-items-center gap-2 m-0">
+				<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+				<input type="hidden" name="mo_year_action" value="set_color">
+				<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+				<input type="color" name="year_color" value="<?=mo_e($y_color);?>" class="form-control form-control-color p-1" style="width:2.5rem;height:2rem;" title="เลือกสีประจำปี พ.ศ. <?=mo_e($yr);?>">
+				<button type="submit" class="btn btn-outline-primary btn-sm">บันทึกสี</button>
+			</form>
+			<div class="small text-muted font-monospace mt-1"><?=mo_e($y_color);?></div>
+		</td>
+		<td>
+			<div class="fw-semibold font-monospace"><?=mo_e($ycfg['db']);?></div>
+			<div class="small text-muted">User: <code><?=mo_e($y_user_lbl);?></code></div>
+			<div class="mt-1"><?=$db_ok ? mo_ui_badge('เชื่อมต่อได้ปกติ', 'success') : mo_ui_badge('เชื่อมต่อไม่ได้', 'danger');?></div>
+		</td>
+		<td>
+			<div class="fw-semibold font-monospace"><?=mo_e($ycfg['data_dir']);?>/</div>
+			<?php if (!empty($ycfg['external_path'])) { ?>
+				<div class="small text-muted font-monospace">🔗 <?=mo_e($ycfg['external_path']);?></div>
+			<?php } ?>
+			<div class="mt-1"><?=$dir_ok ? mo_ui_badge('พบโฟลเดอร์', 'success') : mo_ui_badge('ยังไม่พบโฟลเดอร์', 'warning');?></div>
+		</td>
+		<td class="text-center">
+			<?=!empty($ycfg['readonly']) ? mo_ui_badge('ดูอย่างเดียว', 'warning') : mo_ui_badge('เปิดบันทึกได้', 'success');?>
+		</td>
+		<td class="text-center">
+			<div class="d-flex flex-wrap justify-content-center gap-1">
+				<a href="index.php?switch_year=<?=urlencode($yr);?>&amp;return=manage_years" class="btn btn-outline-primary btn-sm">สลับดู</a>
+				<a href="index.php?name=admin&amp;file=manage_years&amp;edit_year=<?=urlencode($yr);?>#mo-year-form" class="btn btn-outline-secondary btn-sm">แก้ไข DB</a>
+
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="toggle_readonly">
+					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+					<button type="submit" class="btn btn-sm <?=!empty($ycfg['readonly']) ? 'btn-success' : 'btn-warning';?>">
+						<?=!empty($ycfg['readonly']) ? 'ปลดล็อก' : 'ล็อกดูอย่างเดียว';?>
+					</button>
+				</form>
+
+				<?php if (!$is_latest) { ?>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="set_latest">
+					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+					<button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('ตั้งปี พ.ศ. <?=mo_e($yr);?> เป็นปีปัจจุบัน (ฐานข้อมูลหลักสำหรับ Login) ?');">ตั้งเป็นปีปัจจุบัน</button>
+				</form>
+				<?php } ?>
+
+				<?php if ($db_ok) { ?>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="check_schema">
+					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+					<button type="submit" class="btn btn-outline-info btn-sm" title="ตรวจสอบและอัปเกรดโครงสร้างฐานข้อมูลเก่า (myoffices) ให้รองรับระบบใหม่โดยไม่กระทบระบบเดิม">🔧 ตรวจ/อัปเกรดฐานเก่า</button>
+				</form>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="optimize_indexes">
+					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+					<button type="submit" class="btn btn-outline-success btn-sm" title="เพิ่ม Index ช่วยให้หน้าแรกและค้นหาเร็วขึ้น">เร่งความเร็ว DB</button>
+				</form>
+				<?php } ?>
+
+				<?php if (!$is_latest) { ?>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="remove_year">
+					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+					<button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('นำปี พ.ศ. <?=mo_e($yr);?> ออกจากรายการ? (ไม่ลบฐานข้อมูลและไฟล์จริง)');">นำออก</button>
+				</form>
+				<?php } ?>
+			</div>
+		</td>
+	</tr>
+<?php
+}
+mo_ui_table_end();
+mo_ui_card_end();
+?>
+
+<div id="mo-year-form" class="mt-4">
+<?php
+mo_ui_card_start(
+	$edit_cfg ? ('แก้ไขการเชื่อมต่อฐานข้อมูล ปี พ.ศ. ' . $edit_yr) : 'เพิ่ม / เชื่อมต่อฐานข้อมูลปี พ.ศ.',
+	'สร้างและนำเข้าฐานข้อมูลใน phpMyAdmin / โฮสติ้งให้เรียบร้อยก่อน แล้วกรอกข้อมูลเชื่อมต่อด้านล่าง'
+);
+?>
+	<form method="post" action="index.php?name=admin&amp;file=manage_years" autocomplete="off">
+		<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+		<input type="hidden" name="mo_year_action" value="save_year_conn">
+		<?php if ($edit_cfg) { ?><input type="hidden" name="is_edit" value="1"><?php } ?>
+
+		<div class="row g-3">
+			<div class="col-12 col-sm-4 col-md-2">
+				<label class="form-label fw-semibold small" for="mo-year-be">ปี พ.ศ.</label>
+				<input id="mo-year-be" type="text" name="year_be" value="<?=mo_e($edit_cfg ? $edit_yr : $suggested_next);?>" maxlength="4" pattern="25[0-9]{2}" class="form-control fw-bold" <?=$edit_cfg ? 'readonly' : 'required';?>>
+			</div>
+			<div class="col-12 col-sm-8 col-md-4">
+				<label class="form-label fw-semibold small" for="mo-db-name">ชื่อฐานข้อมูล (DB Name)</label>
+				<input id="mo-db-name" type="text" name="db_name" value="<?=mo_e($edit_cfg ? $edit_cfg['db'] : '');?>" class="form-control font-monospace" placeholder="เช่น e_office_2566" required>
+			</div>
+			<div class="col-12 col-sm-6 col-md-3">
+				<label class="form-label fw-semibold small" for="mo-db-user">ชื่อผู้ใช้ฐานข้อมูล (DB User)</label>
+				<input id="mo-db-user" type="text" name="db_user" value="<?=mo_e($edit_cfg ? ($edit_cfg['db_user'] ?? '') : '');?>" class="form-control font-monospace" placeholder="เว้นว่าง = ใช้ค่ากลาง">
+			</div>
+			<div class="col-12 col-sm-6 col-md-3">
+				<label class="form-label fw-semibold small" for="mo-db-pass">รหัสผ่านฐานข้อมูล (DB Pass)</label>
+				<input id="mo-db-pass" type="password" name="db_pass" value="" class="form-control font-monospace" autocomplete="new-password" placeholder="<?=$edit_cfg && !empty($edit_cfg['db_user']) ? 'เว้นว่าง = ใช้รหัสเดิม' : 'เว้นว่าง = ใช้ค่ากลาง';?>">
+			</div>
+
+			<div class="col-12 col-md-4">
+				<label class="form-label fw-semibold small" for="mo-data-dir">โฟลเดอร์ไฟล์แนบ (ชื่อโฟลเดอร์ หรือ Path เต็ม)</label>
+				<input id="mo-data-dir" type="text" name="data_dir" value="<?=mo_e($edit_cfg ? (!empty($edit_cfg['external_path']) ? $edit_cfg['external_path'] : $edit_cfg['data_dir']) : ('data' . $suggested_next));?>" class="form-control font-monospace" placeholder="เช่น data2566 หรือ /www/wwwroot/myoffice65.sesaok.go.th/data" required>
+				<div class="form-text">ใส่ Path เต็มได้ ระบบจะสร้าง Symlink เป็น <code>data25XX</code> ให้อัตโนมัติ</div>
+			</div>
+			<div class="col-12 col-md-8">
+				<label class="form-label fw-semibold small" for="mo-year-color">สีธีมประจำปี</label>
+				<div class="d-flex flex-wrap align-items-center gap-2">
+					<input type="color" id="mo-year-color" name="year_color" value="<?=mo_e($edit_cfg ? ($edit_cfg['color'] ?? $suggested_color) : $suggested_color);?>" class="form-control form-control-color p-1" style="width:3rem;height:2.4rem;">
+					<?php foreach (mo_year_color_presets() as $phex => $plabel) { ?>
+						<button type="button" onclick="document.getElementById('mo-year-color').value='<?=$phex;?>'" title="<?=mo_e($plabel);?>" class="btn p-0 rounded-circle border border-2 border-white shadow-sm" style="width:26px;height:26px;background:<?=$phex;?>;"></button>
+					<?php } ?>
+				</div>
+			</div>
+
+			<?php if (!$edit_cfg) { ?>
+			<div class="col-12">
+				<div class="form-check mb-1">
+					<input class="form-check-input" type="checkbox" id="mo-set-latest" name="set_as_latest" value="1">
+					<label class="form-check-label small" for="mo-set-latest">ตั้งปีนี้เป็น <strong>ปีปัจจุบัน (ฐานข้อมูล Login กลาง)</strong> ทันที</label>
+				</div>
+				<div class="form-check">
+					<input class="form-check-input" type="checkbox" id="mo-lock-old" name="lock_old_years" value="1">
+					<label class="form-check-label small" for="mo-lock-old">ล็อกปีก่อนหน้าทั้งหมดเป็น <strong>โหมดดูอย่างเดียว (Read-only)</strong></label>
+				</div>
+			</div>
+			<?php } ?>
+
+			<div class="col-12 pt-1 d-flex flex-wrap gap-2">
+				<button type="submit" class="btn btn-primary fw-semibold px-4">
+					<?=$edit_cfg ? 'บันทึกการแก้ไขปี พ.ศ. ' . mo_e($edit_yr) : '+ ทดสอบเชื่อมต่อ & เพิ่มปี พ.ศ.';?>
+				</button>
+				<?php if ($edit_cfg) { ?>
+					<a href="index.php?name=admin&amp;file=manage_years" class="btn btn-outline-secondary fw-semibold">ยกเลิกการแก้ไข</a>
+				<?php } ?>
+			</div>
+		</div>
+	</form>
+<?php mo_ui_card_end(); ?>
+</div>
+
+<!-- ล้างข้อมูลสำหรับขึ้นปีใหม่ (ต้องพิมพ์คำว่า "เริ่มปีใหม่" ยืนยันซ้ำ) -->
+<div class="mt-4">
+	<div class="card border-danger shadow-sm">
+		<div class="card-header bg-danger text-white fw-bold">
+			⚠️ ล้างข้อมูลเอกสารสำหรับขึ้นปีใหม่ (Reset เริ่มนับ 1 ใหม่)
+		</div>
+		<div class="card-body">
+			<p class="small text-muted mb-3">
+				ใช้หลังจากที่คุณคัดลอก/นำเข้าฐานข้อมูลสำหรับปี พ.ศ. ใหม่เรียบร้อยแล้ว เพื่อล้างเอกสารเก่าทั้งหมดให้เริ่มนับเลข 1 ใหม่
+				โดยระบบจะ <strong>เก็บรายชื่อบุคลากร โรงเรียน ผู้ดูแลระบบ กลุ่มงาน และหมวดหมู่ต่างๆ ไว้ครบถ้วน</strong>
+				<span class="text-danger fw-semibold">(คำเตือน: การลบนี้ไม่สามารถย้อนกลับได้ กรุณาเลือกปีให้ถูกต้อง!)</span>
+			</p>
+			<form method="post" action="index.php?name=admin&amp;file=manage_years" id="mo-reset-year-form" onsubmit="return moConfirmResetYear(this);">
+				<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+				<input type="hidden" name="mo_year_action" value="reset_new_year">
+
+				<div class="row g-3 align-items-end">
+					<div class="col-12 col-md-4">
+						<label class="form-label fw-semibold small" for="mo-reset-yr">เลือกปี พ.ศ. ที่ต้องการล้างข้อมูลเอกสาร</label>
+						<select id="mo-reset-yr" name="target_year" class="form-select form-select-sm" required>
+							<option value="">-- เลือกปี พ.ศ. --</option>
+							<?php foreach ($years as $yr => $ycfg) { ?>
+								<option value="<?=mo_e($yr);?>" data-db="<?=mo_e($ycfg['db']);?>">พ.ศ. <?=mo_e($yr);?> (ฐานข้อมูล: <?=mo_e($ycfg['db']);?>)</option>
+							<?php } ?>
+						</select>
+					</div>
+
+					<div class="col-12 col-md-4">
+						<label class="form-label fw-semibold small" for="mo-confirm-phrase">
+							พิมพ์คำว่า <code class="text-danger fw-bold">เริ่มปีใหม่</code> เพื่อยืนยัน
+						</label>
+						<input id="mo-confirm-phrase" type="text" name="confirm_phrase" class="form-control form-control-sm" placeholder="พิมพ์คำว่า เริ่มปีใหม่" autocomplete="off" required>
+					</div>
+
+					<div class="col-12 col-md-4">
+						<button type="submit" class="btn btn-danger btn-sm fw-bold w-100 py-2">
+							🗑️ ล้างข้อมูลเอกสารเพื่อเริ่มปีใหม่
+						</button>
+					</div>
+
+					<div class="col-12">
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" id="mo-reset-leave" name="wipe_leave" value="1">
+							<label class="form-check-label small text-muted" for="mo-reset-leave">
+								ล้างข้อมูลการลา (<code>web_tkk6</code>, <code>web_tkknola</code>) ด้วย (ปกติไม่ต้องติ๊กเพราะปีการลานับตามปีงบประมาณ)
+							</label>
+						</div>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+</div>
+<script>
+function moConfirmResetYear(form) {
+	var sel = form.querySelector('#mo-reset-yr');
+	var phrase = (form.querySelector('#mo-confirm-phrase').value || '').trim();
+	if (!sel || !sel.value) {
+		alert('กรุณาเลือกปี พ.ศ. ที่ต้องการล้างข้อมูล');
+		return false;
+	}
+	if (phrase !== 'เริ่มปีใหม่') {
+		alert('กรุณาพิมพ์คำว่า "เริ่มปีใหม่" ในช่องยืนยันให้ถูกต้อง');
+		form.querySelector('#mo-confirm-phrase').focus();
+		return false;
+	}
+	var opt = sel.options[sel.selectedIndex];
+	var dbName = opt ? (opt.getAttribute('data-db') || '') : '';
+	if (!confirm('คำเตือนครั้งที่ 1: คุณกำลังจะล้างเอกสารทั้งหมดของปี พ.ศ. ' + sel.value + ' (ฐานข้อมูล: ' + dbName + ')\n\nข้อมูลเอกสารเดิมจะไม่สามารถกู้คืนได้ ยืนยันหรือไม่?')) {
+		return false;
+	}
+	return confirm('คำเตือนครั้งที่ 2 (ยืนยันสุดท้าย): ดำเนินการล้างข้อมูลเอกสารของปี พ.ศ. ' + sel.value + ' (' + dbName + ') เพื่อเริ่มปีใหม่ทันที?');
+}
+</script>

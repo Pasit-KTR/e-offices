@@ -1,0 +1,445 @@
+/*!
+ * MyOffice Global Thai Buddhist-Era Datepicker (DD/MM/YYYY พ.ศ.)
+ * อัปเกรด <input type="date"> ทุกช่องในระบบให้แสดงและเลือกเป็น วัน/เดือน/ปี พ.ศ.
+ * โดยยังคงส่งค่า YYYY-MM-DD (ค.ศ.) ให้ฝั่ง PHP/MySQL ตามเดิม 100%
+ */
+(function () {
+	'use strict';
+
+	if (window.__moThaiDatepickerInit) return;
+	window.__moThaiDatepickerInit = true;
+
+	var MONTHS_TH = [
+		'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+		'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+	];
+	var DAYS_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+
+	function pad2(n) {
+		return n < 10 ? '0' + n : String(n);
+	}
+
+	// แปลง YYYY-MM-DD (ค.ศ.) -> DD/MM/YYYY (พ.ศ.)
+	function isoToThai(iso) {
+		if (!iso) return '';
+		var m = String(iso).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+		if (!m) return '';
+		var y = parseInt(m[1], 10);
+		var mo = parseInt(m[2], 10);
+		var d = parseInt(m[3], 10);
+		if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+		var be = y < 2400 ? y + 543 : y;
+		return pad2(d) + '/' + pad2(mo) + '/' + be;
+	}
+
+	// แปลง DD/MM/YYYY (พ.ศ. หรือ ค.ศ.) -> YYYY-MM-DD (ค.ศ.)
+	function thaiToIso(str) {
+		if (!str) return '';
+		var s = String(str).trim().replace(/[-.\s]+/g, '/');
+		var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+		if (!m) {
+			// รองรับกรณีวาง YYYY-MM-DD
+			var isoM = String(str).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+			if (isoM) {
+				var iy = parseInt(isoM[1], 10);
+				if (iy >= 2400) iy -= 543;
+				var im = parseInt(isoM[2], 10);
+				var id = parseInt(isoM[3], 10);
+				if (isValidDate(iy, im, id)) return iy + '-' + pad2(im) + '-' + pad2(id);
+			}
+			return '';
+		}
+		var d = parseInt(m[1], 10);
+		var mo = parseInt(m[2], 10);
+		var y = parseInt(m[3], 10);
+		if (y >= 2400) y -= 543;
+		if (!isValidDate(y, mo, d)) return '';
+		return y + '-' + pad2(mo) + '-' + pad2(d);
+	}
+
+	function isValidDate(y, mo, d) {
+		if (y < 1900 || y > 2200 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+		var dt = new Date(y, mo - 1, d);
+		return dt.getFullYear() === y && (dt.getMonth() + 1) === mo && dt.getDate() === d;
+	}
+
+	function parseIsoParts(iso) {
+		var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		if (!m) return null;
+		return { y: parseInt(m[1], 10), m: parseInt(m[2], 10) - 1, d: parseInt(m[3], 10) };
+	}
+
+	function injectStyles() {
+		if (document.getElementById('mo-thdp-css')) return;
+		var css = document.createElement('style');
+		css.id = 'mo-thdp-css';
+		css.textContent =
+			'.mo-thdp-wrap{display:flex;align-items:stretch;width:100%;}' +
+			'.mo-thdp-wrap .mo-thdp-display{flex:1 1 auto;min-width:0;border-top-right-radius:0!important;border-bottom-right-radius:0!important;background:#fff;cursor:pointer;}' +
+			'.mo-thdp-wrap .mo-thdp-display:disabled{background:#e9ecef;cursor:not-allowed;}' +
+			'.mo-thdp-wrap .mo-thdp-btn{flex:0 0 auto;border:1px solid #ced4da;border-left:0;border-radius:0 .375rem .375rem 0;background:#f8f9fa;color:#495057;padding:0 .65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;line-height:1;}' +
+			'.mo-thdp-wrap .mo-thdp-btn:hover:not(:disabled){background:#e9ecef;color:var(--mo-primary,#0b5cad);}' +
+			'.mo-thdp-wrap .mo-thdp-btn:disabled{opacity:.6;cursor:not-allowed;}' +
+			'.mo-thdp-wrap.mo-thdp-sm .mo-thdp-btn{padding:0 .5rem;font-size:.875rem;border-radius:0 .25rem .25rem 0;}' +
+			'.mo-thdp-pop{position:fixed;z-index:10850;width:292px;max-width:calc(100vw - 16px);background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:10px;font-family:inherit;user-select:none;display:none;}' +
+			'.mo-thdp-pop.is-open{display:block;}' +
+			'.mo-thdp-head{display:flex;align-items:center;gap:4px;margin-bottom:8px;}' +
+			'.mo-thdp-nav{width:30px;height:30px;border:1px solid #dee2e6;background:#f8f9fa;border-radius:6px;cursor:pointer;font-weight:700;font-size:1rem;line-height:1;color:#334155;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;}' +
+			'.mo-thdp-nav:hover{background:#e2e8f0;color:var(--mo-primary,#0b5cad);}' +
+			'.mo-thdp-sel{flex:1 1 auto;min-width:0;height:30px;border:1px solid #dee2e6;border-radius:6px;padding:0 4px;font-size:.85rem;font-weight:600;color:#1e293b;background:#fff;cursor:pointer;}' +
+			'.mo-thdp-sel-y{flex:0 0 84px;}' +
+			'.mo-thdp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;}' +
+			'.mo-thdp-dow{font-size:.75rem;font-weight:700;color:#64748b;padding:4px 0;}' +
+			'.mo-thdp-dow:first-child{color:#dc2626;}' +
+			'.mo-thdp-day{height:34px;border:0;background:transparent;border-radius:7px;font-size:.86rem;font-weight:500;color:#1e293b;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}' +
+			'.mo-thdp-day:hover:not(:disabled){background:var(--mo-primary-soft,#eaf3ff);color:var(--mo-primary,#0b5cad);}' +
+			'.mo-thdp-day.is-sun{color:#dc2626;}' +
+			'.mo-thdp-day.is-today{border:1.5px solid var(--mo-primary,#0b5cad);font-weight:700;}' +
+			'.mo-thdp-day.is-sel{background:var(--mo-primary,#0b5cad)!important;color:#fff!important;font-weight:700;}' +
+			'.mo-thdp-day:disabled{opacity:.3;cursor:not-allowed;}' +
+			'.mo-thdp-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;}' +
+			'.mo-thdp-act{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 10px;font-size:.8rem;font-weight:600;color:#334155;cursor:pointer;}' +
+			'.mo-thdp-act:hover{background:#f1f5f9;}' +
+			'.mo-thdp-act--pri{border-color:var(--mo-primary,#0b5cad);color:var(--mo-primary,#0b5cad);}' +
+			'.mo-thdp-act--pri:hover{background:var(--mo-primary,#0b5cad);color:#fff;}';
+		document.head.appendChild(css);
+	}
+
+	// Popup ปฏิทินกลาง (ใช้ร่วมกันทุก input ในหน้า)
+	var popup = null;
+	var activeCtx = null;
+	var viewYear = new Date().getFullYear();
+	var viewMonth = new Date().getMonth();
+
+	function ensurePopup() {
+		if (popup) return popup;
+		injectStyles();
+		popup = document.createElement('div');
+		popup.className = 'mo-thdp-pop';
+		popup.setAttribute('role', 'dialog');
+		popup.setAttribute('aria-label', 'เลือกวันที่ (พ.ศ.)');
+		popup.innerHTML =
+			'<div class="mo-thdp-head">' +
+				'<button type="button" class="mo-thdp-nav" data-dir="-1" title="เดือนก่อนหน้า">&lsaquo;</button>' +
+				'<select class="mo-thdp-sel mo-thdp-sel-m" aria-label="เดือน"></select>' +
+				'<select class="mo-thdp-sel mo-thdp-sel-y" aria-label="ปี พ.ศ."></select>' +
+				'<button type="button" class="mo-thdp-nav" data-dir="1" title="เดือนถัดไป">&rsaquo;</button>' +
+			'</div>' +
+			'<div class="mo-thdp-grid mo-thdp-dows"></div>' +
+			'<div class="mo-thdp-grid mo-thdp-days"></div>' +
+			'<div class="mo-thdp-foot">' +
+				'<button type="button" class="mo-thdp-act mo-thdp-act--pri" data-act="today">วันนี้</button>' +
+				'<button type="button" class="mo-thdp-act" data-act="clear">ล้างค่า</button>' +
+			'</div>';
+
+		var dowWrap = popup.querySelector('.mo-thdp-dows');
+		for (var i = 0; i < 7; i++) {
+			var el = document.createElement('div');
+			el.className = 'mo-thdp-dow';
+			el.textContent = DAYS_TH[i];
+			dowWrap.appendChild(el);
+		}
+
+		var selM = popup.querySelector('.mo-thdp-sel-m');
+		for (var m = 0; m < 12; m++) {
+			var optM = document.createElement('option');
+			optM.value = String(m);
+			optM.textContent = MONTHS_TH[m];
+			selM.appendChild(optM);
+		}
+		selM.addEventListener('change', function () {
+			viewMonth = parseInt(selM.value, 10) || 0;
+			renderCalendar();
+		});
+
+		var selY = popup.querySelector('.mo-thdp-sel-y');
+		var curY = new Date().getFullYear();
+		for (var y = curY - 40; y <= curY + 15; y++) {
+			var optY = document.createElement('option');
+			optY.value = String(y);
+			optY.textContent = 'พ.ศ. ' + (y + 543);
+			selY.appendChild(optY);
+		}
+		selY.addEventListener('change', function () {
+			viewYear = parseInt(selY.value, 10) || curY;
+			renderCalendar();
+		});
+
+		popup.addEventListener('click', function (e) {
+			var nav = e.target.closest('.mo-thdp-nav');
+			if (nav) {
+				var dir = parseInt(nav.getAttribute('data-dir'), 10);
+				viewMonth += dir;
+				if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+				else if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+				renderCalendar();
+				return;
+			}
+			var dayBtn = e.target.closest('.mo-thdp-day[data-iso]');
+			if (dayBtn && !dayBtn.disabled && activeCtx) {
+				setDateValue(activeCtx, dayBtn.getAttribute('data-iso'), true);
+				closePopup();
+				return;
+			}
+			var actBtn = e.target.closest('.mo-thdp-act');
+			if (actBtn && activeCtx) {
+				var act = actBtn.getAttribute('data-act');
+				if (act === 'today') {
+					var now = new Date();
+					var iso = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+					setDateValue(activeCtx, iso, true);
+					closePopup();
+				} else if (act === 'clear') {
+					setDateValue(activeCtx, '', true);
+					closePopup();
+				}
+			}
+		});
+
+		document.body.appendChild(popup);
+
+		document.addEventListener('mousedown', function (e) {
+			if (!popup.classList.contains('is-open')) return;
+			if (popup.contains(e.target)) return;
+			if (activeCtx && activeCtx.wrap.contains(e.target)) return;
+			closePopup();
+		});
+		document.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape' && popup.classList.contains('is-open')) closePopup();
+		});
+		window.addEventListener('scroll', positionPopup, true);
+		window.addEventListener('resize', positionPopup);
+
+		return popup;
+	}
+
+	function renderCalendar() {
+		if (!popup || !activeCtx) return;
+		var selM = popup.querySelector('.mo-thdp-sel-m');
+		var selY = popup.querySelector('.mo-thdp-sel-y');
+		selM.value = String(viewMonth);
+		if (!selY.querySelector('option[value="' + viewYear + '"]')) {
+			var opt = document.createElement('option');
+			opt.value = String(viewYear);
+			opt.textContent = 'พ.ศ. ' + (viewYear + 543);
+			selY.appendChild(opt);
+		}
+		selY.value = String(viewYear);
+
+		var minIso = activeCtx.orig.getAttribute('min') || '';
+		var maxIso = activeCtx.orig.getAttribute('max') || '';
+		var selIso = activeCtx.orig.value || '';
+		var now = new Date();
+		var todayIso = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+
+		var daysWrap = popup.querySelector('.mo-thdp-days');
+		daysWrap.innerHTML = '';
+
+		var firstDow = new Date(viewYear, viewMonth, 1).getDay();
+		var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+		for (var blank = 0; blank < firstDow; blank++) {
+			var sp = document.createElement('span');
+			daysWrap.appendChild(sp);
+		}
+		for (var d = 1; d <= daysInMonth; d++) {
+			var iso = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(d);
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'mo-thdp-day';
+			btn.setAttribute('data-iso', iso);
+			btn.textContent = String(d);
+			var dow = (firstDow + d - 1) % 7;
+			if (dow === 0) btn.classList.add('is-sun');
+			if (iso === todayIso) btn.classList.add('is-today');
+			if (iso === selIso) btn.classList.add('is-sel');
+			if ((minIso && iso < minIso) || (maxIso && iso > maxIso)) {
+				btn.disabled = true;
+			}
+			daysWrap.appendChild(btn);
+		}
+	}
+
+	function positionPopup() {
+		if (!popup || !activeCtx || !popup.classList.contains('is-open')) return;
+		var rect = activeCtx.wrap.getBoundingClientRect();
+		var pw = popup.offsetWidth || 292;
+		var ph = popup.offsetHeight || 310;
+		var vw = window.innerWidth;
+		var vh = window.innerHeight;
+
+		var left = rect.left;
+		if (left + pw > vw - 8) left = Math.max(8, vw - pw - 8);
+		if (left < 8) left = 8;
+
+		var top = rect.bottom + 4;
+		if (top + ph > vh - 8 && rect.top - ph - 4 > 8) {
+			top = rect.top - ph - 4;
+		}
+		popup.style.left = left + 'px';
+		popup.style.top = top + 'px';
+	}
+
+	function openPopup(ctx) {
+		if (ctx.orig.disabled || ctx.orig.readOnly) return;
+		ensurePopup();
+		activeCtx = ctx;
+		var parts = parseIsoParts(ctx.orig.value);
+		var now = new Date();
+		viewYear = parts ? parts.y : now.getFullYear();
+		viewMonth = parts ? parts.m : now.getMonth();
+		renderCalendar();
+		popup.classList.add('is-open');
+		positionPopup();
+	}
+
+	function closePopup() {
+		if (popup) popup.classList.remove('is-open');
+		activeCtx = null;
+	}
+
+	function setDateValue(ctx, iso, fireEvents) {
+		var changed = ctx.orig.value !== iso;
+		ctx.orig.value = iso;
+		ctx.display.value = isoToThai(iso);
+		if (fireEvents && changed) {
+			ctx.orig.dispatchEvent(new Event('input', { bubbles: true }));
+			ctx.orig.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+	}
+
+	function enhanceDateInput(orig) {
+		if (!orig || orig.dataset.moThdp === '1' || orig.getAttribute('data-no-thai-date') === '1') return;
+		if (orig.type !== 'date') return;
+		injectStyles();
+		orig.dataset.moThdp = '1';
+
+		var isSmall = orig.classList.contains('form-control-sm');
+		var wrap = document.createElement('div');
+		wrap.className = 'mo-thdp-wrap' + (isSmall ? ' mo-thdp-sm' : '');
+
+		var display = document.createElement('input');
+		display.type = 'text';
+		display.className = orig.className ? (orig.className + ' mo-thdp-display') : 'form-control mo-thdp-display';
+		display.placeholder = 'วว/ดด/ปปปป (พ.ศ.)';
+		display.autocomplete = 'off';
+		display.setAttribute('inputmode', 'numeric');
+		display.value = isoToThai(orig.value);
+		if (orig.disabled) display.disabled = true;
+		if (orig.readOnly) display.readOnly = true;
+		if (orig.required) {
+			display.required = true;
+			orig.required = false;
+			orig.dataset.moWasRequired = '1';
+		}
+
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'mo-thdp-btn';
+		btn.title = 'เลือกวันที่ (พ.ศ.)';
+		btn.setAttribute('aria-label', 'เลือกวันที่');
+		btn.innerHTML = '📅';
+		if (orig.disabled || orig.readOnly) btn.disabled = true;
+
+		var ctx = { orig: orig, display: display, wrap: wrap, btn: btn };
+
+		// เชื่อม <label for="..."> ให้โฟกัสที่ช่อง พ.ศ.
+		if (orig.id) {
+			var lbl = document.querySelector('label[for="' + CSS.escape(orig.id) + '"]');
+			if (lbl) {
+				lbl.addEventListener('click', function (e) {
+					e.preventDefault();
+					display.focus();
+					openPopup(ctx);
+				});
+			}
+		}
+
+		display.addEventListener('click', function () {
+			openPopup(ctx);
+		});
+		btn.addEventListener('click', function () {
+			if (popup && popup.classList.contains('is-open') && activeCtx === ctx) {
+				closePopup();
+			} else {
+				openPopup(ctx);
+			}
+		});
+
+		// พิมพ์ วว/ดด/ปปปป เองได้
+		display.addEventListener('blur', function () {
+			var raw = display.value.trim();
+			if (raw === '') {
+				setDateValue(ctx, '', true);
+				return;
+			}
+			var iso = thaiToIso(raw);
+			if (iso) {
+				setDateValue(ctx, iso, true);
+			} else {
+				// คืนค่าเดิมถ้าพิมพ์ผิดรูปแบบ
+				display.value = isoToThai(orig.value);
+			}
+		});
+
+		display.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter') {
+				var raw = display.value.trim();
+				var iso = thaiToIso(raw);
+				if (iso) {
+					setDateValue(ctx, iso, true);
+					closePopup();
+				}
+			}
+		});
+
+		// ซิงค์กลับกรณีสคริปต์อื่นเปลี่ยนค่า orig.value
+		orig.addEventListener('change', function () {
+			var want = isoToThai(orig.value);
+			if (display.value !== want) display.value = want;
+		});
+
+		if (orig.form) {
+			orig.form.addEventListener('reset', function () {
+				setTimeout(function () {
+					display.value = isoToThai(orig.value);
+				}, 0);
+			});
+		}
+
+		orig.style.display = 'none';
+		orig.parentNode.insertBefore(wrap, orig);
+		wrap.appendChild(display);
+		wrap.appendChild(btn);
+		wrap.appendChild(orig);
+	}
+
+	function scanAll(root) {
+		var list = (root || document).querySelectorAll('input[type="date"]');
+		for (var i = 0; i < list.length; i++) {
+			enhanceDateInput(list[i]);
+		}
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', function () { scanAll(document); });
+	} else {
+		scanAll(document);
+	}
+
+	// รองรับ input[type="date"] ที่ถูกสร้างเพิ่มภายหลัง
+	if (window.MutationObserver && document.body) {
+		var obs = new MutationObserver(function (muts) {
+			for (var i = 0; i < muts.length; i++) {
+				var nodes = muts[i].addedNodes;
+				for (var j = 0; j < nodes.length; j++) {
+					var n = nodes[j];
+					if (n.nodeType !== 1) continue;
+					if (n.matches && n.matches('input[type="date"]')) enhanceDateInput(n);
+					else if (n.querySelectorAll) scanAll(n);
+				}
+			}
+		});
+		obs.observe(document.body, { childList: true, subtree: true });
+	}
+})();

@@ -1,0 +1,43 @@
+<?php
+if (!empty($_SESSION['user_user'])) {
+	echo "<meta http-equiv=\"refresh\" content=\"0;URL=index.php\">";
+	return;
+}
+?>
+<script>
+function checklogin() {
+	if (document.frmlogin.username.value.trim() === "") {
+		alert("กรุณากรอก รหัสผู้ใช้");
+		document.frmlogin.username.focus();
+		return false;
+	}
+	if (document.frmlogin.password.value === "") {
+		alert("กรุณากรอก รหัสผ่าน");
+		document.frmlogin.password.focus();
+		return false;
+	}
+	<?php if (defined('USE_CAPCHA') && USE_CAPCHA) { ?>
+	if (document.frmlogin.security_code && document.frmlogin.security_code.value.trim() === "") {
+		alert("กรุณากรอก โค๊ดยืนยัน");
+		document.frmlogin.security_code.focus();
+		return false;
+	}
+	<?php } ?>
+	return true;
+}
+</script>
+<?php
+$mo_login_opts = array(
+	'action'     => '?name=user&amp;file=login',
+	'form_name'  => 'frmlogin',
+	'onsubmit'   => 'return checklogin();',
+	'title'      => 'เข้าสู่ระบบบุคลากร / โรงเรียน',
+	'subtitle'   => 'กรุณากรอกชื่อผู้ใช้และรหัสผ่านของคุณ',
+	'error'      => (!empty($_GET['err'])) ? 'ชื่อผู้ใช้ หรือ รหัสผ่าน ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง' : '',
+	'show_links' => true,
+	'telegram'   => 'user_index',
+	'standalone' => true,
+	'id_prefix'  => 'mo-user-login',
+);
+include("includes/layout/login_card.php");
+?>

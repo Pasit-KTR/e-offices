@@ -1,0 +1,14 @@
+{
+    "default_font": "THSarabun",
+    "default_size": "16pt",
+    "fonts": [
+        {
+            "id": "f_20261124_225456_d9c668",
+            "name": "THSarabun",
+            "file": "8bdec2f66ab5_1c2b68.ttf",
+            "format": "truetype",
+            "size": 156892,
+            "created_at": 1795535696
+        }
+    ]
+}

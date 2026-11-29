@@ -1,0 +1,957 @@
+<?php
+CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once __DIR__ . '/_tkk2_helpers.php';
+
+if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_tkk2_ensure_schema();
+
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+		$arr['user'] = $db->fetch($res['user']);
+		$cur_uid   = intval($arr['user']['id'] ?? 0);
+		$cur_uname = trim((string)($arr['user']['category_name'] ?? $_SESSION['user_user']));
+
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+		$arr['year'] = $db->fetch($res['year']);
+		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
+
+		// Req #4: Checkbox "ไม่มีเลข"
+		$no_tabain  = !empty($_POST['NO_TABAIN']);
+		$tabain_val = $no_tabain ? 'ไม่มีเลข' : trim((string)($_POST['TABAIN'] ?? ''));
+		$is_no_num  = ($no_tabain || $tabain_val === 'ไม่มีเลข');
+
+		// Req #5: "จาก (หน่วยงานต้นทาง)" internal school or external agency
+		$src_mode   = trim((string)($_POST['SRC_MODE'] ?? 'internal'));
+		$school_id  = 0;
+		$school_val = '';
+		if ($src_mode === 'internal') {
+			$school_id = intval($_POST['SCHOOL_ID'] ?? 0);
+			if ($school_id > 0) {
+				$rs = $db->select_query("SELECT id, name FROM " . TB_usersch . " WHERE id='{$school_id}' LIMIT 1");
+				$sr = $rs ? $db->fetch($rs) : false;
+				if ($sr) {
+					$school_val = trim((string)($sr['name'] ?? ''));
+				}
+			}
+			// Fallback if legacy text submitted
+			if ($school_val === '' && !empty($_POST['SCHOOL'])) {
+				$school_val = trim((string)$_POST['SCHOOL']);
+			}
+		} else {
+			$ext_sel = trim((string)($_POST['SCHOOL_EXT_SELECT'] ?? ''));
+			if ($ext_sel === '__other__') {
+				$school_val = trim((string)($_POST['SCHOOL_EXT_TEXT'] ?? ''));
+			} else {
+				$school_val = $ext_sel;
+			}
+		}
+
+		$topic_val = trim((string)($_POST['TOPIC'] ?? ''));
+		$date_val  = trim((string)($_POST['DATE'] ?? ''));
+		$praphet   = (string)($_POST['PRAPHET'] ?? '1');
+		$group_ska = trim((string)($_POST['GROUP_SKA'] ?? ''));
+		$raw_cat   = trim((string)($_POST['CATEGORY'] ?? ''));
+
+		// Req #9: ชั้นความลับ -> route secret docs to TB_LAB
+		$secret_level = trim((string)($_POST['SECRET_LEVEL'] ?? 'ไม่ลับ'));
+		$is_secret    = in_array($secret_level, array('ลับ', 'ลับมาก', 'ลับที่สุด'), true);
+
+		if ($tabain_val === '' || $topic_val === '' || $date_val === '' || $school_val === '') {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลเลขที่หนังสือ ลงวันที่ เรื่อง และหน่วยงานต้นทางให้ครบถ้วน');history.back();</script>";
+			exit();
+		}
+
+		if (!$is_secret && $raw_cat === '') {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณาเลือกกลุ่มงานหรือผู้รับนำส่งให้ครบถ้วน');history.back();</script>";
+			exit();
+		}
+
+		if ($is_secret) {
+			// --- Route to TB_LAB ---
+			$res['lab'] = $db->select_query("SELECT idtabain FROM " . TB_LAB . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+			$arr['lab'] = $db->fetch($res['lab']);
+			$newid = intval($arr['lab']['idtabain'] ?? 0) + 1;
+
+			if (!$is_no_num) {
+				$res['dup'] = $db->select_query("SELECT id FROM " . TB_LAB . " WHERE tabain='" . mysql_real_escape_string($tabain_val) . "' AND year='" . mysql_real_escape_string($year_name) . "' LIMIT 1");
+				if ($res['dup'] && $db->rows($res['dup'])) {
+					$db->closedb();
+					$safe_tab = str_replace(array('\\', "\r", "\n", "'"), '', htmlspecialchars($tabain_val, ENT_QUOTES, 'UTF-8'));
+					echo "<script language='javascript'>alert('เลขที่หนังสือลับ {$safe_tab} มีในระบบแล้ว คลิกตกลงเพื่อลงทะเบียนใหม่');history.back();</script>";
+					exit();
+				}
+			}
+
+			// โหมดหนังสือลับ: ไม่จัดเก็บไฟล์แนบ (ส่งเอกสารถึงเจ้าของเรื่องเองเท่านั้น)
+			$lab_topic = (strpos($topic_val, '[' . $secret_level . ']') === 0)
+				? $topic_val
+				: ('[' . $secret_level . '] ' . $topic_val);
+
+			$db->add_db(TB_LAB, array(
+				"year"           => $year_name,
+				"idtabain"       => (string)$newid,
+				"category"       => "o",
+				"praphet"        => $praphet,
+				"date"           => $date_val,
+				"school"         => mb_substr($school_val, 0, 100, 'UTF-8'),
+				"topic"          => mb_substr($lab_topic, 0, 255, 'UTF-8'),
+				"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
+				"posted"         => (string)$cur_uid,
+				"status"         => "1",
+				"post_date"      => (string)TIMESTAMP,
+				"update_date"    => (string)TIMESTAMP,
+				"enable_comment" => "1",
+				"full_text"      => "",
+				"full_texts"     => "",
+				"full_textu"     => "",
+				"full_texto"     => "",
+			));
+			$db->closedb();
+			?>
+			<div class="container py-5" style="max-width:540px;">
+				<div class="card border-0 shadow-sm text-center p-4">
+					<div class="mb-2" style="font-size:2.4rem;">🔒</div>
+					<h5 class="fw-bold text-danger mb-2">ลงทะเบียนรับหนังสือลับเรียบร้อยแล้ว</h5>
+					<div class="mb-2"><span class="badge bg-danger">ชั้นความลับ: <?= htmlspecialchars($secret_level, ENT_QUOTES, 'UTF-8') ?></span></div>
+					<div class="text-muted small">เลขทะเบียนรับหนังสือลับที่ <strong><?= $newid ?></strong> กำลังนำทางไปยังทะเบียนหนังสือลับ...</div>
+				</div>
+			</div>
+			<meta http-equiv="refresh" content="1;url=?name=lab&file=index5&op=tkk2_add&idtabain=<?= $newid ?>">
+			<?php
+			return;
+		}
+
+		// --- Normal TB_TKK2 registration ---
+		$res['tkk2'] = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+		$arr['tkk2'] = $db->fetch($res['tkk2']);
+		$newid = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
+
+		if (!$is_no_num) {
+			$res['dup'] = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE tabain='" . mysql_real_escape_string($tabain_val) . "' AND year='" . mysql_real_escape_string($year_name) . "' LIMIT 1");
+			if ($res['dup'] && $db->rows($res['dup'])) {
+				$db->closedb();
+				$safe_tab = str_replace(array('\\', "\r", "\n", "'"), '', htmlspecialchars($tabain_val, ENT_QUOTES, 'UTF-8'));
+				echo "<script language='javascript'>alert('เลขที่หนังสือ {$safe_tab} มีในระบบแล้ว คลิกตกลงเพื่อลงทะเบียนใหม่');history.back();</script>";
+				exit();
+			}
+		}
+
+		// Req #6: Resolve WG:<id> to all active workgroup members + group marker
+		$target_cat = $raw_cat;
+		$to_label   = '';
+		$hist_rid   = $raw_cat;
+		if (preg_match('/^WG:(\d+)$/', $raw_cat, $wm)) {
+			$wg_id = intval($wm[1]);
+			$wgInfo = mo_tkk2_workgroup_category_value($wg_id);
+			$target_cat = $wgInfo['category'];
+			$to_label   = 'กลุ่มงาน' . $wgInfo['wg_name'] . ' (' . $wgInfo['member_count'] . ' คน)';
+			$hist_rid   = 'G' . $wg_id;
+			$group_ska  = (string)$wg_id;
+		} else {
+			$to_label = mo_tkk2_format_category_label($target_cat);
+			if ($group_ska === '') {
+				$t_uid = intval($target_cat);
+				if ($t_uid > 0) {
+					$rt_u = $db->select_query("SELECT working FROM " . TB_user . " WHERE id='{$t_uid}' LIMIT 1");
+					$tu_row = $rt_u ? $db->fetch($rt_u) : false;
+					if (!empty($tu_row['working'])) {
+						$group_ska = (string)intval($tu_row['working']);
+					}
+				}
+				if ($group_ska === '' && !empty($cur_u['working'])) {
+					$group_ska = (string)intval($cur_u['working']);
+				}
+			}
+		}
+
+		$new1_upload = mo_tkk2_upload_file('files1', 'tkk2');
+		$new2_upload = mo_tkk2_upload_file('files2', 'tkk2');
+		$new3_upload = mo_tkk2_upload_file('files3', 'tkk2');
+		$new4_upload = mo_tkk2_upload_file('files4', 'tkk2');
+
+		$db->add_db(TB_TKK2, array(
+			"idtabain"       => (string)$newid,
+			"year"           => $year_name,
+			"category"       => $target_cat,
+			"cateschool"     => $school_id > 0 ? (string)$school_id : (string)($_POST['CATESCHOOL'] ?? ''),
+			"praphet"        => $praphet,
+			"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
+			"date"           => $date_val,
+			"group_ska"      => $group_ska,
+			"school"         => mb_substr($school_val, 0, 100, 'UTF-8'),
+			"topic"          => mb_substr($topic_val, 0, 255, 'UTF-8'),
+			"post_date"      => (string)TIMESTAMP,
+			"update_date"    => (string)TIMESTAMP,
+			"last_date"      => (string)TIMESTAMP,
+			"enable_comment" => "1",
+			"namecom"        => (string)$cur_uid,
+			"cat"            => (string)($_POST['CAT'] ?? ''),
+			"edit"           => (string)($_POST['EDIT'] ?? 'จัดเก็บ'),
+			"sentback"       => (string)($_POST['SENTBACK'] ?? 'ส่งคืนสารบรรณ'),
+			"posted"         => (string)$cur_uid,
+			"status"         => (string)($_POST['STATUS'] ?? '1'),
+			"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
+			"full_text"      => $new1_upload,
+			"full_texts"     => $new2_upload,
+			"full_textu"     => $new3_upload,
+			"full_texto"     => $new4_upload,
+		));
+
+		$inserted_id = function_exists('mysql_insert_id') ? intval(@mysql_insert_id()) : 0;
+		if ($inserted_id <= 0) {
+			$ri = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE idtabain='" . intval($newid) . "' AND year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+			$ir = $ri ? $db->fetch($ri) : false;
+			$inserted_id = intval($ir['id'] ?? 0);
+		}
+
+		// Req #8: Log step 1 in web_tkk2_history
+		$from_label = $school_val . ($school_id > 0 ? (' [รหัส ร.ร. #' . $school_id . ']') : '');
+		$note_txt   = "ลงรับโดย {$cur_uname} จาก {$from_label} → นำส่งถึง {$to_label}";
+		mo_tkk2_log_history($inserted_id, 'register', $cur_uid, $cur_uname, $from_label, $to_label, $note_txt, (string)$cur_uid, $hist_rid);
+
+		$db->closedb();
+		?>
+		<div class="container py-5" style="max-width:520px;">
+			<div class="card border-0 shadow-sm text-center p-4">
+				<div class="mb-2" style="font-size:2.4rem;">✅</div>
+				<h5 class="fw-bold text-success mb-2">ลงทะเบียนรับหนังสือนอกระบบเรียบร้อยแล้ว</h5>
+				<div class="text-muted small">เลขทะเบียนรับที่ <strong><?= $newid ?></strong> กำลังนำทาง...</div>
+			</div>
+		</div>
+		<meta http-equiv="refresh" content="1;url=?name=tkk2&file=index5&op=tkk2_add&idtabain=<?= $newid ?>">
+		<?php
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_add") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_tkk2_ensure_schema();
+
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+		$cur_u = $db->fetch($res['user']);
+		$cur_uid = intval($cur_u['id'] ?? 0);
+		$cur_wg  = intval($cur_u['working'] ?? 0);
+
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+		$arr['year'] = $db->fetch($res['year']);
+		$year_name = (string)($arr['year']['name'] ?? '');
+
+		$res_next_id = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+		$row_next_id = $res_next_id ? $db->fetch($res_next_id) : false;
+		$initial_next_id = intval($row_next_id['idtabain'] ?? 0) + 1;
+
+		$workings = mo_tkk2_get_workgroups();
+		$sel_wg = isset($_GET['working']) && $_GET['working'] !== '' ? intval($_GET['working']) : $cur_wg;
+
+		// Count active members per workgroup for display
+		$wg_counts = array();
+		$rc = $db->select_query("SELECT working, COUNT(*) AS cnt FROM " . TB_user . " WHERE status='1' GROUP BY working");
+		while ($rc && ($cr = $db->fetch($rc))) {
+			$wg_counts[intval($cr['working'])] = intval($cr['cnt']);
+		}
+
+		// Req #5: Schools grouped by TB_AMP_CAT (from TB_usersch WHERE status='1')
+		$amps = array();
+		$ra = $db->select_query("SELECT id, level, category_name FROM " . TB_AMP_CAT . " ORDER BY id ASC");
+		while ($ra && ($ar = $db->fetch($ra))) {
+			$amps[] = $ar;
+		}
+		$sch_order_sql = function_exists('mo_school_order_sql') ? mo_school_order_sql() : 'name ASC, id ASC';
+		$schools_by_lvl = array();
+		$rsch = $db->select_query("SELECT id, name, address FROM " . TB_usersch . " WHERE status='1' ORDER BY {$sch_order_sql}");
+		while ($rsch && ($sr = $db->fetch($rsch))) {
+			$lvl = trim((string)($sr['address'] ?? ''));
+			$schools_by_lvl[$lvl][] = array(
+				'id'   => intval($sr['id']),
+				'name' => trim((string)($sr['name'] ?? '')),
+			);
+		}
+		$schoolGroups = array();
+		$usedLevels = array();
+		foreach ($amps as $a) {
+			$lvl = trim((string)($a['level'] ?? ''));
+			$usedLevels[$lvl] = true;
+			$list = $schools_by_lvl[$lvl] ?? array();
+			if (empty($list)) continue;
+			$schoolGroups[] = array(
+				'name'    => trim((string)($a['category_name'] ?? '')),
+				'schools' => $list,
+			);
+		}
+		$otherSchools = array();
+		foreach ($schools_by_lvl as $lvl => $list) {
+			if (!isset($usedLevels[$lvl])) {
+				foreach ($list as $item) $otherSchools[] = $item;
+			}
+		}
+		if (!empty($otherSchools)) {
+			$schoolGroups[] = array(
+				'name'    => 'โรงเรียนในสังกัดอื่น ๆ',
+				'schools' => $otherSchools,
+			);
+		}
+
+		// Req #5: External agencies from TB_RADAB_CAT ORDER BY sort ASC, id ASC
+		$externalAgencies = array();
+		$rr = $db->select_query("SELECT id, category_name FROM " . TB_RADAB_CAT . " ORDER BY sort ASC, id ASC");
+		while ($rr && ($er = $db->fetch($rr))) {
+			$nm = trim((string)($er['category_name'] ?? ''));
+			if ($nm !== '') $externalAgencies[] = $nm;
+		}
+
+		// Req #6: Target sections (group 1 = กลุ่มงาน, group 2 = ผู้อำนวยการกลุ่ม, group 3 = เลขานุการ, group 4 = เจ้าหน้าที่ในกลุ่ม)
+		$wg_items = array();
+		foreach ($workings as $w) {
+			$wid = intval($w['id']);
+			$cnt = intval($wg_counts[$wid] ?? 0);
+			$wg_items[] = array(
+				'value' => 'WG:' . $wid,
+				'label' => trim((string)$w['category_name']),
+				'sub'   => 'บุคลากร ' . $cnt . ' คน (เห็นทุกคนในกลุ่ม)',
+			);
+		}
+
+		$send_groups = array(
+			'1' => array('title' => 'กลุ่มงาน',          'edit' => 'จัดเก็บ',  'is_wg' => true,  'items' => $wg_items),
+			'2' => array('title' => 'ผู้อำนวยการกลุ่ม', 'edit' => 'จัดเก็บ',  'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id"),
+			'3' => array('title' => 'เลขานุการ',        'edit' => 'เสนอแฟ้ม', 'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE raekha='9' AND status='1' ORDER BY id"),
+			'4' => array('title' => 'เจ้าหน้าที่ในกลุ่ม', 'edit' => 'จัดเก็บ',  'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE working='{$cur_wg}' AND status='1' ORDER BY level, id"),
+		);
+		foreach ($send_groups as $gk => $gcfg) {
+			if (!empty($gcfg['is_wg'])) continue;
+			$items = array();
+			$rg = $db->select_query($gcfg['sql']);
+			while ($rg && ($mr = $db->fetch($rg))) {
+				$items[] = array(
+					'value' => (string)intval($mr['id']),
+					'label' => trim((string)$mr['category_name']),
+					'sub'   => '',
+				);
+			}
+			$send_groups[$gk]['items'] = $items;
+		}
+		$db->closedb();
+
+		$default_date = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
+		?>
+<style>
+.mo-tkk2-card {
+	border: 1px solid #e2e8f0;
+	border-radius: 14px;
+	box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+	overflow: hidden;
+	background: #fff;
+}
+.mo-tkk2-header {
+	background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+	border-bottom: 1px solid #e2e8f0;
+	padding: 16px 20px;
+}
+.mo-tkk2-pill {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border: 1.5px solid #e2e8f0;
+	border-radius: 10px;
+	background: #fff;
+	cursor: pointer;
+	transition: all .15s ease;
+	font-weight: 600;
+	font-size: 0.92rem;
+	user-select: none;
+	margin: 0;
+	min-height: 44px;
+}
+.mo-tkk2-pill:hover { border-color: #93c5fd; background: #f8fafc; }
+.mo-tkk2-pill.is-active {
+	border-color: var(--mo-primary, #0b5cad);
+	background: var(--mo-primary-soft, #eff6ff);
+	color: var(--mo-primary-dark, #073f78);
+	box-shadow: 0 0 0 2px rgba(11, 92, 173, 0.14);
+}
+.mo-tkk2-pill.is-secret-active {
+	border-color: #dc2626;
+	background: #fef2f2;
+	color: #991b1b;
+	box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
+}
+.mo-tkk2-box {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	padding: 14px 16px;
+	margin-top: 12px;
+}
+.mo-tkk2-person {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 12px;
+	background: #fff;
+	border: 1.5px solid #e2e8f0;
+	border-radius: 9px;
+	cursor: pointer;
+	transition: all .12s ease;
+	margin: 0;
+	font-size: 0.92rem;
+	min-height: 42px;
+}
+.mo-tkk2-person:hover { border-color: #93c5fd; background: #f0f9ff; }
+.mo-tkk2-person.is-selected {
+	border-color: var(--mo-primary, #0b5cad);
+	background: var(--mo-primary-soft, #eff6ff);
+	color: var(--mo-primary-dark, #073f78);
+	font-weight: 600;
+}
+</style>
+
+<div class="container py-3 px-2 px-md-3" style="max-width:860px;">
+	<form name="myform" method="post" action="?name=tkk2&file=addgroup&op=tkk2_add&action=add" enctype="multipart/form-data" id="myform">
+		<input type="hidden" name="YEAR" value="<?= htmlspecialchars($year_name, ENT_QUOTES, 'UTF-8') ?>">
+		<input type="hidden" name="SENTBACK" value="ส่งคืนสารบรรณ">
+		<input type="hidden" name="NAMECOM" value="<?= $cur_uid ?>">
+		<input type="hidden" name="POSTED" value="<?= $cur_uid ?>">
+		<input type="hidden" name="STATUS" value="1">
+
+		<div class="mo-tkk2-card">
+			<div class="mo-tkk2-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+				<div>
+					<h5 class="mb-0 fw-bold text-dark">📥 ลงทะเบียนรับหนังสือนอกระบบ</h5>
+					<div class="text-muted small">รองรับทั้งแบบมีเลข / ไม่มีเลข และหนังสือลับ — ปี พ.ศ. <?= htmlspecialchars($year_name, ENT_QUOTES, 'UTF-8') ?></div>
+				</div>
+				<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; หน้าหลัก</a>
+			</div>
+
+			<div class="p-3 p-md-4">
+				<!-- Req #9: ชั้นความลับ (เหนือชั้นความเร็ว) -->
+				<div class="mb-3">
+					<label class="form-label fw-semibold small text-secondary mb-2">🔒 ชั้นความลับ</label>
+					<div class="row g-2">
+						<?php
+						$secrets = array(
+							'ไม่ลับ'     => array('icon' => '🔓', 'label' => 'ไม่ลับ'),
+							'ลับ'        => array('icon' => '🔒', 'label' => 'ลับ'),
+							'ลับมาก'     => array('icon' => '🔐', 'label' => 'ลับมาก'),
+							'ลับที่สุด'  => array('icon' => '🚨', 'label' => 'ลับที่สุด'),
+						);
+						$sIdx = 0;
+						foreach ($secrets as $sv => $scfg):
+							$sIdx++;
+							$isDef = ($sv === 'ไม่ลับ');
+						?>
+							<div class="col-6 col-sm-3">
+								<label class="mo-tkk2-pill <?= $isDef ? 'is-active' : '' ?>" for="sec_<?= $sIdx ?>">
+									<input type="radio" class="form-check-input m-0 mo-sec-radio" name="SECRET_LEVEL" id="sec_<?= $sIdx ?>" value="<?= htmlspecialchars($sv, ENT_QUOTES, 'UTF-8') ?>" <?= $isDef ? 'checked' : '' ?> onchange="moTkk2SecHighlight(this)">
+									<span><?= $scfg['icon'] ?></span>
+									<span><?= htmlspecialchars($scfg['label'], ENT_QUOTES, 'UTF-8') ?></span>
+								</label>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<div id="mo-secret-notice" class="alert alert-danger py-2 px-3 small mt-2 mb-0" style="display:none;">
+						🔒 <strong>โหมดหนังสือลับ :</strong> หนังสือลับจะถูกแยกออกเลขส่งไปเก็บที่ <strong>ทะเบียนรับหนังสือลับ</strong> โดยอัตโนมัติ และเอกสารจะต้องส่งถึงเจ้าของเรื่องเองเท่านั้น
+					</div>
+				</div>
+
+				<!-- ชั้นความเร็ว -->
+				<div class="mb-3">
+					<label class="form-label fw-semibold small text-secondary mb-2">⚡ ชั้นความเร็ว</label>
+					<div class="row g-2">
+						<?php
+						$priorities = array(
+							'1' => 'ปกติ',
+							'2' => 'ด่วน',
+							'3' => 'ด่วนมาก',
+							'4' => 'ด่วนที่สุด',
+						);
+						foreach ($priorities as $pv => $plbl): ?>
+							<div class="col-6 col-sm-3">
+								<label class="mo-tkk2-pill <?= $pv === '1' ? 'is-active' : '' ?>" for="pr_<?= $pv ?>">
+									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $pv ?>" value="<?= $pv ?>" <?= $pv === '1' ? 'checked' : '' ?> onchange="moTkk2PrHighlight(this)">
+									<img src="myoffice/<?= $pv ?>.png" width="18" height="18" alt="">
+									<span><?= $plbl ?></span>
+								</label>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+
+				<!-- Req #4: เลขที่หนังสือ + Checkbox ไม่มีเลข + ลงวันที่ -->
+				<div class="row g-3 mb-3">
+					<div class="col-12 col-md-6">
+						<label for="inp_tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
+						<div class="input-group">
+							<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/ว123" required>
+							<label class="input-group-text bg-white gap-2" style="cursor:pointer;">
+								<input type="checkbox" class="form-check-input mt-0" name="NO_TABAIN" id="chk_no_tabain" value="1" onchange="moTkk2ToggleNoTabain(this)">
+								<span class="small fw-semibold">ไม่มีเลข</span>
+							</label>
+						</div>
+					</div>
+					<div class="col-12 col-md-6">
+						<label for="inp_date" class="form-label fw-semibold small text-secondary">ลงวันที่ <span class="text-danger">*</span></label>
+						<input type="date" name="DATE" id="inp_date" class="form-control" value="<?= htmlspecialchars($default_date, ENT_QUOTES, 'UTF-8') ?>" required>
+					</div>
+				</div>
+
+				<!-- เรื่อง -->
+				<div class="mb-3">
+					<label for="inp_topic" class="form-label fw-semibold small text-secondary">เรื่อง <span class="text-danger">*</span></label>
+					<input type="text" name="TOPIC" id="inp_topic" class="form-control" placeholder="ระบุชื่อเรื่องของหนังสือ" required>
+				</div>
+
+				<!-- Req #5: จาก (หน่วยงานต้นทาง) เหมือน tkk4/addtabain -->
+				<div class="mb-3 pt-2 border-top">
+					<label class="form-label fw-semibold small text-secondary mb-2">🏢 จาก (หน่วยงานต้นทาง) <span class="text-danger">*</span></label>
+					<div class="d-flex flex-wrap gap-3 mb-2">
+						<div class="form-check">
+							<input class="form-check-input" type="radio" name="SRC_MODE" id="mo-src-int" value="internal" checked onchange="moTkk2ToggleSrc('internal')">
+							<label class="form-check-label small fw-semibold" for="mo-src-int">หน่วยงานในระบบ (โรงเรียนในสังกัด)</label>
+						</div>
+						<div class="form-check">
+							<input class="form-check-input" type="radio" name="SRC_MODE" id="mo-src-ext" value="external" onchange="moTkk2ToggleSrc('external')">
+							<label class="form-check-label small fw-semibold" for="mo-src-ext">หน่วยงานนอกระบบ</label>
+						</div>
+					</div>
+
+					<!-- Internal schools grouped by TB_AMP_CAT -->
+					<div id="mo-src-school-wrap">
+						<div class="border rounded-3 bg-light p-3">
+							<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+								<span class="small fw-semibold text-primary">🏫 เลือกโรงเรียนในสังกัด</span>
+								<span id="mo-tkk2-sch-selected" class="badge bg-secondary bg-opacity-10 text-secondary border">ยังไม่ได้เลือกโรงเรียน</span>
+							</div>
+							<div class="mb-2">
+								<input type="search" id="mo-tkk2-sch-search" class="form-control form-control-sm" placeholder="🔍 ค้นหาชื่อโรงเรียน..." oninput="moTkk2FilterSchools(this.value)">
+							</div>
+							<?php if (empty($schoolGroups)): ?>
+								<div class="text-muted small py-2">ไม่พบรายชื่อโรงเรียนในสังกัด</div>
+							<?php else: ?>
+								<div class="d-flex flex-column gap-2" style="max-height:260px;overflow-y:auto;">
+									<?php foreach ($schoolGroups as $grp): ?>
+										<div class="rounded-3 border bg-white p-2 px-3 mo-sch-group">
+											<div class="pb-1 mb-2 border-bottom small fw-bold text-dark">
+												<?= htmlspecialchars($grp['name'], ENT_QUOTES, 'UTF-8') ?>
+												<span class="badge bg-secondary bg-opacity-10 text-secondary ms-1"><?= count($grp['schools']) ?> แห่ง</span>
+											</div>
+											<div class="row g-2">
+												<?php foreach ($grp['schools'] as $sch): ?>
+													<div class="col-12 col-sm-6 mo-sch-item" data-name="<?= htmlspecialchars(mb_strtolower($sch['name'], 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>">
+														<label class="d-flex align-items-center gap-2 p-2 rounded border bg-light small m-0 h-100 mo-sch-label" style="cursor:pointer;">
+															<input type="radio" class="form-check-input m-0 mo-sch-radio" name="SCHOOL_ID" value="<?= intval($sch['id']) ?>" data-label="<?= htmlspecialchars($sch['name'], ENT_QUOTES, 'UTF-8') ?>" onchange="moTkk2PickSchool(this)">
+															<span class="text-dark"><?= htmlspecialchars($sch['name'], ENT_QUOTES, 'UTF-8') ?></span>
+														</label>
+													</div>
+												<?php endforeach; ?>
+											</div>
+										</div>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+						</div>
+					</div>
+
+					<!-- External agency dropdown from TB_RADAB_CAT -->
+					<div id="mo-src-ext-wrap" style="display:none;">
+						<select id="mo-tkk2-ext-select" name="SCHOOL_EXT_SELECT" class="form-select" onchange="moTkk2ToggleExtOther()">
+							<option value="">-- เลือกหน่วยงานนอกระบบ --</option>
+							<?php foreach ($externalAgencies as $agName): ?>
+								<option value="<?= htmlspecialchars($agName, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($agName, ENT_QUOTES, 'UTF-8') ?></option>
+							<?php endforeach; ?>
+							<option value="__other__">อื่น ๆ (ระบุชื่อหน่วยงานเอง)</option>
+						</select>
+						<div id="mo-src-other-wrap" class="mt-2" style="display:none;">
+							<input type="text" id="mo-tkk2-ext-input" name="SCHOOL_EXT_TEXT" class="form-control" maxlength="100" placeholder="ระบุชื่อหน่วยงานต้นทาง...">
+						</div>
+					</div>
+				</div>
+
+				<!-- นำส่งถึง (ซ่อนข้อบังคับเมื่อเป็นหนังสือลับ) -->
+				<div id="mo-routing-section">
+					<!-- Req #6: นำส่งถึง (กลุ่มงาน แทน ธุรการกลุ่ม) -->
+					<div class="mb-3 pt-2 border-top">
+						<label class="form-label fw-semibold small text-secondary mb-2">📨 นำส่งถึง <span class="text-danger">*</span></label>
+						<div class="row g-2">
+							<?php foreach ($send_groups as $gk => $g): ?>
+								<div class="col-6 col-md-3">
+									<label class="mo-tkk2-pill" for="chk_send_<?= $gk ?>">
+										<input type="checkbox" class="form-check-input m-0 mo-send-chk" name="EDIT" id="chk_send_<?= $gk ?>" value="<?= htmlspecialchars($g['edit'], ENT_QUOTES, 'UTF-8') ?>" onclick="moTkk2SelectGroup(this, '<?= $gk ?>')">
+										<span><?= htmlspecialchars($g['title'], ENT_QUOTES, 'UTF-8') ?></span>
+									</label>
+								</div>
+							<?php endforeach; ?>
+						</div>
+
+						<?php foreach ($send_groups as $gk => $g): ?>
+							<div id="group<?= $gk ?>" class="mo-tkk2-box" style="display:none;">
+								<div class="small fw-semibold text-primary mb-2">
+									<?= !empty($g['is_wg']) ? 'เลือกกลุ่มงานปลายทาง (บุคลากรทุกคนในกลุ่มงานจะเห็นหนังสือนี้)' : ('เลือกรายชื่อผู้รับ (' . htmlspecialchars($g['title'], ENT_QUOTES, 'UTF-8') . ')') ?>
+								</div>
+								<?php if (empty($g['items'])): ?>
+									<div class="text-muted small">ไม่พบรายชื่อในหมวดนี้</div>
+								<?php else: ?>
+									<div class="row g-2">
+										<?php foreach ($g['items'] as $m): ?>
+											<div class="col-12 col-md-6">
+												<label class="mo-tkk2-person">
+													<input type="radio" class="form-check-input m-0" name="CATEGORY" value="<?= htmlspecialchars($m['value'], ENT_QUOTES, 'UTF-8') ?>" onchange="moTkk2PersonHighlight(this)">
+													<span class="d-flex flex-column">
+														<span><?= htmlspecialchars($m['label'], ENT_QUOTES, 'UTF-8') ?></span>
+														<?php if (!empty($m['sub'])): ?>
+															<span class="text-muted" style="font-size:0.76rem;font-weight:400;"><?= htmlspecialchars($m['sub'], ENT_QUOTES, 'UTF-8') ?></span>
+														<?php endif; ?>
+													</span>
+												</label>
+											</div>
+										<?php endforeach; ?>
+									</div>
+								<?php endif; ?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+
+				<!-- ไฟล์แนบ (ซ่อนเมื่อเป็นโหมดหนังสือลับ) -->
+				<div id="mo-files-section" class="mb-3 pt-2 border-top">
+					<label class="form-label fw-semibold small text-secondary mb-2">📎 แนบไฟล์เอกสาร (.pdf, .doc, .docx, .xls, .xlsx, .zip, .rar)</label>
+					<div class="row g-2">
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">หนังสือนำ</label>
+							<input type="file" name="files1" class="form-control form-control-sm">
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">เอกสารแนบ 1</label>
+							<input type="file" name="files2" class="form-control form-control-sm">
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">เอกสารแนบ 2</label>
+							<input type="file" name="files3" class="form-control form-control-sm">
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label small text-muted mb-1">เอกสารแนบ 3</label>
+							<input type="file" name="files4" class="form-control form-control-sm">
+						</div>
+					</div>
+				</div>
+
+				<div class="row g-2 mt-4 pt-3 border-top">
+					<div class="col-6 col-md-auto ms-md-auto">
+						<button type="button" class="btn btn-outline-secondary w-100 px-4 py-2 fw-semibold" style="min-height:44px;" onclick="history.back();">
+							&larr; ย้อนกลับ
+						</button>
+					</div>
+					<div class="col-6 col-md-auto">
+						<button type="submit" id="btn_submit_tkk2" class="btn btn-primary w-100 px-5 py-2 fw-semibold" style="min-height:44px;">
+							💾 บันทึกเอกสาร
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</form>
+</div>
+
+<script type="text/javascript">
+function moTkk2SecHighlight(el) {
+	var all = document.querySelectorAll('.mo-sec-radio');
+	var isSecret = false;
+	for (var i = 0; i < all.length; i++) {
+		var p = all[i].closest('.mo-tkk2-pill');
+		if (!p) continue;
+		var val = all[i].value;
+		var sec = (val !== 'ไม่ลับ');
+		p.classList.remove('is-active', 'is-secret-active');
+		if (all[i].checked) {
+			p.classList.add(sec ? 'is-secret-active' : 'is-active');
+			if (sec) isSecret = true;
+		}
+	}
+	var notice = document.getElementById('mo-secret-notice');
+	var routing = document.getElementById('mo-routing-section');
+	var filesSec = document.getElementById('mo-files-section');
+	var btn = document.getElementById('btn_submit_tkk2');
+	if (notice) notice.style.display = isSecret ? '' : 'none';
+	if (routing) routing.style.display = isSecret ? 'none' : '';
+	if (filesSec) {
+		filesSec.style.display = isSecret ? 'none' : '';
+		if (isSecret) {
+			filesSec.querySelectorAll('input[type="file"]').forEach(function(fi) { fi.value = ''; });
+		}
+	}
+	if (btn) {
+		btn.classList.toggle('btn-danger', isSecret);
+		btn.classList.toggle('btn-primary', !isSecret);
+		btn.textContent = isSecret ? '🔒 บันทึกทะเบียนหนังสือลับ' : '💾 บันทึกเอกสาร';
+	}
+}
+function moTkk2PrHighlight(el) {
+	var all = document.querySelectorAll('.mo-pr-radio');
+	for (var i = 0; i < all.length; i++) {
+		var p = all[i].closest('.mo-tkk2-pill');
+		if (p) p.classList.toggle('is-active', all[i].checked);
+	}
+}
+function moTkk2ToggleNoTabain(chk) {
+	var inp = document.getElementById('inp_tabain');
+	if (!inp) return;
+	if (chk.checked) {
+		inp.dataset.prevVal = inp.value !== 'ไม่มีเลข' ? inp.value : '';
+		inp.value = 'ไม่มีเลข';
+		inp.readOnly = true;
+		inp.classList.add('bg-light', 'text-muted');
+	} else {
+		inp.readOnly = false;
+		inp.classList.remove('bg-light', 'text-muted');
+		inp.value = inp.dataset.prevVal || '';
+		inp.focus();
+	}
+}
+function moTkk2ToggleSrc(mode) {
+	var schWrap = document.getElementById('mo-src-school-wrap');
+	var extWrap = document.getElementById('mo-src-ext-wrap');
+	var extSel  = document.getElementById('mo-tkk2-ext-select');
+	var extInp  = document.getElementById('mo-tkk2-ext-input');
+	if (mode === 'internal') {
+		if (schWrap) schWrap.style.display = '';
+		if (extWrap) extWrap.style.display = 'none';
+		if (extSel) extSel.required = false;
+		if (extInp) extInp.required = false;
+	} else {
+		if (schWrap) schWrap.style.display = 'none';
+		if (extWrap) extWrap.style.display = '';
+		if (extSel) extSel.required = true;
+		moTkk2ToggleExtOther();
+	}
+}
+function moTkk2ToggleExtOther() {
+	var extSel = document.getElementById('mo-tkk2-ext-select');
+	var otherWrap = document.getElementById('mo-src-other-wrap');
+	var extInp = document.getElementById('mo-tkk2-ext-input');
+	var isExt = document.getElementById('mo-src-ext') && document.getElementById('mo-src-ext').checked;
+	var isOther = extSel && extSel.value === '__other__';
+	if (otherWrap) otherWrap.style.display = (isExt && isOther) ? '' : 'none';
+	if (extInp) {
+		extInp.required = !!(isExt && isOther);
+		if (isExt && isOther) extInp.focus();
+	}
+}
+function moTkk2PickSchool(r) {
+	document.querySelectorAll('.mo-sch-label').forEach(function(lbl) {
+		lbl.classList.remove('border-primary', 'bg-primary', 'bg-opacity-10');
+		lbl.classList.add('bg-light');
+	});
+	var lbl = r.closest('.mo-sch-label');
+	if (lbl && r.checked) {
+		lbl.classList.remove('bg-light');
+		lbl.classList.add('border-primary', 'bg-primary', 'bg-opacity-10');
+	}
+	var badge = document.getElementById('mo-tkk2-sch-selected');
+	if (badge && r.checked) {
+		badge.textContent = '✓ ' + (r.getAttribute('data-label') || '');
+		badge.className = 'badge bg-primary text-white';
+	}
+}
+function moTkk2FilterSchools(q) {
+	var term = (q || '').trim().toLowerCase();
+	document.querySelectorAll('.mo-sch-group').forEach(function(grp) {
+		var visible = 0;
+		grp.querySelectorAll('.mo-sch-item').forEach(function(item) {
+			var name = item.getAttribute('data-name') || '';
+			var show = !term || name.indexOf(term) !== -1;
+			item.style.display = show ? '' : 'none';
+			if (show) visible++;
+		});
+		grp.style.display = visible > 0 ? '' : 'none';
+	});
+}
+function moTkk2SelectGroup(chk, num) {
+	var all = document.querySelectorAll('.mo-send-chk');
+	for (var i = 0; i < all.length; i++) {
+		if (all[i] !== chk) all[i].checked = false;
+		var p = all[i].closest('.mo-tkk2-pill');
+		if (p) p.classList.toggle('is-active', all[i].checked);
+	}
+	var ids = ['group1', 'group2', 'group3', 'group4'];
+	for (var g = 0; g < ids.length; g++) {
+		var box = document.getElementById(ids[g]);
+		if (!box) continue;
+		var show = chk.checked && (ids[g] === 'group' + num);
+		box.style.display = show ? '' : 'none';
+		var radios = box.querySelectorAll('input[type="radio"]');
+		if (!show) {
+			for (var r = 0; r < radios.length; r++) {
+				radios[r].checked = false;
+				var it = radios[r].closest('.mo-tkk2-person');
+				if (it) it.classList.remove('is-selected');
+			}
+		} else if (radios.length === 1) {
+			radios[0].checked = true;
+			var s = radios[0].closest('.mo-tkk2-person');
+			if (s) s.classList.add('is-selected');
+		}
+	}
+}
+function moTkk2PersonHighlight(r) {
+	var all = document.querySelectorAll('.mo-tkk2-person');
+	for (var i = 0; i < all.length; i++) all[i].classList.remove('is-selected');
+	var it = r.closest('.mo-tkk2-person');
+	if (it && r.checked) it.classList.add('is-selected');
+}
+function moTkk2AddValidate() {
+	if (!document.myform.TABAIN.value.trim()) { alert('กรุณาใส่เลขที่หนังสือ หรือติ๊ก "ไม่มีเลข"'); document.myform.TABAIN.focus(); return false; }
+	if (!document.myform.DATE.value.trim()) { alert('กรุณากรอกวันเดือนปี'); document.myform.DATE.focus(); return false; }
+	if (!document.myform.TOPIC.value.trim()) { alert('กรุณาใส่ชื่อเรื่อง'); document.myform.TOPIC.focus(); return false; }
+	var srcInt = document.getElementById('mo-src-int');
+	if (srcInt && srcInt.checked) {
+		if (!document.querySelector('input[name="SCHOOL_ID"]:checked')) {
+			alert('กรุณาเลือกโรงเรียนในสังกัด');
+			var schSearch = document.getElementById('mo-tkk2-sch-search');
+			if (schSearch) schSearch.focus();
+			return false;
+		}
+	} else {
+		var extSel = document.getElementById('mo-tkk2-ext-select');
+		if (!extSel || !extSel.value) { alert('กรุณาเลือกหน่วยงานนอกระบบ'); if (extSel) extSel.focus(); return false; }
+		if (extSel.value === '__other__') {
+			var extInp = document.getElementById('mo-tkk2-ext-input');
+			if (!extInp || !extInp.value.trim()) { alert('กรุณาระบุชื่อหน่วยงานต้นทาง'); if (extInp) extInp.focus(); return false; }
+		}
+	}
+	var secChecked = document.querySelector('input[name="SECRET_LEVEL"]:checked');
+	var isSecret = secChecked && secChecked.value !== 'ไม่ลับ';
+	if (!isSecret) {
+		if (!document.querySelector('input[name="CATEGORY"]:checked')) { alert('กรุณาเลือกกลุ่มงานหรือผู้รับนำส่ง'); return false; }
+	}
+	return true;
+}
+
+(function () {
+	var form = document.getElementById('myform');
+	if (!form) return;
+	var isSubmitting = false;
+
+	form.addEventListener('submit', function (e) {
+		if (isSubmitting) return;
+		if (!moTkk2AddValidate()) {
+			e.preventDefault();
+			return;
+		}
+
+		var secChecked = document.querySelector('input[name="SECRET_LEVEL"]:checked');
+		var isSecret = secChecked && secChecked.value !== 'ไม่ลับ';
+		var fileInput = form.querySelector('input[name="files1"]');
+		var file = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
+		var isPdf = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf');
+
+		if (isSecret || !isPdf || typeof window.moStampPdfFile !== 'function' || typeof window.PDFLib === 'undefined') {
+			return;
+		}
+
+		e.preventDefault();
+		isSubmitting = true;
+
+		var btn = document.getElementById('btn_submit_tkk2');
+		var origText = btn ? btn.textContent : '';
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = '⏳ กำลังประทับตรารับและบันทึก...';
+		}
+
+		var fallbackInfo = { next_id: <?= intval($initial_next_id) ?> };
+
+		var fetchInfo = new Promise(function (resolve) {
+			var settled = false;
+			var timer = setTimeout(function () {
+				if (!settled) { settled = true; resolve(fallbackInfo); }
+			}, 4000);
+			fetch('modules/tkk2/stamp_info.php', { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (r) { return r.ok ? r.json() : fallbackInfo; })
+				.then(function (data) {
+					if (!settled) {
+						settled = true;
+						clearTimeout(timer);
+						resolve((data && data.ok) ? data : fallbackInfo);
+					}
+				})
+				.catch(function () {
+					if (!settled) {
+						settled = true;
+						clearTimeout(timer);
+						resolve(fallbackInfo);
+					}
+				});
+		});
+
+		fetchInfo
+			.then(function (info) {
+				return window.moStampPdfFile(file, 'laysen/Received%20stamp.png', info);
+			})
+			.then(function (stampedFile) {
+				if (stampedFile && typeof DataTransfer !== 'undefined') {
+					var dt = new DataTransfer();
+					dt.items.add(stampedFile);
+					fileInput.files = dt.files;
+				}
+			})
+			.catch(function (err) {
+				if (window.console && console.warn) {
+					console.warn('PDF stamp skipped:', err);
+				}
+			})
+			.finally(function () {
+				HTMLFormElement.prototype.submit.call(form);
+			});
+	});
+})();
+</script>
+<script src="assets/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="assets/js/pdf-stamp.js"></script>
+		<?php
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_del" && ($_GET['action'] ?? '') == "multidel") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		foreach ((array)($_POST['list'] ?? array()) as $value) {
+			$vid = intval($value);
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$vid}'");
+			$arr['tkk2'] = $db->fetch($res['tkk2']);
+			$db->del(TB_TKK2, " id='{$vid}' ");
+			if (!empty($arr['tkk2']['post_date'])) {
+				@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
+				@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
+			}
+			if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+			$db->closedb();
+		}
+		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=tkk4&category=1" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif (($_GET['op'] ?? '') == "tkk2_del") {
+	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+		$vid = intval($_GET['id'] ?? 0);
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$vid}'");
+		$arr['tkk2'] = $db->fetch($res['tkk2']);
+		$db->del(TB_TKK2, " id='{$vid}' ");
+		if (!empty($arr['tkk2']['post_date'])) {
+			@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
+			@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
+		}
+		if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+		$db->closedb();
+		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=tkk4&category=1" class="btn btn-outline-primary btn-sm">กลับหน้ารับหนังสือ</a></div>';
+	} else {
+		echo $PermissionFalse;
+	}
+}
+?>
