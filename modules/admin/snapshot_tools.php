@@ -3,48 +3,147 @@ CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 
 $mo_msg = '';
 $mo_err = '';
+$mo_root = dirname(dirname(dirname(__FILE__)));
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_tkk1_snapshot_backfill'])) {
-	if (mo_form_token_ok('tkk1_snapshot_backfill', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
-		$res_snap = mo_tkk1_backfill_snapshots();
-		if ($res_snap['ok']) {
-			$mo_msg = 'ล็อกข้อมูลเดิมเรียบร้อยแล้ว: บันทึกข้อความ ' . intval($res_snap['tkk1_updated']) . ' ฉบับ, รายการลงนาม ' . intval($res_snap['comment_updated']) . ' รายการ';
-		} else {
-			$mo_err = 'ไม่สามารถอัปเดต Snapshot ได้' . (!empty($res_snap['error']) ? ' (' . $res_snap['error'] . ')' : '');
+/**
+ * ค้นหาโฟลเดอร์ laysen ของปีที่กำลังเปิดดู (ตรวจทั้งใน DATA_DIR/laysen และโฟลเดอร์ข้างเคียงกรณี DATA_DIR เป็น Symlink ไปเว็บเก่า)
+ */
+function mo_snap_find_year_laysen_dirs($root) {
+	$found = array();
+	$data_rel = defined('DATA_DIR') ? trim((string)DATA_DIR, "/\\") : 'data';
+	$data_abs = $root . DIRECTORY_SEPARATOR . $data_rel;
+
+	$candidates = array();
+	$candidates[] = $data_abs . DIRECTORY_SEPARATOR . 'laysen';
+	$real_data = @realpath($data_abs);
+	if ($real_data !== false && is_dir($real_data)) {
+		$candidates[] = $real_data . DIRECTORY_SEPARATOR . 'laysen';
+		$parent_dir = dirname($real_data);
+		if ($parent_dir !== '' && @realpath($parent_dir) !== @realpath($root)) {
+			$candidates[] = $parent_dir . DIRECTORY_SEPARATOR . 'laysen';
 		}
 	}
-}
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_approval_snapshot_backfill'])) {
-	if (mo_form_token_ok('approval_snapshot_backfill', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
-		$res_app_snap = mo_approval_backfill_snapshots();
-		if ($res_app_snap['ok']) {
-			$mo_msg = 'ล็อกข้อมูลขอไปราชการเดิมเรียบร้อยแล้ว: ขออนุญาตไปราชการ ' . intval($res_app_snap['approval_updated']) . ' ฉบับ, รายการลงนาม ' . intval($res_app_snap['comment_updated']) . ' รายการ';
-		} else {
-			$mo_err = 'ไม่สามารถอัปเดต Snapshot ขอไปราชการได้' . (!empty($res_app_snap['error']) ? ' (' . $res_app_snap['error'] . ')' : '');
+
+	$dst_real = @realpath($root . DIRECTORY_SEPARATOR . 'laysen');
+	$seen = array();
+	foreach ($candidates as $cand) {
+		$r = @realpath($cand);
+		if ($r !== false && is_dir($r) && $r !== $dst_real && !isset($seen[$r])) {
+			$seen[$r] = true;
+			$found[] = $r;
 		}
 	}
+	return $found;
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_all_comments_snapshot_backfill'])) {
-	if (mo_form_token_ok('all_comments_snapshot_backfill', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
-		$res_cmt_snap = mo_comment_backfill_all_snapshots();
-		if ($res_cmt_snap['ok']) {
-			$mo_msg = 'ล็อกข้อมูลตาราง _comment อื่นทั้งหมดเรียบร้อยแล้ว: อัปเดตเพิ่ม ' . intval($res_cmt_snap['total_updated']) . ' รายการ';
-		} else {
-			$mo_err = 'ไม่สามารถอัปเดต Snapshot ตาราง _comment อื่นทั้งหมดได้' . (!empty($res_cmt_snap['error']) ? ' (' . $res_cmt_snap['error'] . ')' : '');
+
+/**
+ * คัดลอกไฟล์ลายเซ็นจากโฟลเดอร์ laysen ของปีนั้นเข้าสู่ laysen/ หลัก (เฉพาะไฟล์ที่ยังไม่มี ไม่เขียนทับไฟล์เดิม)
+ */
+function mo_snap_sync_year_laysen($root) {
+	$dst_dir = $root . DIRECTORY_SEPARATOR . 'laysen';
+	if (!is_dir($dst_dir)) {
+		@mkdir($dst_dir, 0775, true);
+	}
+	$src_dirs = mo_snap_find_year_laysen_dirs($root);
+	$copied = 0;
+	$skipped = 0;
+	$scanned = 0;
+	$allow_ext = array('png', 'jpg', 'jpeg', 'gif', 'webp');
+
+	foreach ($src_dirs as $sdir) {
+		$items = @scandir($sdir);
+		if (!is_array($items)) continue;
+		foreach ($items as $fn) {
+			if ($fn === '.' || $fn === '..') continue;
+			$src_file = $sdir . DIRECTORY_SEPARATOR . $fn;
+			if (!is_file($src_file)) continue;
+			$ext = strtolower(pathinfo($fn, PATHINFO_EXTENSION));
+			if (!in_array($ext, $allow_ext, true)) continue;
+			$scanned++;
+			$dst_file = $dst_dir . DIRECTORY_SEPARATOR . $fn;
+			if (is_file($dst_file)) {
+				$skipped++;
+			} elseif (@copy($src_file, $dst_file)) {
+				$copied++;
+			}
 		}
+	}
+	return array(
+		'src_dirs' => $src_dirs,
+		'scanned'  => $scanned,
+		'copied'   => $copied,
+		'skipped'  => $skipped,
+	);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_unified_snapshot_backfill'])) {
+	if (mo_form_token_ok('unified_snapshot_backfill', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
+		@set_time_limit(240);
+		$errs = array();
+		$parts = array();
+
+		// 1) คัดลอกไฟล์ลายเซ็นจากโฟลเดอร์ laysen ของปีนั้นเข้าสู่ laysen/ หลัก (ไม่ทับไฟล์เดิม)
+		$sync = mo_snap_sync_year_laysen($mo_root);
+		if (!empty($sync['src_dirs'])) {
+			$parts[] = 'ไฟล์ลายเซ็น: คัดลอกเพิ่ม ' . intval($sync['copied']) . ' ไฟล์ (มีอยู่แล้วข้าม ' . intval($sync['skipped']) . ' ไฟล์)';
+		} else {
+			$parts[] = 'ไม่พบโฟลเดอร์ laysen ใน ' . (defined('DATA_DIR') ? DATA_DIR : 'data') . ' (ข้ามขั้นตอนคัดลอก)';
+		}
+
+		// 2) ล็อก Snapshot บันทึกข้อความ (tkk1)
+		$r1 = mo_tkk1_backfill_snapshots();
+		if ($r1['ok']) {
+			$parts[] = 'บันทึกข้อความ ' . intval($r1['tkk1_updated']) . ' ฉบับ + ลงนาม ' . intval($r1['comment_updated']) . ' รายการ';
+		} else {
+			$errs[] = 'tkk1: ' . (!empty($r1['error']) ? $r1['error'] : 'ไม่สำเร็จ');
+		}
+
+		// 3) ล็อก Snapshot ขออนุญาตไปราชการ (approval)
+		$r2 = mo_approval_backfill_snapshots();
+		if ($r2['ok']) {
+			$parts[] = 'ขอไปราชการ ' . intval($r2['approval_updated']) . ' ฉบับ + ลงนาม ' . intval($r2['comment_updated']) . ' รายการ';
+		} else {
+			$errs[] = 'approval: ' . (!empty($r2['error']) ? $r2['error'] : 'ไม่สำเร็จ');
+		}
+
+		// 4) ล็อก Snapshot ตาราง _comment อื่นทั้งหมด (car, tkk2-tkk9, tkknola)
+		$r3 = mo_comment_backfill_all_snapshots();
+		if ($r3['ok']) {
+			$parts[] = 'ตาราง _comment อื่นทั้งหมด ' . intval($r3['total_updated']) . ' รายการ';
+		} else {
+			$errs[] = '_comment อื่น: ' . (!empty($r3['error']) ? $r3['error'] : 'ไม่สำเร็จ');
+		}
+
+		if (empty($errs)) {
+			$mo_msg = 'ดำเนินการล็อก Snapshot ทั้งหมดของปี พ.ศ. ' . MO_ACTIVE_YEAR . ' เรียบร้อยแล้ว! — ' . implode(' · ', $parts);
+			if (function_exists('mo_sec_audit_log')) {
+				mo_sec_audit_log('snapshot_backfill_all', (string)($_SESSION['admin_user'] ?? 'admin'), $mo_msg, 'admin');
+			}
+		} else {
+			$mo_err = 'พบข้อผิดพลาดบางส่วน: ' . implode(' | ', $errs);
+			if (!empty($parts)) $mo_msg = 'ส่วนที่สำเร็จ: ' . implode(' · ', $parts);
+		}
+	} else {
+		$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
 	}
 }
 
 $tkk1_snap_stats     = mo_tkk1_snapshot_stats();
-$tkk1_snap_csrf      = mo_form_token_new('tkk1_snapshot_backfill');
 $approval_snap_stats = mo_approval_snapshot_stats();
-$approval_snap_csrf  = mo_form_token_new('approval_snapshot_backfill');
 $all_cmt_snap_stats  = mo_comment_snapshot_stats();
-$all_cmt_snap_csrf   = mo_form_token_new('all_comments_snapshot_backfill');
+$laysen_src_dirs     = mo_snap_find_year_laysen_dirs($mo_root);
+$unified_csrf        = mo_form_token_new('unified_snapshot_backfill');
 
-$__snap_all_done     = $tkk1_snap_stats['schema_ready'] && ($tkk1_snap_stats['tkk1_pending'] === 0) && ($tkk1_snap_stats['comment_pending'] === 0);
-$__app_snap_all_done = $approval_snap_stats['schema_ready'] && ($approval_snap_stats['approval_pending'] === 0) && ($approval_snap_stats['comment_pending'] === 0);
-$__cmt_all_done      = $all_cmt_snap_stats['schema_ready'] && ($all_cmt_snap_stats['pending'] === 0);
+$total_pending = intval($tkk1_snap_stats['tkk1_pending'])
+	+ intval($tkk1_snap_stats['comment_pending'])
+	+ intval($approval_snap_stats['approval_pending'])
+	+ intval($approval_snap_stats['comment_pending'])
+	+ intval($all_cmt_snap_stats['pending']);
+
+$all_done = $tkk1_snap_stats['schema_ready']
+	&& $approval_snap_stats['schema_ready']
+	&& $all_cmt_snap_stats['schema_ready']
+	&& ($total_pending === 0);
 
 $__cmt_parts = array();
 if (!empty($all_cmt_snap_stats['by_table']) && is_array($all_cmt_snap_stats['by_table'])) {
@@ -54,11 +153,11 @@ if (!empty($all_cmt_snap_stats['by_table']) && is_array($all_cmt_snap_stats['by_
 	}
 }
 ?>
-<div class="container-lg py-3 px-2 px-md-3" style="max-width:900px;">
+<div class="container-lg py-3 px-2 px-md-3" style="max-width:920px;">
 <?php
 mo_ui_page_header(
-	'ล็อก Snapshot ชื่อ ตำแหน่ง และลายเซ็นในเอกสารเก่า',
-	'ป้องกันข้อมูลผู้ลงนามในเอกสารเดิมเปลี่ยนตามเมื่อมีการย้ายตำแหน่งหรือเปลี่ยนลายเซ็นในอนาคต',
+	'ล็อก Snapshot ชื่อ ตำแหน่ง และลายเซ็นในเอกสารเก่า (รวมทั้งหมด)',
+	'ปีที่กำลังใช้งาน: พ.ศ. ' . MO_ACTIVE_YEAR . ' (' . DB_NAME . ' / ' . DATA_DIR . '/) · ป้องกันชื่อ ตำแหน่ง และลายเซ็นในเอกสารเดิมเปลี่ยนตามเมื่อมีการย้ายหรือเปลี่ยนลายเซ็น',
 	array(
 		array('label' => '← กลับหน้าจัดการระบบ', 'href' => 'index.php?name=admin&file=main', 'class' => 'btn-outline-secondary'),
 	)
@@ -67,61 +166,82 @@ mo_ui_alert($mo_msg, 'success');
 mo_ui_alert($mo_err, 'danger');
 ?>
 
-	<div class="d-flex flex-column gap-3">
-		<div class="card shadow-sm border">
-			<div class="card-body">
-				<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-					<h6 class="fw-bold mb-0">1. บันทึกข้อความ (tkk1 Snapshot)</h6>
-					<span class="badge rounded-pill <?=$__snap_all_done ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=$__snap_all_done ? 'ล็อกครบแล้ว' : 'มีรายการรอล็อก';?></span>
-				</div>
-				<div class="small text-muted mb-3">
-					บันทึกข้อความ: <strong><?=intval($tkk1_snap_stats['tkk1_locked']);?> / <?=intval($tkk1_snap_stats['tkk1_total']);?></strong> ฉบับ (ยังไม่ล็อก <?=intval($tkk1_snap_stats['tkk1_pending']);?>) ·
-					รายการลงนาม: <strong><?=intval($tkk1_snap_stats['comment_locked']);?> / <?=intval($tkk1_snap_stats['comment_total']);?></strong> รายการ (ยังไม่ล็อก <?=intval($tkk1_snap_stats['comment_pending']);?>)
-				</div>
-				<form method="post" action="index.php?name=admin&amp;file=snapshot_tools" class="m-0">
-					<input type="hidden" name="run_tkk1_snapshot_backfill" value="1">
-					<input type="hidden" name="csrf_token" value="<?=mo_e($tkk1_snap_csrf);?>">
-					<button type="submit" class="btn btn-sm fw-semibold <?=$__snap_all_done ? 'btn-outline-success' : 'btn-warning';?>" onclick="return confirm('ยืนยันการล็อกชื่อ ตำแหน่ง และไฟล์ลายเซ็นปัจจุบันลงในบันทึกข้อความเก่าทั้งหมด ?');">ล็อกข้อมูล tkk1 Snapshot</button>
-				</form>
-			</div>
+	<div class="card shadow-sm border">
+		<div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+			<h6 class="fw-bold mb-0">🔒 สรุปสถานะ Snapshot &amp; ไฟล์ลายเซ็นทั้งหมด (พ.ศ. <?=mo_e(MO_ACTIVE_YEAR);?>)</h6>
+			<span class="badge rounded-pill <?=$all_done ? 'text-bg-success' : 'text-bg-warning text-dark';?>">
+				<?=$all_done ? '✅ ล็อกครบทุกตารางแล้ว' : ('มีรายการรอล็อก ' . number_format($total_pending) . ' รายการ');?>
+			</span>
 		</div>
-
-		<div class="card shadow-sm border">
-			<div class="card-body">
-				<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-					<h6 class="fw-bold mb-0">2. ขออนุญาตไปราชการ (approval Snapshot)</h6>
-					<span class="badge rounded-pill <?=$__app_snap_all_done ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=$__app_snap_all_done ? 'ล็อกครบแล้ว' : 'มีรายการรอล็อก';?></span>
-				</div>
-				<div class="small text-muted mb-3">
-					ขอไปราชการ: <strong><?=intval($approval_snap_stats['approval_locked']);?> / <?=intval($approval_snap_stats['approval_total']);?></strong> ฉบับ (ยังไม่ล็อก <?=intval($approval_snap_stats['approval_pending']);?>) ·
-					รายการลงนาม: <strong><?=intval($approval_snap_stats['comment_locked']);?> / <?=intval($approval_snap_stats['comment_total']);?></strong> รายการ (ยังไม่ล็อก <?=intval($approval_snap_stats['comment_pending']);?>)
-				</div>
-				<form method="post" action="index.php?name=admin&amp;file=snapshot_tools" class="m-0">
-					<input type="hidden" name="run_approval_snapshot_backfill" value="1">
-					<input type="hidden" name="csrf_token" value="<?=mo_e($approval_snap_csrf);?>">
-					<button type="submit" class="btn btn-sm fw-semibold <?=$__app_snap_all_done ? 'btn-outline-success' : 'btn-warning';?>" onclick="return confirm('ยืนยันการล็อกข้อมูลขอไปราชการเก่าทั้งหมด ?');">ล็อกข้อมูล approval Snapshot</button>
-				</form>
+		<div class="card-body">
+			<div class="table-responsive mb-3">
+				<table class="table table-sm table-bordered align-middle mb-0 small">
+					<thead class="table-light">
+						<tr>
+							<th>หมวดเอกสาร / ข้อมูล</th>
+							<th class="text-center" style="width:140px;">ล็อกแล้ว / ทั้งหมด</th>
+							<th class="text-center" style="width:120px;">รอล็อก</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td><strong>บันทึกข้อความ</strong> (<code>web_tkk1</code> + รายการลงนาม)</td>
+							<td class="text-center">
+								<?=number_format(intval($tkk1_snap_stats['tkk1_locked']));?>/<?=number_format(intval($tkk1_snap_stats['tkk1_total']));?> ฉบับ<br>
+								<span class="text-muted">ลงนาม <?=number_format(intval($tkk1_snap_stats['comment_locked']));?>/<?=number_format(intval($tkk1_snap_stats['comment_total']));?></span>
+							</td>
+							<td class="text-center fw-bold <?=(intval($tkk1_snap_stats['tkk1_pending']) + intval($tkk1_snap_stats['comment_pending'])) === 0 ? 'text-success' : 'text-warning';?>">
+								<?=number_format(intval($tkk1_snap_stats['tkk1_pending']) + intval($tkk1_snap_stats['comment_pending']));?>
+							</td>
+						</tr>
+						<tr>
+							<td><strong>ขออนุญาตไปราชการ</strong> (<code>web_approval</code> + รายการลงนาม)</td>
+							<td class="text-center">
+								<?=number_format(intval($approval_snap_stats['approval_locked']));?>/<?=number_format(intval($approval_snap_stats['approval_total']));?> ฉบับ<br>
+								<span class="text-muted">ลงนาม <?=number_format(intval($approval_snap_stats['comment_locked']));?>/<?=number_format(intval($approval_snap_stats['comment_total']));?></span>
+							</td>
+							<td class="text-center fw-bold <?=(intval($approval_snap_stats['approval_pending']) + intval($approval_snap_stats['comment_pending'])) === 0 ? 'text-success' : 'text-warning';?>">
+								<?=number_format(intval($approval_snap_stats['approval_pending']) + intval($approval_snap_stats['comment_pending']));?>
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>ตารางลงนามอื่นทั้งหมด</strong> (<code>car</code>, <code>tkk2–tkk9</code>, <code>tkknola</code>)
+								<?php if (!empty($__cmt_parts)) { ?>
+									<div class="text-muted mt-1" style="font-size:11.5px;"><?=mo_e(implode(' | ', $__cmt_parts));?></div>
+								<?php } ?>
+							</td>
+							<td class="text-center"><?=number_format(intval($all_cmt_snap_stats['locked']));?>/<?=number_format(intval($all_cmt_snap_stats['total']));?> รายการ</td>
+							<td class="text-center fw-bold <?=intval($all_cmt_snap_stats['pending']) === 0 ? 'text-success' : 'text-warning';?>">
+								<?=number_format(intval($all_cmt_snap_stats['pending']));?>
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>โฟลเดอร์ไฟล์ลายเซ็น (<code>laysen</code>) ของปีนี้</strong>
+								<div class="text-muted mt-1" style="font-size:11.5px;">
+									<?php if (!empty($laysen_src_dirs)) { ?>
+										พบต้นทาง: <code><?=mo_e(implode(', ', $laysen_src_dirs));?></code> → คัดลอกเข้า <code>laysen/</code> (เฉพาะไฟล์ที่ยังไม่มี ไม่เขียนทับของเดิม)
+									<?php } else { ?>
+										ยังไม่พบโฟลเดอร์ <code>laysen</code> ใน <code><?=mo_e(DATA_DIR);?>/</code> หรือโฟลเดอร์ข้างเคียง
+									<?php } ?>
+								</div>
+							</td>
+							<td class="text-center" colspan="2">
+								<?=!empty($laysen_src_dirs) ? '<span class="badge text-bg-info">พร้อมคัดลอกอัตโนมัติ</span>' : '<span class="badge text-bg-light border text-muted">ไม่พบต้นทาง</span>';?>
+							</td>
+						</tr>
+					</tbody>
+				</table>
 			</div>
-		</div>
 
-		<div class="card shadow-sm border">
-			<div class="card-body">
-				<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-					<h6 class="fw-bold mb-0">3. ตาราง _comment อื่นทั้งหมด (car, tkk2–tkk9, tkknola)</h6>
-					<span class="badge rounded-pill <?=$__cmt_all_done ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=$__cmt_all_done ? 'ล็อกครบแล้ว' : 'มีรายการรอล็อก';?></span>
-				</div>
-				<div class="small text-muted mb-2">
-					รวมทุกระบบ: <strong><?=intval($all_cmt_snap_stats['locked']);?> / <?=intval($all_cmt_snap_stats['total']);?></strong> รายการ (ยังไม่ล็อก <?=intval($all_cmt_snap_stats['pending']);?>)
-				</div>
-				<?php if (!empty($__cmt_parts)) { ?>
-					<div class="small text-secondary mb-3"><?=mo_e(implode(' | ', $__cmt_parts));?></div>
-				<?php } ?>
-				<form method="post" action="index.php?name=admin&amp;file=snapshot_tools" class="m-0">
-					<input type="hidden" name="run_all_comments_snapshot_backfill" value="1">
-					<input type="hidden" name="csrf_token" value="<?=mo_e($all_cmt_snap_csrf);?>">
-					<button type="submit" class="btn btn-sm fw-semibold <?=$__cmt_all_done ? 'btn-outline-success' : 'btn-warning';?>" onclick="return confirm('ยืนยันการล็อกตาราง _comment อื่นทั้งหมด (9 ตาราง) ?');">ล็อกข้อมูล _comment ทั้งหมด</button>
-				</form>
-			</div>
+			<form method="post" action="index.php?name=admin&amp;file=snapshot_tools" class="m-0">
+				<input type="hidden" name="run_unified_snapshot_backfill" value="1">
+				<input type="hidden" name="csrf_token" value="<?=mo_e($unified_csrf);?>">
+				<button type="submit" class="btn fw-bold px-4 <?=$all_done ? 'btn-outline-success' : 'btn-primary';?>" onclick="return confirm('ยืนยันล็อก Snapshot ทั้งหมดของปี พ.ศ. <?=mo_e(MO_ACTIVE_YEAR);?> พร้อมคัดลอกไฟล์ลายเซ็นที่ยังไม่มีเข้าโฟลเดอร์ laysen/ ?');">
+					🔒 ล็อก Snapshot ทั้งหมด + ดึงไฟล์ลายเซ็น (คลิกเดียวจบ)
+				</button>
+			</form>
 		</div>
 	</div>
 </div>
