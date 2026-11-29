@@ -12,6 +12,7 @@ $mo_admin_system_tiles = array(
 	array('href' => '?name=admin&amp;file=google_calendar',   'icon' => 'calendar-event', 'label' => 'Google Calendar หน้า Login', 'tone' => 'text-success'),
 	array('href' => '?name=admin&amp;file=font_settings',     'icon' => 'pen',            'label' => 'จัดการฟอนต์เอกสาร',         'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=snapshot_tools',    'icon' => 'lock',           'label' => 'ล็อก Snapshot เอกสารเก่า',   'tone' => 'text-warning'),
+	array('href' => '?name=admin&amp;file=system_update',     'icon' => 'arrow-clockwise','label' => 'อัปเดต / ดาวน์เกรดระบบ',    'tone' => 'text-primary'),
 );
 
 $mo_admin_data_tiles = array(

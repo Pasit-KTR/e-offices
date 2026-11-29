@@ -43,7 +43,7 @@ location ~* ^/(app|audit_log|backups)/ {
     deny all;
     return 403;
 }
-location ~* ^/includes/(config\.local\.php|years_config\.json|installed\.lock|security_.*\.json) {
+location ~* ^/includes/(config\.local\.php|admin_pin\.in\.php|years_config\.json|installed\.lock|updater_config\.json|security_.*\.json) {
     deny all;
     return 403;
 }

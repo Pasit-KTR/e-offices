@@ -3,6 +3,7 @@ includes/config.local.php
 includes/admin_pin.in.php
 includes/years_config.json
 includes/installed.lock
+includes/updater_config.json
 includes/security_audit.jsonl
 includes/security_locks.json
 includes/staff_admins.json
