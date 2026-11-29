@@ -16,12 +16,29 @@ class Database
 		$usr  = $user !== null && $user !== '' ? $user : (defined('DB_USERNAME') ? DB_USERNAME : 'root');
 		$pwd  = $pass !== null ? $pass : (defined('DB_PASSWORD') ? DB_PASSWORD : '');
 
+		// หากฐานข้อมูลรายปีมี db_user / db_pass เฉพาะใน years_config.json (เช่นบน aaPanel) ให้ใช้ค่านั้นอัตโนมัติ
+		if (($user === null || $user === '') && $db !== '' && function_exists('mo_year_creds_for_db')) {
+			$yc = mo_year_creds_for_db($db);
+			if (!empty($yc['db_user'])) {
+				$usr = (string)$yc['db_user'];
+				$pwd = (string)($yc['db_pass'] ?? '');
+			}
+		}
+
 		$key = $host . '|' . $db . '|' . $usr;
 		if (isset(self::$pool[$key])) {
 			return self::$pool[$key];
 		}
 
-		$dsn = "mysql:host={$host};dbname={$db};charset=utf8";
+		$portPart = '';
+		if (strpos($host, ':') !== false) {
+			[$hostOnly, $portNum] = explode(':', $host, 2);
+			$host = $hostOnly;
+			if (ctype_digit($portNum)) {
+				$portPart = ';port=' . $portNum;
+			}
+		}
+		$dsn = "mysql:host={$host}{$portPart};dbname={$db};charset=utf8";
 		try {
 			$pdo = new PDO($dsn, $usr, $pwd, [
 				PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
