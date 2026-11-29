@@ -313,15 +313,44 @@ function mo_year_creds_for_db($db_name) {
     return array('db_user' => '', 'db_pass' => '');
 }
 
-// แปลงลิงก์ไฟล์เอกสารเดิมที่ฮาร์ดโค้ด "data/..." ในโมดูลเก่าให้ชี้ไปโฟลเดอร์ DATA_DIR ของปีที่กำลังเปิดดูอัตโนมัติ (เช่น data2569/..., data2568/...)
-if (defined('DATA_DIR') && DATA_DIR !== '' && DATA_DIR !== 'data' && PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
+// แปลงลิงก์ "data/..." ไปโฟลเดอร์ DATA_DIR ของปีปัจจุบัน + แปลงไอคอนรูปภาพ myoffice/(1|2|3|4|100).png เป็น CSS Badge น้ำหนักเบา (ไม่ใช้รูปภาพ)
+if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
     ob_start(function ($buf) {
-        if ($buf === '' || stripos($buf, 'data/') === false) return $buf;
-        return preg_replace(
-            '#(\b(?:href|src)\s*=\s*["\'](?:\./|/)?)data/([^"\']+)#i',
-            '$1' . DATA_DIR . '/$2',
-            $buf
-        );
+        if ($buf === '') return $buf;
+        if (defined('DATA_DIR') && DATA_DIR !== '' && DATA_DIR !== 'data' && stripos($buf, 'data/') !== false) {
+            $buf = preg_replace(
+                '#(\b(?:href|src)\s*=\s*["\'](?:\./|/)?)data/([^"\']+)#i',
+                '$1' . DATA_DIR . '/$2',
+                $buf
+            );
+        }
+        if (stripos($buf, 'myoffice/') !== false) {
+            $badge_map = array(
+                '1'   => array('label' => 'ปกติ',          'bg' => '#f1f5f9', 'fg' => '#334155', 'bd' => '#cbd5e1', 'dot' => '#64748b'),
+                '2'   => array('label' => 'ด่วน',          'bg' => '#fef3c7', 'fg' => '#b45309', 'bd' => '#fcd34d', 'dot' => '#d97706'),
+                '3'   => array('label' => 'ด่วนมาก',       'bg' => '#ffedd5', 'fg' => '#c2410c', 'bd' => '#fdba74', 'dot' => '#ea580c'),
+                '4'   => array('label' => 'ด่วนที่สุด',     'bg' => '#fee2e2', 'fg' => '#b91c1c', 'bd' => '#fca5a5', 'dot' => '#dc2626'),
+                '100' => array('label' => '✓ เสร็จสิ้น',    'bg' => '#dcfce7', 'fg' => '#15803d', 'bd' => '#86efac', 'dot' => '#16a34a'),
+            );
+            $buf = preg_replace_callback(
+                '#<img\b[^>]*\bsrc\s*=\s*["\'](?:\./|/)?myoffice/(\d+)\.(?:png|gif|jpg)["\'][^>]*>(\s*(?:ปกติ|ด่วนที่สุด|ด่วนมาก|ด่วน))?#iu',
+                function ($m) use ($badge_map) {
+                    $code = $m[1];
+                    $trailing = isset($m[2]) ? $m[2] : '';
+                    if (!isset($badge_map[$code])) {
+                        return $trailing;
+                    }
+                    $b = $badge_map[$code];
+                    // กรณีมีข้อความกำกับต่อท้ายอยู่แล้ว (เช่น ปุ่ม radio) แสดงจุดสีแทนเพื่อไม่ให้ข้อความซ้ำ
+                    if ($trailing !== '') {
+                        return '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' . $b['dot'] . ';vertical-align:middle;margin-right:3px;" aria-hidden="true"></span>' . $trailing;
+                    }
+                    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;background:' . $b['bg'] . ';color:' . $b['fg'] . ';border:1px solid ' . $b['bd'] . ';">' . $b['label'] . '</span>';
+                },
+                $buf
+            );
+        }
+        return $buf;
     });
 }
 ?>
