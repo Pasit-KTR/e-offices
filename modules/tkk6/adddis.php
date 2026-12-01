@@ -106,6 +106,7 @@ function IsNumeric(sText,obj)
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
 	}
+		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 //==========================================================================================
 //======================================================== BEGIN ===== UPLOAD 1 ============
 //==========================================================================================

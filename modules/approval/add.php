@@ -114,6 +114,7 @@ if($op == "approval_add" AND $action == "add"){
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
 		}
+		mo_require_valid_date_range($_POST['DATE'] ?? '', $_POST['DATE1'] ?? '', $_POST['DAY3'] ?? null);
 
 		$new1_upload = "";
 		$new2_upload = "";

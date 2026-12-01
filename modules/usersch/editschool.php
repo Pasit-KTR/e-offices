@@ -110,7 +110,6 @@ class Paginator{
 				<table class="table table-hover table-striped align-middle mb-0">
 					<thead class="table-light">
 						<tr>
-							<th class="text-center">แก้ไข</th>
 							<th class="text-center">ที่</th>
 							<th>ชื่อผู้ใช้</th>
 							<th>ชื่อ - นามสกุล</th>
@@ -146,9 +145,6 @@ $res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$a
 $arr['usersch'] = $db->fetch($res['usersch']);
 ?>
 						<tr>
-							<td class="text-center">
-								<a href="?name=usersch&amp;file=usersch_school&amp;op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>" class="btn btn-sm btn-outline-primary">✏️ แก้ไข</a>
-							</td>
 							<td class="text-center"><?php echo $i; ?></td>
 							<td><?php echo $arr['user']['username'];?></td>
 							<td class="fw-semibold"><?php echo $arr['user']['category_name'];?></td>

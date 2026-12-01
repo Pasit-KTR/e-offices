@@ -88,6 +88,7 @@ return false ;
 
 
 //ทำการเพิ่มข้อมูลลงดาต้าเบส
+		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
 			"category"=>"$_POST[CATEGORY]",
@@ -113,6 +114,7 @@ return false ;
 		$db->closedb ();
 } else {
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
 			"category"=>"$_POST[CATEGORY]",

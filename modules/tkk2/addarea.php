@@ -1,15 +1,31 @@
 <?php
-CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
+mo_require_any_login();
 require_once __DIR__ . '/_tkk2_helpers.php';
 
+$__is_sch_acct = !empty($_SESSION['usersch_user']);
+$__can_send_tkk2 = false;
+$__cur_sch_row = false;
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+if ($__is_sch_acct) {
+	$__can_send_tkk2 = (bool)CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'] ?? '');
+	$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
+	$__cur_sch_row = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1"));
+} elseif (!empty($_SESSION['user_user'])) {
+	$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$__u_row = $db->fetch($db->select_query("SELECT id, status, sangkad FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1"));
+	if ($__u_row && intval($__u_row['status'] ?? 0) === 4 && intval($__u_row['sangkad'] ?? 0) > 0) {
+		$__can_send_tkk2 = true;
+		$__cur_sch_row = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE id='" . intval($__u_row['sangkad']) . "' LIMIT 1"));
+	}
+}
+$db->closedb();
+
 if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
-	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+	if ($__can_send_tkk2 && $__cur_sch_row) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 		mo_tkk2_ensure_schema();
 
-		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
-		$res['usersch'] = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
-		$arr['usersch'] = $db->fetch($res['usersch']);
+		$arr['usersch'] = $__cur_sch_row;
 		$sch_id   = intval($arr['usersch']['id'] ?? 0);
 		$sch_name = trim((string)($arr['usersch']['name'] ?? ($_POST['SCHOOL'] ?? '')));
 
@@ -130,17 +146,15 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<div class="text-muted small">กำลังนำทาง...</div>
 			</div>
 		</div>
-		<meta http-equiv="refresh" content="1;url=?name=tkk2&file=index2&category=<?= $sch_id ?>">
+		<meta http-equiv="refresh" content="1;url=<?= $__is_sch_acct ? ('?name=tkk2&file=index2&category=' . $sch_id) : ('?name=tkk2&file=tabainsongschool&category=' . $sch_id) ?>">
 		<?php
 	} else {
 		echo $PermissionFalse;
 	}
 } elseif (($_GET['op'] ?? '') == "tkk2_add") {
-	if (CheckLevelUsersch($_SESSION['usersch_user'], $_GET['op'])) {
+	if ($__can_send_tkk2 && $__cur_sch_row) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
-		$res['usersch'] = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
-		$arr['usersch'] = $db->fetch($res['usersch']);
+		$arr['usersch'] = $__cur_sch_row;
 
 		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);

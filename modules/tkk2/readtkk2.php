@@ -1,14 +1,17 @@
 <?php
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+mo_require_any_login();
 require_once __DIR__ . '/_tkk2_helpers.php';
 
 $doc_id = intval($_GET['id'] ?? 0);
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 mo_tkk2_ensure_schema();
 
-$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
-$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
-$cur_user = $db->fetch($res['user']);
+$cur_user = false;
+if (!empty($_SESSION['user_user'])) {
+	$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
+	$cur_user = $res['user'] ? $db->fetch($res['user']) : false;
+}
 
 $res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$doc_id}' LIMIT 1");
 $arr['tkk2'] = $db->fetch($res['tkk2']);

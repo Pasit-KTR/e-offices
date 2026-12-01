@@ -102,8 +102,9 @@ return false;
 		if (!m1 || !m2) return;
 		var t1 = Date.UTC(parseInt(m1[1], 10), parseInt(m1[2], 10) - 1, parseInt(m1[3], 10));
 		var t2 = Date.UTC(parseInt(m2[1], 10), parseInt(m2[2], 10) - 1, parseInt(m2[3], 10));
-		var diff = Math.round((t2 - t1) / 86400000) + 1;
-		dayEl.value = diff >= 1 ? String(diff) : '';
+		var rawDiff = Math.round((t2 - t1) / 86400000);
+		var diff = rawDiff >= 0 ? (rawDiff + 1) : rawDiff;
+		dayEl.value = String(diff);
 	}
 	document.addEventListener('DOMContentLoaded', moCalcApprovalDays);
 </script>
@@ -126,6 +127,7 @@ return false;
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
 	}
+		mo_require_valid_date_range($_POST['DATE'] ?? '', $_POST['DATE1'] ?? '', $_POST['DAY3'] ?? null);
 //==========================================================================================
 //======================================================== BEGIN ===== UPLOAD 1 ============
 //==========================================================================================
@@ -232,7 +234,7 @@ copy($_FILES["files2"]["tmp_name"], DATA_DIR."/approval/$new2_upload");
 //ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_APPROVAL,array(
-			"category"=>"$_POST[CATEGORY]",
+			"category"=>"RAD_POOL",
 			"year"=>$_POST['YEAR'],
 			"topic"=>"$_POST[TOPIC]",
 			"name"=>"$_POST[NAME]",
@@ -249,8 +251,9 @@ copy($_FILES["files2"]["tmp_name"], DATA_DIR."/approval/$new2_upload");
 			"praman"=>"$_POST[PRAMAN]",
 			"ao2"=>"$_POST[AO2]",
 			"tabain"=>"$_POST[TABAIN]",
-			"comment"=>"$_POST[COMMENT]",
-			"edit"=>"15",
+			"comment"=>"เจ้าหน้าที่",
+			"namecom"=>(string)($arr['user']['category_name'] ?? ''),
+			"edit"=>"",
 			"status"=>"$_POST[STATUS]",
 			"cat"=>"$_POST[CATEGORY]",
 			"post_date"=>"".TIMESTAMP."",
@@ -262,7 +265,7 @@ copy($_FILES["files2"]["tmp_name"], DATA_DIR."/approval/$new2_upload");
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_APPROVAL,array(
-			"category"=>"$_POST[CATEGORY]",
+			"category"=>"RAD_POOL",
 			"year"=>$_POST['YEAR'],
 			"topic"=>"$_POST[TOPIC]",
 			"name"=>"$_POST[NAME]",
@@ -279,8 +282,9 @@ copy($_FILES["files2"]["tmp_name"], DATA_DIR."/approval/$new2_upload");
 			"praman"=>"$_POST[PRAMAN]",
 			"ao2"=>"$_POST[AO2]",
 			"tabain"=>"$_POST[TABAIN]",
-			"comment"=>"$_POST[COMMENT]",
-			"edit"=>"15",
+			"comment"=>"เจ้าหน้าที่",
+			"namecom"=>(string)($arr['user']['category_name'] ?? ''),
+			"edit"=>"",
 			"status"=>"$_POST[STATUS]",
 			"cat"=>"$_POST[CATEGORY]",
 			"post_date"=>"".TIMESTAMP."",
@@ -292,8 +296,8 @@ copy($_FILES["files2"]["tmp_name"], DATA_DIR."/approval/$new2_upload");
 
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=approval&op=approval_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกและส่งเจ้าหน้าที่ไปราชการเรียบร้อยแล้ว</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=approval&file=myline&op=approval_read&category=".$arr['user']['id']."\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -486,7 +490,7 @@ else if($_GET['op'] == "approval_add"){
 				</div>
 
 				<div class="col-12 pt-2 d-flex flex-wrap gap-2">
-					<button type="submit" name="submit" value="บันทึกเอกสาร" class="btn btn-primary px-4">💾 บันทึกเอกสาร</button>
+					<button type="submit" name="submit" value="ส่งเจ้าหน้าที่" class="btn btn-primary px-4">📤 ส่งเจ้าหน้าที่</button>
 					<button type="reset" name="reset" value=" เคลีย " class="btn btn-outline-secondary px-4">ล้างข้อมูล</button>
 				</div>
 			</div>

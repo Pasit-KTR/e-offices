@@ -2,31 +2,58 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once __DIR__ . '/_tkk2_helpers.php';
 ?>
+<style>
+.mo-sg-pill { display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 10px; border:1.5px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; font-weight:600; font-size:0.88rem; user-select:none; transition:all .15s ease; margin:0; min-height:44px; }
+.mo-sg-pill:hover { border-color:#93c5fd; background:#f8fafc; }
+.mo-sg-pill.is-active { border-color:var(--mo-primary,#0b5cad); background:var(--mo-primary-soft,#eff6ff); color:var(--mo-primary-dark,#073f78); box-shadow:0 0 0 2px rgba(11,92,173,0.14); }
+.mo-sg-box { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-top:10px; }
+.mo-sg-person { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#fff; cursor:pointer; transition:all .12s ease; margin:0; height:100%; }
+.mo-sg-person:hover { border-color:#93c5fd; background:#f0f7ff; }
+.mo-sg-person.is-selected { border-color:var(--mo-primary,#0b5cad); background:var(--mo-primary-soft,#eff6ff); }
+</style>
 <script type="text/javascript">
-function myoffice(val, group_num)
-{
-if(val==true)
-{
-	document.getElementById("group"+group_num+"").style.display="";
+function moSentGroupSelect(chk, group_num) {
+	var all = document.querySelectorAll('.mo-sg-chk');
+	for (var i = 0; i < all.length; i++) {
+		if (all[i] !== chk) all[i].checked = false;
+		var p = all[i].closest('.mo-sg-pill');
+		if (p) p.classList.toggle('is-active', all[i].checked);
+	}
+	for (var g = 1; g <= 4; g++) {
+		var box = document.getElementById('group' + g);
+		if (!box) continue;
+		var show = chk.checked && (String(g) === String(group_num));
+		box.style.display = show ? '' : 'none';
+		var radios = box.querySelectorAll('input[type="radio"][name="CATEGORY"]');
+		if (!show) {
+			for (var r = 0; r < radios.length; r++) {
+				radios[r].checked = false;
+				var it = radios[r].closest('.mo-sg-person');
+				if (it) it.classList.remove('is-selected');
+			}
+		} else if (radios.length === 1) {
+			radios[0].checked = true;
+			var s = radios[0].closest('.mo-sg-person');
+			if (s) s.classList.add('is-selected');
+		}
+	}
 }
-else
-{
-	document.getElementById("group"+group_num+"").style.display="none";
+function moSentGroupPick(r) {
+	var all = document.querySelectorAll('.mo-sg-person');
+	for (var i = 0; i < all.length; i++) all[i].classList.remove('is-selected');
+	var it = r.closest('.mo-sg-person');
+	if (it && r.checked) it.classList.add('is-selected');
 }
-
-}
-</script>
-<script language="JavaScript">
-
-//******************************************
 function checkregis() {
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false  )   
-{        
-alert('กรุณาเช็คเลือก 1 หัวข้อ ');       
-return false;    
-}
-
-//********************************************
+	if (!document.querySelector('.mo-sg-chk:checked')) {
+		alert('กรุณาเลือกประเภทการนำส่ง 1 หัวข้อ');
+		return false;
+	}
+	if (!document.querySelector('input[type="radio"][name="CATEGORY"]:checked')) {
+		alert('กรุณาเลือกผู้รับหรือกลุ่มงานปลายทาง');
+		return false;
+	}
+	return true;
 }
 </script>
 	<TABLE cellSpacing=0 cellPadding=0 width=100% height=500 border=0>
@@ -76,7 +103,7 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 			$__to_lbl = mo_tkk2_format_category_label($__target_cat);
 		}
 		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->update_db(TB_TKK2,array(
+		$__upd_data = array(
 			"category"=>$__target_cat,
 			"namecom"=>"$_POST[NAMECOM]",
 			"edit"=>"$_POST[EDIT]",
@@ -84,7 +111,11 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 			"update_date"=>"".TIMESTAMP."",
 			"last_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"0"
-		)," id={$__doc_id} ");
+		);
+		if (isset($__wg_id) && $__wg_id > 0) {
+			$__upd_data["group_ska"] = (string)$__wg_id;
+		}
+		$db->update_db(TB_TKK2, $__upd_data, " id={$__doc_id} ");
 		$__actor_id = intval($arr['user']['id'] ?? 0);
 		$__actor_name = trim((string)($arr['user']['category_name'] ?? $_SESSION['user_user']));
 		mo_tkk2_log_history($__doc_id, 'forward', $__actor_id, $__actor_name, $__actor_name, $__to_lbl, "นำส่งโดย {$__actor_name} → {$__to_lbl}", (string)$__actor_id, $__hist_rid);
@@ -204,166 +235,150 @@ $db->closedb ();
 }
 ?>
 </table>	
-<FORM NAME="myform" METHOD=POST ACTION="?name=tkk2&file=sentgroup&op=tkk2_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data">
- <table width="550" align="center"  border="0" cellspacing="0" cellpadding="0">
-	  <tr> 
-      <td colspan="4"><table width="550"  bgcolor="#FFFFD5"align="center" border="0"  cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<B>นำส่ง</B>
-&nbsp;&nbsp;<input type="checkbox" NAME="EDIT" VALUE="จัดเก็บ" id="chk3" onclick="myoffice(this.checked, '1')" /><FONT COLOR="red"><B>เจ้าหน้าที่ในกลุ่ม</B></FONT>
-<input type="checkbox" NAME="EDIT" VALUE="จัดเก็บ"  id="chk1"   onclick="myoffice(this.checked, '2')" /><FONT  COLOR="blue"><B>ธุรการกลุ่ม</B></FONT>
-<input type="checkbox" NAME="EDIT" VALUE="จัดเก็บ" id="chk3"   onclick="myoffice(this.checked, '3')" /><B>ผู้อำนวยการกลุ่ม</B>
-<input type="checkbox"NAME="EDIT" VALUE="เสนอแฟ้ม"  id="chk2" onclick="myoffice(this.checked, '4')" /><FONT COLOR="green"><B>เลขานุการ</B></FONT>
-</TD>
-</TR>
-</table>
-<!--กำหนดเมนูย่อยของมนู2-->
-<div id="group1" style="display:none;">
-<table width="550"  border="0"  bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['category'] = $db->select_query("SELECT * FROM ".TB_user." WHERE working='".$arr['user']['working']."'  and work!='7' and status='1' ORDER BY level ");
-while ($arr['category'] = $db->fetch($res['category'])){
+<FORM NAME="myform" METHOD=POST ACTION="?name=tkk2&file=sentgroup&op=tkk2_edit&action=edit&id=<?=intval($_GET['id'] ?? 0);?>" enctype="multipart/form-data" onsubmit="return checkregis()">
+<?php
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+$__cur_u = $res['user'] ? $db->fetch($res['user']) : array();
 
+$__list_g1 = array();
+$__r1 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE working='" . intval($__cur_u['working'] ?? 0) . "' AND work!='7' AND status='1' ORDER BY level ASC, id ASC");
+while ($__r1 && ($__row = $db->fetch($__r1))) $__list_g1[] = $__row;
 
-?>
-
-<td width="35%"  valign="top">
-<input type="radio" name="CATEGORY" id="v8" value="<?=$arr['category']['id'];?>"><b> <?=$arr['category']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
+$__list_g2 = mo_tkk2_get_workgroups();
+$__wg_counts = array();
+$__rc = $db->select_query("SELECT working, COUNT(*) AS cnt FROM " . TB_user . " WHERE status='1' GROUP BY working");
+while ($__rc && ($__cr = $db->fetch($__rc))) {
+	$__wg_counts[intval($__cr['working'])] = intval($__cr['cnt']);
 }
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<div id="group2" style="display:none;">
-<table width="550"    align="center" border="0" bgcolor="#FFFFD5" cellspacing="0" cellpadding="4">
-<tr>
 
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-// จัดกลุ่มเจ้าหน้าที่ธุรการกลุ่ม (turakan='7') ตามกลุ่มงาน (TB_WORKING_CAT) เพื่อแสดงชื่อกลุ่มงานแทนชื่อบุคคล
-$__wg_turakan = array();
-$res['tu_all'] = $db->select_query(
-	"SELECT u.id, u.category_name, u.working, w.category_name AS wg_name "
-	. "FROM " . TB_user . " u "
-	. "INNER JOIN " . TB_WORKING_CAT . " w ON w.id = u.working "
-	. "WHERE u.turakan='7' AND u.status='1' "
-	. "ORDER BY w.id ASC, u.id ASC"
-);
-if ($res['tu_all']) {
-	while ($__tr = $db->fetch($res['tu_all'])) {
-		$__wid = intval($__tr['working']);
-		if ($__wid <= 0) continue;
-		if (!isset($__wg_turakan[$__wid])) {
-			$__wg_turakan[$__wid] = array('name' => trim((string)$__tr['wg_name']), 'members' => array());
-		}
-		$__wg_turakan[$__wid]['members'][] = trim((string)$__tr['category_name']);
-	}
-}
-$count = 0;
-foreach ($__wg_turakan as $__wid => $__winfo) {
-	$__m_cnt = count($__winfo['members']);
-	$__m_txt = implode(', ', $__winfo['members']);
+$__list_g3 = array();
+$__r3 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id ASC");
+while ($__r3 && ($__row = $db->fetch($__r3))) $__list_g3[] = $__row;
+
+$__list_g4 = array();
+$__r4 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE raekha='9' AND status='1' ORDER BY id ASC");
+while ($__r4 && ($__row = $db->fetch($__r4))) $__list_g4[] = $__row;
+$db->closedb();
 ?>
-<td width="50%" valign="top" style="padding:6px 8px;">
-<label style="cursor:pointer; display:block;">
-	<input type="radio" name="CATEGORY" value="WG:<?=$__wid;?>">
-	<b><?=htmlspecialchars($__winfo['name'], ENT_QUOTES, 'UTF-8');?></b>
-	<div style="font-size:11.5px; color:#475569; margin-left:18px;">
-		(จนท.ธุรการ <?=$__m_cnt;?> คน: <?=htmlspecialchars($__m_txt, ENT_QUOTES, 'UTF-8');?>)
+<div class="card border shadow-sm my-3 mx-auto" style="max-width:700px;">
+	<div class="card-header bg-light py-2 px-3">
+		<span class="fw-bold text-dark">📨 นำส่งเอกสารต่อ</span>
 	</div>
-</label>
-<?php 
-$count++;
-if (($count%2) == 0) { echo "<TR><TD colspan=2 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; }
-else { echo "</TD>"; }
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--กำหนดเมนูย่อยของมนู2-->
-<div id="group3" style="display:none;">
-<table width="550"   border="0" bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">
-<tr>
+	<div class="card-body p-3">
+		<div class="row g-2">
+			<div class="col-6 col-sm-3">
+				<label class="mo-sg-pill" for="chk1">
+					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk1" onclick="moSentGroupSelect(this, 1)">
+					<span class="text-danger">เจ้าหน้าที่ในกลุ่ม</span>
+				</label>
+			</div>
+			<div class="col-6 col-sm-3">
+				<label class="mo-sg-pill" for="chk2">
+					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk2" onclick="moSentGroupSelect(this, 2)">
+					<span class="text-primary">กลุ่มงาน</span>
+				</label>
+			</div>
+			<div class="col-6 col-sm-3">
+				<label class="mo-sg-pill" for="chk3">
+					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk3" onclick="moSentGroupSelect(this, 3)">
+					<span class="text-dark">ผู้อำนวยการกลุ่ม</span>
+				</label>
+			</div>
+			<div class="col-6 col-sm-3">
+				<label class="mo-sg-pill" for="chk4">
+					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="เสนอแฟ้ม" id="chk4" onclick="moSentGroupSelect(this, 4)">
+					<span class="text-success">เลขานุการ</span>
+				</label>
+			</div>
+		</div>
 
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odgroup='4'  and status='1' ORDER by id");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="25%"  valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
+		<div id="group1" class="mo-sg-box" style="display:none;">
+			<div class="small fw-semibold text-primary mb-2">เลือกรายชื่อเจ้าหน้าที่ในกลุ่ม</div>
+			<?php if (empty($__list_g1)): ?>
+				<div class="text-muted small">ไม่พบรายชื่อในหมวดนี้</div>
+			<?php else: ?>
+				<div class="row g-2">
+					<?php foreach ($__list_g1 as $__p): ?>
+						<div class="col-12 col-sm-6">
+							<label class="mo-sg-person">
+								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="<?=intval($__p['id']);?>" onchange="moSentGroupPick(this)">
+								<span class="small fw-semibold text-dark"><?=htmlspecialchars((string)$__p['category_name'], ENT_QUOTES, 'UTF-8');?></span>
+							</label>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
 
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--กำหนดเมนูย่อยของมนู2-->
-<div id="group4" style="display:none;">
-<table width="550"   align="center" border="0"  bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE raekha='9'  and status='1' ORDER by id ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="35%"  valign="top">
-<input type="radio" name="CATEGORY" id="v8" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
+		<div id="group2" class="mo-sg-box" style="display:none;">
+			<div class="small fw-semibold text-primary mb-2">เลือกกลุ่มงานปลายทาง (บุคลากรทุกคนในกลุ่มงานจะเห็นหนังสือนี้)</div>
+			<?php if (empty($__list_g2)): ?>
+				<div class="text-muted small">ไม่พบรายชื่อกลุ่มงาน</div>
+			<?php else: ?>
+				<div class="row g-2">
+					<?php foreach ($__list_g2 as $__wg):
+						$__wid = intval($__wg['id'] ?? 0);
+						$__wcnt = intval($__wg_counts[$__wid] ?? 0);
+					?>
+						<div class="col-12 col-sm-6">
+							<label class="mo-sg-person">
+								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="WG:<?=$__wid;?>" onchange="moSentGroupPick(this)">
+								<div>
+									<div class="small fw-semibold text-dark"><?=htmlspecialchars((string)($__wg['category_name'] ?? ''), ENT_QUOTES, 'UTF-8');?></div>
+									<div class="text-muted" style="font-size:11.5px;">บุคลากรในกลุ่ม <?=$__wcnt;?> คน</div>
+								</div>
+							</label>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
 
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
+		<div id="group3" class="mo-sg-box" style="display:none;">
+			<div class="small fw-semibold text-primary mb-2">เลือกรายชื่อผู้อำนวยการกลุ่ม</div>
+			<?php if (empty($__list_g3)): ?>
+				<div class="text-muted small">ไม่พบรายชื่อในหมวดนี้</div>
+			<?php else: ?>
+				<div class="row g-2">
+					<?php foreach ($__list_g3 as $__p): ?>
+						<div class="col-12 col-sm-6">
+							<label class="mo-sg-person">
+								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="<?=intval($__p['id']);?>" onchange="moSentGroupPick(this)">
+								<span class="small fw-semibold text-dark"><?=htmlspecialchars((string)$__p['category_name'], ENT_QUOTES, 'UTF-8');?></span>
+							</label>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
 
-<tr>
-<td>
-<br><div align="center">
- <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="SENTBACK" VALUE="ส่งคืน" readonly style=\"color: #FF0000">
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit">
+		<div id="group4" class="mo-sg-box" style="display:none;">
+			<div class="small fw-semibold text-primary mb-2">เลือกรายชื่อเลขานุการ</div>
+			<?php if (empty($__list_g4)): ?>
+				<div class="text-muted small">ไม่พบรายชื่อในหมวดนี้</div>
+			<?php else: ?>
+				<div class="row g-2">
+					<?php foreach ($__list_g4 as $__p): ?>
+						<div class="col-12 col-sm-6">
+							<label class="mo-sg-person">
+								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="<?=intval($__p['id']);?>" onchange="moSentGroupPick(this)">
+								<span class="small fw-semibold text-dark"><?=htmlspecialchars((string)$__p['category_name'], ENT_QUOTES, 'UTF-8');?></span>
+							</label>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<div class="text-center mt-3 pt-3 border-top">
+			<input type="hidden" name="SENTBACK" value="ส่งคืน">
+			<input type="hidden" name="NAMECOM" value="<?=intval($__cur_u['id'] ?? 0);?>">
+			<button type="submit" name="submit" value="submit" class="btn btn-primary fw-semibold px-4">📤 บันทึกเอกสาร</button>
+		</div>
 	</div>
-	  </td>
-	  </tr>
-</td>
-    </tr>
-    </tr>
-  </table>
+</div>
 </FORM>
 <BR>
 				</TD>

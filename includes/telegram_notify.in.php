@@ -112,10 +112,13 @@ function mo_tg_notify_send_to($category_key, $recipients, $title, $detail_lines 
 	$seen = array();
 	$targets = array();
 
+	$school_allowed_cats = array('school_from_area', 'school_from_school');
 	foreach ($recipients as $rc) {
 		$acct = isset($rc['account_type']) ? mo_telegram_norm_account_type($rc['account_type']) : 'user';
 		$uid  = intval($rc['user_id'] ?? 0);
 		if ($uid <= 0) continue;
+		// บัญชีโรงเรียน (usersch) รับแจ้งเตือนเฉพาะหนังสือส่งมาถึงจากเขตพื้นที่ฯ หรือจากโรงเรียนอื่นเท่านั้น
+		if ($acct === 'usersch' && !in_array($category_key, $school_allowed_cats, true)) continue;
 		if ($skip_self && $actor['account_type'] === $acct && $actor['user_id'] === $uid) continue;
 		$k = $acct . ':' . $uid;
 		if (isset($seen[$k])) continue;
@@ -162,7 +165,7 @@ function mo_tg_notify_send_to($category_key, $recipients, $title, $detail_lines 
 
 	$batch = array();
 	foreach ($targets as $t) {
-		if (count($batch) >= 45) break;
+		if (count($batch) >= 300) break;
 		$np = mo_telegram_get_notify_prefs($t['account_type'], $t['user_id']);
 		if (empty($np['linked']) || empty($np['enabled']) || empty($np['chat_id'])) continue;
 		if (empty($np['prefs'][$category_key])) continue;
@@ -289,11 +292,6 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
 					), $q_link);
 				}
-			}
-			if (isset($data['cateschool']) && intval($data['cateschool']) > 0) {
-				mo_tg_notify_send_to('tkk2', array(array('account_type' => 'usersch', 'user_id' => intval($data['cateschool']))), '📥 มีหนังสือราชการส่งคืน/แจ้งถึงโรงเรียน', array(
-					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
 			}
 		}
 
@@ -441,26 +439,56 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			}
 		}
 
-		// 8) หนังสือส่ง / หนังสือเวียนโรงเรียน (web_tkk4 / web_tkk7 / web_tkk8)
-		elseif (in_array($tbl, array('web_tkk4', 'web_tkk7', 'web_tkk8'), true) && isset($data['category'])) {
+		// 8) หนังสือส่ง / หนังสือเวียนถึงโรงเรียน (web_tkk4 / web_tkk7 / web_tkk8)
+		elseif (in_array($tbl, array('web_tkk4', 'web_tkk7', 'web_tkk8'), true) && (isset($data['category']) || ($tbl === 'web_tkk8' && isset($data['category2'])))) {
+			static $sent_school_docs = array();
 			$row = $row_id > 0 ? mo_tg_notify_fetch_row($tbl, $row_id) : null;
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ($data['headline'] ?? ($row['headline'] ?? ''))));
-			$cat_str = trim((string)$data['category']);
-			$rec = array();
-			if ($tbl === 'web_tkk4' && preg_match('/^\d+$/', $cat_str)) {
-				$rec[] = array('account_type' => 'user', 'user_id' => intval($cat_str));
+			$bookno = mo_tg_notify_clean_text($data['tabain'] ?? ($row['tabain'] ?? ''));
+
+			$cat_str = '';
+			if ($tbl === 'web_tkk8') {
+				$cat_str = trim((string)($data['category'] ?? ($data['category2'] ?? '')));
 			} else {
-				foreach (mo_tg_notify_parse_ids($cat_str) as $sid) {
-					$rec[] = array('account_type' => 'usersch', 'user_id' => $sid);
-				}
+				$cat_str = trim((string)($data['category'] ?? ''));
 			}
-			if (!empty($rec)) {
-				$mod = substr($tbl, 4); // tkk4, tkk7, tkk8
-				$q_link = $row_id > 0 ? ('name=' . $mod . '&file=read' . $mod . '&id=' . $row_id) : '';
-				$title = ($tbl === 'web_tkk8') ? '🏫 มีหนังสือเวียนถึงโรงเรียน' : '🏫 มีหนังสือราชการส่งถึงโรงเรียน';
-				mo_tg_notify_send_to('tkk4_8', $rec, $title, array(
+
+			if ($tbl === 'web_tkk4' && preg_match('/^\d+$/', $cat_str)) {
+				// กรณีออกเลขส่งใหม่ (category = รหัสเจ้าหน้าที่เขต ไม่ใช่โรงเรียน)
+				$q_link = $row_id > 0 ? ('name=tkk4&file=readtkk4&id=' . $row_id) : '';
+				mo_tg_notify_send_to('tkk4_8', array(array('account_type' => 'user', 'user_id' => intval($cat_str))), '🏫 มีรายการออกเลขส่งหนังสือถึงโรงเรียน', array(
+					$bookno !== '' ? ('เลขที่หนังสือ: ' . $bookno) : '',
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
 				), $q_link);
+			} else {
+				$sch_ids = mo_tg_notify_parse_ids($cat_str);
+				if (!empty($sch_ids)) {
+					$dedup_key = $tbl . ':' . $row_id . ':' . implode(',', $sch_ids);
+					if (!isset($sent_school_docs[$dedup_key])) {
+						$sent_school_docs[$dedup_key] = true;
+						$rec = array();
+						foreach ($sch_ids as $sid) {
+							$rec[] = array('account_type' => 'usersch', 'user_id' => $sid);
+						}
+						if ($tbl === 'web_tkk7') {
+							$cat_key = 'school_from_school';
+							$title = '🏫 มีหนังสือราชการส่งจากโรงเรียน';
+							$q_link = $row_id > 0 ? ('name=tkk7&file=readtkk7_1&id=' . $row_id) : 'name=tkk7&file=index';
+						} elseif ($tbl === 'web_tkk8') {
+							$cat_key = 'school_from_area';
+							$title = '📥 มีหนังสือเวียนจากเขตพื้นที่ฯ ส่งถึงโรงเรียน';
+							$q_link = $row_id > 0 ? ('name=tkk8&file=readtkk8&id=' . $row_id) : 'name=tkk8&file=index';
+						} else {
+							$cat_key = 'school_from_area';
+							$title = '📥 มีหนังสือราชการส่งจากเขตพื้นที่ฯ';
+							$q_link = $row_id > 0 ? ('name=tkk4&file=readtkk4&id=' . $row_id) : 'name=tkk4&op=tkk4_read';
+						}
+						mo_tg_notify_send_to($cat_key, $rec, $title, array(
+							$bookno !== '' ? ('เลขที่หนังสือ: ' . $bookno) : '',
+							$topic !== '' ? ('เรื่อง: ' . $topic) : '',
+						), $q_link, true);
+					}
+				}
 			}
 		}
 

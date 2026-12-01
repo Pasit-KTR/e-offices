@@ -53,7 +53,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 				<div class="col-12 col-sm-4">
 					<label for="mo-sk-days" class="form-label fw-semibold small mb-1">มีกำหนด (วัน) <span class="text-danger">*</span></label>
 					<div class="input-group">
-						<input type="number" step="0.5" min="0.5" id="mo-sk-days" name="NUMPOI" class="form-control" value="<?= Security::e($_POST['NUMPOI'] ?? '1') ?>" required>
+						<input type="number" step="0.5" id="mo-sk-days" name="NUMPOI" class="form-control" value="<?= Security::e($_POST['NUMPOI'] ?? '1') ?>" required>
 						<span class="input-group-text">วัน</span>
 					</div>
 				</div>
@@ -75,7 +75,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 
 				<div class="col-12 pt-2 d-grid d-sm-flex justify-content-sm-end gap-2">
 					<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary">ยกเลิก</a>
-					<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกใบลาป่วย</button>
+					<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่วันลา</button>
 				</div>
 			</form>
 		</div>
@@ -88,9 +88,8 @@ function moSickCalcDays() {
 	if (!d1 || !d2) return;
 	var t1 = new Date(d1 + 'T00:00:00');
 	var t2 = new Date(d2 + 'T00:00:00');
-	var diff = Math.round((t2 - t1) / 86400000) + 1;
-	if (diff >= 1) {
-		document.getElementById('mo-sk-days').value = diff;
-	}
+	var rawDiff = Math.round((t2 - t1) / 86400000);
+	var diff = rawDiff >= 0 ? (rawDiff + 1) : rawDiff;
+	document.getElementById('mo-sk-days').value = diff;
 }
 </script>

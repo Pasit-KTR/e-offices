@@ -48,8 +48,14 @@ $op = isset($_GET['op']) ? $_GET['op'] : "";
 								if (!empty($_GET['category'])) {
 									// Security Fix: Sanitize GET input to prevent SQL Injection
 									$safe_category = mysql_real_escape_string($_GET['category']);
-									$SQLwhere = " category='" . $safe_category . "' ";
-									$SQLwhere2 = " WHERE category='" . $safe_category . "' ";
+									$is_rad_officer = ((string)($arr['user']['rad'] ?? '') === '11') && ((string)$_GET['category'] === (string)($arr['user']['id'] ?? ''));
+									if ($is_rad_officer) {
+										$SQLwhere = " (category='" . $safe_category . "' OR category='RAD_POOL') ";
+										$SQLwhere2 = " WHERE (category='" . $safe_category . "' OR category='RAD_POOL') ";
+									} else {
+										$SQLwhere = " category='" . $safe_category . "' ";
+										$SQLwhere2 = " WHERE category='" . $safe_category . "' ";
+									}
 								}
 
 								$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);

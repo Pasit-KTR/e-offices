@@ -111,6 +111,8 @@ $fmt_num = function ($n) {
 	body { background: #fff !important; }
 	.mo-no-print { display: none !important; }
 	.mo-leave-paper { box-shadow: none !important; border: none !important; padding: 0 !important; }
+	.mo-leave-cols { display: flex !important; flex-wrap: nowrap !important; }
+	.mo-leave-col { width: 50% !important; max-width: 50% !important; flex: 0 0 50% !important; }
 }
 .mo-leave-paper {
 	background: #fff;
@@ -145,7 +147,7 @@ $fmt_num = function ($n) {
 		</div>
 
 		<div class="row mb-2">
-			<div class="col-md-6 offset-md-6">
+			<div class="col-6 offset-6">
 				<strong>วันที่</strong> <?= $fmt_thai_date($arr_tkk6['date'] ?? ''); ?>
 			</div>
 		</div>
@@ -183,7 +185,7 @@ $fmt_num = function ($n) {
 		</p>
 
 		<div class="row mb-4">
-			<div class="col-md-6 offset-md-6 text-center">
+			<div class="col-6 offset-6 text-center">
 				<div class="fw-semibold mb-2">ขอแสดงความนับถือ</div>
 				<?php if ($cat_uid > 0 && is_file('laysen/' . $cat_uid . '.jpg')): ?>
 					<div class="mb-1"><img src="laysen/<?= $cat_uid; ?>.jpg" alt="" class="mo-leave-sig"></div>
@@ -206,12 +208,12 @@ $fmt_num = function ($n) {
 			</div>
 		<?php endif; ?>
 
-		<div class="row g-4 pt-3 border-top">
+		<div class="row g-3 pt-3 border-top mo-leave-cols">
 			<!-- คอลัมน์ซ้าย: สถิติการลา + ผู้ตรวจสอบ -->
-			<div class="col-md-6">
-				<div class="fw-bold text-center mb-2">สถิติการลาในปีงบประมาณนี้</div>
-				<div class="table-responsive mb-4">
-					<table class="table table-bordered table-sm align-middle text-center mb-0" style="border-color:#333;">
+			<div class="col-6 mo-leave-col">
+				<div class="fw-bold text-start mb-2">สถิติการลาในปีงบประมาณนี้</div>
+				<div class="table-responsive mb-3">
+					<table class="table table-bordered table-sm align-middle text-center mb-0 w-100" style="border-color:#333; font-size:13px;">
 						<thead class="table-light">
 							<tr>
 								<th class="text-start">ประเภทการลา</th>
@@ -243,22 +245,24 @@ $fmt_num = function ($n) {
 					</table>
 				</div>
 
-				<div class="text-center mt-3">
-					<?php if ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg')): ?>
-						<div class="mb-1"><img src="laysen/<?= $verifier_id; ?>.jpg" alt="" class="mo-leave-sig"></div>
-					<?php endif; ?>
-					<div>ลงชื่อ ....................................... ผู้ตรวจสอบ</div>
-					<?php if ($arr_verifier): ?>
-						<div>(<?= mo_e((string)($arr_verifier['category_name'] ?? '')); ?>)</div>
-						<?php if (!empty($arr_verifier['posit'])): ?>
-							<div><?= mo_e((string)$arr_verifier['posit']); ?></div>
+				<div class="mt-3 text-center">
+					<div class="d-inline-block text-center">
+						<?php if ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg')): ?>
+							<div class="mb-1"><img src="laysen/<?= $verifier_id; ?>.jpg" alt="" class="mo-leave-sig"></div>
 						<?php endif; ?>
-					<?php endif; ?>
+						<div class="text-nowrap">ลงชื่อ .......................... ผู้ตรวจสอบ</div>
+						<?php if ($arr_verifier): ?>
+							<div>(<?= mo_e((string)($arr_verifier['category_name'] ?? '')); ?>)</div>
+							<?php if (!empty($arr_verifier['posit'])): ?>
+								<div><?= mo_e((string)$arr_verifier['posit']); ?></div>
+							<?php endif; ?>
+						<?php endif; ?>
+					</div>
 				</div>
 			</div>
 
 			<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->
-			<div class="col-md-6">
+			<div class="col-6 mo-leave-col">
 				<div class="fw-bold mb-2">ความเห็นผู้บังคับบัญชา</div>
 				<?php if (empty($comments)): ?>
 					<div class="text-muted small fst-italic">ยังไม่มีความเห็นผู้บังคับบัญชา</div>

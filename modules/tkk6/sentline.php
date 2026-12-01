@@ -53,8 +53,7 @@ if($_GET['op'] == "tkk6_read"){
    <td width="10%"  align=center ><font color="#FFFFFF"><B>ประเภทการลา</B></font></td>
    <td width="20%" align=center ><font color="#FFFFFF"><B>ตั้งแต่วันที่</B></font></td>
    <td width="20%" align=center ><font color="#FFFFFF"><B>ถึงวันที่</B></font></td>
-   <td width="15%" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
-   <td width="5%" align=center ><font color="#FFFFFF"><B>ส่งไลน์</B></font></td>
+   <td width="20%" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
  <?php 
 //	CheckUser($_SESSION['user_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -191,7 +190,6 @@ if($arr['tkk6']['edit']){
 <A HREF="?name=tkk6&file=sent&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>">เสนอแฟ้ม</A>
 <?php  }?>
 </td>
-     <td align=center><a href="https://lineit.line.me/share/ui" class="popup"><img src="images/line.png"width=20></a></td>
 <?php 
 					 if(($arr['tkk6']['comment1']=='3') OR ($arr['tkk6']['comment1']=='1')OR ($arr['tkk6']['comment1']=='2') OR ($arr['tkk6']['comment1']=='4') OR ($arr['tkk6']['comment1']=='5')OR ($arr['tkk6']['comment1']=='7') OR ($arr['tkk6']['comment1']=='6') OR ($arr['tkk6']['comment1']=='8') OR ($arr['tkk6']['comment1']=='9') OR ($arr['tkk6']['comment1']=='10')  OR ($arr['tkk6']['comment1']=='')){ 	  
 ?>

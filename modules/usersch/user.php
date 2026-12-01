@@ -46,7 +46,7 @@ return false ;
                     <tr>
                       <td><table width="100%">
                         <tr>
-                          <td><div align="right"><a href="#"><img src="images/customer/cus_black.gif" border="0"  onclick="jascript:history.go(-1)"/></a></div></td>
+                          <td><div align="right"><a href="javascript:history.go(-1);" class="btn btn-outline-secondary btn-sm mb-2">⬅️ ย้อนกลับ</a></div></td>
                         </tr>
                       </table>
                     <table width="500"border="1">

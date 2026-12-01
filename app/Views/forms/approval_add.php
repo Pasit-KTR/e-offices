@@ -88,7 +88,7 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 				<div class="col-12 col-sm-4">
 					<label for="mo-app-days" class="form-label fw-semibold small mb-1">มีกำหนด (วัน) <span class="text-danger">*</span></label>
 					<div class="input-group">
-						<input type="number" step="0.5" min="0.5" id="mo-app-days" name="DAY3" class="form-control" value="<?= Security::e($_POST['DAY3'] ?? '1') ?>" required>
+						<input type="number" step="0.5" id="mo-app-days" name="DAY3" class="form-control" value="<?= Security::e($_POST['DAY3'] ?? '1') ?>" required>
 						<span class="input-group-text">วัน</span>
 					</div>
 				</div>
@@ -200,10 +200,9 @@ function moAppCalcDays() {
 	if (!d1 || !d2) return;
 	var t1 = new Date(d1 + 'T00:00:00');
 	var t2 = new Date(d2 + 'T00:00:00');
-	var diff = Math.round((t2 - t1) / 86400000) + 1;
-	if (diff >= 1) {
-		document.getElementById('mo-app-days').value = diff;
-	}
+	var rawDiff = Math.round((t2 - t1) / 86400000);
+	var diff = rawDiff >= 0 ? (rawDiff + 1) : rawDiff;
+	document.getElementById('mo-app-days').value = diff;
 }
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');

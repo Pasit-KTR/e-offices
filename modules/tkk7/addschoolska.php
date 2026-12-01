@@ -1,5 +1,5 @@
 <?php
-CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
+mo_require_any_login();
 
 function mo_tkk7_upload_file($field) {
 	if (empty($_FILES[$field]['tmp_name']) || ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -26,11 +26,28 @@ function mo_tkk7_upload_file($field) {
 $op     = (string)($_GET['op'] ?? '');
 $action = (string)($_GET['action'] ?? '');
 
+$__is_sch_acct = !empty($_SESSION['usersch_user']);
+$__can_send_tkk7 = false;
+$__cur_sch_row = array();
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+if ($__is_sch_acct) {
+	$__can_send_tkk7 = (bool)CheckLevelUsersch($_SESSION['usersch_user'], $op);
+	$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
+	$__cur_sch_row = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+} elseif (!empty($_SESSION['user_user'])) {
+	$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$__u_row = $db->fetch($db->select_query("SELECT id, status, sangkad FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1"));
+	if ($__u_row && intval($__u_row['status'] ?? 0) === 4 && intval($__u_row['sangkad'] ?? 0) > 0) {
+		$__can_send_tkk7 = true;
+		$__cur_sch_row = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE id='" . intval($__u_row['sangkad']) . "' LIMIT 1")) ?: array();
+	}
+}
+$db->closedb();
+
 if ($op === 'tkk7_add' && $action === 'add') {
-	if (CheckLevelUsersch($_SESSION['usersch_user'], $op)) {
+	if ($__can_send_tkk7 && !empty($__cur_sch_row['id'])) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
-		$cur_sch = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		$cur_sch = $__cur_sch_row;
 		$sch_id = intval($cur_sch['id'] ?? 0);
 
 		$cat_ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['CATEGORY'] ?? array())), function($v) { return $v > 0; })));
@@ -72,19 +89,18 @@ if ($op === 'tkk7_add' && $action === 'add') {
 				<div class="mb-2" style="font-size:2.4rem;">✅</div>
 				<h5 class="fw-bold text-success mb-2">ส่งหนังสือถึงโรงเรียนเรียบร้อยแล้ว</h5>
 				<div class="text-muted small mb-3">ส่งถึงโรงเรียนปลายทางจำนวน <strong><?= count($cat_ids) ?></strong> แห่ง กำลังนำทาง...</div>
-				<a href="?name=tkk7&amp;file=tabain&amp;category=<?= $sch_id ?>" class="btn btn-outline-primary btn-sm px-4">ดูทะเบียนส่งหนังสือถึงโรงเรียน</a>
+				<a href="?name=tkk7&amp;file=<?= $__is_sch_acct ? 'tabain' : 'tabainod' ?>&amp;category=<?= $sch_id ?>" class="btn btn-outline-primary btn-sm px-4">ดูทะเบียนส่งหนังสือถึงโรงเรียน</a>
 			</div>
 		</div>
-		<meta http-equiv="refresh" content="1;url=?name=tkk7&file=index2&category=<?= $sch_id ?>">
+		<meta http-equiv="refresh" content="1;url=?name=tkk7&file=<?= $__is_sch_acct ? 'index2' : 'tabainod' ?>&category=<?= $sch_id ?>">
 		<?php
 	} else {
 		echo $PermissionFalse;
 	}
 } elseif ($op === 'tkk7_add') {
-	if (CheckLevelUsersch($_SESSION['usersch_user'], $op)) {
+	if ($__can_send_tkk7 && !empty($__cur_sch_row['id'])) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$u_esc = mysql_real_escape_string((string)$_SESSION['usersch_user']);
-		$cur_sch  = $db->fetch($db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		$cur_sch  = $__cur_sch_row;
 		$sch_id   = intval($cur_sch['id'] ?? 0);
 		$sch_name = trim((string)($cur_sch['name'] ?? ''));
 

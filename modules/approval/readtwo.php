@@ -45,6 +45,11 @@ if($_GET['op'] == "approval_edit" AND $_GET['action'] == "edit"){
 			echo "</script>" ;
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
+		$__comm = trim((string)($_POST['COMMENT'] ?? ''));
+		if (($__comm === 'ไม่อนุมัติ' || $__comm === 'แก้ไข' || $__comm === 'แก้ไช') && trim(strip_tags((string)($_POST['DETAIL'] ?? ''))) === '') {
+			echo "<script language='javascript'>alert('กรุณากรอกความคิดเห็นกรณีไม่อนุมัติหรือส่งแก้ไข');history.back();</script>";
+			exit();
+		}
 
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_APPROVAL,array(
@@ -939,6 +944,72 @@ else if($_GET['op'] == "approval_del" AND $_GET['action'] == "multidel"){
 		$ProcessOutput = $PermissionFalse ;
 	}
 	echo $ProcessOutput ;
+?>
+<script type="text/javascript">
+(function () {
+	var ta = document.querySelector('textarea[name="DETAIL"]');
+	if (!ta) return;
+	var form = ta.closest('form') || document.querySelector('form[name^="myform"]');
+	var btn = form ? form.querySelector('input[type="submit"][name="submit"], button[type="submit"]') : null;
+	var note = document.getElementById('mo-app-detail-req');
+	if (!note && ta.parentNode) {
+		note = document.createElement('div');
+		note.id = 'mo-app-detail-req';
+		note.style.cssText = 'display:none;color:#dc2626;font-weight:bold;margin:4px 0;';
+		note.textContent = '* (บังคับกรอกความคิดเห็นกรณีไม่อนุมัติหรือแก้ไข)';
+		ta.parentNode.insertBefore(note, ta);
+	}
+	function getDetail() {
+		if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+			return String(CKEDITOR.instances.DETAIL.getData() || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+		}
+		return String(ta.value || '').trim();
+	}
+	function needsDetail() {
+		var opts = document.querySelectorAll('input[name="COMMENT"]:checked');
+		for (var i = 0; i < opts.length; i++) {
+			var v = String(opts[i].value || '').trim();
+			if (v === 'ไม่อนุมัติ' || v === 'แก้ไข' || v === 'แก้ไช') return true;
+		}
+		return false;
+	}
+	function sync() {
+		var req = needsDetail();
+		var ok = !req || getDetail() !== '';
+		if (note) note.style.display = req ? '' : 'none';
+		if (btn) btn.disabled = !ok;
+	}
+	var allOpts = document.querySelectorAll('input[name="COMMENT"]');
+	for (var i = 0; i < allOpts.length; i++) {
+		allOpts[i].addEventListener('change', sync);
+		allOpts[i].addEventListener('click', sync);
+	}
+	ta.addEventListener('input', sync);
+	ta.addEventListener('change', sync);
+	if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+		CKEDITOR.instances.DETAIL.on('change', sync);
+		CKEDITOR.instances.DETAIL.on('key', function () { setTimeout(sync, 0); });
+	} else if (window.CKEDITOR) {
+		CKEDITOR.on('instanceReady', function (ev) {
+			if (ev && ev.editor && ev.editor.name === 'DETAIL') {
+				ev.editor.on('change', sync);
+				ev.editor.on('key', function () { setTimeout(sync, 0); });
+				sync();
+			}
+		});
+	}
+	document.addEventListener('submit', function (e) {
+		if (needsDetail() && getDetail() === '') {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			alert('กรุณากรอกความคิดเห็นกรณีไม่อนุมัติหรือส่งแก้ไข');
+			ta.focus();
+		}
+	}, true);
+	sync();
+})();
+</script>
+<?php
 }
 else if($_GET['op'] == "approval_del"){
 	//////////////////////////////////////////// กรณีลบ Form

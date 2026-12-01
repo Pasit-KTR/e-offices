@@ -23,16 +23,18 @@ CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
 		$arr['usersch'] = $db->fetch($res['usersch']);
 //แสดงบทความ
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$sch_id = intval($arr['usersch']['id'] ?? 0);
+	$where_back = "cateschool='{$sch_id}' AND edit='แก้ไข' AND (category='' OR category IS NULL)";
 	$limit = 20 ;
-	$SUMPAGE = $db->num_rows(TB_TKK2,"id","category");
-	$page=$_GET['page'];
-	if (empty($page)){
+	$SUMPAGE = $db->num_rows(TB_TKK2,"id",$where_back);
+	$page=intval($_GET['page'] ?? 1);
+	if ($page < 1){
 	$page=1;
 }
 $rt = $SUMPAGE%$limit ;
 $totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
 $goto = ($page-1)*$limit ;
-$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE cateschool='".$arr['usersch']['id']."'  ORDER BY id DESC LIMIT $goto, $limit   ");
+$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE {$where_back} ORDER BY id DESC LIMIT $goto, $limit   ");
 while($arr['tkk2'] = $db->fetch($res['tkk2']))
 	{
  if ($i%2==0) 

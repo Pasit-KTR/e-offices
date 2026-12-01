@@ -2818,5 +2818,17 @@ function mo_user_order_sql($alias = '', $refresh = false) {
 	return "{$p}level ASC, {$p}id ASC";
 }
 
+function mo_require_valid_date_range($start_date, $end_date, $days = null) {
+	$s = trim((string)$start_date);
+	$e = trim((string)$end_date);
+	$t1 = ($s !== '') ? @strtotime($s) : false;
+	$t2 = ($e !== '') ? @strtotime($e) : false;
+	$d = ($days !== null && $days !== '') ? (float)$days : null;
+	if (($t1 !== false && $t2 !== false && $t2 < $t1) || ($d !== null && $d < 0)) {
+		echo "<script language='javascript'>alert('กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น');history.back();</script>";
+		exit();
+	}
+}
+
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>

@@ -529,6 +529,8 @@ class DocumentFormController extends Controller
 
 				if ($rachakan === '' || $na === '' || $day3 === '') {
 					$error = 'กรุณากรอกเรื่องที่ขอไปราชการ สถานที่ และจำนวนวันให้ครบถ้วน';
+				} elseif (($date !== '' && $date1 !== '' && $date1 < $date) || (float)$day3 <= 0) {
+					$error = 'กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น (จำนวนวันต้องมากกว่า 0)';
 				} elseif ($pahana === '' && $ao === '') {
 					$error = 'กรุณาเลือกยานพาหนะหรือระบุพาหนะอื่น ๆ';
 				} elseif ($money === '') {
@@ -684,13 +686,15 @@ class DocumentFormController extends Controller
 
 				if ($address === '' || ($cfg['reason_req'] && $reason === '') || $numpoi === '' || $satanti === '' || $tel === '') {
 					$error = 'กรุณากรอกข้อมูลให้ครบทุกช่องที่มีเครื่องหมาย *';
+				} elseif (($date1 !== '' && $date2 !== '' && $date2 < $date1) || (float)$numpoi <= 0) {
+					$error = 'กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น (จำนวนวันต้องมากกว่า 0)';
 				} else {
 					$up = $cfg['show_file'] ? Security::handleUpload('files1', 'tkk6') : ['ok' => true, 'filename' => '', 'error' => ''];
 					if (!$up['ok']) {
 						$error = $up['error'];
 					} else {
 						$this->model->createLeave([
-							'category'  => $uid,
+							'category'  => 'LA_POOL',
 							'yearla'    => $yearla,
 							'address'   => $address,
 							'date'      => $date,
@@ -705,13 +709,13 @@ class DocumentFormController extends Controller
 							'reason'    => $reason,
 							'satanti'   => $satanti,
 							'tel'       => $tel,
-							'comment1'  => $cfg['comment1'],
+							'comment1'  => '3',
 							'cat'       => $uid,
 							'full_text' => $up['filename'],
 						]);
 						$this->renderResult(
-							'บันทึกใบ' . $cfg['topic'] . 'เรียบร้อยแล้ว',
-							'?name=tkk6&op=tkk6_read&category=' . $uid,
+							'บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว',
+							'?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid,
 							'success',
 							1,
 							$cfg['topic'] . ' ' . $numpoi . ' วัน (' . $date1 . ' ถึง ' . $date2 . ')'

@@ -36,6 +36,39 @@ html:root {
 	--bs-primary: <?=$mo_theme['primary'];?>;
 	--bs-primary-rgb: <?=$mo_theme['rgb'];?>;
 }
+.mo-doc-print-footer { display: none; }
+@media print {
+	@page { size: A4; margin: 0; }
+	html { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+	body { background: #fff !important; margin: 0 !important; padding: 1.8cm 2cm 2.2cm 3cm !important; box-sizing: border-box !important; width: 100% !important; }
+	.noprint, .mo-no-print, .no-print, .mo-footer, input[type="button"][onclick*="printPage"], input[type="button"][onclick*="window.print"] { display: none !important; }
+	body > table, table[width="1005"], table[width="900"], table[width="880"], table[width="850"], table[width="840"] {
+		width: 100% !important;
+		max-width: 100% !important;
+		height: auto !important;
+		margin: 0 !important;
+	}
+	body > table table { max-width: 100% !important; }
+	.mo-doc-print-footer {
+		display: block !important;
+		position: fixed;
+		bottom: 8mm;
+		left: 3cm;
+		right: 2cm;
+		font-family: Tahoma, sans-serif;
+		font-size: 9pt;
+		line-height: 1.35;
+		color: #000000;
+		text-align: left;
+		background: #ffffff;
+		overflow: hidden;
+	}
+	.mo-doc-print-footer__line {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
 </style>
 <script type="text/javascript" src="java.js"></script>
 </head>
@@ -46,6 +79,38 @@ html:root {
 <?php include ("".$MODPATHFILE."");?>
 <!-- End Content -->
 <?php  $MO_FOOTER_COMPACT = true; include("includes/footer.tpl.php"); ?>
+<div id="mo-doc-print-footer" class="mo-doc-print-footer">
+	<div class="mo-doc-print-footer__line">พิมพ์เมื่อ <span id="mo-doc-print-time"></span></div>
+	<div class="mo-doc-print-footer__line"><span id="mo-doc-print-url"></span></div>
+</div>
+<script>
+(function () {
+	function updateGlobalPrintFooter() {
+		var gf = document.getElementById('mo-doc-print-footer');
+		if (!gf) return;
+		if (document.querySelector('.tkk1-print-footer')) {
+			gf.remove();
+			return;
+		}
+		var now = new Date();
+		var d = String(now.getDate()).padStart(2, '0');
+		var m = String(now.getMonth() + 1).padStart(2, '0');
+		var y = now.getFullYear() + 543;
+		var hh = String(now.getHours()).padStart(2, '0');
+		var mm = String(now.getMinutes()).padStart(2, '0');
+		var tEl = document.getElementById('mo-doc-print-time');
+		var uEl = document.getElementById('mo-doc-print-url');
+		if (tEl) tEl.textContent = d + '/' + m + '/' + y + ' ' + hh + ':' + mm;
+		if (uEl) uEl.textContent = window.location.href;
+	}
+	window.addEventListener('beforeprint', updateGlobalPrintFooter);
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', updateGlobalPrintFooter);
+	} else {
+		updateGlobalPrintFooter();
+	}
+})();
+</script>
 <script src="assets/js/thai-datepicker.js?v=<?=filemtime('assets/js/thai-datepicker.js');?>" defer></script>
 </body>
 </html>

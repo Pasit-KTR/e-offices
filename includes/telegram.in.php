@@ -278,9 +278,23 @@ function mo_telegram_ensure_schema() {
 }
 
 /**
- * รายการหมวดหมู่แจ้งเตือน Telegram ทั้งหมดในระบบ
+ * รายการหมวดหมู่แจ้งเตือน Telegram ทั้งหมดในระบบ (แยกตามประเภทบัญชี 'user' หรือ 'usersch')
  */
-function mo_telegram_notify_catalog() {
+function mo_telegram_notify_catalog($account_type = 'user') {
+	if (mo_telegram_norm_account_type($account_type) === 'usersch') {
+		return array(
+			'school_from_area' => array(
+				'label' => 'หนังสือส่งจากสำนักงานเขตฯ',
+				'desc'  => 'เมื่อมีหนังสือราชการหรือหนังสือเวียนจากเขตพื้นที่ฯ ส่งมาถึงโรงเรียน',
+				'icon'  => '📥',
+			),
+			'school_from_school' => array(
+				'label' => 'หนังสือส่งจากโรงเรียน',
+				'desc'  => 'เมื่อมีหนังสือราชการจากโรงเรียนอื่นส่งมาถึงโรงเรียน',
+				'icon'  => '🏫',
+			),
+		);
+	}
 	return array(
 		'tkk2' => array(
 			'label' => 'หนังสือรับราชการเข้า',
@@ -334,11 +348,12 @@ function mo_telegram_notify_catalog() {
  * อ่านการตั้งค่าแจ้งเตือนของผู้ใช้ (ค่าเริ่มต้นเปิดครบทุกหมวดหมู่)
  */
 function mo_telegram_get_notify_prefs($account_type, $user_id) {
-	$catalog = mo_telegram_notify_catalog();
+	$acct = mo_telegram_norm_account_type($account_type);
+	$catalog = mo_telegram_notify_catalog($acct);
 	$defaults = array();
 	foreach ($catalog as $k => $_) $defaults[$k] = true;
 
-	$link_row = mo_telegram_get_link($account_type, $user_id);
+	$link_row = mo_telegram_get_link($acct, $user_id);
 	if (!$link_row) {
 		return array('enabled' => false, 'prefs' => $defaults, 'linked' => false);
 	}
@@ -350,6 +365,8 @@ function mo_telegram_get_notify_prefs($account_type, $user_id) {
 			foreach ($catalog as $k => $_) {
 				if (array_key_exists($k, $decoded)) {
 					$prefs[$k] = !empty($decoded[$k]);
+				} elseif ($acct === 'usersch' && array_key_exists('tkk4_8', $decoded)) {
+					$prefs[$k] = !empty($decoded['tkk4_8']);
 				}
 			}
 		}
@@ -369,7 +386,7 @@ function mo_telegram_save_notify_prefs($account_type, $user_id, $enabled, $prefs
 	if ($uid <= 0) {
 		return array('ok' => false, 'error' => 'ไม่พบรหัสผู้ใช้');
 	}
-	$catalog = mo_telegram_notify_catalog();
+	$catalog = mo_telegram_notify_catalog($acct);
 	$clean = array();
 	foreach ($catalog as $k => $_) {
 		$clean[$k] = (is_array($prefs_in) && !empty($prefs_in[$k])) ? 1 : 0;
@@ -1590,7 +1607,7 @@ function mo_telegram_render_profile_widget($account_type, $user_id) {
 
 			<?php
 			$np = mo_telegram_get_notify_prefs($acct, $uid);
-			$catalog = mo_telegram_notify_catalog();
+			$catalog = mo_telegram_notify_catalog($acct);
 			?>
 			<div class="mt-3 pt-3 border-top" data-role="notify-panel">
 				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -1603,6 +1620,9 @@ function mo_telegram_render_profile_widget($account_type, $user_id) {
 						<button type="button" class="mo-tg-btn mo-tg-btn--sec py-1 px-2" style="font-size:12px;" data-role="btn-notify-none">ปิดทั้งหมด</button>
 					</div>
 				</div>
+				<?php if ($acct === 'usersch') { ?>
+				<div class="mo-tg-small mb-2">แจ้งเตือนเฉพาะเมื่อมีหนังสือราชการส่งมาถึงโรงเรียนจากเขตพื้นที่ฯ หรือจากโรงเรียนอื่นเท่านั้น</div>
+				<?php } ?>
 				<div class="row row-cols-1 row-cols-md-2 g-2 mb-3" data-role="notify-list">
 					<?php foreach ($catalog as $nk => $ninfo) {
 						$cid = $dom_id . '_np_' . $nk;
@@ -1625,7 +1645,11 @@ function mo_telegram_render_profile_widget($account_type, $user_id) {
 
 		<div data-role="unlinked-view" style="<?php echo $link_row ? 'display:none;' : ''; ?>">
 			<div class="mo-tg-small" style="margin-bottom:10px;">
+				<?php if ($acct === 'usersch') { ?>
+				ผูกบัญชีกับบอท <b>@<?php echo htmlspecialchars($cfg['bot_username'], ENT_QUOTES, 'UTF-8'); ?></b> เพื่อใช้เข้าสู่ระบบ และรับแจ้งเตือนเมื่อมีหนังสือราชการส่งมาถึงโรงเรียน (จากเขตพื้นที่ฯ หรือจากโรงเรียนอื่นเท่านั้น)
+				<?php } else { ?>
 				ผูกบัญชีกับบอท <b>@<?php echo htmlspecialchars($cfg['bot_username'], ENT_QUOTES, 'UTF-8'); ?></b> เพื่อใช้เข้าสู่ระบบโดยไม่ต้องจำรหัสผ่านหรือรับรหัส OTP ทาง Telegram
+				<?php } ?>
 			</div>
 			<div class="mo-tg-actions">
 				<button type="button" class="mo-tg-btn mo-tg-btn--primary" data-role="btn-start-link">เชื่อมต่อ Telegram</button>

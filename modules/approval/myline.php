@@ -176,8 +176,7 @@ $objQuery  = mysql_query($strSQL);
    <td  align=center width="40%"><font color="#FFFFFF"><B>เรื่อง</B></font></td> 
    <td width="15%"  align=center ><font color="#FFFFFF"><B>วัน/เดือน/ปี</B></font></td>
    <td width="18%" align=center ><font color="#FFFFFF"><B>ผู้ขออนุญาต</B></font></td>
-   <td width="12%" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
-   <td width="5%" align=center ><font color="#FFFFFF"><B>ส่งไลน์</B></font></td>
+   <td width="17%" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
    <td width="5%" align=center ><font color="#FFFFFF"><B>ลบ</B></font></td>
 	</tr>
 <?php 
@@ -198,7 +197,6 @@ while($objResult = mysql_fetch_array($objQuery))
 		<td align="center" valign="top"><?php echo ("".thai_date_short(strtotime($objResult['date']))."" );?> - <?php echo ("".thai_date_short(strtotime($objResult['date1']))."" );?></td> 
 		<td align="center"  ><?php  echo"$objResult[name]"; ?></td>
 		<td align="center"  ><?php  echo"$objResult[comment]"; ?></td>
-		<td align="center" ><a href="https://lineit.line.me/share/ui" class="popup"><img src="images/line.png"width=20></a></td>
 		<td align="center" >
 		<?php 
 					 if($objResult['cat']==$arr['user']['id']){ 	  

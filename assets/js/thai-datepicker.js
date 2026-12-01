@@ -443,4 +443,159 @@
 		});
 		obs.observe(document.body, { childList: true, subtree: true });
 	}
+
+	// คำนวณจำนวนวันอัตโนมัติสำหรับฟอร์มวันลา (tkk6: DATE1/DATE2 -> NUMPOI) และขออนุญาตไปราชการ (approval: DATE/DATE1 -> DAY3)
+	// รองรับผลลัพธ์ติดลบกรณีใส่วันที่สิ้นสุดก่อนวันที่เริ่มต้น เพื่อแจ้งเตือนผู้กรอก
+	(function initAutoDurationCalc() {
+		function parseUtcYmd(val) {
+			if (!val) return null;
+			var s = String(val).trim();
+			var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+			if (m) {
+				var y = parseInt(m[1], 10);
+				if (y >= 2400) y -= 543;
+				return Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+			}
+			var m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+			if (m2) {
+				var y2 = parseInt(m2[3], 10);
+				if (y2 >= 2400) y2 -= 543;
+				return Date.UTC(y2, parseInt(m2[2], 10) - 1, parseInt(m2[1], 10));
+			}
+			return null;
+		}
+
+		function countWeekdaysInclusive(t1, t2) {
+			var cnt = 0;
+			for (var t = t1; t <= t2; t += 86400000) {
+				var dow = new Date(t).getUTCDay();
+				if (dow !== 0 && dow !== 6) cnt++;
+			}
+			return cnt;
+		}
+
+		function setNegativeStyle(inp, isNeg) {
+			if (!inp) return;
+			if (isNeg) {
+				inp.dataset.moOrigBg = inp.dataset.moOrigBg || inp.style.backgroundColor || '';
+				inp.style.color = '#dc2626';
+				inp.style.borderColor = '#dc2626';
+				inp.style.backgroundColor = '#fef2f2';
+				inp.style.fontWeight = '700';
+			} else {
+				inp.style.color = '';
+				inp.style.borderColor = '';
+				inp.style.backgroundColor = inp.dataset.moOrigBg || '';
+				inp.style.fontWeight = '';
+			}
+			var anchor = inp.closest('.input-group') || inp;
+			var parent = anchor.parentNode;
+			if (!parent) return;
+			var warn = parent.querySelector('.mo-neg-days-warn');
+			if (isNeg) {
+				if (!warn) {
+					warn = document.createElement('div');
+					warn.className = 'mo-neg-days-warn text-danger small fw-semibold mt-1';
+					warn.textContent = '⚠️ วันที่สิ้นสุดอยู่ก่อนวันที่เริ่มต้น (จำนวนวันติดลบ) กรุณาตรวจสอบวันที่ใหม่';
+					if (anchor.nextSibling) parent.insertBefore(warn, anchor.nextSibling);
+					else parent.appendChild(warn);
+				}
+			} else if (warn) {
+				warn.parentNode.removeChild(warn);
+			}
+		}
+
+		function bindDurationTarget(targetEl) {
+			if (!targetEl || targetEl.dataset.moDurBound === '1') return;
+			var form = targetEl.form || document.querySelector('form[name="myform"]') || targetEl.closest('form');
+			var scope = (form && form.querySelector('input[name="DATE1"]')) ? form : document;
+			var startEl = null, endEl = null, mode = '';
+
+			if (targetEl.name === 'DAY3') {
+				startEl = scope.querySelector('input[name="DATE"]');
+				endEl = scope.querySelector('input[name="DATE1"]');
+				mode = 'calendar';
+			} else if (targetEl.name === 'NUMPOI') {
+				startEl = scope.querySelector('input[name="DATE1"]');
+				endEl = scope.querySelector('input[name="DATE2"]');
+				var laInput = scope.querySelector('input[name="LA"]');
+				mode = (laInput && laInput.value === 'คลอดบุตร') ? 'calendar' : 'workdays';
+			}
+			if (!startEl || !endEl) return;
+			targetEl.dataset.moDurBound = '1';
+
+			var lastKey = null;
+			function recalc(force) {
+				var key = String(startEl.value || '') + '|' + String(endEl.value || '');
+				if (!force && key === lastKey) return;
+				lastKey = key;
+
+				var t1 = parseUtcYmd(startEl.value);
+				var t2 = parseUtcYmd(endEl.value);
+				if (t1 === null || t2 === null) return;
+
+				var rawDiff = Math.round((t2 - t1) / 86400000);
+				var days;
+				if (rawDiff < 0) {
+					days = rawDiff;
+				} else if (mode === 'workdays') {
+					days = countWeekdaysInclusive(t1, t2);
+				} else {
+					days = rawDiff + 1;
+				}
+				targetEl.value = String(days);
+				setNegativeStyle(targetEl, days < 0);
+			}
+
+			startEl.addEventListener('change', function () { recalc(true); });
+			startEl.addEventListener('input', function () { recalc(true); });
+			endEl.addEventListener('change', function () { recalc(true); });
+			endEl.addEventListener('input', function () { recalc(true); });
+			targetEl.addEventListener('input', function () {
+				var v = parseFloat(targetEl.value);
+				setNegativeStyle(targetEl, !isNaN(v) && v < 0);
+			});
+
+			document.addEventListener('submit', function (e) {
+				var v = parseFloat(targetEl.value);
+				var t1 = parseUtcYmd(startEl.value);
+				var t2 = parseUtcYmd(endEl.value);
+				if ((!isNaN(v) && v < 0) || (t1 !== null && t2 !== null && t2 < t1)) {
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					alert('กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดอยู่ก่อนวันที่เริ่มต้น (จำนวนวัน ' + targetEl.value + ' วัน) ระบบไม่อนุญาตให้ส่ง');
+					targetEl.focus();
+				}
+			}, true);
+
+			// เผื่อกรณี legacy displayDatePicker อัปเดตค่า input.value โดยไม่ยิง event change
+			setInterval(function () { recalc(false); }, 350);
+			recalc(true);
+		}
+
+		// หุ้ม updateDateField ของ datepicker.js เดิมให้ยิง event change ทันทีหลังเลือกวันที่
+		if (typeof window.updateDateField === 'function' && !window.updateDateField.__moWrapped) {
+			var origUpdate = window.updateDateField;
+			window.updateDateField = function (dateFieldName, dateString) {
+				var res = origUpdate.apply(this, arguments);
+				try {
+					var fld = document.getElementsByName(dateFieldName).item(0);
+					if (fld) fld.dispatchEvent(new Event('change', { bubbles: true }));
+				} catch (err) {}
+				return res;
+			};
+			window.updateDateField.__moWrapped = true;
+		}
+
+		function scanForms() {
+			var targets = document.querySelectorAll('input[name="DAY3"], input[name="NUMPOI"]');
+			for (var i = 0; i < targets.length; i++) bindDurationTarget(targets[i]);
+		}
+
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', scanForms);
+		} else {
+			scanForms();
+		}
+	})();
 })();

@@ -596,7 +596,9 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 </TD>
 <?php 
 //เริ่มเมนูกลาง
-$__mo_hide_right_col = (!empty($_SESSION['user_user']) && !empty($arr['user']) && intval($arr['user']['status'] ?? 0) === 1 && mo_get_user_tier($arr['user']) === 'general_staff');
+$__mo_hide_right_col = (!empty($_SESSION['user_user']) && !empty($arr['user']) && intval($arr['user']['status'] ?? 0) === 1 && mo_get_user_tier($arr['user']) === 'general_staff')
+	|| (!empty($_SESSION['user_user']) && !empty($arr['user']) && intval($arr['user']['status'] ?? 0) === 4 && in_array((string)($arr['user']['working'] ?? ''), array('12', '15'), true))
+	|| (!empty($_SESSION['usersch_user']) && !empty($arr['usersch']) && (string)($arr['usersch']['level'] ?? '') === '3');
 ?>
 <TD width="<?=$__mo_hide_right_col ? '85%' : '70%';?>" class="mo-col mo-col-main"<?=$__mo_hide_right_col ? ' style="padding-right:0;"' : '';?> align=center  vAlign=top>
 	<?php 
@@ -648,112 +650,115 @@ include("includes/layout/login_card.php");
 		//echo "  level = ".$arr[user][level];
 ?>
 
-<font face="'thaisans_neuelight'" COLOR="blue"size=5px>
-<table width="100%" align="center" cellspacing="0" cellpadding="0" >
-</tr><img src="myoffice/main.jpg" alt="">&nbsp;ระบบสารบรรณอิเล็กทรอนิกส์
-<td align="center" Valign="top">
-<?php if (mo_is_saraban_open()) { ?>
-<?php 
-echo "<table cellpadding=0 cellspacing=0 bordercolor=#0A7CC0 border=0 width=90% align=center>";
-echo"";
-echo "<tr>";
+<?php
+$__sch_id = intval($arr['usersch']['id'] ?? 0);
+$__sch_saraban_open = mo_is_saraban_open();
+$__sch_tiles = array();
+if ($__sch_saraban_open) {
+	$__sch_tiles[] = array('href' => '?name=tkk2&amp;file=addarea&amp;op=tkk2_add', 'icon' => 'send', 'label' => 'ส่งหนังสือถึงเขตฯ', 'color' => '#dc2626');
+}
+$__sch_tiles[] = array('href' => '?name=tkk2&amp;file=tabainsongarea&amp;category=' . $__sch_id, 'icon' => 'journal-text', 'label' => 'ทะเบียนส่งหนังสือถึงเขต', 'color' => '#0284c7');
+$__sch_tiles[] = array('href' => '?name=tkk4&amp;file=rub&amp;category=' . $__sch_id, 'icon' => 'journal-text', 'label' => 'ทะเบียนรับหนังสือจากเขต', 'color' => '#16a34a');
+if ($__sch_saraban_open) {
+	$__sch_tiles[] = array('href' => '?name=tkk7&amp;file=addschoolska&amp;op=tkk7_add', 'icon' => 'send', 'label' => 'ส่งหนังสือถึงโรงเรียน', 'color' => '#dc2626');
+}
+$__sch_tiles[] = array('href' => '?name=tkk7&amp;file=tabain&amp;category=' . $__sch_id, 'icon' => 'journal-text', 'label' => 'ทะเบียนส่งหนังสือถึงโรงเรียน', 'color' => '#0284c7');
+$__sch_tiles[] = array('href' => '?name=tkk7&amp;file=rub7&amp;category=' . $__sch_id, 'icon' => 'journal-text', 'label' => 'ทะเบียนรับหนังสือจากโรงเรียน', 'color' => '#16a34a');
+$__sch_tiles[] = array('href' => '?name=supper&amp;file=tabainsupperschool&amp;category=' . $__sch_id, 'icon' => 'mortarboard', 'label' => 'สมุดนิเทศโรงเรียน', 'color' => '#d97706');
+$__sch_tiles[] = array('href' => '?name=user&amp;file=user_area', 'icon' => 'people', 'label' => 'เบอร์โทรบุคลากรสำนักงาน', 'color' => '#2563eb');
 ?>
-<td align=center>
-<div class="cpanel-wrap">
-<div class="cpanel">
-<div style="float:left;">
-<div class="icon">
-<A HREF="?name=tkk2&file=addarea&op=tkk2_add"><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/></svg><span class="mo-tile__label">ส่งหนังสือ<br>ถึงเขตฯ</span></a></a>
-</div></div>
-</div></div> 
-</td>
-<td>	
-<div class="cpanel-wrap">
-            <div class="cpanel">
-              <div style="float:left;">
-                    <div class="icon">
-         <A HREF="?name=tkk7&file=addschoolska&op=tkk7_add"><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/></svg><span class="mo-tile__label">ส่งหนังสือ<br>ถึงโรงเรียน</span></a>
-                        </a>
-                    </div></div> 
-				</div></div> 
-				</td>
-</tr>
-<tr>
-<td>
-<div class="cpanel-wrap">
-<div class="cpanel">
-<div style="float:left;">
-<div class="icon">
-<A HREF="?name=tkk2&file=checkarea&category=<?=$arr['usersch']['id'];?>"><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M8.5 11l2 2 3.5-3.5M16 16l4.5 4.5"/></svg><span class="mo-tile__label">ตรวจสอบ<br>หนังสือส่งเขต</span></A>           
+<div class="px-2 px-md-3 py-2">
+	<div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
+		<img src="myoffice/main.jpg" alt="" style="height:26px;width:auto;">
+		<h2 class="h5 fw-bold text-primary mb-0">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
+	</div>
+	<?php if (!$__sch_saraban_open) { ?>
+		<div class="alert alert-warning py-2 px-3 small fw-semibold text-center mb-3">
+			ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)
+		</div>
+	<?php } ?>
+	<div class="mo-tiles">
+		<?php foreach ($__sch_tiles as $__st) { ?>
+			<a href="<?=$__st['href'];?>" class="mo-tile text-decoration-none">
+				<span class="mb-1" style="color:<?=$__st['color'];?> !important;"><?=mo_bi($__st['icon'], 28);?></span>
+				<span class="mo-tile__label"><?=mo_e($__st['label']);?></span>
+			</a>
+		<?php } ?>
+	</div>
 </div>
-</div>
-</div></div> 
-</td>
-<td>	
-<div class="cpanel-wrap">
-<div class="cpanel">
-<div style="float:left;">
-<div class="icon">
-<A HREF="?name=tkk7&file=checkschool&category=<?=$arr['usersch']['id'];?>"><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M8.5 11l2 2 3.5-3.5M16 16l4.5 4.5"/></svg><span class="mo-tile__label">ตรวจสอบ<br>หนังสือส่ง ร.ร.</span></A>	
-</div></div>
-</div></div> 
-</td>
-</tr>
-</table>
-<?php } else { ?>
-<div style="margin:8px 12px 14px; padding:10px 14px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; color:#b71c1c; font-size:15px; font-weight:bold; text-align:center;">ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)</div>
-<?php } ?>
-</td>
-</tr>
-</table>
 
-<table width="100%" align="center" cellspacing="0" cellpadding="0" >
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
-$arr['usersch'] = $db->fetch($res['usersch']);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE sangkad='".$arr['usersch']['id']."' and status='4'  ");
-while($arr['user'] = $db->fetch($res['user'])){
-	$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
-	$arr['working'] = $db->fetch($res['working']);
-
-	$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE  id='".$arr['user']['sangkad']."' ");
-	$arr['usersch'] = $db->fetch($res['usersch']);
-
-  if ($i%2==0) 
-{
-	?><tr bgcolor="#e8fff1" class="unnamed1"><?php 
-} else {
-	?><tr bgcolor="fafff0" class="unnamed1"><?php 
-} ?>
-											<td Valign="top">
-											&nbsp;&nbsp;<?php  echo $arr['usersch']['name'];?><BR>
-											&nbsp;&nbsp;<?php  echo $arr['user']['posit'];?>&nbsp;&nbsp;<?php  echo $arr['user']['category_name'];?><BR>
-											&nbsp;&nbsp;ที่ตั้ง&nbsp;&nbsp;<?php  echo $arr['usersch']['address2'];?><BR>
-											&nbsp;&nbsp;เบอร์โทรโรงเรียน&nbsp;&nbsp;<?php  echo $arr['usersch']['email'];?>
-											&nbsp;&nbsp;เบอร์โทรผู้บริหาร&nbsp;&nbsp;<?php  echo $arr['user']['tel'];?><BR>
-											&nbsp;&nbsp;<a href="<?php  echo $arr['usersch']['website'];?>" target="_blank"><img src="images/website1.jpg" width=160/></a>
-											</td>
-											<td>
-											<?php 
-											if(($arr['user']['status']==4) OR ($arr['user']['status']==5)){ 	  
-											?>
-											<?php  
-											if ($arr['user']['update_date']<>""){
-											?>	
-											<?php 
-											if($arr['user']['pic']){ 	  
-											?>
-											<img src="usericon/<?=$arr['user']['pic'];?>.jpg" alt="ภาพสมาชิก" border="0" WIDTH="120"  HEIGHT="140"> <b>
-											<?php  } else {echo "<center><img src=usericon/user.jpg WIDTH=120  HEIGHT=140></center>";}?>
-											<?php  } ?><?php  } ?>
-											</td>
-                                          </tr>
-
-<?php 
- } 
-?>	
-</table>
+$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".mysql_real_escape_string($_SESSION['usersch_user'])."' LIMIT 1");
+$__sch_info = $db->fetch($res['usersch']);
+$__dir_rows = array();
+if ($__sch_info && !empty($__sch_info['id'])) {
+	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE sangkad='".intval($__sch_info['id'])."' AND status='4'");
+	while ($__dr = $db->fetch($res['user'])) {
+		$__dir_rows[] = $__dr;
+	}
+}
+if (empty($__dir_rows) && $__sch_info) {
+	$__dir_rows[] = array();
+}
+foreach ($__dir_rows as $__dir) {
+	$__sch_name = trim((string)($__sch_info['name'] ?? ''));
+	$__sch_addr = trim((string)($__sch_info['address2'] ?? ''));
+	$__sch_tel  = trim((string)($__sch_info['email'] ?? ''));
+	$__sch_web  = trim((string)($__sch_info['website'] ?? ''));
+	$__dir_pos  = trim((string)($__dir['posit'] ?? ''));
+	$__dir_name = trim((string)($__dir['category_name'] ?? ''));
+	$__dir_tel  = trim((string)($__dir['tel'] ?? ''));
+	$__pic_raw  = basename(trim((string)($__dir['pic'] ?? '')));
+	$__pic_rel  = ($__pic_raw !== '' && is_file(__DIR__ . '/usericon/' . $__pic_raw . '.jpg'))
+		? ('usericon/' . $__pic_raw . '.jpg')
+		: 'usericon/user.jpg';
+	$__web_href = '';
+	if ($__sch_web !== '' && $__sch_web !== '-') {
+		$__web_href = preg_match('#^https?://#i', $__sch_web) ? $__sch_web : ('http://' . $__sch_web);
+	}
+?>
+<div class="card border-0 shadow-sm mt-3" style="border-radius:14px;border-left:4px solid #198754 !important;background:linear-gradient(135deg,#ffffff 0%,#f4fbf7 100%);">
+	<div class="card-body p-3 p-md-4">
+		<div class="d-flex flex-column flex-sm-row align-items-center align-items-sm-start gap-3 gap-md-4">
+			<div class="flex-shrink-0 text-center">
+				<img src="<?=mo_e($__pic_rel);?>" onerror="this.onerror=null;this.src='usericon/user.jpg';" alt="ภาพผู้บริหาร" style="width:112px;height:134px;object-fit:cover;border-radius:10px;border:2px solid #d1e7dd;background:#f8fafc;">
+			</div>
+			<div class="flex-grow-1 text-center text-sm-start w-100">
+				<h5 class="fw-bold text-success mb-1">🏫 <?=mo_e($__sch_name);?></h5>
+				<?php if ($__dir_pos !== '' || $__dir_name !== '') { ?>
+				<div class="fw-semibold text-dark mb-2">
+					<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 me-1"><?=mo_e($__dir_pos !== '' ? $__dir_pos : 'ผู้อำนวยการ');?></span>
+					<span><?=mo_e($__dir_name);?></span>
+				</div>
+				<?php } ?>
+				<?php if ($__sch_addr !== '') { ?>
+				<div class="small text-secondary mb-2">
+					<span class="fw-semibold text-dark">📍 ที่ตั้ง:</span> <?=mo_e($__sch_addr);?>
+				</div>
+				<?php } ?>
+				<div class="d-flex flex-wrap justify-content-center justify-content-sm-start gap-2 small">
+					<?php if ($__sch_tel !== '') { ?>
+					<a href="tel:<?=mo_e(preg_replace('/[^0-9+]/', '', $__sch_tel));?>" class="badge rounded-pill text-bg-light border text-dark text-decoration-none py-2 px-3 fw-normal">
+						📞 เบอร์โทรโรงเรียน: <strong class="text-dark"><?=mo_e($__sch_tel);?></strong>
+					</a>
+					<?php } ?>
+					<?php if ($__dir_tel !== '') { ?>
+					<a href="tel:<?=mo_e(preg_replace('/[^0-9+]/', '', $__dir_tel));?>" class="badge rounded-pill text-bg-light border text-dark text-decoration-none py-2 px-3 fw-normal">
+						📱 เบอร์โทรผู้บริหาร: <strong class="text-dark"><?=mo_e($__dir_tel);?></strong>
+					</a>
+					<?php } ?>
+					<?php if ($__web_href !== '') { ?>
+					<a href="<?=mo_e($__web_href);?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1">
+						🌐 เว็บไซต์โรงเรียน
+					</a>
+					<?php } ?>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<?php } ?>
 <?php 
 //จบ=============================================================
 ?>
@@ -779,76 +784,131 @@ if  ($arr['user']['level']=='3'){  // บุคลากรโรงเรีย
 ?>
 <?php 
 if  (($arr['user']['working']=='12')AND($arr['user']['status']=='4')OR($arr['user']['working']=='15')AND($arr['user']['status']=='4')){  // เมนู ผอ.โรงเรียน=====================
+	$__od_uid     = intval($arr['user']['id'] ?? 0);
+	$__od_sangkad = intval($arr['user']['sangkad'] ?? 0);
+	$__od_open    = mo_is_saraban_open();
+
+	$__od_row1 = array();
+	if ($__od_open) {
+		$__od_row1[] = array('href' => '?name=tkk2&amp;file=addarea&amp;op=tkk2_add',            'icon' => 'send',         'label' => 'ส่งหนังสือถึงเขตฯ',            'color' => '#dc2626');
+	}
+	$__od_row1[] = array('href' => '?name=tkk2&amp;file=tabainsongschool&amp;category=' . $__od_sangkad,   'icon' => 'journal-text', 'label' => 'ทะเบียนส่งหนังสือถึงเขต',      'color' => '#0284c7');
+	$__od_row1[] = array('href' => '?name=tkk4&amp;file=rubod&amp;category=' . $__od_sangkad,              'icon' => 'journal-text', 'label' => 'ทะเบียนรับหนังสือจากเขต',      'color' => '#16a34a');
+	if ($__od_open) {
+		$__od_row1[] = array('href' => '?name=tkk7&amp;file=addschoolska&amp;op=tkk7_add',       'icon' => 'send',         'label' => 'ส่งหนังสือถึงโรงเรียน',        'color' => '#dc2626');
+	}
+	$__od_row1[] = array('href' => '?name=tkk7&amp;file=tabainod&amp;category=' . $__od_sangkad,           'icon' => 'journal-text', 'label' => 'ทะเบียนส่งหนังสือถึงโรงเรียน', 'color' => '#0284c7');
+	$__od_row1[] = array('href' => '?name=tkk7&amp;file=rubod&amp;category=' . $__od_sangkad,              'icon' => 'journal-text', 'label' => 'ทะเบียนรับหนังสือจากโรงเรียน', 'color' => '#16a34a');
+	$__od_row1[] = array('href' => '?name=supper&amp;file=tabainsupperschool&amp;category=' . $__od_sangkad,'icon' => 'mortarboard', 'label' => 'สมุดนิเทศโรงเรียน',            'color' => '#d97706');
+	$__od_row1[] = array('href' => '?name=user&amp;file=user_area',                                        'icon' => 'people',       'label' => 'เบอร์โทรบุคลากรสำนักงาน',     'color' => '#2563eb');
+
+	$__od_row2 = array();
+	if ($__od_open) {
+		$__od_row2[] = array('href' => '?name=tkk6&amp;file=from&amp;op=tkk6_add',              'icon' => 'calendar-event', 'label' => 'เขียนขออนุญาตลา',         'color' => '#2563eb');
+	}
+	$__od_row2[] = array('href' => '?name=tkk6&amp;file=myla2&amp;category=' . $__od_uid,       'icon' => 'calendar-check', 'label' => 'ทะเบียนสถิติการลา',       'color' => '#16a34a');
+	if ($__od_open) {
+		$__od_row2[] = array('href' => '?name=approval&amp;file=addkru&amp;op=approval_add',    'icon' => 'briefcase',      'label' => 'เขียนขออนุมัติไปราชการ', 'color' => '#2563eb');
+	}
+	$__od_row2[] = array('href' => '?name=approval&amp;file=reportyear&amp;sangkad=' . $__od_sangkad, 'icon' => 'geo-alt',  'label' => 'ทะเบียนสถิติไปราชการ',    'color' => '#0284c7');
 ?>
-&nbsp;&nbsp;<img src="images/textedit.gif">&nbsp;<font face="'thaisans_neuelight'" COLOR="blue"size=5px>ระบบสารบรรณอิเล็กทรอนิกส์</FONT>
-<?php if (mo_is_saraban_open()) { ?>
-<?php 
-echo "<table cellpadding=0 cellspacing=0 bordercolor=#0A7CC0 border=0 width=100%>";
-echo "<tr><td align=center >";
-?>
-<div class="cpanel-wrap">
-<div class="cpanel">
-<div style="float:left;">
-<div class="icon">
-<A HREF="?name=tkk6&file=from&op=tkk6_add"><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 13.5l5 4M14.5 13.5l-5 4"/></svg><span class="mo-tile__label">เขียน<br>ขออนุญาตลา</span></A>
-</div></div>
-</div></div> 
-</td>	
-<td>
-<div class="cpanel-wrap">
-<div class="cpanel">
-<div style="float:left;">
-<div class="icon">
-<A HREF="?name=approval&file=addkru&op=approval_add "><svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/></svg><span class="mo-tile__label">เขียนขออนุมัติ<br>ไปราชการ</span></a>
- </div></div>
-</div></div> 
-</td>
-</tr>				
-</table>
-<?php } else { ?>
-<div style="margin:8px 12px 14px; padding:10px 14px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; color:#b71c1c; font-size:15px; font-weight:bold; text-align:center;">ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)</div>
-<?php } ?>
+<div class="px-2 px-md-3 py-2">
+	<div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
+		<img src="images/textedit.gif" alt="" style="height:22px;width:auto;">
+		<h2 class="h5 fw-bold text-primary mb-0">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
+	</div>
+	<?php if (!$__od_open) { ?>
+		<div class="alert alert-warning py-2 px-3 small fw-semibold text-center mb-3">
+			ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)
+		</div>
+	<?php } ?>
+	<div class="mo-tiles mb-3">
+		<?php foreach ($__od_row1 as $__ot) { ?>
+			<a href="<?=$__ot['href'];?>" class="mo-tile text-decoration-none">
+				<span class="mb-1" style="color:<?=$__ot['color'];?> !important;"><?=mo_bi($__ot['icon'], 28);?></span>
+				<span class="mo-tile__label"><?=mo_e($__ot['label']);?></span>
+			</a>
+		<?php } ?>
+	</div>
+	<div class="mo-tiles">
+		<?php foreach ($__od_row2 as $__ot) { ?>
+			<a href="<?=$__ot['href'];?>" class="mo-tile text-decoration-none">
+				<span class="mb-1" style="color:<?=$__ot['color'];?> !important;"><?=mo_bi($__ot['icon'], 28);?></span>
+				<span class="mo-tile__label"><?=mo_e($__ot['label']);?></span>
+			</a>
+		<?php } ?>
+	</div>
+</div>
 <?php  } ?>
-<table width="100%" align="center" cellspacing="0" cellpadding="0" >
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$arr['user']['sangkad']."' and status='1'  ");
-while($arr['usersch'] = $db->fetch($res['usersch'])){
-
-  if ($i%2==0) 
-{
-	?><tr bgcolor="#e8fff1" class="unnamed1"><?php 
-} else {
-	?><tr bgcolor="fafff0" class="unnamed1"><?php 
-} ?>
-											<td Valign="top">
-											&nbsp;&nbsp;<?php  echo $arr['usersch']['name'];?><BR>
-											&nbsp;&nbsp;<?php  echo $arr['user']['posit'];?>&nbsp;&nbsp;<?php  echo $arr['user']['category_name'];?><BR>
-											&nbsp;&nbsp;ที่ตั้ง&nbsp;&nbsp;<?php  echo $arr['usersch']['address2'];?><BR>
-											&nbsp;&nbsp;เบอร์โทรโรงเรียน&nbsp;&nbsp;<?php  echo $arr['usersch']['email'];?>
-											&nbsp;&nbsp;เบอร์โทรผู้บริหาร&nbsp;&nbsp;<?php  echo $arr['user']['tel'];?><BR>
-											&nbsp;&nbsp;<a href="<?php  echo $arr['usersch']['website'];?>" target="_blank"><img src="images/website1.jpg" width=160/></a>
-											</td>
-											<td>
-											<?php 
-											if(($arr['user']['status']==4) OR ($arr['user']['status']==5)){ 	  
-											?>
-											<?php  
-											if ($arr['user']['update_date']<>""){
-											?>	
-											<?php 
-											if($arr['user']['pic']){ 	  
-											?>
-											<img src="usericon/<?=$arr['user']['pic'];?>.jpg" alt="ภาพสมาชิก" border="0" WIDTH="120"  HEIGHT="140"> <b>
-											<?php  } else {echo "<center><img src=usericon/user.jpg WIDTH=120  HEIGHT=140></center>";}?>
-											<?php  } ?><?php  } ?>
-											</td>
-                                          </tr>
-
-<?php 
- } 
-?>	
-</table>
+$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".intval($arr['user']['sangkad'])."' AND status='1'");
+while ($arr['usersch'] = $db->fetch($res['usersch'])) {
+	$__sch_id   = intval($arr['usersch']['id'] ?? 0);
+	$__sch_name = trim((string)($arr['usersch']['name'] ?? ''));
+	$__sch_addr = trim((string)($arr['usersch']['address2'] ?? ''));
+	$__sch_tel  = trim((string)($arr['usersch']['email'] ?? ''));
+	$__sch_web  = trim((string)($arr['usersch']['website'] ?? ''));
+	$__dir_pos  = trim((string)($arr['user']['posit'] ?? ''));
+	$__dir_name = trim((string)($arr['user']['category_name'] ?? ''));
+	$__dir_tel  = trim((string)($arr['user']['tel'] ?? ''));
+	$__sch_logo = basename(trim((string)($arr['usersch']['logo'] ?? '')));
+	if ($__sch_logo !== '' && is_file(__DIR__ . '/images/school_logo/' . $__sch_logo)) {
+		$__sch_img_rel = 'images/school_logo/' . $__sch_logo;
+		$__sch_img_fit = 'contain';
+	} elseif ($__sch_id > 0 && is_file(__DIR__ . '/userschicon/' . $__sch_id . '.jpg')) {
+		$__sch_img_rel = 'userschicon/' . $__sch_id . '.jpg';
+		$__sch_img_fit = 'cover';
+	} else {
+		$__sch_img_rel = 'usericon/user.jpg';
+		$__sch_img_fit = 'cover';
+	}
+	$__web_href = '';
+	if ($__sch_web !== '' && $__sch_web !== '-') {
+		$__web_href = preg_match('#^https?://#i', $__sch_web) ? $__sch_web : ('http://' . $__sch_web);
+	}
+?>
+<div class="card border-0 shadow-sm mt-3" style="border-radius:14px;border-left:4px solid #198754 !important;background:linear-gradient(135deg,#ffffff 0%,#f4fbf7 100%);">
+	<div class="card-body p-3 p-md-4">
+		<div class="d-flex flex-column flex-sm-row align-items-center align-items-sm-start gap-3 gap-md-4">
+			<div class="flex-shrink-0 text-center">
+				<img src="<?=mo_e($__sch_img_rel);?>" onerror="this.onerror=null;this.src='usericon/user.jpg';" alt="รูปโรงเรียน" style="width:120px;height:120px;object-fit:<?=$__sch_img_fit;?>;padding:<?=$__sch_img_fit === 'contain' ? '6px' : '0';?>;border-radius:12px;border:2px solid #d1e7dd;background:#ffffff;">
+			</div>
+			<div class="flex-grow-1 text-center text-sm-start w-100">
+				<h5 class="fw-bold text-success mb-1">🏫 <?=mo_e($__sch_name);?></h5>
+				<?php if ($__dir_pos !== '' || $__dir_name !== '') { ?>
+				<div class="fw-semibold text-dark mb-2">
+					<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 me-1"><?=mo_e($__dir_pos !== '' ? $__dir_pos : 'ผู้อำนวยการ');?></span>
+					<span><?=mo_e($__dir_name);?></span>
+				</div>
+				<?php } ?>
+				<?php if ($__sch_addr !== '') { ?>
+				<div class="small text-secondary mb-2">
+					<span class="fw-semibold text-dark">📍 ที่ตั้ง:</span> <?=mo_e($__sch_addr);?>
+				</div>
+				<?php } ?>
+				<div class="d-flex flex-wrap justify-content-center justify-content-sm-start gap-2 small">
+					<?php if ($__sch_tel !== '') { ?>
+					<a href="tel:<?=mo_e(preg_replace('/[^0-9+]/', '', $__sch_tel));?>" class="badge rounded-pill text-bg-light border text-dark text-decoration-none py-2 px-3 fw-normal">
+						📞 เบอร์โทรโรงเรียน: <strong class="text-dark"><?=mo_e($__sch_tel);?></strong>
+					</a>
+					<?php } ?>
+					<?php if ($__dir_tel !== '') { ?>
+					<a href="tel:<?=mo_e(preg_replace('/[^0-9+]/', '', $__dir_tel));?>" class="badge rounded-pill text-bg-light border text-dark text-decoration-none py-2 px-3 fw-normal">
+						📱 เบอร์โทรผู้บริหาร: <strong class="text-dark"><?=mo_e($__dir_tel);?></strong>
+					</a>
+					<?php } ?>
+					<?php if ($__web_href !== '') { ?>
+					<a href="<?=mo_e($__web_href);?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1">
+						🌐 เว็บไซต์โรงเรียน
+					</a>
+					<?php } ?>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<?php } ?>
 <?php  } ?>
 <?php 
 //จบ====เข้าสู้จัดการผู้ใช้เขต========================================================================
@@ -1347,73 +1407,6 @@ while($arr['user'] = $db->fetch($res['user'])){
 <?php 
 //แสดงรายการเมื่อสมาชิกเข้าระบบเมนูซ้าย 
 ?>
-<?php 
-if  (!empty($arr['usersch']) && $arr['usersch']['level']=='3'){  // ตรวจสิทธิ์ Turakan ============================================ 
-?>
-&nbsp;&nbsp;<img src="images/wmail.gif">&nbsp;<font face="'thaisans_neuelight'" COLOR="blue"size=5px>รายงานระดับโรงเรียน</FONT>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk2&file=tabainsongarea&category=<?=$arr['usersch']['id'];?>"> ทะเบียนส่งหนังสือถึงเขต</A><BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk4&file=rub&category=<?=$arr['usersch']['id'];?>"> ทะเบียนรับหนังสือจากเขต</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk8&file=rub&category=<?=$arr['usersch']['id'];?>"> ทะเบียนรับหนังสือเวียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk7&file=tabain&category=<?=$arr['usersch']['id'];?>"> ทะเบียนส่งหนังสือถึงโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk7&file=rub7&category=<?=$arr['usersch']['id'];?>"> ทะเบียนรับหนังสือจากโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=supper&file=tabainsupperschool&category=<?=$arr['usersch']['id'];?>"> สมุดนิเทศโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=usersch&file=editschool&sangkad=<?=$arr['usersch']['id'];?>"><b></b>จัดการบุคลากรโรงเรียน</A><BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=approval&file=reportyear&sangkad=<?=$arr['usersch']['id'];?> ">สถิติไปราชการของโรเงรียน</A>
-<BR>
-<?php 
-
-include ("modules/useronline/counter.php");
-$ct_ip = $_SERVER["REMOTE_ADDR"];
-$ct_yyyy = date("Y") ;
-$ct_mm = date("m") ;
-$ct_dd = date("d") ;
-$ct_time = time();
-$time_delay = 1220;
-$timecheck = time()-$time_delay;
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['online'] = $db->select_query("select COUNT(ct_no) AS ct_count from  ".TB_ACTIVEUSER." where ct_dd = '".$ct_dd."' AND ct_mm = '".$ct_mm."' AND ct_yyyy = '".$ct_yyyy."' AND ct_time >= '".$timecheck."' ");
-$arr['online'] = $db->fetch($res['online']);
-$stat_now = $arr['online']['ct_count'];
-
-?>
-<BR>
-<center><font color="#FF0000"><u>User Online</u></font></center>
-<?php  include('modules/useronline/counter_show.php');?>
-<?php  } ?>
-
-<?php 
-if  (($arr['user']['working']=='12')AND($arr['user']['status']=='4')OR($arr['user']['working']=='15')AND($arr['user']['status']=='4')){  // ตรวจสิทธิ์ ผอ โรงเรียน ============================================ 
-?>
-&nbsp;&nbsp;<img src="images/wmail.gif">&nbsp;<font face="'thaisans_neuelight'" COLOR="blue"size=5px>รายงานระดับโรงเรียน</FONT><BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk2&file=tabainsongschool&category=<?=$arr['user']['sangkad'];?>"> ทะเบียนส่งหนังสือถึงเขต</A><BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk4&file=rubod&category=<?=$arr['user']['sangkad'];?>"> ทะเบียนรับหนังสือจากเขต</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk8&file=rubod&category=<?=$arr['user']['sangkad'];?>"> ทะเบียนรับหนังสือเวียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk7&file=tabainod&category=<?=$arr['user']['sangkad'];?>"> ทะเบียนส่งหนังสือถึงโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk7&file=rubod&category=<?=$arr['user']['sangkad'];?>"> ทะเบียนรับหนังสือจากโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=supper&file=tabainsupperschool&category=<?=$arr['usersch']['id'];?>"> สมุดนิเทศโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk6&file=indexsent&op=tkk6_read&cat=<?=$arr['user']['id'];?>">ทะเบียนบันทึกการลา</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=tkk6&file=myla2&category=<?=$arr['user']['id'];?> ">ทะเบียนสถิติการลา</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=approval&file=mytabain&op=approval_read&id=<?=$arr['user']['id'];?>">ทะเบียนขอไปราชการ</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif" > <A HREF="?name=approval&file=reportyear&sangkad=<?=$arr['user']['sangkad'];?> ">สถิติไปราชการของโรงเรียน</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"><A HREF="?name=user&file=user_area"> เบอร์โทรบุคลากรสำนักงาน</A>
-<BR>
-<?php  } ?>
-
 <?php 
 //แสดงรายการเมื่อ บุคลากรโรงเรียนเข้าระบบ
 ?>

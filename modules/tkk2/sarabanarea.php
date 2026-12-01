@@ -11,8 +11,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 		<td width="120" align=center ><font color="#FFFFFF"><B>เลขหนังสือ</B></font></td>
 		<td  align=center width="350"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
 		<td width="160" align=center  ><font color="#FFFFFF"><B>จาก</B></font></td>
-		<td  align=center width="90"><font color="#FFFFFF"><B>การปฏิบัติ</B></font></td>
-		<td  align=center width="90"><font color="#FFFFFF"><B>จัดการ</B></font></td>
+		<td  align=center width="110"><font color="#FFFFFF"><B>การปฏิบัติ</B></font></td>
 	</tr>  
 
 <?php 
@@ -112,22 +111,6 @@ $arr['working'] = $db->fetch($res['working']);
 <A HREF="?name=tkk2&file=sentgroupedit&op=tkk2_edit&id=<?php  echo $arr['tkk2']['id'];?>"><font color=red>จัดการแก้ไข</font></A>
 <?php  } else {echo "";}?>
 	 </td>
-
-<td align="center" valign="top">
-	<div class="d-flex flex-column gap-1 mx-auto" style="width: 84px;">
-		<FORM NAME="myform2" METHOD=POST ACTION="?name=tkk2&file=sarabankep&op=tkk2_edit&action=edit&id=<?=$arr['tkk2']['id'];?>" enctype="multipart/form-data" class="m-0">
-			<INPUT TYPE="hidden" NAME="CATEGORY" VALUE="o">
-			<INPUT TYPE="hidden" NAME="EDIT" VALUE="จัดเก็บ">
-			<INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>">
-			<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['id'];?>">
-			<button type="submit" name="submit" value="submit" class="btn btn-success btn-sm py-1 px-2 w-100" title="จัดเก็บ">💾 จัดเก็บ</button>
-		</FORM>
-		<form NAME="myform" METHOD=POST ACTION="?name=tkk2&file=index&op=tkk2_del&id=<?=$arr['tkk2']['id'];?>" class="m-0">
-			<input type="hidden" name="ACTION" value="tkk2_del">
-			<button type="submit" name="submit" value="ลบ" class="btn btn-danger btn-sm py-1 px-2 w-100" title="ลบ" onclick="return confirm('ยืนยันลบหนังสือนี้?');">🗑️ ลบ</button>
-		</form>
-	</div>
-</td>
 </tr>
 <?php 
 $i++;
