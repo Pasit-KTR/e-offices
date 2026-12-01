@@ -26,6 +26,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				array('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'),
 				$tabain_val
 			);
+			$tabain_val = preg_replace('/[oO](?=\d)/', '0', $tabain_val);
+			$tabain_val = preg_replace('/(?<=\d)[oO]/', '0', $tabain_val);
 		}
 		$is_no_num  = ($no_tabain || $tabain_val === 'ไม่มีเลข');
 
@@ -711,9 +713,10 @@ function moTkk2PrHighlight(el) {
 	}
 }
 function moTkk2ThaiToArabicDigits(str) {
-	return String(str || '').replace(/[๐-๙]/g, function(ch) {
+	var s = String(str || '').replace(/[๐-๙]/g, function(ch) {
 		return String(ch.charCodeAt(0) - 0x0E50);
 	});
+	return s.replace(/[oO](?=\d)/g, '0').replace(/(\d)[oO]/g, '$10');
 }
 function moTkk2SanitizeTabain(inp) {
 	if (!inp || inp.readOnly) return;

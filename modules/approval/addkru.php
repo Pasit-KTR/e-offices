@@ -68,7 +68,7 @@ alert("กรุณากรอกจำนวน") ;
 document.myform.DAY3.select() ;
 return false ;
 }
-if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false && document.myform.rdo4.checked == false && document.myform.rdo5.checked == false && document.myform.rdo6.checked == false && document.myform.rdo7.checked == false && document.myform.rdo7.checked == false&& document.myform.rdo8.checked == false)   
+if(!document.querySelector('input[name="PAHANA"]:checked'))   
 {        
 alert('กรุณาเลือกพาหนะ ');       
 return false;    
@@ -89,6 +89,23 @@ return false;
 	if ((vchar<'0' || vchar>'9') && (vchar != '.')) return false;
 	ele.onKeyPress=vchar;
 	}
+	function moCalcApprovalDays()
+	{
+		var d1El = document.getElementById('inp_app_date');
+		var d2El = document.getElementById('inp_app_date1');
+		var dayEl = document.getElementById('inp_app_day3');
+		if (!d1El || !d2El || !dayEl) return;
+		var v1 = (d1El.value || '').trim();
+		var v2 = (d2El.value || '').trim();
+		var m1 = v1.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		var m2 = v2.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		if (!m1 || !m2) return;
+		var t1 = Date.UTC(parseInt(m1[1], 10), parseInt(m1[2], 10) - 1, parseInt(m1[3], 10));
+		var t2 = Date.UTC(parseInt(m2[1], 10), parseInt(m2[2], 10) - 1, parseInt(m2[3], 10));
+		var diff = Math.round((t2 - t1) / 86400000) + 1;
+		dayEl.value = diff >= 1 ? String(diff) : '';
+	}
+	document.addEventListener('DOMContentLoaded', moCalcApprovalDays);
 </script>
 <div class="container-md my-3" style="max-width: 860px;">
 <?php 
@@ -327,16 +344,16 @@ else if($_GET['op'] == "approval_add"){
 
 				<div class="col-12 col-md-4">
 					<label class="form-label fw-semibold">ตั้งแต่วันที่</label>
-					<input type="date" name="DATE" class="form-control" value="<?=$_GET['dates'];?>">
+					<input type="date" name="DATE" id="inp_app_date" class="form-control" value="<?= htmlspecialchars((string)($_GET['dates'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" onchange="moCalcApprovalDays()" oninput="moCalcApprovalDays()">
 				</div>
 				<div class="col-12 col-md-4">
 					<label class="form-label fw-semibold">ถึงวันที่</label>
-					<input type="date" name="DATE1" class="form-control" value="<?=$_GET['dates'];?>">
+					<input type="date" name="DATE1" id="inp_app_date1" class="form-control" value="<?= htmlspecialchars((string)($_GET['dates'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" onchange="moCalcApprovalDays()" oninput="moCalcApprovalDays()">
 				</div>
 				<div class="col-12 col-md-4">
 					<label class="form-label fw-semibold">มีกำหนด</label>
 					<div class="input-group">
-						<input type="text" name="DAY3" class="form-control" OnKeyPress="return chkNumber(this)">
+						<input type="text" name="DAY3" id="inp_app_day3" class="form-control" OnKeyPress="return chkNumber(this)">
 						<span class="input-group-text">วัน</span>
 					</div>
 				</div>
@@ -345,56 +362,62 @@ else if($_GET['op'] == "approval_add"){
 					<label class="form-label fw-semibold">ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตไปราชการโดยยานพาหนะ</label>
 					<div class="border rounded p-3 bg-light">
 						<div class="row g-2">
-							<div class="col-6 col-md-4">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo1" name="PAHANA" value="เครื่องบิน">
 									<label class="form-check-label" for="rdo1">เครื่องบิน</label>
 								</div>
 							</div>
-							<div class="col-6 col-md-4">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo2" name="PAHANA" value="เรือ">
 									<label class="form-check-label" for="rdo2">เรือ</label>
 								</div>
 							</div>
-							<div class="col-6 col-md-4">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo4" name="PAHANA" value="รถไฟ">
 									<label class="form-check-label" for="rdo4">รถไฟ</label>
 								</div>
 							</div>
-							<div class="col-12 col-md-6">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo5" name="PAHANA" value="รถยนต์โดยสารประจำทาง">
 									<label class="form-check-label" for="rdo5">รถยนต์โดยสารประจำทาง</label>
 								</div>
 							</div>
-							<div class="col-12 col-md-6">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo3" name="PAHANA" value="รถยนต์ส่วนกลาง หมายเลขทะเบียน">
 									<label class="form-check-label" for="rdo3">รถยนต์ส่วนกลาง <span class="text-danger">**</span></label>
 								</div>
 							</div>
-							<div class="col-12 col-md-6">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo6" name="PAHANA" value="รถยนต์ส่วนบุคคล หมายเลขทะเบียน">
 									<label class="form-check-label" for="rdo6">รถยนต์ส่วนบุคคล <span class="text-danger">**</span></label>
 								</div>
 							</div>
-							<div class="col-12 col-md-6">
+							<div class="col-12 col-sm-6">
 								<div class="form-check">
 									<input type="radio" class="form-check-input" id="rdo7" name="PAHANA" value="รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน">
 									<label class="form-check-label" for="rdo7">รถจักรยานยนต์ส่วนบุคคล <span class="text-danger">**</span></label>
 								</div>
 							</div>
+							<div class="col-12 col-sm-6">
+								<div class="form-check">
+									<input type="radio" class="form-check-input" id="rdo8" name="PAHANA" value="อื่นๆ">
+									<label class="form-check-label" for="rdo8">อื่นๆ <span class="text-danger">**ระบุพาหนะ</span></label>
+								</div>
+							</div>
 						</div>
-						<div class="row g-2 mt-2">
-							<div class="col-12 col-md-5">
+						<div class="row g-2 mt-2 pt-2 border-top">
+							<div class="col-12 col-sm-6">
 								<label class="form-label small fw-semibold mb-1">หมายเลขทะเบียน <span class="text-danger">**</span></label>
 								<input type="text" name="TABAIN" class="form-control form-control-sm" placeholder="ระบุหมายเลขทะเบียน">
 							</div>
-							<div class="col-12 col-md-7">
-								<label class="form-label small fw-semibold mb-1">อื่นๆ <span class="text-danger">**ระบุพาหนะ</span></label>
+							<div class="col-12 col-sm-6">
+								<label class="form-label small fw-semibold mb-1">ระบุพาหนะอื่นๆ <span class="text-danger">**</span></label>
 								<input type="text" name="AO" class="form-control form-control-sm" placeholder="ระบุพาหนะอื่นๆ">
 							</div>
 						</div>

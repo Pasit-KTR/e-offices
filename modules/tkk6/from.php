@@ -42,8 +42,8 @@ if ($res_st && ($sr = @mysql_fetch_assoc($res_st))) {
 }
 $db->closedb();
 
-$rest_file = ((int)($u['status'] ?? 0) === 1 && (int)($u['work'] ?? 0) === 3) ? 'addrest2' : 'addrest';
-$can_rest  = ((int)($u['status'] ?? 0) === 1);
+$rest_file = ((int)($u['work'] ?? 0) === 3) ? 'addrest2' : 'addrest';
+$can_rest  = true;
 
 $leave_items = array(
 	array(

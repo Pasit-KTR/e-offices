@@ -201,3 +201,48 @@ function mo_time_distance_meters($lat1, $lng1, $lat2, $lng2) {
 	$c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
 	return $r * $c;
 }
+
+/**
+ * คำนวณเวลาลงรับที่มีผลจริงตามวันและเวลาทำการ:
+ * - หากอยู่ในวันทำการและช่วงเวลาทำการ (work_start..work_end) คืนค่า $ts เดิม
+ * - หากก่อนเวลาเปิดทำการในวันทำการ คืนค่าเวลา work_start ของวันเดียวกัน
+ * - หากหลังเวลาปิดทำการ หรือเป็นวันเสาร์-อาทิตย์ หรือวันหยุดราชการ คืนค่าเวลา work_start ของวันทำการถัดไป
+ */
+function mo_time_effective_receive_timestamp($ts = null, $holidays_map = array()) {
+	$ts = ($ts === null) ? time() : intval($ts);
+	if ($ts <= 0) $ts = time();
+
+	$tcfg = mo_time_load_config();
+	$ws = isset($tcfg['work_start']) ? $tcfg['work_start'] : '08:30';
+	$we = isset($tcfg['work_end']) ? $tcfg['work_end'] : '16:30';
+
+	$d = date('Y-m-d', $ts);
+	$hm = date('H:i', $ts);
+	$dow = intval(date('N', $ts)); // 1=Mon .. 7=Sun
+	$is_working_day = ($dow <= 5) && !isset($holidays_map[$d]);
+
+	if ($is_working_day) {
+		if ($hm >= $ws && $hm <= $we) {
+			return $ts;
+		}
+		if ($hm < $ws) {
+			$same_open = @strtotime($d . ' ' . $ws . ':00');
+			return $same_open !== false ? $same_open : $ts;
+		}
+	}
+
+	// นอกเวลาทำการ (หลังเวลาปิด) หรือวันหยุด -> หาวันทำการถัดไป
+	for ($i = 1; $i <= 60; $i++) {
+		$next_ts = @strtotime($d . ' +' . $i . ' day');
+		if ($next_ts === false) break;
+		$nd = date('Y-m-d', $next_ts);
+		$ndow = intval(date('N', $next_ts));
+		if ($ndow <= 5 && !isset($holidays_map[$nd])) {
+			$open_ts = @strtotime($nd . ' ' . $ws . ':00');
+			if ($open_ts !== false) {
+				return $open_ts;
+			}
+		}
+	}
+	return $ts;
+}

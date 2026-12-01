@@ -28,6 +28,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				array('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'),
 				$tabain_val
 			);
+			$tabain_val = preg_replace('/[oO](?=\d)/', '0', $tabain_val);
+			$tabain_val = preg_replace('/(?<=\d)[oO]/', '0', $tabain_val);
 		}
 		$topic_val  = trim((string)($_POST['TOPIC'] ?? ''));
 		$date_val   = trim((string)($_POST['DATE'] ?? ''));
@@ -72,6 +74,11 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → สารบรรณกลาง";
 		}
 
+		require_once(dirname(dirname(__DIR__)) . '/includes/time_config.in.php');
+		require_once(__DIR__ . '/../tkk6/holiday_helper.php');
+		$__hmap = mo_tkk6_get_holidays_map($db, date('Y-m-d', TIMESTAMP), date('Y-m-d', strtotime('+60 days', TIMESTAMP)));
+		$__receive_ts = mo_time_effective_receive_timestamp(TIMESTAMP, $__hmap);
+
 		$db->add_db(TB_TKK2, array(
 			"idtabain"       => (string)$newid,
 			"year"           => $year_name,
@@ -85,7 +92,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			"topic"          => mb_substr($topic_val, 0, 255, 'UTF-8'),
 			"post_date"      => (string)TIMESTAMP,
 			"update_date"    => (string)TIMESTAMP,
-			"last_date"      => (string)TIMESTAMP,
+			"last_date"      => (string)$__receive_ts,
 			"enable_comment" => "1",
 			"namecom"        => $namecom_val,
 			"cat"            => (string)($_POST['CAT'] ?? ''),
@@ -115,6 +122,11 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<div class="mb-2" style="font-size:2.4rem;">✅</div>
 				<h5 class="fw-bold text-success mb-2">ส่งหนังสือถึงสำนักงานเรียบร้อยแล้ว</h5>
 				<div class="text-muted small mb-1">ปลายทาง: <strong><?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?></strong></div>
+				<?php if ($__receive_ts > TIMESTAMP): ?>
+					<div class="alert alert-info py-2 px-3 small mt-2 mb-1">
+						🕒 ส่งนอกวัน/เวลาทำการ — ระบบลงวันและเวลาลงรับเป็น <strong><?= ThaiTimeConvert($__receive_ts, '', '2'); ?></strong>
+					</div>
+				<?php endif; ?>
 				<div class="text-muted small">กำลังนำทาง...</div>
 			</div>
 		</div>
@@ -134,6 +146,24 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$arr['year'] = $db->fetch($res['year']);
 
 		$__workings = mo_tkk2_get_workgroups();
+
+		$__yr_name = (string)($arr['year']['name'] ?? '');
+		$__res_next_id = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($__yr_name) . "' ORDER BY id DESC LIMIT 1");
+		$__row_next_id = $__res_next_id ? $db->fetch($__res_next_id) : false;
+		$__initial_next_id = intval($__row_next_id['idtabain'] ?? 0) + 1;
+
+		require_once(dirname(dirname(__DIR__)) . '/includes/time_config.in.php');
+		require_once(__DIR__ . '/../tkk6/holiday_helper.php');
+		$__tcfg_now = mo_time_load_config();
+		$__now_ts = time();
+		$__hmap_now = mo_tkk6_get_holidays_map($db, date('Y-m-d', $__now_ts), date('Y-m-d', strtotime('+60 days', $__now_ts)));
+		$__eff_receive_now = mo_time_effective_receive_timestamp($__now_ts, $__hmap_now);
+		$__is_after_hours = ($__eff_receive_now > $__now_ts);
+
+		$__th_months = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
+		$__stamp_date_th = intval(date('j', $__eff_receive_now)) . ' ' . ($__th_months[intval(date('n', $__eff_receive_now))] ?? '') . ' ' . (intval(date('Y', $__eff_receive_now)) + 543);
+		$__stamp_time_th = date('H.i', $__eff_receive_now) . ' น.';
+
 		$db->closedb();
 
 		$__default_date = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
@@ -144,7 +174,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 .mo-tkk2-pill.is-active { border-color:var(--mo-primary,#0b5cad); background:var(--mo-primary-soft,#eff6ff); color:var(--mo-primary-dark,#073f78); box-shadow:0 0 0 2px rgba(11,92,173,0.14); }
 </style>
 <div class="container-md py-3 px-2 px-md-3" style="max-width:860px;">
-	<form name="myform" method="post" action="?name=tkk2&file=addarea&op=tkk2_add&action=add" enctype="multipart/form-data" id="myform" onsubmit="return checkregis()">
+	<form name="myform" method="post" action="?name=tkk2&file=addarea&op=tkk2_add&action=add" enctype="multipart/form-data" id="myform">
 		<input type="hidden" name="YEAR" value="<?= htmlspecialchars((string)($arr['year']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 		<input type="hidden" name="POSTED" value="<?= htmlspecialchars((string)($arr['usersch']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 		<input type="hidden" name="SCHOOL" value="<?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
@@ -252,13 +282,20 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				</div>
 
 				<div class="row g-2 mt-4 pt-3 border-top">
+					<?php if ($__is_after_hours): ?>
+						<div class="col-12 mb-2">
+							<div class="alert alert-info py-2 px-3 small mb-0">
+								🕒 <strong>ขณะนี้นอกวัน/เวลาทำการ</strong> (เวลาทำการ <?= htmlspecialchars($__tcfg_now['work_start'], ENT_QUOTES, 'UTF-8'); ?>–<?= htmlspecialchars($__tcfg_now['work_end'], ENT_QUOTES, 'UTF-8'); ?> น.) — ระบบจะบันทึกเวลาส่งตามจริง และลงตรารับเป็นวันและเวลาทำการถัดไป (<strong><?= ThaiTimeConvert($__eff_receive_now, '', '2'); ?></strong>)
+							</div>
+						</div>
+					<?php endif; ?>
 					<div class="col-6 col-md-auto ms-md-auto">
 						<button type="button" class="btn btn-outline-secondary w-100 px-4 py-2 fw-semibold" style="min-height:44px;" onclick="history.back();">
 							&larr; ย้อนกลับ
 						</button>
 					</div>
 					<div class="col-6 col-md-auto">
-						<button type="submit" name="submit" class="btn btn-primary w-100 px-5 py-2 fw-semibold" style="min-height:44px;">
+						<button type="submit" name="submit" id="btn_submit_tkk2_area" class="btn btn-primary w-100 px-5 py-2 fw-semibold" style="min-height:44px;">
 							📤 บันทึกส่งเอกสาร
 						</button>
 					</div>
@@ -302,9 +339,10 @@ function moTkk2TgtHighlight(el) {
 	}
 }
 function moTkk2ThaiToArabicDigits(str) {
-	return String(str || '').replace(/[๐-๙]/g, function(ch) {
+	var s = String(str || '').replace(/[๐-๙]/g, function(ch) {
 		return String(ch.charCodeAt(0) - 0x0E50);
 	});
+	return s.replace(/[oO](?=\d)/g, '0').replace(/(\d)[oO]/g, '$10');
 }
 function moTkk2SanitizeTabain(inp) {
 	if (!inp || inp.readOnly) return;
@@ -343,7 +381,89 @@ function checkregis() {
 	if (!document.myform.files1.value) { alert("กรุณาแนบไฟล์หนังสือนำ (.pdf)"); document.myform.files1.focus(); return false; }
 	return true;
 }
+
+(function () {
+	var form = document.getElementById('myform');
+	if (!form) return;
+	var isSubmitting = false;
+
+	form.addEventListener('submit', function (e) {
+		if (isSubmitting) return;
+		if (!checkregis()) {
+			e.preventDefault();
+			return;
+		}
+
+		var fileInput = form.querySelector('input[name="files1"]');
+		var file = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
+		var isPdf = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf');
+
+		if (!isPdf || typeof window.moStampPdfFile !== 'function' || typeof window.PDFLib === 'undefined') {
+			return;
+		}
+
+		e.preventDefault();
+		isSubmitting = true;
+
+		var btn = document.getElementById('btn_submit_tkk2_area');
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
+		}
+
+		var fallbackInfo = {
+			next_id: <?= intval($__initial_next_id) ?>,
+			date_th: <?= json_encode($__stamp_date_th, JSON_UNESCAPED_UNICODE) ?>,
+			time_th: <?= json_encode($__stamp_time_th, JSON_UNESCAPED_UNICODE) ?>
+		};
+
+		var fetchInfo = new Promise(function (resolve) {
+			var settled = false;
+			var timer = setTimeout(function () {
+				if (!settled) { settled = true; resolve(fallbackInfo); }
+			}, 4000);
+			fetch('modules/tkk2/stamp_info.php?mode=area', { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (r) { return r.ok ? r.json() : fallbackInfo; })
+				.then(function (data) {
+					if (!settled) {
+						settled = true;
+						clearTimeout(timer);
+						resolve((data && data.ok) ? data : fallbackInfo);
+					}
+				})
+				.catch(function () {
+					if (!settled) {
+						settled = true;
+						clearTimeout(timer);
+						resolve(fallbackInfo);
+					}
+				});
+		});
+
+		fetchInfo
+			.then(function (info) {
+				return window.moStampPdfFile(file, 'laysen/Received%20stamp.png', info);
+			})
+			.then(function (stampedFile) {
+				if (stampedFile && typeof DataTransfer !== 'undefined') {
+					var dt = new DataTransfer();
+					dt.items.add(stampedFile);
+					fileInput.files = dt.files;
+				}
+			})
+			.catch(function (err) {
+				if (window.console && console.warn) {
+					console.warn('PDF stamp skipped:', err);
+				}
+			})
+			.finally(function () {
+				HTMLFormElement.prototype.submit.call(form);
+			});
+	});
+})();
 </script>
+<script src="assets/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="assets/js/pdf-stamp.js"></script>
 <?php
 	} else {
 		echo $PermissionFalse;

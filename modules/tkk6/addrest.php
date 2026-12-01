@@ -102,7 +102,7 @@ function IsNumeric(sText,obj)
 //ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
+			"category"=>"LA_POOL",
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
@@ -117,7 +117,7 @@ function IsNumeric(sText,obj)
 			"date2"=>"$_POST[DATE2]",
 			"tel"=>"$_POST[TEL]",
 			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>"A",
+			"comment1"=>"3",
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"));
@@ -126,7 +126,7 @@ function IsNumeric(sText,obj)
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
+			"category"=>"LA_POOL",
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
@@ -141,7 +141,7 @@ function IsNumeric(sText,obj)
 			"date2"=>"$_POST[DATE2]",
 			"tel"=>"$_POST[TEL]",
 			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>"A",
+			"comment1"=>"3",
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"));
@@ -150,8 +150,8 @@ function IsNumeric(sText,obj)
 
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&op=tkk6_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&file=sentline&op=tkk6_read&category=".$arr['user']['id']."\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -292,7 +292,7 @@ $arr['category'] = $db->fetch($res['category']);
     <td height="24" colspan="2" align="right" valign="top">
 	<INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
 	<INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
-	<div align="center"><INPUT TYPE="submit" value=" บันทึกการลา" name="submit"></div>
+	<div align="center"><INPUT TYPE="submit" value="นำส่งเจ้าหน้าที่วันลา" name="submit"></div>
 	</td>
   </tr>
 </table>

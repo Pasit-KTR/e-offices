@@ -16,6 +16,8 @@ $arr['tkk2'] = $db->fetch($res['tkk2']);
 $wg_name = '';
 $receiver_name = '';
 $holder_label = '';
+$display_post_ts = 0;
+$display_last_ts = 0;
 if (!empty($arr['tkk2'])) {
 	$wg_name = mo_tkk2_workgroup_name(intval($arr['tkk2']['group_ska'] ?? 0));
 	$holder_label = mo_tkk2_format_category_label($arr['tkk2']['category'] ?? '');
@@ -28,6 +30,16 @@ if (!empty($arr['tkk2'])) {
 		$receiver_name = $ur ? trim((string)$ur['category_name']) : $nc;
 	} else {
 		$receiver_name = $nc;
+	}
+
+	$display_post_ts = intval($arr['tkk2']['post_date'] ?? 0);
+	$display_last_ts = intval($arr['tkk2']['last_date'] ?? 0);
+	// กรณีโรงเรียนส่งนอกวัน/เวลาทำการ (และข้อมูลเดิมยังไม่ได้ปรับ last_date) ให้คำนวณเวลาลงรับเป็นวันและเวลาทำการถัดไป
+	if (intval($arr['tkk2']['cateschool'] ?? 0) > 0 && $display_post_ts > 0 && $display_last_ts === $display_post_ts) {
+		require_once(dirname(dirname(__DIR__)) . '/includes/time_config.in.php');
+		require_once(__DIR__ . '/../tkk6/holiday_helper.php');
+		$__hmap = mo_tkk6_get_holidays_map($db, date('Y-m-d', $display_last_ts), date('Y-m-d', strtotime('+60 days', $display_last_ts)));
+		$display_last_ts = mo_time_effective_receive_timestamp($display_last_ts, $__hmap);
 	}
 }
 $db->closedb();
@@ -75,9 +87,9 @@ $db->closedb();
 					<div class="col-12 col-md-6">
 						<div class="small text-muted">วันที่ส่ง / ลงรับ</div>
 						<div class="small text-dark">
-							ส่ง: <?= !empty($arr['tkk2']['post_date']) ? ThaiTimeConvert($arr['tkk2']['post_date'], '2') : '-' ?>
-							<?php if (!empty($arr['tkk2']['last_date'])): ?>
-								<br>ลงรับ: <?= ThaiTimeConvert($arr['tkk2']['last_date'], '', '2') ?>
+							ส่ง: <?= $display_post_ts > 0 ? ThaiTimeConvert($display_post_ts, '2') : '-' ?>
+							<?php if ($display_last_ts > 0): ?>
+								<br>ลงรับ: <?= ThaiTimeConvert($display_last_ts, '', '2') ?>
 							<?php endif; ?>
 						</div>
 					</div>
