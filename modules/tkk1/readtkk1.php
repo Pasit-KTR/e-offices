@@ -23,10 +23,46 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	height: auto !important;
 	display: block !important;
 }
-.tkk1-head-wrap .tkk1-head-title {
+.tkk1-head-wrap .tkk1-head-title,
+.tkk1-head-wrap .tkk1-head-title font {
+	font-family: var(--mo-font, 'Sarabun', sans-serif) !important;
+	font-size: 32px !important;
 	font-weight: 700;
 	color: #000000;
 	line-height: 1.2;
+}
+.tkk1-print-shell .tkk1-label,
+.tkk1-print-shell .tkk1-ref-label {
+	font-family: var(--mo-font, 'Sarabun', sans-serif) !important;
+	font-size: 16px !important;
+	font-weight: 700;
+	color: #000000;
+}
+.tkk1-print-shell > tbody > tr.tkk1-head-row > td {
+	padding-bottom: 6px !important;
+}
+.tkk1-print-shell > tbody > tr.tkk1-meta-row > td {
+	padding-top: 0 !important;
+	padding-bottom: 6px !important;
+	line-height: 1.5 !important;
+}
+.tkk1-print-shell .mo-memo-body {
+	padding-top: 0 !important;
+	padding-bottom: 0 !important;
+	line-height: 1.5 !important;
+}
+.tkk1-print-shell .mo-memo-body p {
+	margin-top: 0 !important;
+	margin-bottom: 6px !important;
+	line-height: 1.5 !important;
+}
+.tkk1-print-shell .mo-memo-body.tkk1-center {
+	text-align: center !important;
+}
+.tkk1-print-shell .mo-tkk1-refs {
+	margin: 0 !important;
+	font-size: inherit !important;
+	line-height: inherit !important;
 }
 @media print {
 	@page { size: A4; margin: 0; }
@@ -147,27 +183,39 @@ if(!$arr['tkk1']['id']){
 			</div>
 		</TD>
 	</tr>
-	<tr class="tkk1-no-break"> 
-		<td colspan="2" align="left"><FONT size=3><B>ส่วนราชการ </B>&nbsp;&nbsp;<?=WEB_TITLE;?>&nbsp;&nbsp;<?=$arr['tkk1']['kom'];?></FONT></td>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">ส่วนราชการ</span>&nbsp;&nbsp;<?=WEB_TITLE;?>&nbsp;&nbsp;<?=$arr['tkk1']['kom'];?></td>
 	</tr>
-	<tr class="tkk1-no-break"> 
-		<td colspan="2" align="left"><FONT size=3><B>ที่</B>.......................................................<?php echo thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2',''));?></FONT></td>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body">
+			<div style="display:flex; width:100%; align-items:baseline;">
+				<div style="width:50%;"><span class="tkk1-label">ที่</span>&nbsp;&nbsp;<?php echo thainumDigit(defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '');?></div>
+				<div style="width:50%;"><?php echo ltrim(thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2','')));?></div>
+			</div>
+		</td>
 	</tr> 
-	<tr class="tkk1-no-break"> 
-		<td colspan="2" align="left"><FONT size=3><B>เรื่อง&nbsp;&nbsp;</B> <?php echo thainumDigit($arr['tkk1']['topic']);?></FONT></td>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk1']['topic']);?></td>
 	</tr> 
-	<tr class="tkk1-no-break"> 
-		<td colspan="2" align="left"><FONT size=3><B>เรียน&nbsp;&nbsp;</B> <?php echo thainumDigit($arr['tkk1']['num']);?></FONT></td>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรียน</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk1']['num']);?></td>
 	</tr> 
+<?php
+$__tkk1_refs_html = function_exists('mo_tkk1_refs_render') ? mo_tkk1_refs_render($arr['tkk1']['id'], true) : '';
+if ($__tkk1_refs_html !== '') {
+?>
+	<tr class="tkk1-no-break tkk1-meta-row">
+		<td colspan="2" align="left" class="mo-memo-body"><?php echo $__tkk1_refs_html; ?></td>
+	</tr>
+<?php } ?>
 <?php foreach ($detailBlocks as $block) { if (trim($block) === '') continue; ?>
 	<tr> 
 		<td colspan="2" align="left" class="mo-memo-body"><?php echo $block;?></td>
 	</tr> 
 <?php } ?>
 	<tr class="tkk1-no-break">
-		<td width="100%" colspan="2" align="left">
+		<td width="100%" colspan="2" align="left" class="mo-memo-body">
 			<BR>
-<?php if (function_exists('mo_tkk1_refs_render')) echo mo_tkk1_refs_render($arr['tkk1']['id']); ?>
 			เอกสารแนบ : 
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -185,7 +233,7 @@ while($arr['tkk1file'] = $db->fetch($res['tkk1file'])) {
 </td>
 	</tr>
 	<tr class="tkk1-no-break">
-		<td width="100%" bgcolor="#ffffff" colspan="2" align="center">
+		<td width="100%" bgcolor="#ffffff" colspan="2" align="center" class="mo-memo-body tkk1-center">
 <?php 
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk1']['posted']."'  ");
@@ -215,7 +263,7 @@ if($arr['tkk1']['enable_comment']){
 		$__tkk1_signer = mo_tkk1_signer_info($arr['comment'], $arr['user']);
 ?>
 	<TR class="tkk1-no-break">
-		<TD colspan="2" align="center">
+		<TD colspan="2" align="center" class="mo-memo-body tkk1-center">
 			<?php if($arr['comment']['detail']){ ?>
 				<?php echo thainumDigit($arr['comment']['detail']);?><br>
 			<?php }?>

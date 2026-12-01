@@ -227,3 +227,134 @@ function mo_bi($name, $size = 20, $class = '') {
 	$cls = trim('bi ' . $class);
 	return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $sz . '" height="' . $sz . '" fill="currentColor" class="' . mo_e($cls) . '" viewBox="0 0 16 16" aria-hidden="true">' . $p . '</svg>';
 }
+
+/**
+ * รายการหมวดหมู่สีพร้อมชื่อภาษาไทยและรายละเอียดสำหรับหน้าตั้งค่าสีในผู้ดูแลระบบ
+ */
+function mo_module_color_catalog() {
+	return array(
+		'tkk1'      => array('label' => 'เขียนบันทึกเสนอ / บันทึกข้อความ',            'desc' => 'เมนูเขียนบันทึกเสนอ และทะเบียนบันทึกข้อความทุกระดับ',          'default' => '#16a34a'),
+		'tkk2'      => array('label' => 'ทะเบียนรับหนังสือราชการ',                      'desc' => 'ลงทะเบียนรับหนังสือนอกระบบ และทะเบียนรับทุกระดับ',             'default' => '#be123c'),
+		'tkk4'      => array('label' => 'ออกเลขส่งหนังสือภายนอก / ทะเบียนส่ง',         'desc' => 'ออกเลขส่งหนังสือภายนอก และทะเบียนส่งหนังสือราชการทุกระดับ',    'default' => '#2563eb'),
+		'tkk3'      => array('label' => 'หนังสือเวียนภายใน',                           'desc' => 'ส่งหนังสือเวียนภายใน และทะเบียนหนังสือภายในทุกระดับ',          'default' => '#92400e'),
+		'kamsang'   => array('label' => 'ออกเลขคำสั่ง / ทะเบียนคำสั่ง',                'desc' => 'ออกเลขคำสั่ง และทะเบียนคำสั่งทุกระดับ',                        'default' => '#7c3aed'),
+		'publish'   => array('label' => 'แนบไฟล์ประกาศ / ทะเบียนประกาศ',               'desc' => 'แนบไฟล์ประกาศ และทะเบียนประกาศทุกระดับ',                       'default' => '#ea580c'),
+		'tkk9'      => array('label' => 'เอกสารส่วนบุคคล',                             'desc' => 'ส่งเอกสารส่วนบุคคล และทะเบียนรับ-ส่งเอกสารส่วนบุคคล',          'default' => '#0891b2'),
+		'number'    => array('label' => 'ออกเลขเกียรติบัตร / ทะเบียนเกียรติบัตร',      'desc' => 'ออกเลขเกียรติบัตร และทะเบียนเลขเกียรติบัตรทุกระดับ',           'default' => '#ca8a04'),
+		'numbook'   => array('label' => 'ออกเลขลำดับเอกสาร / ทะเบียนลำดับเอกสาร',      'desc' => 'ออกเลขลำดับเอกสาร และทะเบียนลำดับเอกสารทุกระดับ',             'default' => '#4f46e5'),
+		'calendar'  => array('label' => 'จองห้องประชุม',                               'desc' => 'เมนูจองห้องประชุม',                                           'default' => '#db2777'),
+		'supper'    => array('label' => 'บันทึกการนิเทศ / รายงานการนิเทศ',             'desc' => 'บันทึกการนิเทศ และทะเบียนรายงานการนิเทศทุกระดับ',              'default' => '#0d9488'),
+		'car'       => array('label' => 'บันทึกจองรถยนต์ / ทะเบียนจองรถยนต์',          'desc' => 'บันทึกจองรถยนต์ และทะเบียนการจองรถยนต์',                      'default' => '#d97706'),
+		'calendars' => array('label' => 'บันทึกปฏิทินผู้บริหาร',                       'desc' => 'เมนูบันทึกปฏิทินผู้บริหาร',                                    'default' => '#9333ea'),
+		'approval'  => array('label' => 'เขียนขอไปราชการ / ทะเบียนไปราชการ',          'desc' => 'ขอไปราชการ ทะเบียนไปราชการ และสถิติไปราชการทุกระดับ',          'default' => '#0284c7'),
+		'tkk6'      => array('label' => 'ระบบขออนุญาตลา / สถิติการลา',                 'desc' => 'ขออนุญาตลา ทะเบียนลา ยกเลิกวันลา และสถิติการลาทุกระดับ',       'default' => '#e11d48'),
+		'secret'    => array('label' => 'ทะเบียนหนังสือลับ (รับ / ส่ง / คำสั่ง)',       'desc' => 'ทะเบียนรับ-ส่ง-คำสั่งหนังสือลับระดับบุคคลและกลุ่ม',            'default' => '#475569'),
+	);
+}
+
+/**
+ * ค่าสีเริ่มต้นประจำหมวดหมู่/ระบบงาน (เตรียมรองรับหน้าตั้งค่าสีในผู้ดูแลระบบภายหลัง)
+ */
+function mo_module_color_defaults() {
+	$out = array();
+	foreach (mo_module_color_catalog() as $k => $info) {
+		$out[$k] = $info['default'];
+	}
+	return $out;
+}
+
+/**
+ * บันทึกค่าสีประจำหมวดหมู่ลง includes/module_colors.json
+ */
+function mo_module_colors_save($colors_in) {
+	$defaults = mo_module_color_defaults();
+	$clean = array();
+	foreach ($defaults as $k => $def_hex) {
+		$val = is_array($colors_in) && isset($colors_in[$k]) ? trim((string)$colors_in[$k]) : $def_hex;
+		if (!preg_match('/^#[0-9a-fA-F]{6}$/', $val)) {
+			$val = $def_hex;
+		}
+		$clean[$k] = strtolower($val);
+	}
+	$cfg_file = __DIR__ . '/module_colors.json';
+	$json = json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+	if (@file_put_contents($cfg_file, $json) === false) {
+		return array('ok' => false, 'error' => 'ไม่สามารถเขียนไฟล์ includes/module_colors.json ได้ กรุณาตรวจสอบสิทธิ์โฟลเดอร์');
+	}
+	mo_module_colors(true);
+	return array('ok' => true, 'message' => 'บันทึกการตั้งค่าสีเมนูและรายงานเรียบร้อยแล้ว');
+}
+
+/**
+ * คืนค่าสีประจำหมวดหมู่ทั้งหมดกลับเป็นค่าเริ่มต้น
+ */
+function mo_module_colors_reset() {
+	$cfg_file = __DIR__ . '/module_colors.json';
+	if (is_file($cfg_file) && !@unlink($cfg_file)) {
+		return array('ok' => false, 'error' => 'ไม่สามารถลบไฟล์ includes/module_colors.json ได้');
+	}
+	mo_module_colors(true);
+	return array('ok' => true, 'message' => 'คืนค่าสีเริ่มต้นทั้งหมดเรียบร้อยแล้ว');
+}
+
+/**
+ * อ่านตารางสีประจำหมวดหมู่ (รวมค่าที่ผู้ดูแลระบบปรับแต่งจาก includes/module_colors.json หากมี)
+ */
+function mo_module_colors($force_reload = false) {
+	static $cache = null;
+	if ($cache !== null && !$force_reload) {
+		return $cache;
+	}
+	$colors = mo_module_color_defaults();
+	$cfg_file = __DIR__ . '/module_colors.json';
+	if (is_file($cfg_file)) {
+		$raw = @file_get_contents($cfg_file);
+		$dec = $raw ? @json_decode($raw, true) : null;
+		if (is_array($dec)) {
+			foreach ($dec as $k => $v) {
+				$k = trim((string)$k);
+				$v = trim((string)$v);
+				if ($k !== '' && preg_match('/^#[0-9a-fA-F]{6}$/', $v)) {
+					$colors[$k] = strtolower($v);
+				}
+			}
+		}
+	}
+	$cache = $colors;
+	return $cache;
+}
+
+/**
+ * คืนค่ารหัสสี Hex ของหมวดหมู่ที่ระบุ (คืนค่าว่างหากยังไม่ได้กำหนดสีประจำหมวดหมู่)
+ */
+function mo_module_color($group_key) {
+	$k = strtolower(trim((string)$group_key));
+	if ($k === '') return '';
+	$colors = mo_module_colors();
+	return isset($colors[$k]) ? (string)$colors[$k] : '';
+}
+
+/**
+ * หาคีย์หมวดหมู่จากลิงก์ (เช่น ?name=tkk1&... -> 'tkk1')
+ */
+function mo_module_group_from_href($href) {
+	$h = html_entity_decode((string)$href, ENT_QUOTES, 'UTF-8');
+	if (preg_match('/[?&]name=([a-zA-Z0-9_]+)/', $h, $m)) {
+		$g = strtolower($m[1]);
+		if ($g === 'tkknola') return 'tkk6';
+		if (in_array($g, array('lab', 'sent', 'sang'), true)) return 'secret';
+		return $g;
+	}
+	return '';
+}
+
+/**
+ * คืนค่า attribute style สำหรับ Left Accent Border ของเมนูรายงานตามหมวดหมู่
+ */
+function mo_report_accent_style($href_or_group) {
+	$s = trim((string)$href_or_group);
+	$group = (strpos($s, 'name=') !== false) ? mo_module_group_from_href($s) : strtolower($s);
+	$hex = mo_module_color($group);
+	if ($hex === '') return '';
+	return ' style="border-left:4px solid ' . $hex . ' !important;"';
+}

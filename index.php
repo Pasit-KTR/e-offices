@@ -918,21 +918,21 @@ while ($arr['usersch'] = $db->fetch($res['usersch'])) {
 if (!function_exists('mo_render_saraban_tiles')) {
 	function mo_render_saraban_tiles($user) {
 		$all_tiles = array(
-			array('key' => 'tile_tkk1',      'href' => '?name=tkk1&amp;file=add&amp;op=tkk1_add',           'label' => 'เขียนบันทึกเสนอทะเบียน',       'svg' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'),
-			array('key' => 'tile_tkk2_in',   'href' => '?name=tkk2&amp;file=addgroup&amp;op=tkk2_add',      'label' => 'ลงทะเบียนรับ<br>หนังสือนอกระบบ', 'svg' => '<path d="M4 13V5a2 2 0 012-2h12a2 2 0 012 2v8"/><path d="M3 13h5l2 3h4l2-3h5v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 6v6m0 0l-2.5-2.5M12 12l2.5-2.5"/>'),
-			array('key' => 'tile_tkk4',      'href' => '?name=tkk4&amp;file=addtabain&amp;op=tkk4_add',     'label' => 'ออกเลขส่ง<br>หนังสือภายนอก',    'svg' => '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>'),
-			array('key' => 'tile_tkk3',      'href' => '?name=tkk3&amp;file=addbook&amp;op=tkk3_add',       'label' => 'ส่งหนังสือเวียนภายใน',          'svg' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
-			array('key' => 'tile_kamsang',   'href' => '?name=kamsang&amp;file=addtabain&amp;op=kamsang_add', 'label' => 'ออกเลขคำสั่ง',                 'svg' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>'),
-			array('key' => 'tile_publish',   'href' => '?name=publish&amp;file=add&amp;op=publish_add',     'label' => 'แนบไฟล์ประกาศ',                 'svg' => '<path d="M20 11l-8 8a5 5 0 01-7-7l8-8a3.5 3.5 0 015 5l-8 8a2 2 0 01-3-3l7-7"/>'),
-			array('key' => 'tile_tkk9',      'href' => '?name=tkk9&amp;file=addbook&amp;op=tkk9_add',       'label' => 'ส่งเอกสารส่วนบุคคล',            'svg' => '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>'),
-			array('key' => 'tile_number',    'href' => '?name=number&amp;file=addtabain&amp;op=number_add', 'label' => 'ออกเลขเกียรติบัตร',             'svg' => '<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>'),
-			array('key' => 'tile_numbook',   'href' => '?name=numbook&amp;file=addtabain&amp;op=numbook_add', 'label' => 'ออกเลขลำดับเอกสาร',           'svg' => '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>'),
-			array('key' => 'tile_calendar',  'href' => '?name=calendar',                                    'label' => 'จองห้องประชุม',                 'svg' => '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/>'),
-			array('key' => 'tile_supper',    'href' => '?name=supper&amp;file=add&amp;op=supper_add',       'label' => 'บันทึกการนิเทศ',                'svg' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6"/>'),
-			array('key' => 'tile_car',       'href' => '?name=car&amp;file=add&amp;op=car_add',             'label' => 'บันทึกจองรถยนต์',               'svg' => '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/>'),
-			array('key' => 'tile_calendars', 'href' => '?name=calendars',                                   'label' => 'บันทึกปฏิทินผู้บริหาร',         'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/>'),
-			array('key' => 'tile_approval',  'href' => '?name=approval&amp;file=add&amp;op=approval_add',   'label' => 'เขียนขอไปราชการ',               'svg' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>'),
-			array('key' => 'tile_tkk6',      'href' => '?name=tkk6&amp;file=from&amp;op=tkk6_add',          'label' => 'ระบบขออนุญาตลา',                'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 13.5l5 4M14.5 13.5l-5 4"/>'),
+			array('key' => 'tile_tkk1',      'group' => 'tkk1',      'href' => '?name=tkk1&amp;file=add&amp;op=tkk1_add',           'label' => 'เขียนบันทึกเสนอ',              'svg' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'),
+			array('key' => 'tile_tkk2_in',   'group' => 'tkk2',      'href' => '?name=tkk2&amp;file=addgroup&amp;op=tkk2_add',      'label' => 'ลงทะเบียนรับ<br>หนังสือนอกระบบ', 'svg' => '<path d="M4 13V5a2 2 0 012-2h12a2 2 0 012 2v8"/><path d="M3 13h5l2 3h4l2-3h5v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 6v6m0 0l-2.5-2.5M12 12l2.5-2.5"/>'),
+			array('key' => 'tile_tkk4',      'group' => 'tkk4',      'href' => '?name=tkk4&amp;file=addtabain&amp;op=tkk4_add',     'label' => 'ออกเลขส่ง<br>หนังสือภายนอก',    'svg' => '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>'),
+			array('key' => 'tile_tkk3',      'group' => 'tkk3',      'href' => '?name=tkk3&amp;file=addbook&amp;op=tkk3_add',       'label' => 'ส่งหนังสือเวียนภายใน',          'svg' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+			array('key' => 'tile_kamsang',   'group' => 'kamsang',   'href' => '?name=kamsang&amp;file=addtabain&amp;op=kamsang_add', 'label' => 'ออกเลขคำสั่ง',                 'svg' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>'),
+			array('key' => 'tile_publish',   'group' => 'publish',   'href' => '?name=publish&amp;file=add&amp;op=publish_add',     'label' => 'แนบไฟล์ประกาศ',                 'svg' => '<path d="M20 11l-8 8a5 5 0 01-7-7l8-8a3.5 3.5 0 015 5l-8 8a2 2 0 01-3-3l7-7"/>'),
+			array('key' => 'tile_tkk9',      'group' => 'tkk9',      'href' => '?name=tkk9&amp;file=addbook&amp;op=tkk9_add',       'label' => 'ส่งเอกสารส่วนบุคคล',            'svg' => '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>'),
+			array('key' => 'tile_number',    'group' => 'number',    'href' => '?name=number&amp;file=addtabain&amp;op=number_add', 'label' => 'ออกเลขเกียรติบัตร',             'svg' => '<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>'),
+			array('key' => 'tile_numbook',   'group' => 'numbook',   'href' => '?name=numbook&amp;file=addtabain&amp;op=numbook_add', 'label' => 'ออกเลขลำดับเอกสาร',           'svg' => '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>'),
+			array('key' => 'tile_calendar',  'group' => 'calendar',  'href' => '?name=calendar',                                    'label' => 'จองห้องประชุม',                 'svg' => '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/>'),
+			array('key' => 'tile_supper',    'group' => 'supper',    'href' => '?name=supper&amp;file=add&amp;op=supper_add',       'label' => 'บันทึกการนิเทศ',                'svg' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6"/>'),
+			array('key' => 'tile_car',       'group' => 'car',       'href' => '?name=car&amp;file=add&amp;op=car_add',             'label' => 'บันทึกจองรถยนต์',               'svg' => '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/>'),
+			array('key' => 'tile_calendars', 'group' => 'calendars', 'href' => '?name=calendars',                                   'label' => 'บันทึกปฏิทินผู้บริหาร',         'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/>'),
+			array('key' => 'tile_approval',  'group' => 'approval',  'href' => '?name=approval&amp;file=add&amp;op=approval_add',   'label' => 'เขียนขอไปราชการ',               'svg' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>'),
+			array('key' => 'tile_tkk6',      'group' => 'tkk6',      'href' => '?name=tkk6&amp;file=from&amp;op=tkk6_add',          'label' => 'ระบบขออนุญาตลา',                'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 13.5l5 4M14.5 13.5l-5 4"/>'),
 		);
 		$visible = array();
 		foreach ($all_tiles as $t) {
@@ -948,8 +948,10 @@ if (!function_exists('mo_render_saraban_tiles')) {
 		if (empty($visible)) return;
 		echo '<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3 my-2 text-center">';
 		foreach ($visible as $t) {
+			$__tc = function_exists('mo_module_color') ? mo_module_color($t['group'] ?? '') : '';
+			$__ts = $__tc !== '' ? ' style="color:' . $__tc . ' !important;"' : '';
 			echo '<div class="col"><a class="mo-tile h-100" href="' . $t['href'] . '">';
-			echo '<svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true">' . $t['svg'] . '</svg>';
+			echo '<svg class="mo-icon mo-tile__icon" viewBox="0 0 24 24" aria-hidden="true"' . $__ts . '>' . $t['svg'] . '</svg>';
 			echo '<span class="mo-tile__label">' . $t['label'] . '</span>';
 			echo '</a></div>';
 		}
@@ -1022,12 +1024,14 @@ if (!function_exists('mo_render_office_reports_fold')) {
 		echo '<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-2">';
 		foreach ($row1 as $it) {
 			$tgt = $it[2] ? ' target="_blank"' : '';
-			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+			$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 		}
 		echo '</div><div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">';
 		foreach ($items as $it) {
 			$tgt = $it[2] ? ' target="_blank"' : '';
-			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+			$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 		}
 		echo '</div></div></details>';
 	}
@@ -1045,7 +1049,8 @@ if (!function_exists('mo_render_inspection_reports_fold')) {
 		echo '<div class="mo-report-fold__body"><div class="row row-cols-1 row-cols-sm-2 g-2">';
 		foreach ($items as $it) {
 			$tgt = $it[2] ? ' target="_blank"' : '';
-			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+			$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 		}
 		echo '</div></div></details>';
 	}
@@ -1129,13 +1134,15 @@ if (!function_exists('mo_render_person_reports_fold')) {
 		if ($as_grid) {
 			echo '<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">';
 			foreach ($links as $lk) {
-				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $lk[0] . '">&raquo; ' . $lk[1] . '</a></div>';
+				$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($lk[0]) : '';
+				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $lk[0] . '">&raquo; ' . $lk[1] . '</a></div>';
 			}
 			echo '</div>';
 		} else {
 			echo '<div class="d-flex flex-column gap-2">';
 			foreach ($links as $lk) {
-				echo '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $lk[0] . '">&raquo; ' . $lk[1] . '</a>';
+				$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($lk[0]) : '';
+				echo '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $lk[0] . '">&raquo; ' . $lk[1] . '</a>';
 			}
 			echo '</div>';
 		}
@@ -1173,7 +1180,8 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 				echo '<div class="mo-report-fold__body"><div class="row row-cols-1 row-cols-sm-2 g-2">';
 				foreach ($items as $it) {
 					$tgt = $it[2] ? ' target="_blank"' : '';
-					echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+					$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+					echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 				}
 				echo '</div></div></details>';
 			}
@@ -1202,24 +1210,24 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 	if (((($arr['user']['work']=='4') && ($arr['user']['status']==1)) || (($arr['user']['odgroup']=='4') && ($arr['user']['status']==1)))) {
 		$__grp_row1[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cp_odgroup1">&raquo; จัดการผู้ปฏิบัติงานแทน ผอ.กลุ่ม</a>';
 	}
-	$__grp_row1[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=lagroup&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนลาของกลุ่ม</a>';
+	$__grp_row1[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('tkk6') . ' href="?name=tkk6&amp;file=lagroup&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนลาของกลุ่ม</a>';
 	if (($arr['user']['turakan']=='7') && ($arr['user']['odgroup']!=4) && ($arr['user']['status']==1)) {
 		$__grp_row1[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger highslide" href="popup.php?name=tkk5&amp;file=add&amp;op=tkk5_add" onClick="return hs.htmlExpand(this, { contentId: \'highslide-html\', objectType: \'iframe\', objectWidth: 700, objectHeight: 800} )">&raquo; เขียนข่าวด่วน</a>';
 	}
 
 	$__grp_links = array();
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk1&amp;file=tabaingroup&amp;op=tkk1_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; บันทึกข้อความของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk2&amp;file=tabaingroup&amp;op=tkk2_read&amp;category=' . intval($arr['user']['working']) . '">&raquo; ทะเบียนรับของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk4&amp;file=tabainsentgroup&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนส่งของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk3&amp;file=tabaingroup&amp;op=tkk3_group">&raquo; หนังสือภายในของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=kamsang&amp;file=kamsanggroup&amp;op=kamsang_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนคำสั่งของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=approval&amp;file=tabainratchakangroup&amp;op=approval_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนไปราชการของกลุ่ม</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=numbook&amp;scope=group">&raquo; ทะเบียนลำดับเอกสาร</a>';
-	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=number&amp;scope=group">&raquo; ทะเบียนเลขเกียรติบัตร</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('tkk1') . ' href="?name=tkk1&amp;file=tabaingroup&amp;op=tkk1_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; บันทึกข้อความของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('tkk2') . ' href="?name=tkk2&amp;file=tabaingroup&amp;op=tkk2_read&amp;category=' . intval($arr['user']['working']) . '">&raquo; ทะเบียนรับของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('tkk4') . ' href="?name=tkk4&amp;file=tabainsentgroup&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนส่งของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('tkk3') . ' href="?name=tkk3&amp;file=tabaingroup&amp;op=tkk3_group">&raquo; หนังสือภายในของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('kamsang') . ' href="?name=kamsang&amp;file=kamsanggroup&amp;op=kamsang_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนคำสั่งของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('approval') . ' href="?name=approval&amp;file=tabainratchakangroup&amp;op=approval_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนไปราชการของกลุ่ม</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('numbook') . ' href="?name=numbook&amp;scope=group">&raquo; ทะเบียนลำดับเอกสาร</a>';
+	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('number') . ' href="?name=number&amp;scope=group">&raquo; ทะเบียนเลขเกียรติบัตร</a>';
 	if ((mo_role_can($arr['user'], 'secret_group_reg') || (($arr['user']['odgroup'] ?? '')=='4')) && ($arr['user']['status']==1)) {
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=lab&amp;file=tabain&amp;scope=group">&raquo; ทะเบียนรับหนังสือลับของกลุ่ม</a>';
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=sent&amp;scope=group">&raquo; ทะเบียนส่งหนังสือลับของกลุ่ม</a>';
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=sang&amp;scope=group">&raquo; ทะเบียนคำสั่งหนังสือลับของกลุ่ม</a>';
+		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=lab&amp;file=tabain&amp;scope=group">&raquo; ทะเบียนรับหนังสือลับของกลุ่ม</a>';
+		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sent&amp;scope=group">&raquo; ทะเบียนส่งหนังสือลับของกลุ่ม</a>';
+		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sang&amp;scope=group">&raquo; ทะเบียนคำสั่งหนังสือลับของกลุ่ม</a>';
 	}
 ?>
 <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-2">
@@ -1270,12 +1278,14 @@ if ($_SESSION['user_user'] != "" && $__u_status_lv === 1 && mo_role_can($arr['us
 			echo '<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-2">';
 			foreach ($row1 as $it) {
 				$tgt = $it[2] ? ' target="_blank"' : '';
-				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+				$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 			}
 			echo '</div><div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">';
 			foreach ($items as $it) {
 				$tgt = $it[2] ? ' target="_blank"' : '';
-				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
+				$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
+				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 			}
 			echo '</div></div></details>';
 		}
@@ -1417,11 +1427,11 @@ if  (($arr['user']['work']=='2')AND($arr['user']['status']==1)){  // ตรว�
 <summary class="mo-report-fold__head">รายงานระดับบุคคล</summary>
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk3&amp;file=bookperson&amp;category=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนส่งหนังสือเวียน</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk3&amp;file=tabainperson&amp;op=tkk3_read&amp;category=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนรับหนังสือเวียน</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=approval&amp;file=mytabain&amp;op=approval_read&amp;id=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนไปราชการ</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=indexsent&amp;op=tkk6_read&amp;cat=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนติดตามการลา</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=myla&amp;category=<?=intval($arr['user']['id']);?>">&raquo; สถิติการลา</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk3');?> href="?name=tkk3&amp;file=bookperson&amp;category=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนส่งหนังสือเวียน</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk3');?> href="?name=tkk3&amp;file=tabainperson&amp;op=tkk3_read&amp;category=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนรับหนังสือเวียน</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=mytabain&amp;op=approval_read&amp;id=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนไปราชการ</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=indexsent&amp;op=tkk6_read&amp;cat=<?=intval($arr['user']['id']);?>">&raquo; ทะเบียนติดตามการลา</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=myla&amp;category=<?=intval($arr['user']['id']);?>">&raquo; สถิติการลา</a>
 	</div>
 </div>
 </details>
@@ -1438,8 +1448,8 @@ if  ((($arr['user']['work']=='9') || ($arr['user']['raekha']=='9')) AND ($arr['u
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
 	</div>
 </div>
 </details>

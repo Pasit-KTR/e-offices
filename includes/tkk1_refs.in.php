@@ -26,10 +26,24 @@ function mo_tkk1_ref_popup_url($ref_type, $doc_id) {
 	return '';
 }
 
+function mo_tkk1_refs_select_active_db() {
+	global $db;
+	if (isset($db) && is_object($db) && defined('DB_NAME') && DB_NAME !== '') {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	}
+	if (function_exists('__mysql_ensure_link')) {
+		$lnk = __mysql_ensure_link();
+		if ($lnk && defined('DB_NAME') && DB_NAME !== '') {
+			@mysql_select_db(DB_NAME, $lnk);
+		}
+	}
+}
+
 function mo_tkk1_refs_ensure_table() {
-	static $ready = false;
-	if ($ready) return true;
-	if (function_exists('__mysql_ensure_link')) __mysql_ensure_link();
+	static $ready_db = '';
+	mo_tkk1_refs_select_active_db();
+	$cur_db = defined('DB_NAME') ? (string)DB_NAME : '';
+	if ($ready_db !== '' && $ready_db === $cur_db) return true;
 	$ok = @mysql_query("CREATE TABLE IF NOT EXISTS `web_tkk1_refs` (
 		`id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
 		`tkk1_id` INT(11) NOT NULL DEFAULT 0,
@@ -41,7 +55,7 @@ function mo_tkk1_refs_ensure_table() {
 		`created_at` INT(11) NOT NULL DEFAULT 0,
 		KEY `idx_tkk1_id` (`tkk1_id`)
 	) ENGINE=MyISAM DEFAULT CHARSET=utf8");
-	if ($ok) $ready = true;
+	if ($ok) $ready_db = $cur_db;
 	return (bool)$ok;
 }
 
@@ -212,9 +226,15 @@ function mo_tkk1_refs_save($tkk1_id, $ref_items_post) {
 		$info = mo_tkk1_ref_lookup_by_id($rtype, $did);
 		if (empty($info['ok'])) continue;
 
+		mo_tkk1_refs_select_active_db();
+		$rt_esc = mysql_real_escape_string($rtype);
+		// บังคับให้อ้างถึงเรื่องเดิมได้ไม่เกิน 1 รายการต่อบันทึกข้อความ
+		$dup_q = @mysql_query("SELECT id FROM `web_tkk1_refs` WHERE `tkk1_id`={$tid} AND `ref_type`='{$rt_esc}' AND `ref_doc_id`={$did} LIMIT 1");
+		if ($dup_q && @mysql_num_rows($dup_q) > 0) continue;
+
 		$files_json = json_encode($info['files'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		$sql = "INSERT INTO `web_tkk1_refs` (`tkk1_id`,`ref_type`,`ref_doc_id`,`ref_no`,`ref_topic`,`ref_files_json`,`created_at`) VALUES ("
-			. "{$tid},'" . mysql_real_escape_string($rtype) . "',{$did},'"
+			. "{$tid},'{$rt_esc}',{$did},'"
 			. mysql_real_escape_string($info['ref_no']) . "','"
 			. mysql_real_escape_string($info['topic']) . "','"
 			. mysql_real_escape_string((string)$files_json) . "',{$now})";
@@ -227,6 +247,7 @@ function mo_tkk1_refs_replace($tkk1_id, $ref_items_post) {
 	$tid = intval($tkk1_id);
 	if ($tid <= 0) return 0;
 	if (!mo_tkk1_refs_ensure_table()) return 0;
+	mo_tkk1_refs_select_active_db();
 	@mysql_query("DELETE FROM `web_tkk1_refs` WHERE tkk1_id='{$tid}'");
 	if (!is_array($ref_items_post) || empty($ref_items_post)) return 0;
 	return mo_tkk1_refs_save($tid, $ref_items_post);
@@ -236,10 +257,15 @@ function mo_tkk1_refs_get($tkk1_id) {
 	$tid = intval($tkk1_id);
 	if ($tid <= 0) return array();
 	if (!mo_tkk1_refs_ensure_table()) return array();
+	mo_tkk1_refs_select_active_db();
 	$res = @mysql_query("SELECT * FROM `web_tkk1_refs` WHERE tkk1_id='{$tid}' ORDER BY id ASC");
 	$out = array();
+	$seen = array();
 	if ($res) {
 		while ($r = @mysql_fetch_assoc($res)) {
+			$dk = strtolower((string)($r['ref_type'] ?? '')) . ':' . intval($r['ref_doc_id'] ?? 0);
+			if (isset($seen[$dk])) continue;
+			$seen[$dk] = true;
 			$files = @json_decode((string)($r['ref_files_json'] ?? '[]'), true);
 			$r['files'] = is_array($files) ? $files : array();
 			$out[] = $r;
@@ -248,24 +274,29 @@ function mo_tkk1_refs_get($tkk1_id) {
 	return $out;
 }
 
-function mo_tkk1_refs_render($tkk1_id) {
+function mo_tkk1_refs_render($tkk1_id, $thai_digits = false) {
 	$rows = mo_tkk1_refs_get($tkk1_id);
 	if (empty($rows)) return '';
 	$types = mo_tkk1_ref_types();
-	$html = '<div class="mo-tkk1-refs" style="margin:8px 0 4px 0; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:13.5px; line-height:1.55;">';
-	$html .= '<div style="font-weight:bold; color:#0f172a; margin-bottom:4px;">อ้างถึง :</div>';
+	$to_num = function ($s) use ($thai_digits) {
+		return ($thai_digits && function_exists('thainumDigit')) ? thainumDigit((string)$s) : (string)$s;
+	};
+	$html = '<div class="mo-tkk1-refs" style="margin:4px 0 2px 0; font-size:13.5px; line-height:1.55; display:flex; align-items:flex-start; gap:6px;">';
+	$html .= '<div class="tkk1-ref-label" style="font-weight:bold; color:#0f172a; white-space:nowrap;">อ้างถึง :</div>';
+	$html .= '<div style="flex:1; min-width:0;">';
 	foreach ($rows as $idx => $r) {
 		$tlbl = isset($types[$r['ref_type']]['label']) ? $types[$r['ref_type']]['label'] : $r['ref_type'];
-		$no   = htmlspecialchars((string)($r['ref_no'] ?? ''), ENT_QUOTES, 'UTF-8');
-		$top  = htmlspecialchars((string)($r['ref_topic'] ?? ''), ENT_QUOTES, 'UTF-8');
-		$title_txt = htmlspecialchars($tlbl, ENT_QUOTES, 'UTF-8') . ' เลขที่ ' . $no;
+		$no   = htmlspecialchars($to_num((string)($r['ref_no'] ?? '')), ENT_QUOTES, 'UTF-8');
+		$top  = htmlspecialchars($to_num((string)($r['ref_topic'] ?? '')), ENT_QUOTES, 'UTF-8');
+		$num_prefix = $to_num((string)($idx + 1)) . '. ';
+		$title_txt = htmlspecialchars($to_num($tlbl), ENT_QUOTES, 'UTF-8') . ' เลขที่ ' . $no;
 		$pop_url = mo_tkk1_ref_popup_url($r['ref_type'] ?? '', $r['ref_doc_id'] ?? 0);
-		$html .= '<div style="margin-bottom:4px;">';
+		$html .= '<div style="margin-bottom:' . ($idx < count($rows) - 1 ? '4px' : '0') . ';">';
 		if ($pop_url !== '') {
 			$pop_esc = htmlspecialchars($pop_url, ENT_QUOTES, 'UTF-8');
-			$html .= ($idx + 1) . '. <a href="' . $pop_esc . '" onclick="window.open(this.href,\'moRefPopup\',\'width=1024,height=740,scrollbars=yes,resizable=yes\');return false;" style="color:#0b5cad; font-weight:bold; text-decoration:underline;" title="คลิกเพื่อเปิดดูรายละเอียดหนังสือ">' . $title_txt . '</a>';
+			$html .= $num_prefix . '<a href="' . $pop_esc . '" onclick="window.open(this.href,\'moRefPopup\',\'width=1024,height=740,scrollbars=yes,resizable=yes\');return false;" style="color:#0b5cad; font-weight:bold; text-decoration:underline;" title="คลิกเพื่อเปิดดูรายละเอียดหนังสือ">' . $title_txt . '</a>';
 		} else {
-			$html .= ($idx + 1) . '. <b>' . $title_txt . '</b>';
+			$html .= $num_prefix . '<b>' . $title_txt . '</b>';
 		}
 		if ($top !== '') $html .= ' เรื่อง ' . $top;
 		if (!empty($r['files'])) {
@@ -273,13 +304,13 @@ function mo_tkk1_refs_render($tkk1_id) {
 			$links = array();
 			foreach ($r['files'] as $f) {
 				$u = htmlspecialchars((string)($f['url'] ?? ''), ENT_QUOTES, 'UTF-8');
-				$l = htmlspecialchars((string)($f['label'] ?? 'ไฟล์'), ENT_QUOTES, 'UTF-8');
+				$l = htmlspecialchars($to_num((string)($f['label'] ?? 'ไฟล์')), ENT_QUOTES, 'UTF-8');
 				$links[] = '<a href="' . $u . '" target="_blank" rel="noopener" style="color:#0b5cad; font-weight:bold; text-decoration:underline;">' . $l . '</a>';
 			}
 			$html .= '| ' . implode(' | ', $links) . ' |</div>';
 		}
 		$html .= '</div>';
 	}
-	$html .= '</div>';
+	$html .= '</div></div>';
 	return $html;
 }

@@ -56,7 +56,7 @@ while($arr['tkk1'] = $db->fetch($res['tkk1']))
 <?php 
 					 if(($arr['tkk1']['edit']) OR ($arr['tkk1']['comment1']=='แก้ไข')){ 	  
 ?>
-		<td valign="top">      <IMG SRC="myoffice/<?php  echo $arr['tkk1']['praphet'];?>.png">&nbsp;&nbsp;<?php echo $arr['tkk1']['topic'];?><A HREF="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&id=<?php echo $arr['tkk1']['id'];?>','acepopup','1024','720','center','front');"> [ ดูตัวอย่าง ]</A></td>
+		<td valign="top"><IMG SRC="myoffice/<?php  echo $arr['tkk1']['praphet'];?>.png">&nbsp;&nbsp;<A HREF="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&id=<?php echo $arr['tkk1']['id'];?>','acepopup','1024','720','center','front');"><?php echo $arr['tkk1']['topic'];?></A><?php if (function_exists('mo_tkk1_refs_render')) echo mo_tkk1_refs_render($arr['tkk1']['id']); ?></td>
 		<td valign="top" >
 <?php 
 $res['tkk1file'] = $db->select_query("SELECT * FROM ".TB_TKK1FILE." WHERE tkk1_id='".$arr['tkk1']['id']."'  ORDER BY id ASC");
@@ -77,9 +77,7 @@ $count++;
 $i++;
 if (($count%1) == 0) { echo ""; $count=0; }
 }
-?> 			
-<?php if (function_exists('mo_tkk1_refs_render')) echo mo_tkk1_refs_render($arr['tkk1']['id']); ?>
-	
+?>
 			</td>
 
 <td valign="top" align="center"  >
