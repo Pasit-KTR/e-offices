@@ -22,6 +22,13 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$newid = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
 
 		$tabain_val = trim((string)($_POST['TABAIN'] ?? ''));
+		if ($tabain_val !== '') {
+			$tabain_val = str_replace(
+				array('๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'),
+				array('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'),
+				$tabain_val
+			);
+		}
 		$topic_val  = trim((string)($_POST['TOPIC'] ?? ''));
 		$date_val   = trim((string)($_POST['DATE'] ?? ''));
 		$group_ska  = intval($_POST['GROUP_SKA'] ?? 0);
@@ -153,10 +160,12 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 					<div class="row g-2">
 						<?php
 						$__priorities = array('1' => 'ปกติ', '2' => 'ด่วน', '3' => 'ด่วนมาก', '4' => 'ด่วนที่สุด');
-						foreach ($__priorities as $__pv => $__plbl): ?>
+						foreach ($__priorities as $__pv => $__plbl):
+							$__is_pr_def = ((string)$__pv === '1');
+						?>
 							<div class="col-6 col-sm-3">
-								<label class="mo-tkk2-pill <?= $__pv === '1' ? 'is-active' : ''; ?>" for="pr_<?= $__pv; ?>">
-									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $__pv; ?>" value="<?= $__pv; ?>" <?= $__pv === '1' ? 'checked' : ''; ?> onchange="moTkk2PrHighlight(this)">
+								<label class="mo-tkk2-pill <?= $__is_pr_def ? 'is-active' : ''; ?>" for="pr_<?= $__pv; ?>">
+									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $__pv; ?>" value="<?= $__pv; ?>" <?= $__is_pr_def ? 'checked' : ''; ?> onchange="moTkk2PrHighlight(this)">
 									<img src="myoffice/<?= $__pv; ?>.png" width="18" height="18" alt="">
 									<span><?= $__plbl; ?></span>
 								</label>
@@ -173,7 +182,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<div class="row g-3 mb-3">
 					<div class="col-12 col-md-6">
 						<label for="inp_tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
-						<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/..." required>
+						<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/..." oninput="moTkk2SanitizeTabain(this)" required>
+						<div id="mo-tabain-thai-note" class="form-text text-primary small" style="display:none;">🔄 แปลงเลขไทยเป็นเลขอารบิกอัตโนมัติแล้ว</div>
 					</div>
 					<div class="col-12 col-md-6">
 						<label for="inp_date" class="form-label fw-semibold small text-secondary">ลงวันที่ <span class="text-danger">*</span></label>
@@ -291,7 +301,36 @@ function moTkk2TgtHighlight(el) {
 		reqStar.classList.toggle('d-none', !isGroup);
 	}
 }
+function moTkk2ThaiToArabicDigits(str) {
+	return String(str || '').replace(/[๐-๙]/g, function(ch) {
+		return String(ch.charCodeAt(0) - 0x0E50);
+	});
+}
+function moTkk2SanitizeTabain(inp) {
+	if (!inp || inp.readOnly) return;
+	var orig = inp.value;
+	var conv = moTkk2ThaiToArabicDigits(orig);
+	if (conv !== orig) {
+		var start = inp.selectionStart;
+		var end = inp.selectionEnd;
+		inp.value = conv;
+		if (typeof start === 'number' && typeof end === 'number') {
+			try { inp.setSelectionRange(start, end); } catch (e) {}
+		}
+		var note = document.getElementById('mo-tabain-thai-note');
+		if (note) {
+			note.style.display = '';
+			clearTimeout(inp._thaiNoteTimer);
+			inp._thaiNoteTimer = setTimeout(function() {
+				note.style.display = 'none';
+			}, 3000);
+		}
+	}
+}
 function checkregis() {
+	if (document.myform.TABAIN && !document.myform.TABAIN.readOnly) {
+		document.myform.TABAIN.value = moTkk2ThaiToArabicDigits(document.myform.TABAIN.value);
+	}
 	if (!document.myform.TOPIC.value.trim()) { alert("กรุณาใส่ชื่อเรื่อง"); document.myform.TOPIC.focus(); return false; }
 	if (!document.myform.TABAIN.value.trim()) { alert("กรุณาใส่เลขที่หนังสือ"); document.myform.TABAIN.focus(); return false; }
 	if (!document.myform.DATE.value.trim()) { alert("กรุณาใส่วันเดือนปี"); document.myform.DATE.focus(); return false; }

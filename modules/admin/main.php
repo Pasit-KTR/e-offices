@@ -12,11 +12,12 @@ $mo_admin_system_tiles = array(
 	array('href' => '?name=admin&amp;file=google_calendar',   'icon' => 'calendar-event', 'label' => 'Google Calendar หน้า Login', 'tone' => 'text-success'),
 	array('href' => '?name=admin&amp;file=font_settings',     'icon' => 'pen',            'label' => 'จัดการฟอนต์เอกสาร',         'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=snapshot_tools',    'icon' => 'lock',           'label' => 'ล็อก Snapshot เอกสารเก่า',   'tone' => 'text-warning'),
+	array('href' => '?name=admin&amp;file=data_subfolders',   'icon' => 'folder-check',   'label' => 'ตรวจโฟลเดอร์ไฟล์แนบรายปี (Data Subfolders)', 'tone' => 'text-info'),
 	array('href' => '?name=admin&amp;file=system_update',     'icon' => 'arrow-clockwise','label' => 'อัปเดต / ดาวน์เกรดระบบ',    'tone' => 'text-primary'),
 );
 
 $mo_admin_data_tiles = array(
-	array('href' => '?name=admin&amp;file=news',                    'icon' => 'newspaper',       'label' => 'จัดการข่าว ปชส.',          'tone' => 'text-primary'),
+	array('href' => '?name=admin&amp;file=work_schedule',           'icon' => 'clock',           'label' => 'ตั้งวันและเวลาทำงาน',       'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=user',                    'icon' => 'shield-lock',     'label' => 'จัดการ Admin',             'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=meeting',                 'icon' => 'calendar-event',  'label' => 'จัดการห้องประชุม',          'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=working_cat',             'icon' => 'diagram-3',       'label' => 'จัดการกลุ่มงาน',            'tone' => 'text-primary'),

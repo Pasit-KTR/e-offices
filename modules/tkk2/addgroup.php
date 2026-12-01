@@ -20,6 +20,13 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		// Req #4: Checkbox "ไม่มีเลข"
 		$no_tabain  = !empty($_POST['NO_TABAIN']);
 		$tabain_val = $no_tabain ? 'ไม่มีเลข' : trim((string)($_POST['TABAIN'] ?? ''));
+		if (!$no_tabain && $tabain_val !== '' && $tabain_val !== 'ไม่มีเลข') {
+			$tabain_val = str_replace(
+				array('๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'),
+				array('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'),
+				$tabain_val
+			);
+		}
 		$is_no_num  = ($no_tabain || $tabain_val === 'ไม่มีเลข');
 
 		// Req #5: "จาก (หน่วยงานต้นทาง)" internal school or external agency
@@ -40,11 +47,9 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				$school_val = trim((string)$_POST['SCHOOL']);
 			}
 		} else {
-			$ext_sel = trim((string)($_POST['SCHOOL_EXT_SELECT'] ?? ''));
-			if ($ext_sel === '__other__') {
-				$school_val = trim((string)($_POST['SCHOOL_EXT_TEXT'] ?? ''));
-			} else {
-				$school_val = $ext_sel;
+			$school_val = trim((string)($_POST['SCHOOL_EXT_TEXT'] ?? ''));
+			if ($school_val === '' && !empty($_POST['SCHOOL_EXT_SELECT']) && $_POST['SCHOOL_EXT_SELECT'] !== '__other__') {
+				$school_val = trim((string)$_POST['SCHOOL_EXT_SELECT']);
 			}
 		}
 
@@ -297,12 +302,24 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			);
 		}
 
-		// Req #5: External agencies from TB_RADAB_CAT ORDER BY sort ASC, id ASC
+		// Req #5: External agencies from TB_RADAB_CAT + previously used external agencies in TB_TKK2
 		$externalAgencies = array();
+		$extSeen = array();
 		$rr = $db->select_query("SELECT id, category_name FROM " . TB_RADAB_CAT . " ORDER BY sort ASC, id ASC");
 		while ($rr && ($er = $db->fetch($rr))) {
 			$nm = trim((string)($er['category_name'] ?? ''));
-			if ($nm !== '') $externalAgencies[] = $nm;
+			if ($nm !== '' && !isset($extSeen[$nm])) {
+				$extSeen[$nm] = true;
+				$externalAgencies[] = $nm;
+			}
+		}
+		$rh = $db->select_query("SELECT DISTINCT school FROM " . TB_TKK2 . " WHERE (cateschool='' OR cateschool='0' OR cateschool IS NULL) AND school<>'' ORDER BY school ASC LIMIT 200");
+		while ($rh && ($hr = $db->fetch($rh))) {
+			$nm = trim((string)($hr['school'] ?? ''));
+			if ($nm !== '' && !isset($extSeen[$nm])) {
+				$extSeen[$nm] = true;
+				$externalAgencies[] = $nm;
+			}
 		}
 
 		// Req #6: Target sections (group 1 = กลุ่มงาน, group 2 = ผู้อำนวยการกลุ่ม, group 3 = เลขานุการ, group 4 = เจ้าหน้าที่ในกลุ่ม)
@@ -471,10 +488,12 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 							'3' => 'ด่วนมาก',
 							'4' => 'ด่วนที่สุด',
 						);
-						foreach ($priorities as $pv => $plbl): ?>
+						foreach ($priorities as $pv => $plbl):
+							$isPrDef = ((string)$pv === '1');
+						?>
 							<div class="col-6 col-sm-3">
-								<label class="mo-tkk2-pill <?= $pv === '1' ? 'is-active' : '' ?>" for="pr_<?= $pv ?>">
-									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $pv ?>" value="<?= $pv ?>" <?= $pv === '1' ? 'checked' : '' ?> onchange="moTkk2PrHighlight(this)">
+								<label class="mo-tkk2-pill <?= $isPrDef ? 'is-active' : '' ?>" for="pr_<?= $pv ?>">
+									<input type="radio" class="form-check-input m-0 mo-pr-radio" name="PRAPHET" id="pr_<?= $pv ?>" value="<?= $pv ?>" <?= $isPrDef ? 'checked' : '' ?> onchange="moTkk2PrHighlight(this)">
 									<img src="myoffice/<?= $pv ?>.png" width="18" height="18" alt="">
 									<span><?= $plbl ?></span>
 								</label>
@@ -488,12 +507,13 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 					<div class="col-12 col-md-6">
 						<label for="inp_tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
 						<div class="input-group">
-							<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/ว123" required>
+							<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/ว123" oninput="moTkk2SanitizeTabain(this)" required>
 							<label class="input-group-text bg-white gap-2" style="cursor:pointer;">
 								<input type="checkbox" class="form-check-input mt-0" name="NO_TABAIN" id="chk_no_tabain" value="1" onchange="moTkk2ToggleNoTabain(this)">
 								<span class="small fw-semibold">ไม่มีเลข</span>
 							</label>
 						</div>
+						<div id="mo-tabain-thai-note" class="form-text text-primary small" style="display:none;">🔄 แปลงเลขไทยเป็นเลขอารบิกอัตโนมัติแล้ว</div>
 					</div>
 					<div class="col-12 col-md-6">
 						<label for="inp_date" class="form-label fw-semibold small text-secondary">ลงวันที่ <span class="text-danger">*</span></label>
@@ -510,14 +530,20 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<!-- Req #5: จาก (หน่วยงานต้นทาง) เหมือน tkk4/addtabain -->
 				<div class="mb-3 pt-2 border-top">
 					<label class="form-label fw-semibold small text-secondary mb-2">🏢 จาก (หน่วยงานต้นทาง) <span class="text-danger">*</span></label>
-					<div class="d-flex flex-wrap gap-3 mb-2">
-						<div class="form-check">
+					<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+						<div class="form-check mb-0">
 							<input class="form-check-input" type="radio" name="SRC_MODE" id="mo-src-int" value="internal" checked onchange="moTkk2ToggleSrc('internal')">
 							<label class="form-check-label small fw-semibold" for="mo-src-int">หน่วยงานในระบบ (โรงเรียนในสังกัด)</label>
 						</div>
-						<div class="form-check">
-							<input class="form-check-input" type="radio" name="SRC_MODE" id="mo-src-ext" value="external" onchange="moTkk2ToggleSrc('external')">
-							<label class="form-check-label small fw-semibold" for="mo-src-ext">หน่วยงานนอกระบบ</label>
+						<div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+							<div class="form-check mb-0">
+								<input class="form-check-input" type="radio" name="SRC_MODE" id="mo-src-ext" value="external" onchange="moTkk2ToggleSrc('external')">
+								<label class="form-check-label small fw-semibold" for="mo-src-ext">หน่วยงานนอกระบบ</label>
+							</div>
+							<div id="mo-src-ext-wrap" class="flex-grow-1 position-relative" style="display:none; min-width:240px; max-width:480px;">
+								<input type="text" id="mo-tkk2-ext-input" name="SCHOOL_EXT_TEXT" class="form-control form-control-sm" maxlength="100" autocomplete="off" placeholder="พิมพ์ชื่อหน่วยงานนอกระบบ (มีตัวช่วยเลือก)...">
+								<div id="mo-tkk2-ext-suggest" class="list-group position-absolute w-100 shadow-sm mt-1" style="display:none; z-index:1050; max-height:220px; overflow-y:auto;"></div>
+							</div>
 						</div>
 					</div>
 
@@ -555,20 +581,6 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 									<?php endforeach; ?>
 								</div>
 							<?php endif; ?>
-						</div>
-					</div>
-
-					<!-- External agency dropdown from TB_RADAB_CAT -->
-					<div id="mo-src-ext-wrap" style="display:none;">
-						<select id="mo-tkk2-ext-select" name="SCHOOL_EXT_SELECT" class="form-select" onchange="moTkk2ToggleExtOther()">
-							<option value="">-- เลือกหน่วยงานนอกระบบ --</option>
-							<?php foreach ($externalAgencies as $agName): ?>
-								<option value="<?= htmlspecialchars($agName, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($agName, ENT_QUOTES, 'UTF-8') ?></option>
-							<?php endforeach; ?>
-							<option value="__other__">อื่น ๆ (ระบุชื่อหน่วยงานเอง)</option>
-						</select>
-						<div id="mo-src-other-wrap" class="mt-2" style="display:none;">
-							<input type="text" id="mo-tkk2-ext-input" name="SCHOOL_EXT_TEXT" class="form-control" maxlength="100" placeholder="ระบุชื่อหน่วยงานต้นทาง...">
 						</div>
 					</div>
 				</div>
@@ -698,6 +710,32 @@ function moTkk2PrHighlight(el) {
 		if (p) p.classList.toggle('is-active', all[i].checked);
 	}
 }
+function moTkk2ThaiToArabicDigits(str) {
+	return String(str || '').replace(/[๐-๙]/g, function(ch) {
+		return String(ch.charCodeAt(0) - 0x0E50);
+	});
+}
+function moTkk2SanitizeTabain(inp) {
+	if (!inp || inp.readOnly) return;
+	var orig = inp.value;
+	var conv = moTkk2ThaiToArabicDigits(orig);
+	if (conv !== orig) {
+		var start = inp.selectionStart;
+		var end = inp.selectionEnd;
+		inp.value = conv;
+		if (typeof start === 'number' && typeof end === 'number') {
+			try { inp.setSelectionRange(start, end); } catch (e) {}
+		}
+		var note = document.getElementById('mo-tabain-thai-note');
+		if (note) {
+			note.style.display = '';
+			clearTimeout(inp._thaiNoteTimer);
+			inp._thaiNoteTimer = setTimeout(function() {
+				note.style.display = 'none';
+			}, 3000);
+		}
+	}
+}
 function moTkk2ToggleNoTabain(chk) {
 	var inp = document.getElementById('inp_tabain');
 	if (!inp) return;
@@ -706,42 +744,124 @@ function moTkk2ToggleNoTabain(chk) {
 		inp.value = 'ไม่มีเลข';
 		inp.readOnly = true;
 		inp.classList.add('bg-light', 'text-muted');
+		var note = document.getElementById('mo-tabain-thai-note');
+		if (note) note.style.display = 'none';
 	} else {
 		inp.readOnly = false;
 		inp.classList.remove('bg-light', 'text-muted');
-		inp.value = inp.dataset.prevVal || '';
+		inp.value = moTkk2ThaiToArabicDigits(inp.dataset.prevVal || '');
 		inp.focus();
 	}
 }
+var MO_TKK2_EXT_AGENCIES = <?= json_encode(array_values($externalAgencies), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+var moTkk2ExtActiveIdx = -1;
+
 function moTkk2ToggleSrc(mode) {
 	var schWrap = document.getElementById('mo-src-school-wrap');
 	var extWrap = document.getElementById('mo-src-ext-wrap');
-	var extSel  = document.getElementById('mo-tkk2-ext-select');
 	var extInp  = document.getElementById('mo-tkk2-ext-input');
 	if (mode === 'internal') {
 		if (schWrap) schWrap.style.display = '';
 		if (extWrap) extWrap.style.display = 'none';
-		if (extSel) extSel.required = false;
 		if (extInp) extInp.required = false;
+		moTkk2HideExtSuggest();
 	} else {
 		if (schWrap) schWrap.style.display = 'none';
 		if (extWrap) extWrap.style.display = '';
-		if (extSel) extSel.required = true;
-		moTkk2ToggleExtOther();
+		if (extInp) {
+			extInp.required = true;
+			extInp.focus();
+			moTkk2RenderExtSuggest(extInp.value);
+		}
 	}
 }
-function moTkk2ToggleExtOther() {
-	var extSel = document.getElementById('mo-tkk2-ext-select');
-	var otherWrap = document.getElementById('mo-src-other-wrap');
-	var extInp = document.getElementById('mo-tkk2-ext-input');
-	var isExt = document.getElementById('mo-src-ext') && document.getElementById('mo-src-ext').checked;
-	var isOther = extSel && extSel.value === '__other__';
-	if (otherWrap) otherWrap.style.display = (isExt && isOther) ? '' : 'none';
-	if (extInp) {
-		extInp.required = !!(isExt && isOther);
-		if (isExt && isOther) extInp.focus();
+function moTkk2HideExtSuggest() {
+	var box = document.getElementById('mo-tkk2-ext-suggest');
+	if (box) {
+		box.style.display = 'none';
+		box.innerHTML = '';
 	}
+	moTkk2ExtActiveIdx = -1;
 }
+function moTkk2RenderExtSuggest(query) {
+	var box = document.getElementById('mo-tkk2-ext-suggest');
+	var inp = document.getElementById('mo-tkk2-ext-input');
+	if (!box || !inp || !Array.isArray(MO_TKK2_EXT_AGENCIES)) return;
+	var q = (query || '').trim().toLowerCase();
+	var matches = [];
+	for (var i = 0; i < MO_TKK2_EXT_AGENCIES.length; i++) {
+		var name = MO_TKK2_EXT_AGENCIES[i];
+		if (!q || name.toLowerCase().indexOf(q) !== -1) {
+			matches.push(name);
+			if (matches.length >= 30) break;
+		}
+	}
+	box.innerHTML = '';
+	moTkk2ExtActiveIdx = -1;
+	if (!matches.length) {
+		box.style.display = 'none';
+		return;
+	}
+	matches.forEach(function(itemName, idx) {
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'list-group-item list-group-item-action py-1 px-2 small text-start';
+		btn.textContent = itemName;
+		btn.setAttribute('data-idx', String(idx));
+		btn.addEventListener('mousedown', function(ev) {
+			ev.preventDefault();
+			inp.value = itemName;
+			moTkk2HideExtSuggest();
+		});
+		box.appendChild(btn);
+	});
+	box.style.display = '';
+}
+(function() {
+	var inp = document.getElementById('mo-tkk2-ext-input');
+	var wrap = document.getElementById('mo-src-ext-wrap');
+	if (!inp) return;
+	inp.addEventListener('focus', function() {
+		moTkk2RenderExtSuggest(inp.value);
+	});
+	inp.addEventListener('input', function() {
+		moTkk2RenderExtSuggest(inp.value);
+	});
+	inp.addEventListener('keydown', function(e) {
+		var box = document.getElementById('mo-tkk2-ext-suggest');
+		if (!box || box.style.display === 'none') return;
+		var items = box.querySelectorAll('.list-group-item');
+		if (!items.length) return;
+		if (e.key === 'ArrowDown') {
+			e.preventDefault();
+			moTkk2ExtActiveIdx = (moTkk2ExtActiveIdx + 1) % items.length;
+		} else if (e.key === 'ArrowUp') {
+			e.preventDefault();
+			moTkk2ExtActiveIdx = (moTkk2ExtActiveIdx - 1 + items.length) % items.length;
+		} else if (e.key === 'Enter' && moTkk2ExtActiveIdx >= 0 && items[moTkk2ExtActiveIdx]) {
+			e.preventDefault();
+			inp.value = items[moTkk2ExtActiveIdx].textContent;
+			moTkk2HideExtSuggest();
+			return;
+		} else if (e.key === 'Escape') {
+			moTkk2HideExtSuggest();
+			return;
+		} else {
+			return;
+		}
+		for (var i = 0; i < items.length; i++) {
+			items[i].classList.toggle('active', i === moTkk2ExtActiveIdx);
+		}
+		if (items[moTkk2ExtActiveIdx]) {
+			items[moTkk2ExtActiveIdx].scrollIntoView({ block: 'nearest' });
+		}
+	});
+	document.addEventListener('click', function(e) {
+		if (wrap && !wrap.contains(e.target)) {
+			moTkk2HideExtSuggest();
+		}
+	});
+})();
 function moTkk2PickSchool(r) {
 	document.querySelectorAll('.mo-sch-label').forEach(function(lbl) {
 		lbl.classList.remove('border-primary', 'bg-primary', 'bg-opacity-10');
@@ -805,6 +925,9 @@ function moTkk2PersonHighlight(r) {
 	if (it && r.checked) it.classList.add('is-selected');
 }
 function moTkk2AddValidate() {
+	if (document.myform.TABAIN && !document.myform.TABAIN.readOnly) {
+		document.myform.TABAIN.value = moTkk2ThaiToArabicDigits(document.myform.TABAIN.value);
+	}
 	if (!document.myform.TABAIN.value.trim()) { alert('กรุณาใส่เลขที่หนังสือ หรือติ๊ก "ไม่มีเลข"'); document.myform.TABAIN.focus(); return false; }
 	if (!document.myform.DATE.value.trim()) { alert('กรุณากรอกวันเดือนปี'); document.myform.DATE.focus(); return false; }
 	if (!document.myform.TOPIC.value.trim()) { alert('กรุณาใส่ชื่อเรื่อง'); document.myform.TOPIC.focus(); return false; }
@@ -817,12 +940,8 @@ function moTkk2AddValidate() {
 			return false;
 		}
 	} else {
-		var extSel = document.getElementById('mo-tkk2-ext-select');
-		if (!extSel || !extSel.value) { alert('กรุณาเลือกหน่วยงานนอกระบบ'); if (extSel) extSel.focus(); return false; }
-		if (extSel.value === '__other__') {
-			var extInp = document.getElementById('mo-tkk2-ext-input');
-			if (!extInp || !extInp.value.trim()) { alert('กรุณาระบุชื่อหน่วยงานต้นทาง'); if (extInp) extInp.focus(); return false; }
-		}
+		var extInp = document.getElementById('mo-tkk2-ext-input');
+		if (!extInp || !extInp.value.trim()) { alert('กรุณาระบุชื่อหน่วยงานนอกระบบ'); if (extInp) extInp.focus(); return false; }
 	}
 	var secChecked = document.querySelector('input[name="SECRET_LEVEL"]:checked');
 	var isSecret = secChecked && secChecked.value !== 'ไม่ลับ';

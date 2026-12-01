@@ -992,24 +992,7 @@ function mo_require_any_login() {
 	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
 
-	$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
-	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
-	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
-	if ($au !== '' && $ap !== '') {
-		$res = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
-		$arr = $res ? $db->fetch($res) : false;
-		if ($arr && !empty($arr['id'])) {
-			if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-			if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
-			return;
-		}
-	}
-
-	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
-		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
-		return;
-	}
-
+	// ตรวจสิทธิ์บุคลากรและโรงเรียนก่อน เพื่อไม่ให้ผู้ใช้ทั่วไปที่มีสิทธิ์ผู้ดูแล (หรือมี session admin ค้างอยู่) ถูกบังคับถาม Admin PIN ในหน้าใช้งานปกติ
 	$db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
 	$uu = mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '');
 	$up = mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '');
@@ -1031,7 +1014,27 @@ function mo_require_any_login() {
 			return;
 		}
 	}
-	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+
+	$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
+	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
+	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
+	if ($au !== '' && $ap !== '') {
+		$res = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
+		$arr = $res ? $db->fetch($res) : false;
+		if ($arr && !empty($arr['id'])) {
+			if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
+			return;
+		}
+	}
+
+	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
+		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
+		return;
+	}
+
+	if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	echo "<script language='javascript'>alert('กรุณาเข้าสู่ระบบก่อนใช้งาน');</script>";
 	echo "<script language='javascript'>javascript:history.go(-1)</script>";
 	exit();

@@ -20,6 +20,8 @@ function mo_time_default_config() {
 		'print_checker_pos'   => '',
 		'print_approver_name' => '',
 		'print_approver_pos'  => '',
+		'work_start'          => '08:30',
+		'work_end'            => '16:30',
 		'office_ips'          => array(
 			'203.172.244.72',
 			'203.172.233.192',
@@ -64,6 +66,8 @@ function mo_time_load_config() {
 		'print_checker_pos'   => isset($data['print_checker_pos']) ? trim((string)$data['print_checker_pos']) : '',
 		'print_approver_name' => isset($data['print_approver_name']) ? trim((string)$data['print_approver_name']) : '',
 		'print_approver_pos'  => isset($data['print_approver_pos']) ? trim((string)$data['print_approver_pos']) : '',
+		'work_start'          => (isset($data['work_start']) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', trim((string)$data['work_start']))) ? trim((string)$data['work_start']) : $def['work_start'],
+		'work_end'            => (isset($data['work_end']) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', trim((string)$data['work_end']))) ? trim((string)$data['work_end']) : $def['work_end'],
 		'office_ips'          => array_values($ips),
 	);
 }
@@ -100,6 +104,8 @@ function mo_time_save_config($in) {
 		'print_checker_pos'   => array_key_exists('print_checker_pos', $in) ? trim((string)$in['print_checker_pos']) : $cur['print_checker_pos'],
 		'print_approver_name' => array_key_exists('print_approver_name', $in) ? trim((string)$in['print_approver_name']) : $cur['print_approver_name'],
 		'print_approver_pos'  => array_key_exists('print_approver_pos', $in) ? trim((string)$in['print_approver_pos']) : $cur['print_approver_pos'],
+		'work_start'          => $cur['work_start'],
+		'work_end'            => $cur['work_end'],
 		'office_ips'          => array_values($ips_clean),
 		'updated_at'          => time(),
 	);
@@ -124,6 +130,8 @@ function mo_time_save_signers($in) {
 		'print_checker_pos'   => trim((string)($in['print_checker_pos'] ?? '')),
 		'print_approver_name' => trim((string)($in['print_approver_name'] ?? '')),
 		'print_approver_pos'  => trim((string)($in['print_approver_pos'] ?? '')),
+		'work_start'          => $cur['work_start'],
+		'work_end'            => $cur['work_end'],
 		'office_ips'          => $cur['office_ips'],
 		'updated_at'          => time(),
 	);
@@ -132,6 +140,40 @@ function mo_time_save_signers($in) {
 		return array('ok' => false, 'error' => 'ไม่สามารถบันทึกไฟล์ includes/time_config.json ได้');
 	}
 	return array('ok' => true, 'message' => 'บันทึกข้อมูลผู้ลงนามท้ายเอกสารบัญชีลงเวลาเรียบร้อยแล้ว');
+}
+
+function mo_time_save_working_hours($in) {
+	if (!is_array($in)) return array('ok' => false, 'error' => 'ข้อมูลไม่ถูกต้อง');
+	$ws = trim((string)($in['work_start'] ?? ''));
+	$we = trim((string)($in['work_end'] ?? ''));
+	if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $ws) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $we)) {
+		return array('ok' => false, 'error' => 'รูปแบบเวลาไม่ถูกต้อง กรุณาระบุเป็น HH:MM (เช่น 08:30 และ 16:30)');
+	}
+	if ($we <= $ws) {
+		return array('ok' => false, 'error' => 'เวลาสิ้นสุดทำการต้องมากกว่าเวลาเริ่มต้นทำการ');
+	}
+	$cur = mo_time_load_config();
+	$payload = array(
+		'office_lat'          => $cur['office_lat'],
+		'office_lng'          => $cur['office_lng'],
+		'radius_meters'       => $cur['radius_meters'],
+		'enforce_geofence'    => !empty($cur['enforce_geofence']),
+		'allow_wfh'           => !empty($cur['allow_wfh']),
+		'telegram_receipt'    => !empty($cur['telegram_receipt']),
+		'print_checker_name'  => $cur['print_checker_name'],
+		'print_checker_pos'   => $cur['print_checker_pos'],
+		'print_approver_name' => $cur['print_approver_name'],
+		'print_approver_pos'  => $cur['print_approver_pos'],
+		'work_start'          => $ws,
+		'work_end'            => $we,
+		'office_ips'          => $cur['office_ips'],
+		'updated_at'          => time(),
+	);
+	$json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	if ($json === false || @file_put_contents(mo_time_config_path(), $json . "\n", LOCK_EX) === false) {
+		return array('ok' => false, 'error' => 'ไม่สามารถบันทึกไฟล์ includes/time_config.json ได้');
+	}
+	return array('ok' => true, 'message' => "บันทึกเวลาทำการ ({$ws} - {$we} น.) เรียบร้อยแล้ว");
 }
 
 function mo_time_client_ip() {
