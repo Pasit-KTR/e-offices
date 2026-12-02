@@ -53,7 +53,9 @@ mo_ui_alert($mo_err, 'danger');
 		<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 
 		<div class="row row-cols-1 row-cols-md-2 g-3 mb-4">
-			<?php foreach ($catalog as $gkey => $info) {
+			<?php
+			$mo_hex_presets = array('#0b5cad', '#0f766e', '#15803d', '#b45309', '#be123c', '#6d28d9', '#0e7490', '#3730a3', '#9a3412', '#334155');
+			foreach ($catalog as $gkey => $info) {
 				$hex = isset($current[$gkey]) ? $current[$gkey] : $info['default'];
 				$cid = 'mo_col_' . $gkey;
 			?>
@@ -66,15 +68,20 @@ mo_ui_alert($mo_err, 'danger');
 								<span class="fw-bold text-dark small"><?=mo_e($info['label']);?></span>
 							</div>
 							<div class="text-muted" style="font-size:12px;"><?=mo_e($info['desc']);?></div>
-							<div class="mt-2">
+							<div class="mt-2 d-flex flex-wrap align-items-center gap-2">
 								<span class="d-inline-block px-2 py-1 rounded border bg-light small fw-semibold mo-color-preview" style="border-left:4px solid <?=mo_e($hex);?> !important;font-size:11.5px;">
 									&raquo; ตัวอย่างแถบรายงาน
 								</span>
 							</div>
+							<div class="mt-2 d-flex flex-wrap gap-1">
+								<?php foreach ($mo_hex_presets as $phex) { ?>
+									<button type="button" class="btn p-0 rounded-circle border border-white shadow-sm mo-hex-preset" data-hex="<?=mo_e($phex);?>" title="เลือกสี <?=mo_e($phex);?>" style="width:18px;height:18px;background:<?=mo_e($phex);?>;"></button>
+								<?php } ?>
+							</div>
 						</div>
 						<div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
-							<input type="color" id="<?=mo_e($cid);?>" name="colors[<?=mo_e($gkey);?>]" value="<?=mo_e($hex);?>" class="form-control form-control-color p-1 mo-color-picker" style="width:54px;height:40px;cursor:pointer;" title="เลือกสี">
-							<input type="text" value="<?=mo_e($hex);?>" maxlength="7" class="form-control form-control-sm text-center font-monospace mo-color-hex" style="width:82px;font-size:12px;" aria-label="รหัสสี Hex">
+							<span class="d-inline-block rounded border shadow-sm mo-color-swatch" style="width:54px;height:36px;background:<?=mo_e($hex);?>;" title="ตัวอย่างสี <?=mo_e($hex);?>"></span>
+							<input type="text" id="<?=mo_e($cid);?>" name="colors[<?=mo_e($gkey);?>]" value="<?=mo_e($hex);?>" maxlength="7" pattern="^#?[0-9a-fA-F]{3,6}$" class="form-control form-control-sm text-center font-monospace mo-color-hex" style="width:86px;font-size:12px;" placeholder="#0b5cad" aria-label="รหัสสี HEX" required>
 						</div>
 					</div>
 				</div>
@@ -95,33 +102,49 @@ mo_ui_alert($mo_err, 'danger');
 
 <script type="text/javascript">
 (function(){
+	function normHex(raw) {
+		var v = String(raw || '').trim().toLowerCase();
+		if (v && v.charAt(0) !== '#') v = '#' + v;
+		if (/^#[0-9a-f]{3}$/.test(v)) {
+			v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+		}
+		return /^#[0-9a-f]{6}$/.test(v) ? v : '';
+	}
 	var cards = document.querySelectorAll('.mo-color-card');
 	for (var i = 0; i < cards.length; i++) {
 		(function(card){
-			var picker = card.querySelector('.mo-color-picker');
+			var swatch = card.querySelector('.mo-color-swatch');
 			var hexInp = card.querySelector('.mo-color-hex');
 			var dot = card.querySelector('.mo-color-dot');
 			var prev = card.querySelector('.mo-color-preview');
+			var presets = card.querySelectorAll('.mo-hex-preset');
 			function applyColor(c) {
-				if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
-				c = c.toLowerCase();
-				card.style.setProperty('border-left-color', c, 'important');
-				if (dot) dot.style.background = c;
-				if (prev) prev.style.setProperty('border-left-color', c, 'important');
-			}
-			if (picker) {
-				picker.addEventListener('input', function(){
-					if (hexInp) hexInp.value = this.value.toLowerCase();
-					applyColor(this.value);
-				});
+				var ok = normHex(c);
+				if (!ok) return;
+				card.style.setProperty('border-left-color', ok, 'important');
+				if (dot) dot.style.background = ok;
+				if (swatch) swatch.style.background = ok;
+				if (prev) prev.style.setProperty('border-left-color', ok, 'important');
 			}
 			if (hexInp) {
 				hexInp.addEventListener('input', function(){
-					var v = this.value.trim();
-					if (v.length === 6 && /^[0-9a-fA-F]{6}$/.test(v)) v = '#' + v;
-					if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-						if (picker) picker.value = v.toLowerCase();
-						applyColor(v);
+					applyColor(this.value);
+				});
+				hexInp.addEventListener('blur', function(){
+					var ok = normHex(this.value);
+					if (ok) {
+						this.value = ok;
+						applyColor(ok);
+					}
+				});
+			}
+			for (var j = 0; j < presets.length; j++) {
+				presets[j].addEventListener('click', function(){
+					var ph = this.getAttribute('data-hex') || '';
+					var ok = normHex(ph);
+					if (ok) {
+						if (hexInp) hexInp.value = ok;
+						applyColor(ok);
 					}
 				});
 			}

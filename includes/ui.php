@@ -270,8 +270,14 @@ function mo_module_colors_save($colors_in) {
 	$defaults = mo_module_color_defaults();
 	$clean = array();
 	foreach ($defaults as $k => $def_hex) {
-		$val = is_array($colors_in) && isset($colors_in[$k]) ? trim((string)$colors_in[$k]) : $def_hex;
-		if (!preg_match('/^#[0-9a-fA-F]{6}$/', $val)) {
+		$val = is_array($colors_in) && isset($colors_in[$k]) ? strtolower(trim((string)$colors_in[$k])) : $def_hex;
+		if ($val !== '' && $val[0] !== '#') {
+			$val = '#' . $val;
+		}
+		if (preg_match('/^#([0-9a-f]{3})$/', $val, $m)) {
+			$val = '#' . $m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2];
+		}
+		if (!preg_match('/^#[0-9a-f]{6}$/', $val)) {
 			$val = $def_hex;
 		}
 		$clean[$k] = strtolower($val);

@@ -36,19 +36,6 @@ if (($_GET['op'] ?? '') == "tkk2_edit" && ($_GET['action'] ?? '') == "edit") {
 				"update_date"    => (string)TIMESTAMP,
 				"enable_comment" => "1",
 			), " id='{$vid}' ");
-
-			// Req #8: Log "ดำเนินการแล้ว" into web_tkk2_history
-			mo_tkk2_log_history(
-				$vid,
-				'done',
-				$cur_uid,
-				$cur_uname,
-				$cur_uname,
-				'ทะเบียนรับ (ดำเนินการแล้ว)',
-				"ดำเนินการแล้วโดย {$cur_uname}",
-				(string)$cur_uid,
-				$cat_val
-			);
 		}
 		$db->closedb();
 		?>

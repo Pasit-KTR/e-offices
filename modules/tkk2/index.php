@@ -15,7 +15,7 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 		$__my_uname = trim((string)($arr['user']['category_name'] ?? $_SESSION['user_user']));
 		$__cat_cond = mo_tkk2_user_inbox_condition($__my_uid, $__my_wg);
 
-		// Req #7 & #8: Handle "รับเรื่อง" (single or batch)
+		// Req #7 & #8: Handle "รับเรื่อง" (single or batch) with atomic claim & concurrent-click notice
 		$act = (string)($_GET['action'] ?? '');
 		if ($act === 'ack' || $act === 'ack_batch') {
 			$ackIds = array();
@@ -29,15 +29,50 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 				}
 			}
 			$ackCount = 0;
+			$alreadyBy = array();
 			if (!empty($ackIds)) {
 				$recMapCheck = mo_tkk2_get_received_map($ackIds);
 				foreach (array_unique($ackIds) as $tid) {
-					// Ensure this doc is actually in the user's inbox
+					// 1) ตรวจสอบก่อนว่ามีผู้รับเรื่องไปแล้วหรือไม่ (รองรับกรณีกดซ้อนกัน)
+					if (isset($recMapCheck[$tid])) {
+						$who = trim((string)($recMapCheck[$tid]['actor_name'] ?? ''));
+						if (intval($recMapCheck[$tid]['actor_id'] ?? 0) !== $__my_uid) {
+							$alreadyBy[] = ($who !== '' ? $who : 'ผู้ใช้งานท่านอื่น');
+						}
+						continue;
+					}
+					// 2) ตรวจสอบว่าเอกสารยังอยู่ในกล่องรับของผู้ใช้คนนี้หรือไม่
 					$chk = $db->select_query("SELECT id, category, group_ska FROM " . TB_TKK2 . " WHERE id='{$tid}' AND {$__cat_cond} LIMIT 1");
 					$docRow = $chk ? $db->fetch($chk) : false;
-					if (!$docRow) continue;
-					if (isset($recMapCheck[$tid])) continue; // already received
-					$holderLabel = mo_tkk2_format_category_label($docRow['category']);
+					if (!$docRow) {
+						// อาจมีคนในกลุ่มเพิ่งกดรับเรื่องไปก่อนหน้านี้
+						$recNow = mo_tkk2_get_received_map(array($tid));
+						if (!empty($recNow[$tid]['actor_name'])) {
+							$alreadyBy[] = (string)$recNow[$tid]['actor_name'];
+						} else {
+							$rawQ = $db->select_query("SELECT category FROM " . TB_TKK2 . " WHERE id='{$tid}' LIMIT 1");
+							$rawR = $rawQ ? $db->fetch($rawQ) : false;
+							if ($rawR && trim((string)$rawR['category']) !== '') {
+								$alreadyBy[] = mo_tkk2_format_category_label($rawR['category']);
+							}
+						}
+						continue;
+					}
+					// 3) หากเป็นหนังสือที่ส่งถึงกลุ่ม/หลายคน ให้โอน category เป็นรหัสผู้รับเรื่องคนเดียวแบบ atomic
+					//    เพื่อให้การแจ้งเตือนของคนอื่นในกลุ่มหายไปทันที และป้องกันการกดรับซ้อนกัน
+					$origCat = (string)($docRow['category'] ?? '');
+					$isMultiCat = (strpos($origCat, ',') !== false || strpos($origCat, 'G') !== false);
+					if ($isMultiCat) {
+						$origCatEsc = mysql_real_escape_string($origCat);
+						@mysql_query("UPDATE `" . TB_TKK2 . "` SET `category`='" . $__my_uid . "' WHERE `id`='{$tid}' AND `category`='{$origCatEsc}' LIMIT 1");
+						if (@mysql_affected_rows() <= 0) {
+							$recNow = mo_tkk2_get_received_map(array($tid));
+							$who = !empty($recNow[$tid]['actor_name']) ? (string)$recNow[$tid]['actor_name'] : 'ผู้ใช้งานท่านอื่น';
+							$alreadyBy[] = $who;
+							continue;
+						}
+					}
+					$holderLabel = mo_tkk2_format_category_label($origCat);
 					$note = "รับเรื่องแล้วโดย {$__my_uname}";
 					mo_tkk2_log_history($tid, 'receive', $__my_uid, $__my_uname, $holderLabel, $__my_uname, $note, (string)$__my_uid, (string)$__my_uid);
 					$ackCount++;
@@ -46,7 +81,14 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 			$db->closedb();
 			$redirCat = urlencode((string)($_GET['category'] ?? $__my_uid));
 			$redirPage = intval($_GET['page'] ?? 1);
-			echo '<meta http-equiv="refresh" content="0;url=?name=tkk2&op=tkk2_read&category=' . $redirCat . '&page=' . $redirPage . '&ack_ok=' . $ackCount . '">';
+			$redirUrl = '?name=tkk2&op=tkk2_read&category=' . $redirCat . '&page=' . $redirPage;
+			if ($ackCount > 0) {
+				$redirUrl .= '&ack_ok=' . $ackCount;
+			}
+			if (!empty($alreadyBy)) {
+				$redirUrl .= '&ack_taken=' . urlencode(implode(', ', array_unique($alreadyBy)));
+			}
+			echo '<meta http-equiv="refresh" content="0;url=' . $redirUrl . '">';
 			exit();
 		}
 
@@ -83,12 +125,24 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 					<div class="text-muted small">ของ <?= htmlspecialchars($__my_uname, ENT_QUOTES, 'UTF-8') ?> (<?= intval($SUMPAGE) ?> รายการ)</div>
 				</div>
 			</div>
-			<?php if (isset($_GET['ack_ok'])): ?>
-				<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2">
-					✅ บันทึกการรับเรื่องเรียบร้อยแล้ว
-				</span>
-			<?php endif; ?>
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<?php if (!empty($_GET['ack_ok']) && intval($_GET['ack_ok']) > 0): ?>
+					<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2">
+						✅ บันทึกการรับเรื่องเรียบร้อยแล้ว
+					</span>
+				<?php endif; ?>
+				<?php if (!empty($_GET['ack_taken'])): ?>
+					<span class="badge bg-warning bg-opacity-25 text-dark border border-warning px-3 py-2">
+						⚠️ เอกสารนี้มีผู้รับเรื่องไปแล้วโดย: <?= htmlspecialchars((string)$_GET['ack_taken'], ENT_QUOTES, 'UTF-8') ?>
+					</span>
+				<?php endif; ?>
+			</div>
 		</div>
+		<?php if (!empty($_GET['ack_taken'])): ?>
+			<div class="alert alert-warning border-0 rounded-0 mb-0 py-2 px-3 px-md-4 small fw-semibold">
+				⚠️ ไม่สามารถรับเรื่องซ้ำได้ — เอกสารนี้ถูกรับเรื่องไปแล้วโดย <strong><?= htmlspecialchars((string)$_GET['ack_taken'], ENT_QUOTES, 'UTF-8') ?></strong>
+			</div>
+		<?php endif; ?>
 
 		<form name="myform2" id="myform2" method="post" action="?name=tkk2&file=tabain2&op=tkk2_edit&action=edit" enctype="multipart/form-data">
 			<input type="hidden" name="CATEGORY" value="o">

@@ -39,9 +39,21 @@ html:root {
 body { background: #f4f7fb; }
 .mo-doc-print-footer { display: none; }
 @media print {
-	@page { size: A4; margin: 0; }
+	@page {
+		size: A4;
+		margin: 1.8cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
+	}
 	html { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-	body { background: #fff !important; margin: 0 !important; padding: 1.8cm 2cm 2.2cm 3cm !important; box-sizing: border-box !important; width: 100% !important; }
+	body { background: #fff !important; margin: 0 !important; padding: 0 2cm 2.2cm 3cm !important; box-sizing: border-box !important; width: 100% !important; }
 	.noprint, .mo-no-print, .no-print, .mo-footer, input[type="button"][onclick*="printPage"], input[type="button"][onclick*="window.print"] { display: none !important; }
 	body > table, table[width="1005"], table[width="900"], table[width="880"], table[width="850"], table[width="840"] {
 		width: 100% !important;

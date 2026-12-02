@@ -187,7 +187,7 @@ if($arr['car']['enable_comment']){
 <TR>
 <TD align="center">
 <?php 
-					 if($arr['comment']['detail']){ 	  
+					 if($arr['comment']['detail'] && $arr['comment']['comment1']!='อนุญาต' && $arr['comment']['comment1']!='ไม่อนุญาต' && $arr['comment']['comment1']!='ส่งคืน'){ 	  
 ?>
 <?=($arr['comment']['detail']);?>
 <BR>
@@ -234,14 +234,15 @@ if($arr['car']['enable_comment']){
 			</TR>
 <?php  } ?>	
 <?php 
-					 if($arr['comment']['comment1']=='อนุญาต'){ 	  
+					 if($arr['comment']['comment1']=='อนุญาต' || $arr['comment']['comment1']=='ไม่อนุญาต'){ 	  
+						$__is_deny = ($arr['comment']['comment1']=='ไม่อนุญาต');
 ?>
 			<TR>
-				<TD>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>คำสั่ง</B><div align="center"><B><?=($arr['comment']['detail']);?></FONT></B></div>
+				<TD>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>คำสั่ง</B><?php if (!empty($arr['comment']['detail'])): ?><div align="center"><B><?=($arr['comment']['detail']);?></B></div><?php endif; ?>
 				</TD>
 				</TR>
 			<TR>
-			<TD align="left">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B><IMG SRC="images/tick.png"> <?=($arr['comment']['comment1']);?></B>
+			<TD align="left">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B style="color:<?= $__is_deny ? '#dc2626' : '#15803d'; ?>;"><?= $__is_deny ? '❌' : '<IMG SRC="images/tick.png">'; ?> <?=($arr['comment']['comment1']);?></B>
 			<BR>
 			<div align="center">
 			<IMG SRC="laysen/<?=htmlspecialchars($__cmt_actor['laysen'], ENT_QUOTES, 'UTF-8');?>"width=150>

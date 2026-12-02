@@ -109,47 +109,52 @@ class DocumentFormController extends Controller
 				} elseif ($groupSka === '') {
 					$error = 'กรุณาเลือกหรือระบุชื่อหน่วยงานปลายทาง';
 				} else {
-					if ($isSecret) {
-						$sentTopic = '[' . $secretLevel . '] ' . $topic;
-						$tabPrefix = (defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '') . $tab;
-						$nextSecretNo = $this->model->createSecretSentNumber([
-							'year'    => $year,
-							'praphet' => $praphet,
-							'tabain'  => $tabPrefix,
-							'date'    => $date,
-							'topic'   => mb_substr($sentTopic, 0, 255, 'UTF-8'),
-							'kom'     => $groupSka, // บันทึกชื่อหน่วยงานปลายทางเก็บไว้ในทะเบียนส่งหนังสือลับเท่านั้น (ไม่ส่งเข้ากล่องโรงเรียน)
-							'cat'     => $catOwner > 0 ? $catOwner : $uid,
-							'posted'  => (string)($user['category_name'] ?? $uid),
+					try {
+						if ($isSecret) {
+							$sentTopic = '[' . $secretLevel . '] ' . $topic;
+							$tabPrefix = (defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '') . $tab;
+							$nextSecretNo = $this->model->createSecretSentNumber([
+								'year'    => $year,
+								'praphet' => $praphet,
+								'tabain'  => $tabPrefix,
+								'date'    => $date,
+								'topic'   => mb_substr($sentTopic, 0, 255, 'UTF-8'),
+								'kom'     => $groupSka, // บันทึกชื่อหน่วยงานปลายทางเก็บไว้ในทะเบียนส่งหนังสือลับเท่านั้น (ไม่ส่งเข้ากล่องโรงเรียน)
+								'cat'     => $catOwner > 0 ? $catOwner : $uid,
+								'posted'  => (string)($user['category_name'] ?? $uid),
+							]);
+							$this->renderResult(
+								'ออกเลขส่งหนังสือลับเรียบร้อยแล้ว (เลขที่ ' . $tabPrefix . $nextSecretNo . ')',
+								'?name=sent&scope=person',
+								'success',
+								1,
+								$sentTopic
+							);
+							return;
+						}
+						$targetSchoolsCsv = ($destMode === 'internal' && !empty($selectedSchoolIds))
+							? (',' . implode(',', array_values($selectedSchoolIds)) . ',')
+							: ',0,';
+						$this->model->createTkk4Number([
+							'year'           => $year,
+							'category'       => $uid,
+							'cat'            => $catOwner > 0 ? $catOwner : $uid,
+							'praphet'        => $praphet,
+							'tabain'         => defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '',
+							'date'           => $date,
+							'tab'            => $tab,
+							'topic'          => $topic,
+							'kom'            => $kom,
+							'group_ska'      => $groupSka,
+							'target_schools' => $targetSchoolsCsv,
+							'posted'         => $uid,
 						]);
-						$this->renderResult(
-							'ออกเลขส่งหนังสือลับเรียบร้อยแล้ว (เลขที่ ' . $tabPrefix . $nextSecretNo . ')',
-							'?name=sent&scope=person',
-							'success',
-							1,
-							$sentTopic
-						);
+						$this->renderResult('ออกเลขส่งหนังสือภายนอกเรียบร้อยแล้ว', '?name=tkk4&file=index2&op=tkk4_add&category=' . $uid, 'success', 1, $topic);
 						return;
+					} catch (\Throwable $e) {
+						error_log('[DocumentFormController::tkk4AddTabain] ' . $e->getMessage());
+						$error = 'ไม่สามารถบันทึกออกเลขส่งหนังสือได้: ' . $e->getMessage();
 					}
-					$targetSchoolsCsv = ($destMode === 'internal' && !empty($selectedSchoolIds))
-						? (',' . implode(',', array_values($selectedSchoolIds)) . ',')
-						: ',0,';
-					$this->model->createTkk4Number([
-						'year'           => $year,
-						'category'       => $uid,
-						'cat'            => $catOwner > 0 ? $catOwner : $uid,
-						'praphet'        => $praphet,
-						'tabain'         => defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '',
-						'date'           => $date,
-						'tab'            => $tab,
-						'topic'          => $topic,
-						'kom'            => $kom,
-						'group_ska'      => $groupSka,
-						'target_schools' => $targetSchoolsCsv,
-						'posted'         => $uid,
-					]);
-					$this->renderResult('ออกเลขส่งหนังสือภายนอกเรียบร้อยแล้ว', '?name=tkk4&file=index2&op=tkk4_add&category=' . $uid, 'success', 1, $topic);
-					return;
 				}
 			}
 		}
@@ -795,6 +800,9 @@ class DocumentFormController extends Controller
 		$year       = Security::activeYearName();
 		$uid        = (int)($user['id'] ?? 0);
 		$workgroups = $this->model->getWorkgroups();
+		$cars       = $this->model->getTabainCars();
+		$drivers    = $this->model->getCarDrivers();
+		$groups     = $this->model->getRecipientsGrouped();
 		$myWgs      = $this->model->getWorkgroups((int)($user['working'] ?? 0));
 		$defaultKom = !empty($myWgs[0]['category_name']) ? (string)$myWgs[0]['category_name'] : '';
 		$error      = '';
@@ -807,7 +815,24 @@ class DocumentFormController extends Controller
 			} else {
 				$kom    = Security::safeStr($_POST['KOM'] ?? '', 255);
 				$date   = Security::safeDate($_POST['DATE'] ?? '');
-				$person = Security::safeStr($_POST['PERSON'] ?? '', 1000);
+				$pList  = [];
+				if (isset($_POST['PERSON_NAMES']) && is_array($_POST['PERSON_NAMES'])) {
+					foreach ($_POST['PERSON_NAMES'] as $pn) {
+						$cleanPn = Security::safeStr($pn, 150);
+						if ($cleanPn !== '') $pList[] = $cleanPn;
+					}
+				}
+				$pOther = Security::safeStr($_POST['PERSON_OTHER'] ?? '', 500);
+				if ($pOther !== '') $pList[] = $pOther;
+				$person = !empty($pList) ? implode(', ', array_unique($pList)) : Security::safeStr($_POST['PERSON'] ?? '', 1000);
+
+				$tabain = Security::safeStr($_POST['TABAIN'] ?? '', 100);
+				$driverSel = Security::safeStr($_POST['DRIVER_SEL'] ?? '', 150);
+				if ($driverSel === '__OTHER__') {
+					$driver = Security::safeStr($_POST['DRIVER_OTHER'] ?? '', 150);
+				} else {
+					$driver = $driverSel;
+				}
 				$topic  = Security::safeStr($_POST['TOPIC'] ?? '', 500);
 				$na     = Security::safeStr($_POST['NA'] ?? '', 300);
 				$num    = Security::safeStr($_POST['NUM'] ?? '', 20);
@@ -821,50 +846,61 @@ class DocumentFormController extends Controller
 				if ($topic === '' || $na === '' || $num === '' || $time1 === '' || $time2 === '' || $sumday === '') {
 					$error = 'กรุณากรอกข้อมูลให้ครบทุกช่องที่มีเครื่องหมาย *';
 				} else {
-					$up = Security::handleUpload('files1', 'car');
-					if (!$up['ok']) {
-						$error = $up['error'];
+					$chkConflict = $this->model->checkCarBookingConflict($tabain, $driver, $date1, $time1, $date2, $time2);
+					if (!$chkConflict['ok']) {
+						$error = (string)$chkConflict['message'];
 					} else {
-						$this->model->createCarBooking([
-							'year'      => $year,
-							'category'  => $uid,
-							'date'      => $date,
-							'name'      => (string)($user['category_name'] ?? ''),
-							'position'  => (string)($user['posit'] ?? ''),
-							'kom'       => $kom !== '' ? $kom : $defaultKom,
-							'person'    => $person,
-							'topic'     => $topic,
-							'na'        => $na,
-							'num'       => $num,
-							'date1'     => $date1,
-							'time1'     => $time1,
-							'date2'     => $date2,
-							'time2'     => $time2,
-							'sumday'    => $sumday,
-							'pay'       => $pay,
-							'cat'       => $uid,
-							'full_text' => $up['filename'],
-						]);
-						$this->renderResult(
-							'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
-							'?name=car&file=indexsent&op=car_read&category=' . $uid,
-							'success',
-							1,
-							$topic . ' (' . $date1 . ' - ' . $date2 . ')'
-						);
-						return;
+						$up = Security::handleUpload('files1', 'car');
+						if (!$up['ok']) {
+							$error = $up['error'];
+						} else {
+							$this->model->createCarBooking([
+								'year'      => $year,
+								'category'  => $uid,
+								'date'      => $date,
+								'name'      => (string)($user['category_name'] ?? ''),
+								'position'  => (string)($user['posit'] ?? ''),
+								'kom'       => $kom !== '' ? $kom : $defaultKom,
+								'person'    => $person,
+								'tabain'    => $tabain,
+								'driver'    => $driver,
+								'topic'     => $topic,
+								'na'        => $na,
+								'num'       => $num,
+								'date1'     => $date1,
+								'time1'     => $time1,
+								'date2'     => $date2,
+								'time2'     => $time2,
+								'sumday'    => $sumday,
+								'pay'       => $pay,
+								'cat'       => $uid,
+								'full_text' => $up['filename'],
+							]);
+							$this->renderResult(
+								'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
+								'?name=car&op=car_read&category=' . $uid,
+								'success',
+								1,
+								$topic . ' (' . $date1 . ' - ' . $date2 . ')'
+							);
+							return;
+						}
 					}
 				}
 			}
 		}
 
 		$this->render('forms/car_add', [
-			'user'       => $user,
-			'year'       => $year,
-			'workgroups' => $workgroups,
-			'defaultKom' => $defaultKom,
-			'prefDate'   => Security::safeStr($_GET['dates'] ?? '', 20),
-			'error'      => $error,
+			'user'           => $user,
+			'year'           => $year,
+			'workgroups'     => $workgroups,
+			'cars'           => $cars,
+			'drivers'        => $drivers,
+			'groups'         => $groups,
+			'activeBookings' => $this->model->getActiveCarBookings(),
+			'defaultKom'     => $defaultKom,
+			'prefDate'       => Security::safeStr($_GET['dates'] ?? '', 20),
+			'error'          => $error,
 		]);
 	}
 }

@@ -421,6 +421,17 @@ $stat_now = $arr['online']['ct_count'];
 			}else{ 
 				$car_count_unread_txt = "";
 			}
+// นับจำนวนคำขอจองห้องประชุมรออนุมัติ (เฉพาะเจ้าหน้าที่จัดการห้องประชุม)
+			$room_mgr_unread_txt = "";
+			if ((string)($arr['user']['room_mgr'] ?? '') === '19' || (string)($arr['user']['work'] ?? '') === '19') {
+				require_once("modules/calendar/_calendar_helpers.php");
+				mo_cal_ensure_schema();
+				$__q_rm = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . " WHERE approve_status IS NULL OR approve_status='' OR approve_status='pending'");
+				$__rm_cnt = ($__q_rm && ($__rm_r = @mysql_fetch_assoc($__q_rm))) ? intval($__rm_r['cnt']) : 0;
+				if ($__rm_cnt > 0) {
+					$room_mgr_unread_txt = mo_wait('ขอจองห้องประชุมรออนุมัติ', $__rm_cnt);
+				}
+			}
 // นับจำนวนรับแฟ้มบันทึก
 
 			?>
@@ -459,6 +470,9 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 <A HREF="?name=tkk3&op=tkk3_read&category=<?=$arr['user']['id'];?> "><?=$tkk3_count_unread_txt ?></A>
 <A HREF="?name=tkk9&op=tkk9_read&category=<?=$arr['user']['id'];?> "><?=$tkk9_count_unread_txt ?></A>
 <A HREF="?name=car&op=car_read&category=<?=$arr['user']['id'];?> "><?=$car_count_unread_txt ?> </A>
+<?php if ($room_mgr_unread_txt !== ''): ?>
+<A HREF="?name=calendar"><?=$room_mgr_unread_txt ?></A>
+<?php endif; ?>
 </div>
  <?php 
 					 if(($arr['user']['level']!=3)AND($arr['user']['status']==1)){ 	  
@@ -1117,6 +1131,9 @@ if (!function_exists('mo_render_person_reports_fold')) {
 		}
 		if (!$sync_tiles || mo_role_can($user, 'tile_car')) {
 			$links[] = array('?name=car&amp;file=mycar&amp;op=car_read&amp;cat=' . $puid, 'ทะเบียนการจองรถยนต์');
+		}
+		if ((string)($user['driver_mgr'] ?? '') === '20' || (string)($user['work'] ?? '') === '20') {
+			$links[] = array('?name=car&amp;file=indexcar', 'ปฏิทินการใช้รถยนต์ส่วนกลาง');
 		}
 		if (!$sync_tiles || mo_role_can($user, 'tile_tkk6')) {
 			$links[] = array('?name=tkk6&amp;file=indexsent&amp;op=tkk6_read&amp;cat=' . $puid, 'ทะเบียนตรวจสอบวันลา');

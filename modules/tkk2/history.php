@@ -74,13 +74,58 @@ if (!$hasRichFirst && $tkk2_id > 0) {
 			$role = $u['saraban'] ? 'สารบรรณกลาง' : ($u['turakan'] ? 'ธุรการกลุ่ม' : '');
 			$reg_label = $role !== '' ? ($role . ' (' . $u['name'] . ')') : $u['name'];
 		}
+
+		// ระบุปลายทางที่หนังสือถูกส่งไป (คน หรือ กลุ่มงาน) สำหรับแสดงบรรทัดถัดไปในข้อ 1
+		$dest_label = '';
+		if (!empty($hists) && empty($hists[0]['step_type'])) {
+			$h0_sid = trim((string)($hists[0]['sender_id'] ?? ''));
+			$h0_rid = trim((string)($hists[0]['receiver_id'] ?? ''));
+			if ($h0_sid !== '' && $h0_sid === $reg_id && $h0_rid !== '' && $h0_rid !== 'o') {
+				$dest_label = tkk2_history_user($h0_rid)['name'];
+			} elseif ($h0_sid !== '' && $h0_sid !== $reg_id && $h0_sid !== 'o' && $h0_sid !== 'B1') {
+				$dest_label = tkk2_history_user($h0_sid)['name'];
+			}
+		}
+		if ($dest_label === '' || $dest_label === '-') {
+			$cat_raw = trim((string)($arr['tkk2']['category'] ?? ''));
+			$wg_id_raw = intval($arr['tkk2']['group_ska'] ?? 0);
+			if ($cat_raw !== '' && $cat_raw !== 'o' && $cat_raw !== '0') {
+				$cat_lbl = mo_tkk2_format_category_label($cat_raw);
+				if ($cat_lbl !== '' && $cat_lbl !== '-') {
+					$dest_label = $cat_lbl;
+					// หากส่งถึงรายบุคคลและมีกลุ่มงานกำกับ ให้แสดงชื่อกลุ่มงานต่อท้ายด้วย
+					if (preg_match('/^\d+$/', $cat_raw) && $wg_id_raw > 0) {
+						$wg_nm = mo_tkk2_workgroup_name($wg_id_raw);
+						if ($wg_nm !== '' && strpos($dest_label, $wg_nm) === false) {
+							$dest_label .= ' (' . $wg_nm . ')';
+						}
+					}
+				}
+			} elseif ($wg_id_raw > 0) {
+				$dest_label = mo_tkk2_workgroup_name($wg_id_raw);
+			}
+		}
+		if (($dest_label === '' || $dest_label === '-') && !empty($hists)) {
+			$h0_from = trim((string)($hists[0]['from_label'] ?? ''));
+			$h0_act  = trim((string)($hists[0]['actor_name'] ?? ''));
+			if ($h0_from !== '' && $h0_from !== 'สารบรรณกลาง') {
+				$dest_label = $h0_from;
+			} elseif ($h0_act !== '') {
+				$dest_label = $h0_act;
+			}
+		}
+		if ($dest_label === '-') {
+			$dest_label = '';
+		}
+
 		$timeline[] = array(
-			'icon'  => '📥',
-			'badge' => 'ลงรับหนังสือ',
-			'color' => 'primary',
-			'title' => $reg_label . ' ลงรับหนังสือ',
-			'meta'  => 'จาก ' . (string)($arr['tkk2']['school'] ?? '-'),
-			'time'  => $postTs,
+			'icon'       => '📥',
+			'badge'      => 'ลงรับหนังสือ',
+			'color'      => 'primary',
+			'title'      => $reg_label . ' ลงรับหนังสือ',
+			'meta'       => 'จาก ' . (string)($arr['tkk2']['school'] ?? '-'),
+			'meta_extra' => $dest_label !== '' ? ('ส่งไปยัง: ' . $dest_label) : '',
+			'time'       => $postTs,
 		);
 	}
 }
@@ -94,15 +139,39 @@ $stepMetaMap = array(
 	'done'        => array('icon' => '🏁', 'badge' => 'ดำเนินการแล้ว',   'color' => 'success'),
 );
 
+$cleanHistText = function ($s) {
+	$s = preg_replace('/\s*\[รหัส\s*ร\.ร\.\s*#\d+\]/u', '', (string)$s);
+	$s = preg_replace('/\s*\(\d+\s*คน\)/u', '', $s);
+	return trim(preg_replace('/\s{2,}/u', ' ', $s));
+};
+
+$legacyDoneTimes = array();
+foreach ($hists as $h) {
+	if (trim((string)($h['step_type'] ?? '')) === '' && (string)($h['receiver_id'] ?? '') === 'o') {
+		$legacyDoneTimes[] = intval(($h['created_at'] ?? 0) ?: ($h['send_date'] ?? 0));
+	}
+}
+
 foreach ($hists as $h) {
 	$st = trim((string)($h['step_type'] ?? ''));
 	$ts = intval(($h['created_at'] ?? 0) ?: ($h['send_date'] ?? 0));
+	if ($st === 'done' && !empty($legacyDoneTimes)) {
+		// ข้ามแถว 'done' ที่บันทึกซ้ำกับแถวแบบที่ 3 (receiver_id='o') ในเวลาใกล้เคียงกัน
+		$isDupDone = false;
+		foreach ($legacyDoneTimes as $lt) {
+			if (abs($ts - $lt) <= 5) {
+				$isDupDone = true;
+				break;
+			}
+		}
+		if ($isDupDone) continue;
+	}
 	if ($st !== '') {
 		$cfg = $stepMetaMap[$st] ?? array('icon' => '📌', 'badge' => $st, 'color' => 'secondary');
-		$fromLbl = trim((string)($h['from_label'] ?? ''));
-		$toLbl   = trim((string)($h['to_label'] ?? ''));
+		$fromLbl = $cleanHistText($h['from_label'] ?? '');
+		$toLbl   = $cleanHistText($h['to_label'] ?? '');
 		$actor   = trim((string)($h['actor_name'] ?? ''));
-		$note    = trim((string)($h['note'] ?? ''));
+		$note    = $cleanHistText($h['note'] ?? '');
 
 		if ($note !== '') {
 			$title = $note;
@@ -113,15 +182,20 @@ foreach ($hists as $h) {
 		}
 		$metaParts = array();
 		if ($actor !== '') $metaParts[] = 'ผู้ดำเนินการ: ' . $actor;
-		if ($fromLbl !== '' && $toLbl !== '') $metaParts[] = $fromLbl . ' → ' . $toLbl;
+		if ($fromLbl !== '' && $st === 'register') {
+			$metaParts[] = 'จาก ' . $fromLbl;
+		} elseif ($fromLbl !== '' && $toLbl !== '') {
+			$metaParts[] = $fromLbl . ' → ' . $toLbl;
+		}
 
 		$timeline[] = array(
-			'icon'  => $cfg['icon'],
-			'badge' => $cfg['badge'],
-			'color' => $cfg['color'],
-			'title' => $title,
-			'meta'  => implode(' · ', $metaParts),
-			'time'  => $ts,
+			'icon'       => $cfg['icon'],
+			'badge'      => $cfg['badge'],
+			'color'      => $cfg['color'],
+			'title'      => $title,
+			'meta'       => implode(' · ', $metaParts),
+			'meta_extra' => ($st === 'register' && $toLbl !== '') ? ('ส่งไปยัง: ' . $toLbl) : '',
+			'time'       => $ts,
 		);
 	} else {
 		// Legacy row (sender_id -> receiver_id)
@@ -181,6 +255,9 @@ $db->closedb();
 							<div class="fw-semibold text-dark small"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></div>
 							<?php if (!empty($item['meta'])): ?>
 								<div class="text-muted mt-1" style="font-size:0.78rem;"><?= htmlspecialchars($item['meta'], ENT_QUOTES, 'UTF-8') ?></div>
+							<?php endif; ?>
+							<?php if (!empty($item['meta_extra'])): ?>
+								<div class="text-primary fw-semibold mt-1" style="font-size:0.78rem;">➡️ <?= htmlspecialchars($item['meta_extra'], ENT_QUOTES, 'UTF-8') ?></div>
 							<?php endif; ?>
 						</div>
 					</div>

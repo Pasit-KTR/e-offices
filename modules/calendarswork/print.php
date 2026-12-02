@@ -162,7 +162,19 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 	text-overflow: ellipsis;
 }
 @media print {
-	@page { size: A4 portrait; margin: 0; }
+	@page {
+		size: A4 portrait;
+		margin: 12mm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 12mm;
+			padding-bottom: 3mm;
+		}
+	}
 	html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
 	header.mo-header, footer, .mo-footer, .mo-no-print { display: none !important; }
 	main.mo-main { background: #fff !important; padding: 0 !important; margin: 0 !important; }
@@ -171,7 +183,7 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 	.cw-print-head { display: table-header-group; }
 	.cw-print-foot { display: table-footer-group; }
 	.cw-print-spacer-top { padding: 0 !important; border: 0 !important; }
-	.cw-print-spacer-top > div { height: 12mm; }
+	.cw-print-spacer-top > div { height: 0; }
 	.cw-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
 	.cw-print-spacer-bottom > div { height: 42mm; }
 	.cw-print-body-cell { padding: 0 12mm !important; }

@@ -6,13 +6,31 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 <script type="text/javascript">
 function myoffice(val, group_num)
 {
-	if(val==true)
-	{
-		document.getElementById("group"+group_num+"").style.display="";
+	var el = document.getElementById("group" + group_num);
+	if (el) {
+		el.style.display = (val == true) ? "" : "none";
 	}
-	else
-	{
-		document.getElementById("group"+group_num+"").style.display="none";
+}
+function moExecSyncPills()
+{
+	var chks = document.querySelectorAll('.mo-exec-pill input[type="checkbox"]');
+	var count = 0;
+	for (var i = 0; i < chks.length; i++) {
+		var pill = chks[i].closest('.mo-exec-pill');
+		if (pill) {
+			pill.classList.toggle('is-checked', chks[i].checked);
+		}
+		if (chks[i].checked) count++;
+	}
+	var badge = document.getElementById('moExecCountBadge');
+	if (badge) {
+		if (count > 0) {
+			badge.textContent = 'เลือกแล้ว ' + count + ' รายการ';
+			badge.classList.add('has-count');
+		} else {
+			badge.textContent = 'ยังไม่ได้เลือก';
+			badge.classList.remove('has-count');
+		}
 	}
 }
 </script>
@@ -21,7 +39,7 @@ function myoffice(val, group_num)
 function checkregis() {
 	if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false && document.myform.chk4.checked == false && document.myform.chk5.checked == false && document.myform.chk6.checked == false  && document.myform.chk7.checked == false && document.myform.chk8.checked == false && document.myform.chk9.checked == false && document.myform.chk10.checked == false )   
 	{        
-		alert('กรุณาเช็คเลือกสั่งการ ');       
+		alert('กรุณาเช็คเลือกสั่งการอย่างน้อย 1 รายการ');       
 		return false;    
 	}    
 }
@@ -237,62 +255,268 @@ if($arr['tkk1']['enable_comment']){
 ?>
 </TABLE>
 	
-<table align="center" width="750" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-	<tr> 
-		<td valign="top" align="center"><strong> 
-			<center><b>ผู้บริหารดำเนินการต่อ</b></center><hr>
-			<table width="770" border="0" cellspacing="0" cellpadding="0">
-				<tr>
-					<td align="left" valign="top">
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk1" VALUE="ลงนามแล้ว" onclick="myoffice(this.checked, '1')" />
-						<b> ลงนามแล้ว </b> 
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk2" VALUE="ทราบ" onclick="myoffice(this.checked, '1')" />
-						<b> ทราบ </b> 
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk3" VALUE="ชอบ" onclick="myoffice(this.checked, '1')" />
-						<b> ชอบ </b> 								
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk4" VALUE="แจ้ง" onclick="myoffice(this.checked, '1')" />
-						<b> แจ้ง </b> 
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk5" VALUE="มอบ" onclick="myoffice(this.checked, '1')" />
-						<b> มอบ </b> 
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk6" VALUE="ลงนัด" onclick="myoffice(this.checked, '1')" />
-						<b> ลงนัด </b>
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk7" VALUE="อนุญาต" onclick="myoffice(this.checked, '1')" />
-						<b> อนุญาต </b>
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk8" VALUE="อนุมัติ" onclick="myoffice(this.checked, '1')" />
-						<b> อนุมัติ </b> 
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk9" VALUE="ไม่อนุมัติ" onclick="myoffice(this.checked, '1')" />
-						<b> ไม่อนุมัติ </b>
-						<INPUT TYPE="checkbox" NAME="COMMENT3[]" id="chk10" VALUE="ขอพบ" onclick="myoffice(this.checked, '1')" />
-						<b> ขอพบ </b>
-						<hr>
-					</td>
-				</tr>
-				<tr> 
-					<td colspan="4"><div align="center">
-						<B><font color="#FF0000">ความคิดเห็น</FONT> </B><BR>
-						<textarea cols="60" id="DETAIL" rows="5" class="ckeditor" name="DETAIL" ></textarea>
-						</strong></p>
+<style>
+.mo-exec-card {
+	max-width: 820px;
+	margin: 22px auto 12px;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 16px;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+	overflow: hidden;
+	text-align: left;
+}
+.mo-exec-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 16px 22px;
+	background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+	border-bottom: 1px solid #e2e8f0;
+}
+.mo-exec-title {
+	font-size: 1.08rem;
+	font-weight: 700;
+	color: #0f172a;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.mo-exec-subtitle {
+	font-size: 0.84rem;
+	color: #64748b;
+	margin-top: 2px;
+}
+.mo-exec-badge {
+	font-size: 0.82rem;
+	font-weight: 600;
+	padding: 5px 12px;
+	border-radius: 999px;
+	background: #f1f5f9;
+	color: #64748b;
+	border: 1px solid #e2e8f0;
+	transition: all .15s ease;
+}
+.mo-exec-badge.has-count {
+	background: #dbeafe;
+	color: #1d4ed8;
+	border-color: #93c5fd;
+}
+.mo-exec-body {
+	padding: 20px 22px 22px;
+}
+.mo-exec-grid {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	grid-auto-rows: 1fr;
+	gap: 10px;
+}
+@media (max-width: 768px) {
+	.mo-exec-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.mo-exec-pill {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 7px;
+	width: 100%;
+	height: 48px;
+	min-width: 0;
+	padding: 0 11px;
+	border: 1.5px solid #e2e8f0;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #334155;
+	font-size: 0.9rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	user-select: none;
+	transition: all .16s ease;
+	margin: 0;
+	box-sizing: border-box;
+}
+.mo-exec-pill:hover {
+	border-color: #94a3b8;
+	background: #f8fafc;
+	transform: translateY(-1px);
+	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
+.mo-exec-pill input[type="checkbox"] {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
+}
+.mo-exec-check {
+	width: 18px;
+	height: 18px;
+	border-radius: 5px;
+	border: 1.5px solid #cbd5e1;
+	background: #fff;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	font-size: 11px;
+	color: transparent;
+	transition: all .15s ease;
+}
+.mo-exec-ico {
+	font-size: 1rem;
+	line-height: 1;
+	flex-shrink: 0;
+}
+.mo-exec-pill.is-checked {
+	border-color: #0b5cad;
+	background: #eff6ff;
+	color: #073f78;
+	box-shadow: 0 0 0 2px rgba(11, 92, 173, 0.14);
+}
+.mo-exec-pill.is-checked .mo-exec-check {
+	background: #0b5cad;
+	border-color: #0b5cad;
+	color: #ffffff;
+}
+.mo-exec-pill.tone-success.is-checked {
+	border-color: #10b981;
+	background: #ecfdf5;
+	color: #065f46;
+	box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
+}
+.mo-exec-pill.tone-success.is-checked .mo-exec-check {
+	background: #10b981;
+	border-color: #10b981;
+}
+.mo-exec-pill.tone-warn.is-checked {
+	border-color: #f59e0b;
+	background: #fffbeb;
+	color: #92400e;
+	box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+.mo-exec-pill.tone-warn.is-checked .mo-exec-check {
+	background: #f59e0b;
+	border-color: #f59e0b;
+}
+.mo-exec-pill.tone-danger.is-checked {
+	border-color: #ef4444;
+	background: #fef2f2;
+	color: #991b1b;
+	box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15);
+}
+.mo-exec-pill.tone-danger.is-checked .mo-exec-check {
+	background: #ef4444;
+	border-color: #ef4444;
+}
+.mo-exec-divider {
+	border: 0;
+	border-top: 1px dashed #e2e8f0;
+	margin: 18px 0;
+}
+.mo-exec-comment-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 700;
+	font-size: 0.95rem;
+	color: #1e293b;
+	margin-bottom: 8px;
+}
+.mo-exec-actions {
+	margin-top: 18px;
+	display: flex;
+	justify-content: center;
+}
+.mo-exec-submit {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 11px 32px;
+	border: none;
+	border-radius: 10px;
+	background: linear-gradient(135deg, #0b5cad 0%, #1d4ed8 100%);
+	color: #ffffff;
+	font-size: 1rem;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: 0 6px 16px rgba(11, 92, 173, 0.25);
+	transition: all .16s ease;
+}
+.mo-exec-submit:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 8px 20px rgba(11, 92, 173, 0.34);
+	filter: brightness(1.04);
+}
+</style>
+
+<div class="mo-exec-card">
+	<div class="mo-exec-header">
+		<div>
+			<div class="mo-exec-title">🏛️ ผู้บริหารดำเนินการต่อ</div>
+			<div class="mo-exec-subtitle">เลือกคำสั่งการอย่างน้อย 1 รายการ (สามารถเลือกได้มากกว่า 1 รายการ)</div>
+		</div>
+		<span id="moExecCountBadge" class="mo-exec-badge">ยังไม่ได้เลือก</span>
+	</div>
+	<div class="mo-exec-body">
+		<?php
+		$__exec_actions = array(
+			array('id' => 'chk1',  'val' => 'ลงนามแล้ว', 'ico' => '✍️', 'tone' => 'tone-success'),
+			array('id' => 'chk2',  'val' => 'ทราบ',      'ico' => '👁️', 'tone' => ''),
+			array('id' => 'chk3',  'val' => 'ชอบ',       'ico' => '👍', 'tone' => 'tone-success'),
+			array('id' => 'chk4',  'val' => 'แจ้ง',      'ico' => '📣', 'tone' => ''),
+			array('id' => 'chk5',  'val' => 'มอบ',       'ico' => '📌', 'tone' => ''),
+			array('id' => 'chk6',  'val' => 'ลงนัด',     'ico' => '📅', 'tone' => ''),
+			array('id' => 'chk7',  'val' => 'อนุญาต',    'ico' => '✅', 'tone' => 'tone-success'),
+			array('id' => 'chk8',  'val' => 'อนุมัติ',    'ico' => '✔️', 'tone' => 'tone-success'),
+			array('id' => 'chk9',  'val' => 'ไม่อนุมัติ', 'ico' => '❌', 'tone' => 'tone-danger'),
+			array('id' => 'chk10', 'val' => 'ขอพบ',      'ico' => '💬', 'tone' => 'tone-warn'),
+		);
+		?>
+		<div class="mo-exec-grid">
+			<?php foreach ($__exec_actions as $__act): ?>
+			<label class="mo-exec-pill <?= $__act['tone']; ?>" for="<?= $__act['id']; ?>">
+				<input type="checkbox" name="COMMENT3[]" id="<?= $__act['id']; ?>" value="<?= htmlspecialchars($__act['val'], ENT_QUOTES, 'UTF-8'); ?>" onclick="myoffice(this.checked, '1'); moExecSyncPills();" />
+				<span class="mo-exec-check">✓</span>
+				<span class="mo-exec-ico"><?= $__act['ico']; ?></span>
+				<span><?= htmlspecialchars($__act['val'], ENT_QUOTES, 'UTF-8'); ?></span>
+			</label>
+			<?php endforeach; ?>
+		</div>
+
+		<hr class="mo-exec-divider">
+
+		<div class="mo-exec-comment-label">📝 ความคิดเห็นเพิ่มเติม <span style="font-weight:400; color:#64748b; font-size:0.85rem;">(ไม่บังคับ)</span></div>
+		<textarea cols="60" id="DETAIL" rows="5" class="ckeditor form-control" name="DETAIL"></textarea>
+
 <?php
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user_current'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user_current'] = $db->fetch($res['user_current']);
 ?>
-						<INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['tkk1']['posted'];?>" readonly style="color: #FF0000;">	
-						<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user_current']['id'];?>" readonly style="color: #FF0000;">	
-<?php if($arr['user_current']['work'] == '2'){ ?>
-						<INPUT TYPE="hidden" NAME="WORK" VALUE="4" readonly style="color: #FF0000;">	
-<?php } ?>	
-<?php if($arr['user_current']['odpr'] == 'D2'){ ?>
-						<INPUT TYPE="hidden" NAME="WORK" VALUE="2" readonly style="color: #FF0000;">	
-<?php } ?>	
-						<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user_current']['id'];?>" readonly style="color: #FF0000;">
-						<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit" style="background-color:#FFFF99;">
-					</div></td>
-				</tr>
-			</table>
-		</td>
-	</tr>
-</table>
+		<input type="hidden" name="CATEGORY" value="<?= htmlspecialchars((string)($arr['tkk1']['posted'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+		<input type="hidden" name="LAYSEN1" value="<?= htmlspecialchars((string)($arr['user_current']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+<?php if(($arr['user_current']['work'] ?? '') == '2'){ ?>
+		<input type="hidden" name="WORK" value="4">
+<?php } ?>
+<?php if(($arr['user_current']['odpr'] ?? '') == 'D2'){ ?>
+		<input type="hidden" name="WORK" value="2">
+<?php } ?>
+		<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($arr['user_current']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+
+		<div class="mo-exec-actions">
+			<button type="submit" name="submit" value="บันทึกเอกสาร" class="mo-exec-submit">✅ บันทึกเอกสาร</button>
+		</div>
+	</div>
+</div>
 </FORM>
 
 <?php

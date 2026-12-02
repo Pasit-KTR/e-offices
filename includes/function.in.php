@@ -1203,20 +1203,88 @@ function mo_tkk1_ensure_snapshot_schema($table_kind = 'all') {
 	return true;
 }
 
+function mo_user_ensure_group_head_mode_col() {
+	static $checked = array();
+	$db_key = defined('DB_NAME') ? (string)DB_NAME : 'default';
+	if (!empty($checked[$db_key])) return true;
+	$user_tbl = defined('TB_user') ? TB_user : 'web_user';
+	$chk = @mysql_query("SHOW COLUMNS FROM `{$user_tbl}` LIKE 'group_head_mode'");
+	if ($chk && @mysql_num_rows($chk) > 0) {
+		$checked[$db_key] = true;
+		return true;
+	}
+	@mysql_query("ALTER TABLE `{$user_tbl}` ADD COLUMN `group_head_mode` VARCHAR(20) NOT NULL DEFAULT ''");
+	$checked[$db_key] = true;
+	return true;
+}
+
+function mo_user_is_group_head_role($user_row) {
+	if (!is_array($user_row)) return false;
+	$tier = function_exists('mo_get_user_tier') ? mo_get_user_tier($user_row) : '';
+	return ($tier === 'group_head' || intval($user_row['odgroup'] ?? 0) === 4);
+}
+
+function mo_user_workgroup_name($working_id) {
+	static $cache = array();
+	$wid = intval($working_id);
+	if ($wid <= 0) return '';
+	if (array_key_exists($wid, $cache)) return $cache[$wid];
+	$wg_tbl = defined('TB_WORKING_CAT') ? TB_WORKING_CAT : 'web_working_category';
+	$q = @mysql_query("SELECT category_name FROM `{$wg_tbl}` WHERE id='{$wid}' OR level='{$wid}' LIMIT 1");
+	$name = '';
+	if ($q && ($r = @mysql_fetch_assoc($q))) {
+		$name = trim((string)($r['category_name'] ?? ''));
+	}
+	$cache[$wid] = $name;
+	return $name;
+}
+
+function mo_format_user_posit($user_row, $wg_name = null) {
+	if (!is_array($user_row)) return '';
+	$posit = trim((string)($user_row['posit'] ?? ''));
+	$mode = trim((string)($user_row['group_head_mode'] ?? ''));
+	if ($mode !== 'show' && $mode !== 'acting') {
+		return $posit;
+	}
+	if (!mo_user_is_group_head_role($user_row)) {
+		return $posit;
+	}
+	if ($wg_name === null) {
+		$wg_name = mo_user_workgroup_name($user_row['working'] ?? 0);
+	} else {
+		$wg_name = trim((string)$wg_name);
+	}
+	if ($wg_name === '') {
+		$group_line = 'ผู้อำนวยการกลุ่ม';
+	} elseif (strpos($wg_name, 'ผู้อำนวยการ') === 0) {
+		$group_line = $wg_name;
+	} elseif (strpos($wg_name, 'กลุ่ม') === 0 || strpos($wg_name, 'หน่วย') === 0) {
+		$group_line = 'ผู้อำนวยการ' . $wg_name;
+	} else {
+		$group_line = 'ผู้อำนวยการกลุ่ม' . $wg_name;
+	}
+	if ($mode === 'acting') {
+		return ($posit !== '' ? ($posit . ' ปฏิบัติหน้าที่<br>') : 'ปฏิบัติหน้าที่<br>') . $group_line;
+	}
+	return ($posit !== '' ? ($posit . '<br>') : '') . $group_line;
+}
+
 function mo_tkk1_save_author_snapshot($tkk1_id, $posted_id, $overwrite = true) {
 	$tid = intval($tkk1_id);
 	$uid = intval(preg_replace('/[^0-9]/', '', (string)$posted_id));
 	if ($tid <= 0 || $uid <= 0) return false;
 	if (!mo_tkk1_ensure_snapshot_schema('tkk1')) return false;
+	mo_user_ensure_group_head_mode_col();
 
 	$user_tbl = defined('TB_user') ? TB_user : 'web_user';
-	$res = @mysql_query("SELECT id, category_name, posit, school, work, level FROM `" . $user_tbl . "` WHERE id='" . $uid . "' LIMIT 1");
+	$res = @mysql_query("SELECT * FROM `" . $user_tbl . "` WHERE id='" . $uid . "' LIMIT 1");
 	$u = $res ? mysql_fetch_assoc($res) : false;
 	if (!$u) return false;
 
+	$posit_fmt = mo_format_user_posit($u);
 	$snap = mo_tkk1_snapshot_signature($uid);
 	$verb = $overwrite ? 'REPLACE' : 'INSERT IGNORE';
-	$sql = $verb . " INTO `web_tkk1_snapshot` (`tkk1_id`, `posted_id`, `posted_name`, `posted_posit`, `posted_school`, `posted_work`, `posted_level`, `posted_laysen`, `created_at`) VALUES ('" . $tid . "', '" . $uid . "', '" . mysql_real_escape_string((string)($u['category_name'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['posit'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['school'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['work'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['level'] ?? '')) . "', '" . mysql_real_escape_string($snap) . "', '" . time() . "')";
+	$sql = $verb . " INTO `web_tkk1_snapshot` (`tkk1_id`, `posted_id`, `posted_name`, `posted_posit`, `posted_school`, `posted_work`, `posted_level`, `posted_laysen`, `created_at`) VALUES ('" . $tid . "', '" . $uid . "', '" . mysql_real_escape_string((string)($u['category_name'] ?? '')) . "', '" . mysql_real_escape_string($posit_fmt) . "', '" . mysql_real_escape_string((string)($u['school'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['work'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['level'] ?? '')) . "', '" . mysql_real_escape_string($snap) . "', '" . time() . "')";
 	if (!@mysql_query($sql)) {
 		$GLOBALS['__MO_TKK1_SNAP_ERR'] = mysql_errno() . ': ' . mysql_error();
 		return false;
@@ -1241,13 +1309,15 @@ function mo_tkk1_save_signer_snapshot($comment_id, $tkk1_id, $signer_id, $overwr
 		}
 	}
 
-	$res = @mysql_query("SELECT id, category_name, posit, school, working FROM `" . $user_tbl . "` WHERE id='" . $uid . "' LIMIT 1");
+	mo_user_ensure_group_head_mode_col();
+	$res = @mysql_query("SELECT * FROM `" . $user_tbl . "` WHERE id='" . $uid . "' LIMIT 1");
 	$u = $res ? mysql_fetch_assoc($res) : false;
 	if (!$u) return false;
 
+	$posit_fmt = mo_format_user_posit($u);
 	$snap = mo_tkk1_snapshot_signature($uid);
 	$verb = $overwrite ? 'REPLACE' : 'INSERT IGNORE';
-	$sql = $verb . " INTO `web_tkk1_comment_snapshot` (`comment_id`, `tkk1_id`, `signer_id`, `signer_name`, `signer_posit`, `signer_school`, `signer_working`, `laysen_file`, `created_at`) VALUES ('" . $cid . "', '" . $tid . "', '" . $uid . "', '" . mysql_real_escape_string((string)($u['category_name'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['posit'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['school'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['working'] ?? '')) . "', '" . mysql_real_escape_string($snap) . "', '" . time() . "')";
+	$sql = $verb . " INTO `web_tkk1_comment_snapshot` (`comment_id`, `tkk1_id`, `signer_id`, `signer_name`, `signer_posit`, `signer_school`, `signer_working`, `laysen_file`, `created_at`) VALUES ('" . $cid . "', '" . $tid . "', '" . $uid . "', '" . mysql_real_escape_string((string)($u['category_name'] ?? '')) . "', '" . mysql_real_escape_string($posit_fmt) . "', '" . mysql_real_escape_string((string)($u['school'] ?? '')) . "', '" . mysql_real_escape_string((string)($u['working'] ?? '')) . "', '" . mysql_real_escape_string($snap) . "', '" . time() . "')";
 	if (!@mysql_query($sql)) {
 		$GLOBALS['__MO_TKK1_SNAP_ERR'] = mysql_errno() . ': ' . mysql_error();
 		return false;
@@ -1465,7 +1535,7 @@ function mo_tkk1_author_info($tkk1_row, $user_row = null) {
 		$level  = isset($snapRow['posted_level']) ? (string)$snapRow['posted_level'] : '';
 	} else {
 		$name   = isset($user_row['category_name']) ? (string)$user_row['category_name'] : '';
-		$posit  = isset($user_row['posit']) ? (string)$user_row['posit'] : '';
+		$posit  = mo_format_user_posit($user_row);
 		$school = isset($user_row['school']) ? (string)$user_row['school'] : '';
 		$work   = isset($user_row['work']) ? (string)$user_row['work'] : '';
 		$level  = isset($user_row['level']) ? (string)$user_row['level'] : '';
@@ -1524,7 +1594,7 @@ function mo_tkk1_signer_info($comment_row, $user_row = null) {
 		$working = isset($snapRow['signer_working']) ? (string)$snapRow['signer_working'] : '';
 	} else {
 		$name    = isset($user_row['category_name']) ? (string)$user_row['category_name'] : '';
-		$posit   = isset($user_row['posit']) ? (string)$user_row['posit'] : '';
+		$posit   = mo_format_user_posit($user_row);
 		$school  = isset($user_row['school']) ? (string)$user_row['school'] : '';
 		$working = isset($user_row['working']) ? (string)$user_row['working'] : '';
 	}
@@ -2217,12 +2287,13 @@ function mo_comment_save_snapshot($comment_table, $comment_id, $parent_id = 0, $
 		if (!$s || trim((string)($s['name'] ?? '')) === '') return false;
 		$name = (string)$s['name'];
 	} else {
+		mo_user_ensure_group_head_mode_col();
 		$user_tbl = defined('TB_user') ? TB_user : 'web_user';
-		$ru = @mysql_query("SELECT id, category_name, posit, school, work, level, working FROM `" . $user_tbl . "` WHERE id='" . $aid . "' LIMIT 1");
+		$ru = @mysql_query("SELECT * FROM `" . $user_tbl . "` WHERE id='" . $aid . "' LIMIT 1");
 		$u = $ru ? mysql_fetch_assoc($ru) : false;
 		if (!$u) return false;
 		$name    = (string)($u['category_name'] ?? '');
-		$posit   = (string)($u['posit'] ?? '');
+		$posit   = mo_format_user_posit($u);
 		$school  = (string)($u['school'] ?? '');
 		$work    = (string)($u['work'] ?? '');
 		$level   = (string)($u['level'] ?? '');
@@ -2527,7 +2598,7 @@ function mo_comment_actor_info($comment_table, $comment_row, $actor_row = null) 
 		$working = '';
 	} else {
 		$name    = isset($actor_row['category_name']) ? (string)$actor_row['category_name'] : '';
-		$posit   = isset($actor_row['posit']) ? (string)$actor_row['posit'] : '';
+		$posit   = mo_format_user_posit($actor_row);
 		$school  = isset($actor_row['school']) ? (string)$actor_row['school'] : '';
 		$work    = isset($actor_row['work']) ? (string)$actor_row['work'] : '';
 		$level   = isset($actor_row['level']) ? (string)$actor_row['level'] : '';
@@ -2646,7 +2717,7 @@ function mo_role_permissions_defaults() {
 		'general_staff' => array(
 			'inspection_office' => 0, 'inspection_group' => 0, 'office_reports' => 0,
 			'group_reports' => 1, 'person_reports' => 1, 'secret_docs' => 0,
-			'secret_group_reg' => 0, 'secret_person_reg' => 0, 'extra_roles' => 0,
+			'secret_group_reg' => 0, 'secret_person_reg' => 0, 'extra_roles' => 1,
 			'tile_tkk1' => 1, 'tile_tkk2_in' => 0, 'tile_tkk4' => 1, 'tile_tkk3' => 1,
 			'tile_kamsang' => 1, 'tile_publish' => 1, 'tile_tkk9' => 1, 'tile_number' => 1,
 			'tile_numbook' => 1, 'tile_calendar' => 1, 'tile_supper' => 1, 'tile_car' => 1,

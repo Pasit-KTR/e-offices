@@ -45,6 +45,11 @@ class Database
 				PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 				PDO::ATTR_EMULATE_PREPARES   => false,
 			]);
+			try {
+				$pdo->exec("SET SESSION sql_mode=''");
+			} catch (PDOException $e) {
+				// ignore if server restricts changing sql_mode
+			}
 		} catch (PDOException $e) {
 			error_log('[Database::connection] PDO connection failed: ' . $e->getMessage());
 			throw new \RuntimeException('ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาติดต่อผู้ดูแลระบบ', 0, $e);
@@ -92,6 +97,10 @@ class Database
 		$sql = "INSERT INTO `{$table}` ({$colSql}) VALUES ({$placeholders})";
 		$stmt = $pdo->prepare($sql);
 		$stmt->execute(array_values($data));
-		return (int)$pdo->lastInsertId();
+		$insId = (int)$pdo->lastInsertId();
+		if (function_exists('mo_telegram_dispatch_db_event')) {
+			mo_telegram_dispatch_db_event('insert', $table, $data, $insId, '');
+		}
+		return $insId;
 	}
 }

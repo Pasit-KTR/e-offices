@@ -45,9 +45,17 @@ if($_GET['op'] == "car_read"){
   </tr>  
 <?php 
 //แสดงข่าวสาร/ประชาสัมพันธ์ 
-if($_GET['category']){
-	$SQLwhere = " category='".$_GET['category']."' ";
-	$SQLwhere2 = " WHERE category='".$_GET['category']."' ";
+$__is_car_officer = (intval($arr['user']['car'] ?? 0) === 13 || intval($arr['user']['work'] ?? 0) === 13);
+$__cat_param = mysql_real_escape_string((string)($_GET['category'] ?? ($arr['user']['id'] ?? '')));
+if ($__cat_param !== '') {
+	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%'";
+	if ($__is_car_officer) {
+		$SQLwhere = " ({$__uid_cond} OR category='CAR_POOL') ";
+		$SQLwhere2 = " WHERE ({$__uid_cond} OR category='CAR_POOL') ";
+	} else {
+		$SQLwhere = " ({$__uid_cond}) ";
+		$SQLwhere2 = " WHERE ({$__uid_cond}) ";
+	}
 }
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 $limit = 10 ;
@@ -99,9 +107,7 @@ while($arr['car'] = $db->fetch($res['car'])){
 <?php 
 					 if(($arr['car']['comment1']==3)OR($arr['car']['comment1']==4)){ 	  
 ?>
-เจ้าหน้าที่  
-<BR>
- <A HREF="?name=car&file=checkcar&op=car_read"><font color=red> ตรวจสอบทะเบียนรถ</font></A>
+เจ้าหน้าที่
 <?php }?>
 <?php 
 					 if(($arr['car']['comment1']==5)OR($arr['car']['comment1']==6)){ 	  
@@ -229,26 +235,19 @@ while($arr['car'] = $db->fetch($res['car'])){
 ?>
 <A HREF="?name=car&file=readodrest&op=car_edit&id=<?php  echo $arr['car']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
 		  <?php }?>
-<!--อนุญาต-->
-
-
+<!--อนุญาต / ไม่อนุญาต (ให้จัดเก็บได้อย่างเดียว)-->
 <?php 
-					 if(($arr['car']['comment1']=='อนุญาต')AND($arr['car']['cat']!=$arr['user']['id'])){ 	  
+					 if($arr['car']['comment1']=='อนุญาต' || $arr['car']['comment1']=='ไม่อนุญาต'){ 	  
 ?>
-<A HREF="?name=car&file=sent1&op=car_edit&id=<?php  echo $arr['car']['id'];?>"><font color=blue>นำส่งเจ้าของเรื่อง</font.</A>
-<?php }?>
-<!--ไม่อนุยาต-->
-	 <td align=center >
-<?php 
-					 if(($arr['car']['comment1']=='อนุญาต')AND($arr['car']['cat']==$arr['user']['id'])){ 	  
-?>
-<FORM NAME="myform" METHOD=POST ACTION="?name=car&file=tabain2&op=car_edit&action=edit&id=<?php  echo $arr['car']['id'];?>" enctype="multipart/form-data">
-<input type="hidden" name="CATEGORY" value="o"  checked>
-<INPUT TYPE="submit" value="จัดเก็บ" name="submit"> 
+<FORM NAME="myform_arc_<?=$arr['car']['id'];?>" METHOD=POST ACTION="?name=car&file=tabain2&op=car_edit&action=edit&id=<?php  echo $arr['car']['id'];?>" enctype="multipart/form-data">
+<input type="hidden" name="CATEGORY" value="o">
+<INPUT TYPE="submit" value="จัดเก็บ" name="submit" class="btn btn-outline-success btn-sm py-0 px-2"> 
 </FORM>
 <?php }?>
+</td>
+	 <td align=center >
 <?php 
-					 if(($arr['car']['comment1']!='อนุญาต')AND($arr['car']['cat']==$arr['user']['id'])){ 	  
+					 if($arr['car']['comment1']!='อนุญาต' && $arr['car']['comment1']!='ไม่อนุญาต' && $arr['car']['cat']==$arr['user']['id']){ 	  
 ?>
 <?php 
 

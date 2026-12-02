@@ -207,7 +207,9 @@ if(($_GET['op'] ?? '') == ""){
 					array('col' => 'la',       'val' => '10', 'label' => 'จนท.วันลา / ลงเวลา', 'alt_col' => 'worktime', 'alt_val' => '18'),
 					array('col' => 'rad',      'val' => '11', 'label' => 'จนท.ไปราชการ'),
 					array('col' => 'car',      'val' => '13', 'label' => 'จนท.จองรถ'),
-					array('col' => 'lab',      'val' => '17', 'label' => 'หนังสือลับ'),
+					array('col' => 'lab',        'val' => '17', 'label' => 'หนังสือลับ'),
+					array('col' => 'room_mgr',   'val' => '19', 'label' => 'จัดการห้องประชุม'),
+					array('col' => 'driver_mgr', 'val' => '20', 'label' => 'พนักงานขับรถ'),
 				);
 				foreach ($g['members'] as $idx => $u):
 					$uid = intval($u['id']);
@@ -543,7 +545,7 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				'general_staff' => array('level' => '5', 'work' => '6'), // 5. เจ้าหน้าที่ทั่วไป
 			);
 			$mapped = $tier_map[$role_tier] ?? $tier_map['general_staff'];
-			$val_odgroup  = (string)($_POST['ODGROUP'] ?? '');
+			$val_odgroup  = ($role_tier === 'group_head') ? '4' : '';
 			$val_saraban  = (string)($_POST['SARABAN'] ?? '');
 			$val_raekha   = (string)($_POST['RAEKHA'] ?? '');
 			$val_turakan  = ''; // ยกเลิกสิทธิ์เจ้าหน้าที่ธุรการ
@@ -552,8 +554,10 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			$val_car      = (string)($_POST['CAR'] ?? '');
 			$val_plan     = (string)($_POST['PLAN'] ?? '');
 			$val_finance  = (string)($_POST['FINANCE'] ?? '');
-			$val_lab      = (string)($_POST['LAB'] ?? '');
-			$val_worktime = ($val_la === '10') ? '18' : '';
+			$val_lab        = (string)($_POST['LAB'] ?? '');
+			$val_room_mgr   = (string)($_POST['ROOM_MGR'] ?? '');
+			$val_driver_mgr = (string)($_POST['DRIVER_MGR'] ?? '');
+			$val_worktime   = ($val_la === '10') ? '18' : '';
 			if ($role_tier === 'director') {
 				$new_posit   = 'ผู้อำนวยการ';
 				$new_working = 1; // ผู้อำนวยการสำนักงาน
@@ -562,15 +566,12 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				$new_working = 2; // กลุ่มรองผู้อำนวยการสำนักงาน
 			} elseif ($role_tier === 'group_head') {
 				$val_odgroup = '4';
-			} elseif (!mo_role_can($role_tier, 'extra_roles')) {
-				// ระดับสิทธิ์ที่ปิดสวิตช์เสริม (เช่น 5. เจ้าหน้าที่ทั่วไป): ปิดสิทธิ์ปฏิบัติหน้าที่เพิ่มเติมทั้งหมด
-				$val_odgroup = $val_saraban = $val_raekha = $val_turakan = $val_la = $val_rad = $val_car = $val_plan = $val_finance = $val_lab = $val_worktime = '';
 			}
 			$URLre = "?name=admin&file=user_cp#wg-" . $new_working;
 
 			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			// ตรวจสอบคอลัมน์ lab / worktime อัตโนมัติ
-			foreach (array('lab', 'worktime') as $__rc) {
+			// ตรวจสอบคอลัมน์ lab / worktime / room_mgr / driver_mgr อัตโนมัติ
+			foreach (array('lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
 				$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__rc}'");
 				if (!$__chk || !$db->fetch($__chk)) {
 					@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
@@ -597,6 +598,8 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				"plan"          => $val_plan,
 				"finance"       => $val_finance,
 				"lab"           => $val_lab,
+				"room_mgr"      => $val_room_mgr,
+				"driver_mgr"    => $val_driver_mgr,
 				"worktime"      => $val_worktime,
 				"update_date"   => (string)TIMESTAMP,
 				"status"        => (string)($_POST['STATUS'] ?? '1'),
@@ -658,13 +661,14 @@ else if($_GET['op'] == "minepass_edit"){
 		$db->closedb ();
 
 		$role_defs = array(
-			array('col' => 'odgroup',  'post' => 'ODGROUP',  'val' => '4',  'label' => 'ผู้อำนวยการกลุ่ม',                          'icon' => '👔'),
 			array('col' => 'saraban',  'post' => 'SARABAN',  'val' => '8',  'label' => 'สารบรรณกลาง',                              'icon' => '📬'),
 			array('col' => 'raekha',   'post' => 'RAEKHA',   'val' => '9',  'label' => 'เลขานุการ (หน้าห้อง)',                       'icon' => '📋'),
 			array('col' => 'la',       'post' => 'LA',       'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา / ควบคุมสมุดลงเวลา', 'icon' => '🏖️', 'alt_col' => 'worktime', 'alt_val' => '18'),
 			array('col' => 'rad',      'post' => 'RAD',      'val' => '11', 'label' => 'เจ้าหน้าที่รับเรื่องขอไปราชการ',              'icon' => '✈️'),
 			array('col' => 'car',      'post' => 'CAR',      'val' => '13', 'label' => 'เจ้าหน้าที่รับจองรถยนต์',                     'icon' => '🚗'),
-			array('col' => 'lab',      'post' => 'LAB',      'val' => '17', 'label' => 'จนท.หนังสือลับ',                            'icon' => '🔒'),
+			array('col' => 'lab',        'post' => 'LAB',        'val' => '17', 'label' => 'จนท.หนังสือลับ',                            'icon' => '🔒'),
+			array('col' => 'room_mgr',   'post' => 'ROOM_MGR',   'val' => '19', 'label' => 'เจ้าหน้าที่จัดการห้องประชุม',                  'icon' => '🏢'),
+			array('col' => 'driver_mgr', 'post' => 'DRIVER_MGR', 'val' => '20', 'label' => 'พนักงานขับรถ',                               'icon' => '🚘'),
 		);
 
 		if (!$u) {
@@ -774,12 +778,12 @@ else if($_GET['op'] == "minepass_edit"){
 					</div>
 
 					<!-- กำหนดสิทธิ์ปฏิบัติหน้าที่เพิ่มเติม -->
-					<div class="border rounded-3 bg-light-subtle p-3 mb-4" id="mo-roles" style="<?= $cur_tier === 'general_staff' ? 'display:none;' : '' ?>">
+					<div class="border rounded-3 bg-light-subtle p-3 mb-4" id="mo-roles">
 						<div class="fw-bold text-primary mb-1">🛡️ กำหนดสิทธิ์ปฏิบัติหน้าที่เพิ่มเติม</div>
 						<div class="small text-muted mb-3">เปิดสวิตช์สำหรับงานเฉพาะด้านเพิ่มเติมที่ได้รับมอบหมาย (ไม่เลือก = ใช้สิทธิ์ตามระดับด้านบนอย่างเดียว)</div>
 						<div class="row g-2">
 							<?php foreach ($role_defs as $rd):
-								$is_on = ($cur_tier !== 'general_staff') && (
+								$is_on = (
 									((string)($u[$rd['col']] ?? '') === $rd['val']) || ((string)($u['work'] ?? '') === $rd['val'])
 									|| (!empty($rd['alt_col']) && (((string)($u[$rd['alt_col']] ?? '') === $rd['alt_val']) || ((string)($u['work'] ?? '') === $rd['alt_val'])))
 								);
@@ -801,7 +805,6 @@ else if($_GET['op'] == "minepass_edit"){
 					<script>
 					(function(){
 						var tSel = document.getElementById('ROLE_TIER');
-						var odSw = document.getElementById('role_odgroup');
 						var posWrap = document.getElementById('mo-posit-wrap');
 						var wgWrap  = document.getElementById('mo-working-wrap');
 						var posSel  = document.getElementById('POSIT');
@@ -809,9 +812,8 @@ else if($_GET['op'] == "minepass_edit"){
 						var noteEl  = document.getElementById('mo-auto-tier-note');
 						var rolesBox = document.getElementById('mo-roles');
 						var roleSwitches = document.querySelectorAll('.mo-role-switch');
-						var prevTier = tSel ? tSel.value : '';
 						if (!tSel) return;
-						function syncTierUI(isChange) {
+						function syncTierUI() {
 							var v = tSel.value;
 							if (v === 'director') {
 								if (posWrap) posWrap.style.display = 'none';
@@ -819,7 +821,6 @@ else if($_GET['op'] == "minepass_edit"){
 								if (posSel)  posSel.value = 'ผู้อำนวยการ';
 								if (wgSel)   wgSel.value  = '1';
 								if (rolesBox) rolesBox.style.display = '';
-								if (isChange && prevTier === 'group_head' && odSw) odSw.checked = false;
 								if (noteEl) { noteEl.textContent = 'อัตโนมัติ: ตำแหน่ง "ผู้อำนวยการ" · กลุ่มงาน "ผู้อำนวยการสำนักงาน"'; noteEl.style.display = ''; }
 							} else if (v === 'deputy') {
 								if (posWrap) posWrap.style.display = 'none';
@@ -827,29 +828,23 @@ else if($_GET['op'] == "minepass_edit"){
 								if (posSel)  posSel.value = 'รองผู้อำนวยการ';
 								if (wgSel)   wgSel.value  = '2';
 								if (rolesBox) rolesBox.style.display = '';
-								if (isChange && prevTier === 'group_head' && odSw) odSw.checked = false;
 								if (noteEl) { noteEl.textContent = 'อัตโนมัติ: ตำแหน่ง "รองผู้อำนวยการ" · กลุ่มงาน "กลุ่มรองผู้อำนวยการสำนักงาน"'; noteEl.style.display = ''; }
-							} else if (v === 'general_staff') {
-								if (posWrap) posWrap.style.display = '';
-								if (wgWrap)  wgWrap.style.display  = '';
-								if (rolesBox) rolesBox.style.display = 'none';
-								roleSwitches.forEach(function(sw) { sw.checked = false; });
-								if (noteEl) { noteEl.textContent = 'ระดับเจ้าหน้าที่ทั่วไป: ปิดสิทธิ์ปฏิบัติหน้าที่เพิ่มเติมทั้งหมด'; noteEl.style.display = ''; }
 							} else {
 								if (posWrap) posWrap.style.display = '';
 								if (wgWrap)  wgWrap.style.display  = '';
 								if (rolesBox) rolesBox.style.display = '';
-								if (noteEl)  noteEl.style.display  = 'none';
-								if (v === 'group_head' && odSw) {
-									odSw.checked = true;
-								} else if (isChange && prevTier === 'group_head' && odSw) {
-									odSw.checked = false;
+								if (noteEl) {
+									if (v === 'group_head') {
+										noteEl.textContent = 'อัตโนมัติ: กำหนดสิทธิ์ผู้อำนวยการกลุ่มตามระดับสิทธิ์นี้';
+										noteEl.style.display = '';
+									} else {
+										noteEl.style.display = 'none';
+									}
 								}
 							}
-							prevTier = v;
 						}
-						tSel.addEventListener('change', function() { syncTierUI(true); });
-						syncTierUI(false);
+						tSel.addEventListener('change', syncTierUI);
+						syncTierUI();
 					})();
 					</script>
 

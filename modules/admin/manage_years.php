@@ -501,14 +501,14 @@ foreach ($years as $yr => $ycfg) {
 			</div>
 		</td>
 		<td>
-			<form method="post" action="index.php?name=admin&amp;file=manage_years" class="d-flex align-items-center gap-2 m-0">
+			<form method="post" action="index.php?name=admin&amp;file=manage_years" class="d-flex align-items-center gap-2 m-0 mo-year-hex-form">
 				<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 				<input type="hidden" name="mo_year_action" value="set_color">
 				<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
-				<input type="color" name="year_color" value="<?=mo_e($y_color);?>" class="form-control form-control-color p-1" style="width:2.5rem;height:2rem;" title="เลือกสีประจำปี พ.ศ. <?=mo_e($yr);?>">
+				<span class="d-inline-block rounded border shadow-sm mo-hex-swatch" style="width:28px;height:28px;background:<?=mo_e($y_color);?>;flex-shrink:0;" title="ตัวอย่างสี <?=mo_e($y_color);?>"></span>
+				<input type="text" name="year_color" value="<?=mo_e($y_color);?>" maxlength="7" pattern="^#?[0-9a-fA-F]{3,6}$" class="form-control form-control-sm font-monospace text-center mo-hex-input" style="width:92px;" placeholder="#0b5cad" title="รหัสสี HEX ประจำปี พ.ศ. <?=mo_e($yr);?>" required>
 				<button type="submit" class="btn btn-outline-primary btn-sm">บันทึกสี</button>
 			</form>
-			<div class="small text-muted font-monospace mt-1"><?=mo_e($y_color);?></div>
 		</td>
 		<td>
 			<div class="fw-semibold font-monospace"><?=mo_e($ycfg['db']);?></div>
@@ -616,11 +616,13 @@ mo_ui_card_start(
 				<div class="form-text">ใส่ Path เต็มได้ ระบบจะสร้าง Symlink เป็น <code>data25XX</code> ให้อัตโนมัติ</div>
 			</div>
 			<div class="col-12 col-md-8">
-				<label class="form-label fw-semibold small" for="mo-year-color">สีธีมประจำปี</label>
-				<div class="d-flex flex-wrap align-items-center gap-2">
-					<input type="color" id="mo-year-color" name="year_color" value="<?=mo_e($edit_cfg ? ($edit_cfg['color'] ?? $suggested_color) : $suggested_color);?>" class="form-control form-control-color p-1" style="width:3rem;height:2.4rem;">
+				<label class="form-label fw-semibold small" for="mo-year-color">สีธีมประจำปี (โค้ด HEX)</label>
+				<?php $init_yr_color = $edit_cfg ? ($edit_cfg['color'] ?? $suggested_color) : $suggested_color; ?>
+				<div class="d-flex flex-wrap align-items-center gap-2 mo-year-hex-form">
+					<span id="mo-year-color-swatch" class="d-inline-block rounded border shadow-sm mo-hex-swatch" style="width:36px;height:36px;background:<?=mo_e($init_yr_color);?>;flex-shrink:0;"></span>
+					<input type="text" id="mo-year-color" name="year_color" value="<?=mo_e($init_yr_color);?>" maxlength="7" pattern="^#?[0-9a-fA-F]{3,6}$" class="form-control font-monospace text-center mo-hex-input" style="width:110px;" placeholder="#0b5cad" required>
 					<?php foreach (mo_year_color_presets() as $phex => $plabel) { ?>
-						<button type="button" onclick="document.getElementById('mo-year-color').value='<?=$phex;?>'" title="<?=mo_e($plabel);?>" class="btn p-0 rounded-circle border border-2 border-white shadow-sm" style="width:26px;height:26px;background:<?=$phex;?>;"></button>
+						<button type="button" onclick="moSetYearHex('<?=$phex;?>')" title="<?=mo_e($plabel);?> (<?=$phex;?>)" class="btn p-0 rounded-circle border border-2 border-white shadow-sm" style="width:26px;height:26px;background:<?=$phex;?>;"></button>
 					<?php } ?>
 				</div>
 			</div>
@@ -793,4 +795,41 @@ function moConfirmResetYear(form) {
 	}
 	return confirm('คำเตือนครั้งที่ 2 (ยืนยันสุดท้าย): ดำเนินการล้างข้อมูลเอกสารของปี พ.ศ. ' + sel.value + ' (' + dbName + ') เพื่อเริ่มปีใหม่ทันที?');
 }
+function moNormHex(raw) {
+	var v = String(raw || '').trim().toLowerCase();
+	if (v && v.charAt(0) !== '#') v = '#' + v;
+	if (/^#[0-9a-f]{3}$/.test(v)) {
+		v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+	}
+	return /^#[0-9a-f]{6}$/.test(v) ? v : '';
+}
+function moSetYearHex(hex) {
+	var inp = document.getElementById('mo-year-color');
+	var sw  = document.getElementById('mo-year-color-swatch');
+	var c = moNormHex(hex);
+	if (!c) return;
+	if (inp) inp.value = c;
+	if (sw) sw.style.background = c;
+}
+(function(){
+	var forms = document.querySelectorAll('.mo-year-hex-form');
+	for (var i = 0; i < forms.length; i++) {
+		(function(box){
+			var inp = box.querySelector('.mo-hex-input');
+			var sw  = box.querySelector('.mo-hex-swatch');
+			if (!inp || !sw) return;
+			inp.addEventListener('input', function(){
+				var c = moNormHex(this.value);
+				if (c) sw.style.background = c;
+			});
+			inp.addEventListener('blur', function(){
+				var c = moNormHex(this.value);
+				if (c) {
+					this.value = c;
+					sw.style.background = c;
+				}
+			});
+		})(forms[i]);
+	}
+})();
 </script>

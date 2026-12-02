@@ -1,11 +1,60 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once __DIR__ . '/_calendar_helpers.php';
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
-$res_u   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
-$cur_u   = $res_u ? $db->fetch($res_u) : null;
-$uid     = intval($cur_u['id'] ?? 0);
+mo_cal_ensure_schema();
+
+$__u_esc   = mysql_real_escape_string((string)$_SESSION['user_user']);
+$res_u     = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+$cur_u     = $res_u ? $db->fetch($res_u) : null;
+$uid       = intval($cur_u['id'] ?? 0);
+$cur_uname = trim((string)($cur_u['category_name'] ?? $_SESSION['user_user']));
+$is_room_mgr = mo_cal_is_room_manager($cur_u);
+
+$mgr_flash = '';
+$mgr_err   = '';
+
+// จัดการอนุมัติ / ไม่อนุมัติ สำหรับเจ้าหน้าที่จัดการห้องประชุม
+if ($is_room_mgr && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['cal_mgr_action'] ?? ''), array('approve', 'reject'), true)) {
+	$act_type = (string)$_POST['cal_mgr_action'];
+	$bk_id    = intval($_POST['booking_id'] ?? 0);
+	$bk_note  = trim((string)($_POST['approve_note'] ?? ''));
+	if ($bk_id > 0) {
+		$q_bk = $db->select_query("SELECT * FROM " . TB_CALENDAR . " WHERE id='{$bk_id}' LIMIT 1");
+		$bk_row = $q_bk ? $db->fetch($q_bk) : null;
+		if (!$bk_row) {
+			$mgr_err = 'ไม่พบรายการจองห้องประชุมที่ต้องการดำเนินการ';
+		} elseif ($act_type === 'approve') {
+			$m_in  = mo_cal_to_mins($bk_row['timein'] ?? '');
+			$m_out = mo_cal_to_mins($bk_row['timeout'] ?? '');
+			$conflict = ($m_in >= 0 && $m_out > $m_in)
+				? mo_cal_find_conflict($bk_row['room'] ?? '', $bk_row['date_event'] ?? '', 1, $m_in, $m_out, $bk_id)
+				: '';
+			if ($conflict !== '') {
+				$mgr_err = 'ไม่สามารถอนุมัติได้เนื่องจากเวลาทับซ้อนกับรายการอื่น: ' . $conflict;
+			} else {
+				$db->update_db(TB_CALENDAR, array(
+					'approve_status' => 'approved',
+					'approve_by'     => (string)$uid,
+					'approve_name'   => $cur_uname,
+					'approve_note'   => $bk_note,
+					'approve_date'   => (string)TIMESTAMP,
+				), " id='{$bk_id}' ");
+				$mgr_flash = 'อนุมัติการจองห้องประชุม "' . strip_tags((string)($bk_row['subject'] ?? '')) . '" เรียบร้อยแล้ว';
+			}
+		} else {
+			$db->update_db(TB_CALENDAR, array(
+				'approve_status' => 'rejected',
+				'approve_by'     => (string)$uid,
+				'approve_name'   => $cur_uname,
+				'approve_note'   => $bk_note,
+				'approve_date'   => (string)TIMESTAMP,
+			), " id='{$bk_id}' ");
+			$mgr_flash = 'บันทึก "ไม่อนุมัติ" เรียบร้อยแล้ว — ช่วงเวลานี้เปิดว่างให้ผู้อื่นจองได้ทันที';
+		}
+	}
+}
 
 $cal_month = !empty($_GET['month']) ? $_GET['month'] : date('m');
 $cal_year  = !empty($_GET['year'])  ? $_GET['year']  : date('Y');
@@ -24,6 +73,36 @@ if ($uid > 0) {
 		while ($r = $db->fetch($res_c)) $my_rows[] = $r;
 	}
 }
+
+// โหลดรายการจองทั้งหมดสำหรับเจ้าหน้าที่จัดการห้องประชุม
+$mgr_rows = array();
+$mgr_pending_cnt = 0;
+$user_name_map = array();
+if ($is_room_mgr) {
+	$q_all = $db->select_query(
+		"SELECT * FROM " . TB_CALENDAR . " "
+		. "ORDER BY (CASE WHEN approve_status IS NULL OR approve_status='' OR approve_status='pending' THEN 0 ELSE 1 END) ASC, "
+		. "date_event DESC, timein DESC, id DESC LIMIT 40"
+	);
+	$person_ids = array();
+	if ($q_all) {
+		while ($r = $db->fetch($q_all)) {
+			$st = strtolower(trim((string)($r['approve_status'] ?? 'pending')));
+			if ($st === '' || $st === 'pending') $mgr_pending_cnt++;
+			$mgr_rows[] = $r;
+			$pid = intval($r['person'] ?? 0);
+			if ($pid > 0) $person_ids[$pid] = $pid;
+		}
+	}
+	if (!empty($person_ids)) {
+		$in_ids = implode(',', $person_ids);
+		$q_us = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE id IN ({$in_ids})");
+		while ($q_us && ($ur = $db->fetch($q_us))) {
+			$user_name_map[intval($ur['id'])] = trim((string)($ur['category_name'] ?? ''));
+		}
+	}
+}
+$th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
 ?>
 <style>
 .mo-cal-center table { margin-left: auto !important; margin-right: auto !important; }
@@ -38,6 +117,13 @@ mo_ui_page_header(
 	)
 );
 ?>
+
+	<?php if ($mgr_flash !== ''): ?>
+		<div class="alert alert-success small fw-semibold mb-3">✅ <?=mo_e($mgr_flash);?></div>
+	<?php endif; ?>
+	<?php if ($mgr_err !== ''): ?>
+		<div class="alert alert-danger small fw-semibold mb-3">⚠️ <?=mo_e($mgr_err);?></div>
+	<?php endif; ?>
 
 	<!-- ปุ่มจองห้องประชุมเด่นชัด -->
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -60,6 +146,98 @@ mo_ui_page_header(
 		</div>
 	</div>
 
+	<?php if ($is_room_mgr): ?>
+	<!-- ส่วนจัดการคำขอจองห้องประชุม (เฉพาะเจ้าหน้าที่จัดการห้องประชุม / Admin) -->
+	<div class="card shadow-sm border border-primary border-opacity-25 mb-4">
+		<div class="card-header bg-primary bg-opacity-10 py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="fw-bold text-primary">🏢 จัดการคำขอจองห้องประชุม (เจ้าหน้าที่จัดการห้องประชุม)</div>
+			<?php if ($mgr_pending_cnt > 0): ?>
+				<span class="badge rounded-pill text-bg-warning text-dark">รออนุมัติ <?=$mgr_pending_cnt;?> รายการ</span>
+			<?php else: ?>
+				<span class="badge rounded-pill text-bg-success">ไม่มีรายการค้างอนุมัติ</span>
+			<?php endif; ?>
+		</div>
+		<div class="card-body p-0">
+			<?php if (empty($mgr_rows)): ?>
+				<div class="p-4 text-center text-muted small">ยังไม่มีคำขอจองห้องประชุมในระบบ</div>
+			<?php else: ?>
+				<div class="table-responsive">
+					<table class="table table-hover table-bordered align-middle mb-0 small">
+						<thead class="table-light">
+							<tr>
+								<th class="text-center" style="width:120px;">วัน เดือน ปี</th>
+								<th class="text-center" style="width:125px;">ช่วงเวลา</th>
+								<th style="min-width:150px;">ห้องประชุม</th>
+								<th style="min-width:200px;">หัวข้อการประชุม / ผู้จอง</th>
+								<th class="text-center" style="width:110px;">สถานะ</th>
+								<th class="text-center" style="width:170px;">พิจารณา</th>
+							</tr>
+						</thead>
+						<tbody>
+						<?php foreach ($mgr_rows as $mr):
+							$mid  = intval($mr['id']);
+							$mts  = strtotime(trim((string)($mr['date_event'] ?? '')));
+							$md   = $mts ? (intval(date('j', $mts)) . ' ' . $th_m_short[intval(date('n', $mts))] . ' ' . (intval(date('Y', $mts)) + 543)) : trim((string)($mr['date_event'] ?? '-'));
+							$mst  = strtolower(trim((string)($mr['approve_status'] ?? 'pending')));
+							if ($mst === '') $mst = 'pending';
+							$mpid = intval($mr['person'] ?? 0);
+							$mreq = $user_name_map[$mpid] ?? ('ผู้ใช้ #' . $mpid);
+						?>
+							<tr class="<?= $mst === 'pending' ? 'table-warning bg-opacity-10' : ''; ?>">
+								<td class="text-center text-nowrap"><?=mo_e($md);?></td>
+								<td class="text-center text-nowrap">🕒 <?=mo_e($mr['timein'] ?? '');?>–<?=mo_e($mr['timeout'] ?? '');?> น.</td>
+								<td class="fw-semibold text-primary"><?=mo_e($mr['room'] ?? '-');?></td>
+								<td>
+									<div class="fw-semibold text-dark"><?=mo_e(strip_tags((string)($mr['subject'] ?? '-')));?></div>
+									<div class="text-muted" style="font-size:0.78rem;">ผู้จอง: <?=mo_e($mreq);?> · <?=mo_e($mr['detail'] ?? '-');?> คน</div>
+									<?php if (!empty($mr['approve_note'])): ?>
+										<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($mr['approve_note']);?></div>
+									<?php endif; ?>
+								</td>
+								<td class="text-center text-nowrap">
+									<?=mo_cal_status_badge($mst);?>
+									<?php if (!empty($mr['approve_name'])): ?>
+										<div class="text-muted mt-1" style="font-size:0.72rem;"><?=mo_e($mr['approve_name']);?></div>
+									<?php endif; ?>
+								</td>
+								<td class="text-center text-nowrap">
+									<div class="d-inline-flex gap-1">
+										<?php if ($mst !== 'approved'): ?>
+											<form method="post" action="?name=calendar" class="d-inline" onsubmit="return confirm('ยืนยันอนุมัติการจองห้องประชุมนี้?');">
+												<input type="hidden" name="cal_mgr_action" value="approve">
+												<input type="hidden" name="booking_id" value="<?=$mid;?>">
+												<button type="submit" class="btn btn-success btn-sm py-0 px-2 fw-semibold">✅ อนุมัติ</button>
+											</form>
+										<?php endif; ?>
+										<?php if ($mst !== 'rejected'): ?>
+											<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="moCalReject(<?=$mid;?>);">❌ ไม่อนุมัติ</button>
+										<?php endif; ?>
+									</div>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+		</div>
+	</div>
+	<form id="mo-cal-reject-form" method="post" action="?name=calendar" style="display:none;">
+		<input type="hidden" name="cal_mgr_action" value="reject">
+		<input type="hidden" name="booking_id" id="mo-cal-reject-id" value="">
+		<input type="hidden" name="approve_note" id="mo-cal-reject-note" value="">
+	</form>
+	<script>
+	function moCalReject(id) {
+		var reason = prompt('ระบุเหตุผลที่ไม่อนุมัติ (เว้นว่างได้):', '');
+		if (reason === null) return;
+		document.getElementById('mo-cal-reject-id').value = String(id);
+		document.getElementById('mo-cal-reject-note').value = reason;
+		document.getElementById('mo-cal-reject-form').submit();
+	}
+	</script>
+	<?php endif; ?>
+
 	<!-- รายการจองห้องประชุมของฉัน -->
 	<?php
 	mo_ui_card_start('รายการจองห้องประชุมของ ' . ($cur_u['category_name'] ?? '') . ' (' . $total_rows . ' รายการ)');
@@ -73,15 +251,16 @@ mo_ui_page_header(
 			array('label' => 'ช่วงเวลา', 'class' => 'text-center', 'width' => '135'),
 			'หัวข้อการประชุม',
 			array('label' => 'จำนวน (คน)', 'class' => 'text-center', 'width' => '95'),
+			array('label' => 'สถานะ', 'class' => 'text-center', 'width' => '115'),
 			array('label' => 'ลบ', 'class' => 'text-center', 'width' => '70'),
 		), 'table table-hover table-striped table-bordered align-middle mb-0 small');
 		$rank = $goto + 1;
-		$th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
 		foreach ($my_rows as $cr) {
 			$ts = strtotime(trim((string)($cr['date_event'] ?? '')));
 			$d_lbl = $ts ? (intval(date('j', $ts)) . ' ' . $th_m_short[intval(date('n', $ts))] . ' ' . (intval(date('Y', $ts)) + 543)) : trim((string)($cr['date_event'] ?? '-'));
 			$tin  = trim((string)($cr['timein'] ?? ''));
 			$tout = trim((string)($cr['timeout'] ?? ''));
+			$cst  = strtolower(trim((string)($cr['approve_status'] ?? 'pending')));
 	?>
 		<tr>
 			<td class="text-center text-muted fw-semibold"><?=$rank++;?></td>
@@ -92,8 +271,14 @@ mo_ui_page_header(
 					🕒 <?=mo_e($tin);?> – <?=mo_e($tout);?> น.
 				</span>
 			</td>
-			<td><?=mo_e(strip_tags((string)($cr['subject'] ?? '-')));?></td>
+			<td>
+				<?=mo_e(strip_tags((string)($cr['subject'] ?? '-')));?>
+				<?php if (!empty($cr['approve_note'])): ?>
+					<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($cr['approve_note']);?></div>
+				<?php endif; ?>
+			</td>
 			<td class="text-center"><?=mo_e($cr['detail'] ?? '-');?></td>
+			<td class="text-center text-nowrap"><?=mo_cal_status_badge($cst);?></td>
 			<td class="text-center">
 				<a href="?name=calendar&amp;file=delevent&amp;id=<?=intval($cr['id']);?>"
 				   class="btn btn-outline-danger btn-sm py-0 px-2"

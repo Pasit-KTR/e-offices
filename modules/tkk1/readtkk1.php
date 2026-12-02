@@ -44,17 +44,17 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 .tkk1-print-shell > tbody > tr.tkk1-meta-row > td {
 	padding-top: 0 !important;
 	padding-bottom: 6px !important;
-	line-height: 1.5 !important;
+	line-height: 1.3 !important;
 }
 .tkk1-print-shell .mo-memo-body {
 	padding-top: 0 !important;
 	padding-bottom: 0 !important;
-	line-height: 1.5 !important;
+	line-height: 1.3 !important;
 }
 .tkk1-print-shell .mo-memo-body p {
 	margin-top: 0 !important;
 	margin-bottom: 6px !important;
-	line-height: 1.5 !important;
+	line-height: 1.3 !important;
 }
 .tkk1-print-shell .mo-memo-body.tkk1-center {
 	text-align: center !important;
@@ -65,7 +65,19 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	line-height: inherit !important;
 }
 @media print {
-	@page { size: A4; margin: 0; }
+	@page {
+		size: A4;
+		margin: 1.8cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
+	}
 	html, body { margin: 0 !important; padding: 0 !important; }
 	.noprint, .mo-footer { display: none !important; }
 	.tkk1-print-shell {
@@ -77,7 +89,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	.tkk1-print-head { display: table-header-group; }
 	.tkk1-print-foot { display: table-footer-group; }
 	.tkk1-print-spacer-top { padding: 0 !important; border: 0 !important; }
-	.tkk1-print-spacer-top > div { height: 1.8cm; }
+	.tkk1-print-spacer-top > div { height: 0; }
 	.tkk1-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
 	.tkk1-print-spacer-bottom > div { height: 2.2cm; }
 	.tkk1-print-shell > tbody > tr > td {

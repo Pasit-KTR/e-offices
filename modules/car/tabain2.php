@@ -51,6 +51,21 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 			$image->output_resized("caricon/".$arr[car][post_date].".jpg", "JPG");
 */		}
 
+		// หาก category เป็นรายชื่อหลายคน (เช่น ,19,159,191,) ให้เอาเฉพาะรหัสผู้กดจัดเก็บออก เพื่อให้คนอื่นยังเห็นแจ้งเตือนของตัวเอง
+		$new_cat = trim((string)($_POST['CATEGORY'] ?? 'o'));
+		$cur_cat = trim((string)($arr['car']['category'] ?? ''));
+		$cur_uid = intval($arr['user']['id'] ?? 0);
+		if ($new_cat === 'o' && $cur_uid > 0 && strpos($cur_cat, ',') !== false) {
+			$rem = array();
+			foreach (explode(',', $cur_cat) as $__p) {
+				$__pid = intval(trim($__p));
+				if ($__pid > 0 && $__pid !== $cur_uid) {
+					$rem[$__pid] = $__pid;
+				}
+			}
+			$new_cat = !empty($rem) ? (',' . implode(',', array_values($rem)) . ',') : 'o';
+		}
+
 		if ($FILES['tmp_name'] != '' )
 {
 			   unlink($arr['car']['full_text'] ,"car/".$arr['car']['full_text']);
@@ -60,24 +75,18 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
                 }
 
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		@mysql_query("UPDATE `" . TB_CAR . "` SET `category`='" . mysql_real_escape_string($new_cat) . "', `enable_comment`='1' WHERE `id`=" . intval($_GET['id']) . " LIMIT 1");
 		$db->closedb ();
 
 } else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
+		//ทำการแก้ไขข้อมูลลงดาต้าเบส (ไม่ส่งแจ้งเตือนซ้ำเมื่อกดจัดเก็บ)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		@mysql_query("UPDATE `" . TB_CAR . "` SET `category`='" . mysql_real_escape_string($new_cat) . "', `enable_comment`='1' WHERE `id`=" . intval($_GET['id']) . " LIMIT 1");
 		$db->closedb ();
 }	
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลงทะเบียนส่งให้ธุรการ เรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>จัดเก็บเอกสารเรียบร้อยแล้ว</B></FONT><BR><BR>";
 $ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"0 ;url=?name=car&op=car_read&category=".$arr['user']['id']."\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";

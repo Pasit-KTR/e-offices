@@ -146,7 +146,7 @@ return false ;
 				
 				//ทำการแก้ไขข้อมูลลงดาต้าเบส (ตำแหน่ง กลุ่ม และสังกัดให้แก้ไขได้เฉพาะผู้ดูแลระบบ)
 				$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-				$db->update_db(TB_user,array(
+				$__upd_data = array(
 					//SEC-003: the username is read-only; never rename the account from POST
 					"password"=>"$NewPass",
 					"category_name"=>"$_POST[CATEGORY_NAME]",
@@ -154,7 +154,18 @@ return false ;
 					"tel"=>"".((preg_match('/^[123]$/', trim($arr['user']['tel'])) || preg_match('/^\s*[123]\s*$/', $_POST['TEL'])) ? $arr['user']['tel'] : $_POST['TEL'])."", //SEC-039					
 					"pic"=>"$_POST[PIC]",
 					"update_date"=>"".TIMESTAMP.""
-				)," username='$User_User' ");
+				);
+				if (function_exists('mo_user_is_group_head_role') && mo_user_is_group_head_role($arr['user'])) {
+					if (function_exists('mo_user_ensure_group_head_mode_col')) {
+						mo_user_ensure_group_head_mode_col();
+					}
+					$__ghm = trim((string)($_POST['GROUP_HEAD_MODE'] ?? ''));
+					if (!in_array($__ghm, array('', 'show', 'acting'), true)) {
+						$__ghm = '';
+					}
+					$__upd_data['group_head_mode'] = $__ghm;
+				}
+				$db->update_db(TB_user, $__upd_data, " username='$User_User' ");
 				$db->closedb ();
 				$ProcessOutput .= "<BR><BR>";
 				$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
@@ -175,6 +186,9 @@ else if($_GET['op'] == "minepass_edit"){
 		//ดึงค่าของผู้ดูแลระบบออกมา
 		//ดึงค่าของผู้ดูแลระบบออกมา
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		if (function_exists('mo_user_ensure_group_head_mode_col')) {
+			mo_user_ensure_group_head_mode_col();
+		}
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".mysql_real_escape_string((string)$_SESSION['user_user'])."' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
 		$__wg_name = '-';
@@ -248,6 +262,80 @@ else if($_GET['op'] == "minepass_edit"){
 					<input name="idedit" type="hidden" id="idedit" value="<?=$arr['user']['id'];?>" />
 					<input name="update" type="hidden" id="update" value="1" />
 				</div>
+<?php
+		$__is_gh = function_exists('mo_user_is_group_head_role') && mo_user_is_group_head_role($arr['user']);
+		if ($__is_gh):
+			$__ghm_cur = trim((string)($arr['user']['group_head_mode'] ?? ''));
+			if (!in_array($__ghm_cur, array('', 'show', 'acting'), true)) $__ghm_cur = '';
+			$__raw_posit = trim((string)($arr['user']['posit'] ?? ''));
+			$__raw_wg = ($__wg_name !== '-' ? trim($__wg_name) : '');
+			if ($__raw_wg === '') {
+				$__gh_line = 'ผู้อำนวยการกลุ่ม';
+			} elseif (strpos($__raw_wg, 'ผู้อำนวยการ') === 0) {
+				$__gh_line = $__raw_wg;
+			} elseif (strpos($__raw_wg, 'กลุ่ม') === 0 || strpos($__raw_wg, 'หน่วย') === 0) {
+				$__gh_line = 'ผู้อำนวยการ' . $__raw_wg;
+			} else {
+				$__gh_line = 'ผู้อำนวยการกลุ่ม' . $__raw_wg;
+			}
+?>
+				<div class="col-12">
+					<div class="border rounded-3 p-3 bg-light">
+						<div class="fw-bold text-primary mb-2">👔 การแสดงตำแหน่ง ผอ.กลุ่ม (ระดับสิทธิ์ 3. ผอ.กลุ่ม)</div>
+						<div class="d-flex flex-column gap-2">
+							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
+								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="" <?= $__ghm_cur === '' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span>
+									<strong>ไม่แสดงเพิ่มเติม</strong>
+									<span class="d-block text-muted small">แสดงเฉพาะตำแหน่งปกติ</span>
+								</span>
+							</label>
+							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
+								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="show" <?= $__ghm_cur === 'show' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span>
+									<strong>แสดง ตำแหน่งผู้อำนวยการกลุ่ม</strong>
+									<span class="d-block text-muted small">แสดงคำว่า “<?= htmlspecialchars($__gh_line, ENT_QUOTES, 'UTF-8'); ?>” ใต้ตำแหน่ง</span>
+								</span>
+							</label>
+							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
+								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="acting" <?= $__ghm_cur === 'acting' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span>
+									<strong>ปฏิบัติหน้าที่ ผู้อำนวยการกลุ่ม</strong>
+									<span class="d-block text-muted small">แสดงคำว่า “ปฏิบัติหน้าที่” ต่อท้ายตำแหน่ง 1 เคาะ และคำว่า “<?= htmlspecialchars($__gh_line, ENT_QUOTES, 'UTF-8'); ?>” ใต้ตำแหน่ง</span>
+								</span>
+							</label>
+						</div>
+						<div class="mt-3 p-2 px-3 bg-white border border-primary-subtle rounded-2 text-center">
+							<div class="small text-muted mb-1">ตัวอย่างการแสดงผลในบันทึกข้อความและเอกสาร</div>
+							<div class="fw-semibold text-dark">(<?= htmlspecialchars((string)($arr['user']['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>)</div>
+							<div id="mo-gh-preview" class="text-dark" style="line-height:1.45;"></div>
+						</div>
+					</div>
+				</div>
+				<script>
+				function moUpdateGhPreview() {
+					var el = document.getElementById('mo-gh-preview');
+					if (!el) return;
+					var chk = document.querySelector('input[name="GROUP_HEAD_MODE"]:checked');
+					var mode = chk ? chk.value : '';
+					var posit = <?= json_encode($__raw_posit, JSON_UNESCAPED_UNICODE); ?>;
+					var ghLine = <?= json_encode($__gh_line, JSON_UNESCAPED_UNICODE); ?>;
+					var esc = function(s) {
+						var d = document.createElement('div');
+						d.textContent = s;
+						return d.innerHTML;
+					};
+					if (mode === 'show') {
+						el.innerHTML = (posit ? esc(posit) + '<br>' : '') + esc(ghLine);
+					} else if (mode === 'acting') {
+						el.innerHTML = (posit ? esc(posit) + ' ปฏิบัติหน้าที่<br>' : 'ปฏิบัติหน้าที่<br>') + esc(ghLine);
+					} else {
+						el.innerHTML = esc(posit || '-');
+					}
+				}
+				moUpdateGhPreview();
+				</script>
+<?php endif; ?>
 				<div class="col-12 pt-2 d-flex flex-wrap gap-2">
 					<button type="submit" class="btn btn-primary px-4">💾 บันทึกข้อมูล</button>
 				</div>

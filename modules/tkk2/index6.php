@@ -39,10 +39,24 @@ while($arr['tkk2'] = $db->fetch($res['tkk2']))
 } ?>
 
 			<tr>
-   
-     <td valign="top"><center><A HREF="popup.php?name=tkk2&file=addarea&op=tkk2_add" onClick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 900, objectHeight: 800} )" class="highslide"></center>
-	 <div align=center><b>เลขทะเบียนรับ : <?=$arr['tkk2']['idtabain'];?><BR>|<A HREF="?name=tkk2&file=addgroupno&op=tkk2_add"><font color="#ff0000">ลงรับหนังสือภายนอกไม่มีเลข</FONT></a>|
-	 </b></div>
+     <td valign="top" style="padding:28px 16px;">
+	 <div align="center" style="line-height:2;">
+		<div style="font-size:1.35rem;font-weight:700;color:#0f172a;margin-bottom:8px;">
+			เลขทะเบียนรับ : <span style="color:#0b5cad;"><?= htmlspecialchars((string)($arr['tkk2']['idtabain'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
+		</div>
+		<?php if (!empty($arr['tkk2']['topic'])): ?>
+		<div style="font-size:0.95rem;color:#475569;margin-bottom:14px;">
+			<?= htmlspecialchars((string)$arr['tkk2']['topic'], ENT_QUOTES, 'UTF-8'); ?>
+		</div>
+		<?php endif; ?>
+		<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+			<?php if (!empty($arr['tkk2']['id'])): ?>
+			<a href="?name=tkk2&file=readtkk2&id=<?= intval($arr['tkk2']['id']); ?>" class="btn btn-outline-primary btn-sm">📄 ดูรายละเอียดหนังสือ</a>
+			<?php endif; ?>
+			<a href="?name=tkk2&file=addgroupno&op=tkk2_add" class="btn btn-danger btn-sm">📥 ลงรับหนังสือภายนอกไม่มีเลข</a>
+			<a href="?name=tkk2&file=tabainrub" class="btn btn-outline-secondary btn-sm">📋 ทะเบียนหนังสือรับ</a>
+		</div>
+	 </div>
 	 </td>
 </TR>
 	<?php 

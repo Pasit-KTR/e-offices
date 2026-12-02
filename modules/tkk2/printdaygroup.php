@@ -25,7 +25,18 @@ $t = strtotime($d);
 .rb table.reg td { border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px dotted #000; padding:2px 4px; vertical-align:top; }
 .rb thead { display:table-header-group; }
 .rb tr { page-break-inside:avoid; }
-@page { size:A4 landscape; margin:1cm; }
+@page {
+	size: A4 landscape;
+	margin: 1cm;
+	@top-right {
+		content: counter(page, thai) "/" counter(pages, thai);
+		font-family: 'Sarabun', Tahoma, sans-serif;
+		font-size: 10pt;
+		color: #000000;
+		vertical-align: bottom;
+		padding-bottom: 2mm;
+	}
+}
 @media print { .noprint { display:none; } }
 </style>
 <div class="rb">

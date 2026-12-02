@@ -35,6 +35,12 @@ function mo_year_default_color($yr) {
 
 function mo_year_sanitize_color($color, $yr = '') {
     $c = strtolower(trim((string)$color));
+    if ($c !== '' && $c[0] !== '#') {
+        $c = '#' . $c;
+    }
+    if (preg_match('/^#([0-9a-f]{3})$/', $c, $m)) {
+        $c = '#' . $m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2];
+    }
     if (preg_match('/^#[0-9a-f]{6}$/', $c)) {
         return $c;
     }

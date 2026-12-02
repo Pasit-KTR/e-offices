@@ -19,7 +19,6 @@ require_once(dirname(__FILE__) . "/years.in.php");
 if (!defined("WEB_TITLE")) define("WEB_TITLE", "ระบบสำนักงานอิเล็กทรอนิกส์");
 if (!defined("WEB_FOOTER1")) define("WEB_FOOTER1", WEB_TITLE);
 if (!defined("WEB_FOOTER2")) define("WEB_FOOTER2", "");
-if (!defined("WEB_FOOTER3")) define("WEB_FOOTER3", "ระบบสำนักงานอิเล็กทรอนิกส์ " . WEB_TITLE . " พ.ศ. " . (defined('MO_ACTIVE_YEAR') ? MO_ACTIVE_YEAR : (date('Y') + 543)));
 if (!defined("WEB_EMAIL")) define("WEB_EMAIL", "");
 if (!defined("WEB_ADDRESS")) define("WEB_ADDRESS", "ศธ 04xxx/");
 if (!defined("WEB_ADDRESS2")) define("WEB_ADDRESS2", "ศธ 04xxx.");
@@ -53,7 +52,6 @@ if (!defined("DB_PASSWORD")) define("DB_PASSWORD", "");
 define("TB_ADMIN","web_admin");
 define("TB_user","web_user");  
 define("TB_usersch","web_usersch");  
-define("_VERSION","v 5 :taweerath2008@hotmail.com"); 
 define("TB_ADMIN_GROUP","web_groups");
 define("TB_NEWS","web_news");
 define("TB_NEWS_COMMENT","web_news_comment");
@@ -82,16 +80,8 @@ define("_ISUPER_W","400"); //ไอคอนข่าวสารกว้าง
 define("_ISUPER_H","300"); //ไอคอนข่าวสารสูง
 define("_INEWS_W","80"); //ไอคอนข่าวสารกว้าง
 define("_INEWS_H","60"); //ไอคอนข่าวสารสูง
-define("_IKNOW_W","80"); //ไอคอนความรู้กว้าง
-define("_IKNOW_H","60"); //ไอคอนความรู้สูง 
-define("_Iuser_W","80");//ไอคอนความรู้สูง
-define("_Iuser_H","80"); //ไอคอนความรู้สู
-define("_Iadmin_W","100"); //ไอคอนข่าวสารกว้าง
-define("_Iadmin_H","120"); //ไอคอนข่าวสารสูง
-
-//Show Topic
-define("_NEWS_COL","2"); //จำนวนคอลัมน์ในการแสดงข่าวสาร
-define("_KNOW_COL","2"); //จำนวนคอลัมน์ในการแสดงสาระความรู้ 
+define("_Iuser_W","80"); //ไอคอนบุคลากรกว้าง
+define("_Iuser_H","80"); //ไอคอนบุคลากรสูง
 
 define("_MNAME",$_GET['name']) ; 
 define("_MFILE",$_GET['file']) ; 
@@ -148,7 +138,6 @@ define("TB_TKK5","web_tkk5");
 define("_TKK5","ข่าวด่วน");
 define("TB_TKK5_CAT","web_tkk5_category");
 define("_TKK5CAT","ประเภทข่าวด่วน");
-define("_TKK5_COL","2");
 
 //tkk5
 define("TB_APPROVAL","web_approval");

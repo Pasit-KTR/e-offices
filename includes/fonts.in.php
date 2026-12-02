@@ -252,7 +252,7 @@ function mo_fonts_render_css() {
 	if (!preg_match('/^\d+(px|pt)$/', $ds)) $ds = '16pt';
 	$df_css = str_replace(array("'", '"', ';', '<', '>'), '', $df);
 
-	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.7;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}\n";
+	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}\n";
 	$css .= ".mo-memo-body p{margin:0 0 4px 0;}\n";
 	return "<style id=\"mo-custom-fonts\">\n" . $css . "</style>\n";
 }

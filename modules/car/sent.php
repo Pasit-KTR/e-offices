@@ -51,41 +51,35 @@ return false;
 		$arr['car'] = $db->fetch($res['car']);
 		$db->closedb ();
 		
-		if (!$_POST['CATEGORY'] ){
+		$post_c1 = trim((string)($_POST['COMMENT1'] ?? ''));
+		$post_cat = ($post_c1 === '3') ? 'CAR_POOL' : trim((string)($_POST['CATEGORY'] ?? ''));
+
+		if ($post_cat === '' || $post_c1 === '') {
 			echo "<script language='javascript'>" ;
 			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
 			echo "</script>" ;
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
-}
+		}
 
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
+			"category"=>$post_cat,
+			"comment1"=>$post_c1,
 			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		)," id=".intval($_GET['id'])." ");
 		$db->closedb ();
-
-} else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
-}
 
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=car&file=sentline&op=car_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=car&op=car_read&category=".$arr['user']['id']."\">";
 		$ProcessOutput .= "";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
-	
+	} else {
+		$ProcessOutput = $PermissionFalse;
+	}
 	echo $ProcessOutput ;
 }
 else if($_GET['op'] == "car_edit"){
@@ -240,25 +234,12 @@ $db->closedb ();
 //รอง ผอ.
 ?>
 <div id="group3" style="display:none;">
-<table width="450" border="0" bgcolor="" cellspacing="3" cellpadding="0">
+<table width="450" border="0" bgcolor="#eef6ff" cellspacing="3" cellpadding="8">
 <tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE car='13' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="50%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>">  <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
+<td align="left" valign="top" style="color:#0b5cad;font-size:13px;">
+<input type="hidden" id="car_pool_cat" value="CAR_POOL">
+<b>🚗 ส่งถึงเจ้าหน้าที่รับจองรถยนต์ทุกคนโดยอัตโนมัติ</b><br>
+<span style="color:#475569;">ไม่ต้องเลือกชื่อรายบุคคล — เมื่อเจ้าหน้าที่ท่านใดดำเนินการแล้ว รายการจะหายไปจากเจ้าหน้าที่ท่านอื่นทันที</span>
 </td></tr>
   </table>
 </div>

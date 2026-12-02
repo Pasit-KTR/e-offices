@@ -55,28 +55,57 @@ if($_GET['op'] == "car_edit" AND $_GET['action'] == "edit"){
 		//require("includes/class.resizepic.php");
 		//$FILE = $_FILES['FILE'];
 		$FILES = $_FILES['filesw'];
-		if (!$_POST['CATEGORY'] ){
+		$post_c1 = trim((string)($_POST['COMMENT1'] ?? ''));
+		$post_cat = trim((string)($_POST['CATEGORY'] ?? ''));
+
+		if ($post_c1 === 'อนุญาต') {
+			// ส่งกลับไปยัง 1. เจ้าของเรื่อง  2. เจ้าหน้าที่จองรถยนต์  3. พนักงานขับรถ
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			// ขยายคอลัมน์ category ให้รองรับหลายรหัสผู้ใช้ (CSV)
+			$__col_q = @mysql_query("SHOW COLUMNS FROM `" . TB_CAR . "` LIKE 'category'");
+			if ($__col_q && ($__col_r = @mysql_fetch_assoc($__col_q))) {
+				if (preg_match('/^varchar\((\d+)\)$/i', (string)($__col_r['Type'] ?? ''), $__cm) && intval($__cm[1]) < 100) {
+					@mysql_query("ALTER TABLE `" . TB_CAR . "` MODIFY `category` VARCHAR(255) NOT NULL DEFAULT ''");
+				}
+			}
+			$target_ids = array();
+			$owner_id = intval($arr['car']['cat'] ?? 0);
+			if ($owner_id > 0) $target_ids[$owner_id] = $owner_id;
+
+			$officer_id = intval($arr['car']['laysen2'] ?? 0);
+			if ($officer_id > 0) {
+				$target_ids[$officer_id] = $officer_id;
+			} else {
+				$q_off = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE status='1' AND (car='13' OR work='13')");
+				while ($q_off && ($orow = $db->fetch($q_off))) {
+					$oid = intval($orow['id'] ?? 0);
+					if ($oid > 0) $target_ids[$oid] = $oid;
+				}
+			}
+
+			$drv_name = trim((string)($arr['car']['driver'] ?? ''));
+			if ($drv_name !== '') {
+				$drv_esc = mysql_real_escape_string($drv_name);
+				$q_drv = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE status='1' AND TRIM(category_name)='{$drv_esc}' LIMIT 1");
+				if ($q_drv && ($drow = $db->fetch($q_drv))) {
+					$did = intval($drow['id'] ?? 0);
+					if ($did > 0) $target_ids[$did] = $did;
+				}
+			}
+			$db->closedb();
+			$post_cat = !empty($target_ids) ? (',' . implode(',', array_values($target_ids)) . ',') : (string)$owner_id;
+		} elseif ($post_c1 === 'ไม่อนุญาต') {
+			// ส่งกลับไปยังเจ้าของเรื่องทันที
+			$post_cat = (string)intval($arr['car']['cat'] ?? 0);
+		}
+
+		if ($post_c1 === '' || $post_cat === '' || $post_cat === '0') {
 			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
+			echo "alert('กรุณาเลือกคำสั่งให้ครบถ้วน')" ;
 			echo "</script>" ;
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
-/*		}
-		if ((( $FILE['type']!="image/gif" ) AND ($FILE['type']!="image/jpg") AND ($FILE['type']!="image/jpeg") AND ($FILE['type']!="image/pjpeg")) AND $FILE['size']){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์นามสกุล jpg เท่านั้น')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}else{
-			@copy ($FILE['tmp_name'] , "caricon/".$arr[car][post_date].".jpg" );
-			$original_image = "caricon/".$arr[car][post_date].".jpg" ;
-			$desired_width = _Icar_W ;
-			$desired_height = _Icar_H ;
-			$image = new hft_image($original_image);
-			$image->resize($desired_width, $desired_height, '0');
-			$image->output_resized("caricon/".$arr[car][post_date].".jpg", "JPG");
-*/		}
+		}
 
 		if ($FILES['tmp_name'] != '' )
 {
@@ -88,24 +117,24 @@ if($_GET['op'] == "car_edit" AND $_GET['action'] == "edit"){
 
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
+			"category"=>$post_cat,
+			"comment1"=>$post_c1,
 			"namecom"=>"$_POST[NAMECOM]",
 			"update_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		)," id=".intval($_GET['id'])." ");
 		$db->closedb ();
 
 } else {
 		//ทำการแก้ไขข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_CAR,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
+			"category"=>$post_cat,
+			"comment1"=>$post_c1,
 			"namecom"=>"$_POST[NAMECOM]",
 			"update_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		)," id=".intval($_GET['id'])." ");
 		$db->closedb ();
 }
 $_GET['id'] = intval($_GET['id']);
@@ -377,18 +406,19 @@ if($arr['car']['enable_comment']){
 &nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk3" VALUE="9"  onclick="myoffice(this.checked, '3')" /><b>เสนอศึกษาธิการ</b>
  <?php  } else {echo ""; }?>
 <div id="group1" style="display:none;">
-<table width="450" border="0" bgcolor=6699CC cellspacing="3" cellpadding="0">
+<table width="450" border="0" bgcolor="#ecfdf5" cellspacing="3" cellpadding="8">
 <tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['car']['laysen2'];?>"> เจ้าหน้าที่จองรถยนต์
+<td align="left" width="100%" valign="top" style="color:#065f46;font-size:13px;">
+<b>✅ เมื่อกดบันทึก ระบบจะส่งกลับอัตโนมัติไปยัง:</b><br>
+1. เจ้าของเรื่อง · 2. เจ้าหน้าที่จองรถยนต์ · 3. พนักงานขับรถ
 </td></tr>
   </table>
 </div>			
 <div id="group2" style="display:none;">
-<table width="450" border="0" bgcolor=6699CC cellspacing="3" cellpadding="0">
+<table width="450" border="0" bgcolor="#fef2f2" cellspacing="3" cellpadding="8">
 <tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['car']['cat'];?>"> เจ้าของเรื่อง
+<td align="left" width="100%" valign="top" style="color:#991b1b;font-size:13px;">
+<b>❌ เมื่อกดบันทึก ระบบจะส่งกลับไปยังเจ้าของเรื่องทันที</b>
 </td></tr>
   </table>
 </div>						

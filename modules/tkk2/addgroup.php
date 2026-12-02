@@ -155,7 +155,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$wg_id = intval($wm[1]);
 			$wgInfo = mo_tkk2_workgroup_category_value($wg_id);
 			$target_cat = $wgInfo['category'];
-			$to_label   = 'กลุ่มงาน' . $wgInfo['wg_name'] . ' (' . $wgInfo['member_count'] . ' คน)';
+			$to_label   = 'กลุ่มงาน' . $wgInfo['wg_name'];
 			$hist_rid   = 'G' . $wg_id;
 			$group_ska  = (string)$wg_id;
 		} else {
@@ -216,7 +216,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		}
 
 		// Req #8: Log step 1 in web_tkk2_history
-		$from_label = $school_val . ($school_id > 0 ? (' [รหัส ร.ร. #' . $school_id . ']') : '');
+		$from_label = $school_val;
 		$note_txt   = "ลงรับโดย {$cur_uname} จาก {$from_label} → นำส่งถึง {$to_label}";
 		mo_tkk2_log_history($inserted_id, 'register', $cur_uid, $cur_uname, $from_label, $to_label, $note_txt, (string)$cur_uid, $hist_rid);
 

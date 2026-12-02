@@ -53,6 +53,12 @@ return false;
 		//require("includes/class.resizepic.php");
 		//$FILE = $_FILES['FILE'];
 		$FILES = $_FILES['filesw'];
+		$cur_cat_car = trim((string)($arr['car']['category'] ?? ''));
+		$cur_uid_str = (string)intval($arr['user']['id'] ?? 0);
+		if ($cur_cat_car !== 'CAR_POOL' && $cur_cat_car !== $cur_uid_str) {
+			echo "<script language='javascript'>alert('รายการนี้มีเจ้าหน้าที่ท่านอื่นดำเนินการไปแล้ว');window.location='?name=car&op=car_read&category=" . intval($arr['user']['id'] ?? 0) . "';</script>";
+			exit();
+		}
 		if ((!$_POST['CATEGORY'])){
 			echo "<script language='javascript'>" ;
 			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
@@ -76,6 +82,15 @@ return false;
 			$image->output_resized("caricon/".$arr[car][post_date].".jpg", "JPG");
 */		}
 
+		$post_driver_sel = trim((string)($_POST['DRIVER_SEL'] ?? ''));
+		if ($post_driver_sel === '__OTHER__') {
+			$post_driver = trim((string)($_POST['DRIVER_OTHER'] ?? ''));
+		} elseif (isset($_POST['DRIVER_SEL'])) {
+			$post_driver = $post_driver_sel;
+		} else {
+			$post_driver = trim((string)($_POST['DRIVER'] ?? ''));
+		}
+
 		if ($FILES['tmp_name'] != '' )
 {
 			   unlink($arr['car']['full_text'] ,"car/".$arr['car']['full_text']);
@@ -88,7 +103,7 @@ return false;
 		$db->update_db(TB_CAR,array(
 			"category"=>"$_POST[CATEGORY]",
 			"tabain"=>"$_POST[TABAIN]",
-			"driver"=>"$_POST[DRIVER]",
+			"driver"=>$post_driver,
 			"reson"=>"$_POST[RESON]",
 			"comment1"=>"$_POST[COMMENT1]",
 			"laysen2"=>"$_POST[LAYSEN2]",
@@ -102,7 +117,7 @@ return false;
 		$db->update_db(TB_CAR,array(
 			"category"=>"$_POST[CATEGORY]",
 			"tabain"=>"$_POST[TABAIN]",
-			"driver"=>"$_POST[DRIVER]",
+			"driver"=>$post_driver,
 			"reson"=>"$_POST[RESON]",
 			"comment1"=>"$_POST[COMMENT1]",
 			"laysen2"=>"$_POST[LAYSEN2]",
@@ -258,22 +273,67 @@ if(!$arr['car']['id']){
 	<table cellspacing="1" cellpadding="1" align="center" border="0">
 <tr>
 <td valign="top" align="left" >
+<?php
+	$__req_tabain = trim((string)($arr['car']['tabain'] ?? ''));
+	$__req_driver = trim((string)($arr['car']['driver'] ?? ''));
+?>
+	<div style="margin-bottom:8px; padding:6px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px;">
+		<b>ผู้ขอประสงค์ใช้</b> ยานพาหนะ หมายเลขทะเบียน <?= htmlspecialchars($__req_tabain !== '' ? $__req_tabain : '....................', ENT_QUOTES, 'UTF-8'); ?>
+		โดยขอให้ <?= htmlspecialchars($__req_driver !== '' ? $__req_driver : '....................', ENT_QUOTES, 'UTF-8'); ?> ทำหน้าที่พนักงานขับรถ
+	</div>
    <u><B>ความเห็นเจ้าหน้าที่ควบคุมยานพาหนะ</B></u>
 	  <BR>
 	  1.ควรอนุญาตให้ใช้รถยนต์ส่วนกลาง 
 	  หมายเลขทะเบียน<select NAME="TABAIN">
      <option ></option>
 <?php 
+		$__cur_tabain = trim((string)($arr['car']['tabain'] ?? ''));
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['category'] = $db->select_query("SELECT * FROM ".TB_TABAINCAR." WHERE  status='1' ORDER BY id ");
 		while ($arr['category'] = $db->fetch($res['category'])){
-	   echo "<option value=\"".$arr['category']['name']."\"";
-	   echo ">".$arr['category']['name']."</option>";
+	   $__cname = (string)$arr['category']['name'];
+	   $__sel = ($__cur_tabain !== '' && $__cur_tabain === trim($__cname)) ? ' selected' : '';
+	   echo "<option value=\"".$__cname."\"".$__sel.">".$__cname."</option>";
 }
 ?>
 </select> 
 &nbsp;&nbsp; 
-	โดยมี   <input NAME="DRIVER" type="text" size="20">ทำหน้าที่พนักงานขับรถ 
+<?php
+		$__cur_driver = trim((string)($arr['car']['driver'] ?? ''));
+		$__drv_list = array();
+		$__chk_drv = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_mgr'");
+		if ($__chk_drv && @mysql_num_rows($__chk_drv) > 0) {
+			$__q_drv = $db->select_query("SELECT id, category_name FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20') ORDER BY id ASC");
+			while ($__q_drv && ($__dr = $db->fetch($__q_drv))) {
+				$__dn = trim((string)($__dr['category_name'] ?? ''));
+				if ($__dn !== '') $__drv_list[] = $__dn;
+			}
+		}
+		$__is_other_drv = ($__cur_driver !== '' && !in_array($__cur_driver, $__drv_list, true));
+?>
+	โดยให้
+	<select name="DRIVER_SEL" id="st-driver-sel" onchange="moStToggleDriverOther()">
+		<option value=""<?= $__cur_driver === '' ? ' selected' : ''; ?>>ไม่ระบุชื่อคนขับ</option>
+		<?php foreach ($__drv_list as $__dn): ?>
+			<option value="<?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?>"<?= $__cur_driver === $__dn ? ' selected' : ''; ?>><?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?></option>
+		<?php endforeach; ?>
+		<option value="__OTHER__"<?= $__is_other_drv ? ' selected' : ''; ?>>อื่น ๆ (ระบุชื่อ)</option>
+	</select>
+	<span id="st-driver-other-wrap" style="<?= $__is_other_drv ? '' : 'display:none;'; ?>">
+		<input name="DRIVER_OTHER" id="st-driver-other" type="text" size="20" placeholder="ระบุชื่อพนักงานขับรถ" value="<?= htmlspecialchars($__is_other_drv ? $__cur_driver : '', ENT_QUOTES, 'UTF-8'); ?>">
+	</span>
+	ทำหน้าที่พนักงานขับรถ
+	<script>
+	function moStToggleDriverOther() {
+		var sel = document.getElementById('st-driver-sel');
+		var wrap = document.getElementById('st-driver-other-wrap');
+		var inp = document.getElementById('st-driver-other');
+		if (!sel || !wrap) return;
+		var isOther = (sel.value === '__OTHER__');
+		wrap.style.display = isOther ? '' : 'none';
+		if (isOther && inp) inp.focus();
+	}
+	</script>
 	  <BR>
 <!--เมนู2-->
 <input type="checkbox" NAME="COMMENT1" id="rdo1" VALUE="5"  onclick="myoffice(this.checked, '1')" /><B>เสนอ ผอ.กลุ่ม </B> 

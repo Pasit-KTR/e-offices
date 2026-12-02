@@ -1,7 +1,10 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once __DIR__ . '/_calendar_helpers.php';
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+mo_cal_ensure_schema();
+
 $__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 $res_u   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
 $cur_u   = $res_u ? $db->fetch($res_u) : null;
@@ -11,30 +14,16 @@ $res_yr = $db->select_query("SELECT name FROM " . TB_YEARS_CAT . " ORDER BY id D
 $yr_row = $res_yr ? $db->fetch($res_yr) : null;
 $cur_yr = trim((string)($yr_row['name'] ?? MO_ACTIVE_YEAR));
 
-// แปลงสตริงเวลา ("08:30" หรือ "08.30") เป็นนาทีเพื่อเทียบช่วงเวลาทับซ้อนได้แม่นยำ
-function mo_cal_to_mins($t) {
-	$s = str_replace(':', '.', trim((string)$t));
-	if (preg_match('/^(\d{1,2})\.(\d{2})/', $s, $m)) {
-		return intval($m[1]) * 60 + intval($m[2]);
-	}
-	return -1;
-}
-function mo_cal_norm_dot($t) {
-	$s = str_replace(':', '.', trim((string)$t));
-	if (preg_match('/^(\d{1,2})\.(\d{2})/', $s, $m)) {
-		return sprintf('%02d.%02d', intval($m[1]), intval($m[2]));
-	}
-	return '';
-}
-
 $mo_err = '';
 $mo_msg = '';
+$mo_saved = false;
 
 if (($_GET['op'] ?? '') === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	if (!CheckLevelUser($_SESSION['user_user'], 'calendar_add')) {
 		mo_ui_alert('คุณไม่มีสิทธิ์จองห้องประชุม', 'danger', false);
 		return;
 	}
+	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
 	$room    = trim((string)($_POST['ROOM'] ?? ''));
 	$ev_date = trim((string)($_POST['EventDate'] ?? ''));
@@ -52,44 +41,29 @@ if (($_GET['op'] ?? '') === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'PO
 	} elseif ($m_in < 0 || $m_out < 0 || $m_out <= $m_in) {
 		$mo_err = 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น (เช่น 08:30 ถึง 12:00)';
 	} else {
-		// ตรวจสอบการจองซ้อนทับ (Time-Range Overlap) ทุกวันที่ต้องการจอง
-		$room_esc = mysql_real_escape_string($room);
-		$conflict = '';
-		for ($d = 0; $d < $num_day; $d++) {
-			$chk_date = date('Y-m-d', strtotime("+{$d} day", strtotime($ev_date)));
-			$d_esc = mysql_real_escape_string($chk_date);
-			$res_chk = $db->select_query("SELECT timein, timeout, subject FROM " . TB_CALENDAR . " WHERE room='{$room_esc}' AND date_event='{$d_esc}'");
-			if ($res_chk) {
-				while ($ex = $db->fetch($res_chk)) {
-					$ex_in  = mo_cal_to_mins($ex['timein'] ?? '');
-					$ex_out = mo_cal_to_mins($ex['timeout'] ?? '');
-					if ($ex_in >= 0 && $ex_out > $ex_in && $ex_in < $m_out && $ex_out > $m_in) {
-						$conflict = "วันที่ {$chk_date} เวลา {$ex['timein']}–{$ex['timeout']} น. มีผู้จองห้อง \"{$room}\" ไว้แล้ว (" . strip_tags((string)$ex['subject']) . ')';
-						break 2;
-					}
-				}
-			}
-		}
-
+		// ตรวจสอบการจองซ้อนทับ (ข้ามรายการที่ "ไม่อนุมัติ" แล้ว)
+		$conflict = mo_cal_find_conflict($room, $ev_date, $num_day, $m_in, $m_out, 0);
 		if ($conflict !== '') {
-			$mo_err = 'ไม่สามารถจองได้: ' . $conflict;
+			$mo_err = 'ไม่สามารถจองได้ (เวลาซ้ำ): ' . $conflict;
 		} else {
 			for ($d = 0; $d < $num_day; $d++) {
 				$d_str = date('Y-m-d', strtotime("+{$d} day", strtotime($ev_date)));
 				$sub_d = ($num_day > 1) ? ($subject . ' (วันที่ ' . ($d + 1) . ')') : $subject;
 				$db->add_db(TB_CALENDAR, array(
-					'year'       => $cur_yr,
-					'date_event' => $d_str,
-					'room'       => $room,
-					'timein'     => $t_in,
-					'timeout'    => $t_out,
-					'subject'    => $sub_d,
-					'detail'     => $detail,
-					'person'     => (string)$uid,
-					'post_date'  => (string)TIMESTAMP,
+					'year'           => $cur_yr,
+					'date_event'     => $d_str,
+					'room'           => $room,
+					'timein'         => $t_in,
+					'timeout'        => $t_out,
+					'subject'        => $sub_d,
+					'detail'         => $detail,
+					'person'         => (string)$uid,
+					'post_date'      => (string)TIMESTAMP,
+					'approve_status' => 'pending',
 				));
 			}
-			$mo_msg = "บันทึกการจองห้องประชุม \"{$room}\" วันที่ {$ev_date} เวลา {$t_in}–{$t_out} น." . ($num_day > 1 ? " ({$num_day} วันต่อเนื่อง)" : '') . ' เรียบร้อยแล้ว';
+			$mo_saved = true;
+			$mo_msg = "บันทึกการจองห้องประชุม \"{$room}\" วันที่ {$ev_date} เวลา {$t_in}–{$t_out} น." . ($num_day > 1 ? " ({$num_day} วันต่อเนื่อง)" : '') . ' เรียบร้อยแล้ว (สถานะ: รออนุมัติ)';
 		}
 	}
 }
@@ -103,14 +77,34 @@ if ($res_rm) {
 	}
 }
 
-$def_date = trim((string)($_POST['EventDate'] ?? ($_GET['dates'] ?? date('Y-m-d'))));
+// โหลดรายการจองที่ยังใช้งานอยู่ (รออนุมัติ / อนุมัติแล้ว — ไม่รวม "ไม่อนุมัติ") สำหรับเช็คเวลาซ้ำแบบเรียลไทม์
+$active_bookings = array();
+$min_date_q = date('Y-m-d', strtotime('-7 day'));
+$res_bk = $db->select_query("SELECT room, date_event, timein, timeout, subject, approve_status FROM " . TB_CALENDAR . " WHERE date_event >= '{$min_date_q}' AND (approve_status IS NULL OR approve_status <> 'rejected') ORDER BY date_event ASC, timein ASC");
+if ($res_bk) {
+	while ($bk = $db->fetch($res_bk)) {
+		$active_bookings[] = array(
+			'room'    => trim((string)($bk['room'] ?? '')),
+			'date'    => trim((string)($bk['date_event'] ?? '')),
+			'timein'  => trim((string)($bk['timein'] ?? '')),
+			'timeout' => trim((string)($bk['timeout'] ?? '')),
+			'subject' => trim(strip_tags((string)($bk['subject'] ?? ''))),
+			'status'  => strtolower(trim((string)($bk['approve_status'] ?? 'pending'))),
+		);
+	}
+}
+
+$def_date = $mo_saved ? date('Y-m-d') : trim((string)($_POST['EventDate'] ?? ($_GET['dates'] ?? date('Y-m-d'))));
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $def_date)) $def_date = date('Y-m-d');
-$def_room = trim((string)($_POST['ROOM'] ?? ''));
-$def_in   = str_replace('.', ':', trim((string)($_POST['TIMEIN'] ?? '08:30')));
-$def_out  = str_replace('.', ':', trim((string)($_POST['times'] ?? '12:00')));
-$def_sub  = trim((string)($_POST['subject'] ?? ''));
-$def_det  = trim((string)($_POST['DETAIL'] ?? ''));
-$def_num  = max(1, min(7, intval($_POST['num'] ?? 1)));
+$def_room = $mo_saved ? '' : trim((string)($_POST['ROOM'] ?? ''));
+if ($def_room === '' && !empty($rooms)) {
+	$def_room = $rooms[0];
+}
+$def_in   = $mo_saved ? '08:30' : str_replace('.', ':', trim((string)($_POST['TIMEIN'] ?? '08:30')));
+$def_out  = $mo_saved ? '12:00' : str_replace('.', ':', trim((string)($_POST['times'] ?? '12:00')));
+$def_sub  = $mo_saved ? '' : trim((string)($_POST['subject'] ?? ''));
+$def_det  = $mo_saved ? '' : trim((string)($_POST['DETAIL'] ?? ''));
+$def_num  = $mo_saved ? 1 : max(1, min(7, intval($_POST['num'] ?? 1)));
 ?>
 <div class="container py-3 px-2 px-sm-3" style="max-width:720px;">
 	<div class="card shadow-sm border overflow-hidden">
@@ -123,19 +117,31 @@ $def_num  = max(1, min(7, intval($_POST['num'] ?? 1)));
 		</div>
 
 		<div class="card-body p-3 p-sm-4">
-			<?php if ($mo_msg !== '') { ?>
-				<div class="alert alert-success small fw-semibold d-flex flex-wrap align-items-center justify-content-between gap-2">
-					<span>✅ <?=mo_e($mo_msg);?></span>
-					<div class="d-flex gap-1">
-						<a href="?name=calendar&amp;file=addevent" class="btn btn-success btn-sm">จองเพิ่มอีก</a>
-						<button type="button" onclick="if(window.parent && window.parent!==window){window.parent.location.reload();}else{window.close();}" class="btn btn-outline-success btn-sm">ปิดและรีเฟรชปฏิทิน</button>
+			<?php if ($mo_saved && $mo_msg !== '') { ?>
+				<div class="alert alert-success border-success border-opacity-25 text-center py-4">
+					<div style="font-size:2.2rem;" class="mb-2">✅</div>
+					<div class="fw-bold text-success mb-1"><?=mo_e($mo_msg);?></div>
+					<div class="small text-muted mb-3">กำลังพากลับไปยังหน้าปฏิทินห้องประชุม...</div>
+					<div class="d-flex flex-wrap justify-content-center gap-2">
+						<a href="index.php?name=calendar" target="_top" class="btn btn-primary btn-sm px-3">📅 กลับหน้าปฏิทินห้องประชุม</a>
+						<a href="?name=calendar&amp;file=addevent" class="btn btn-outline-success btn-sm px-3">+ จองห้องเพิ่มอีก</a>
 					</div>
 				</div>
+				<script>
+				setTimeout(function () {
+					if (window.parent && window.parent !== window) {
+						window.parent.location.reload();
+					} else {
+						window.location.href = 'index.php?name=calendar';
+					}
+				}, 1500);
+				</script>
 			<?php } ?>
 			<?php if ($mo_err !== '') { ?>
 				<div class="alert alert-danger small fw-semibold">⚠️ <?=mo_e($mo_err);?></div>
 			<?php } ?>
 
+			<?php if (!$mo_saved) { ?>
 			<form name="myform" method="post" action="?name=calendar&amp;file=addevent&amp;op=calendar_add" id="mo-cal-form">
 				<input type="hidden" name="YEAR" value="<?=mo_e($cur_yr);?>">
 				<input type="hidden" name="PERSON" value="<?=$uid;?>">
@@ -164,6 +170,11 @@ $def_num  = max(1, min(7, intval($_POST['num'] ?? 1)));
 						</select>
 					</div>
 
+					<!-- แสดงรายการจองที่มีอยู่แล้ว + แจ้งเตือนเวลาซ้ำแบบเรียลไทม์ -->
+					<div class="col-12" id="cal-existing-wrap" style="display:none;">
+						<div id="cal-existing-box" class="border rounded-3 p-2 px-3 bg-light small"></div>
+					</div>
+
 					<!-- เลือกช่วงเวลาแบบใหม่ + ปุ่มลัด -->
 					<div class="col-12">
 						<label class="form-label small fw-semibold mb-1">ช่วงเวลา <span class="text-danger">*</span></label>
@@ -188,6 +199,7 @@ $def_num  = max(1, min(7, intval($_POST['num'] ?? 1)));
 							</div>
 						</div>
 						<div id="cal-dur-hint" class="form-text text-primary fw-semibold mt-1"></div>
+						<div id="cal-conflict-alert" class="alert alert-danger py-2 px-3 small fw-semibold mt-2 mb-0" style="display:none;"></div>
 					</div>
 
 					<div class="col-12">
@@ -204,46 +216,147 @@ $def_num  = max(1, min(7, intval($_POST['num'] ?? 1)));
 					</div>
 
 					<div class="col-12 pt-1 d-flex flex-wrap gap-2 justify-content-end">
-						<button type="submit" name="submit" class="btn btn-primary fw-semibold px-4">
+						<button type="submit" id="cal-submit-btn" name="submit" class="btn btn-primary fw-semibold px-4">
 							<?=mo_bi('calendar-check', 18);?> <span>บันทึกการจองห้องประชุม</span>
 						</button>
 					</div>
 				</div>
 			</form>
+			<?php } ?>
 		</div>
 	</div>
 </div>
+<?php if (!$mo_saved) { ?>
 <script>
+var MO_CAL_BOOKINGS = <?= json_encode($active_bookings, JSON_UNESCAPED_UNICODE); ?>;
+function moCalToMins(t) {
+	if (!t) return -1;
+	var p = String(t).replace(':', '.').split('.');
+	if (p.length < 2) return -1;
+	var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+	if (isNaN(h) || isNaN(m)) return -1;
+	return h * 60 + m;
+}
+function moCalAddDays(iso, d) {
+	var p = String(iso || '').split('-');
+	if (p.length !== 3) return '';
+	var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + d);
+	var mm = String(dt.getMonth() + 1).padStart(2, '0');
+	var dd = String(dt.getDate()).padStart(2, '0');
+	return dt.getFullYear() + '-' + mm + '-' + dd;
+}
+function moCalEsc(s) {
+	var d = document.createElement('div');
+	d.textContent = String(s || '');
+	return d.innerHTML;
+}
 function moSetCalTime(tIn, tOut) {
 	document.getElementById('cal-tin').value = tIn;
 	document.getElementById('cal-tout').value = tOut;
 	moUpdateCalDur();
 }
+function moCheckCalOverlap() {
+	var room = (document.getElementById('cal-room').value || '').trim();
+	var dt = (document.getElementById('cal-date').value || '').trim();
+	var num = parseInt(document.getElementById('cal-num').value || '1', 10) || 1;
+	var a = document.getElementById('cal-tin').value;
+	var b = document.getElementById('cal-tout').value;
+	var ma = moCalToMins(a), mb = moCalToMins(b);
+	var wrap = document.getElementById('cal-existing-wrap');
+	var box = document.getElementById('cal-existing-box');
+	var alertEl = document.getElementById('cal-conflict-alert');
+	var btn = document.getElementById('cal-submit-btn');
+
+	var dates = [];
+	for (var i = 0; i < num; i++) {
+		var dStr = moCalAddDays(dt, i);
+		if (dStr) dates.push(dStr);
+	}
+
+	var matched = [];
+	var conflictMsg = '';
+	if (room && dates.length > 0) {
+		for (var j = 0; j < MO_CAL_BOOKINGS.length; j++) {
+			var bk = MO_CAL_BOOKINGS[j];
+			if (bk.room !== room) continue;
+			if (dates.indexOf(bk.date) === -1) continue;
+			matched.push(bk);
+			var exIn = moCalToMins(bk.timein), exOut = moCalToMins(bk.timeout);
+			if (!conflictMsg && ma >= 0 && mb > ma && exIn >= 0 && exOut > exIn && exIn < mb && exOut > ma) {
+				var stTxt = (bk.status === 'approved') ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+				conflictMsg = '⚠️ เวลาทับซ้อน: วันที่ ' + bk.date + ' เวลา ' + bk.timein + '–' + bk.timeout + ' น. (' + stTxt + ': ' + bk.subject + ') กรุณาเลือกเวลาหรือห้องอื่น';
+			}
+		}
+	}
+
+	if (wrap && box) {
+		if (matched.length > 0) {
+			var html = '<div class="fw-semibold text-dark mb-1">📋 รายการจองที่มีอยู่แล้วในห้อง "' + moCalEsc(room) + '"</div><ul class="mb-0 ps-3">';
+			for (var k = 0; k < matched.length; k++) {
+				var it = matched[k];
+				var badge = (it.status === 'approved')
+					? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 ms-1">อนุมัติแล้ว</span>'
+					: '<span class="badge bg-warning bg-opacity-25 text-dark border border-warning ms-1">รออนุมัติ</span>';
+				html += '<li><strong>' + moCalEsc(it.date) + '</strong> เวลา <strong>' + moCalEsc(it.timein) + '–' + moCalEsc(it.timeout) + ' น.</strong> · ' + moCalEsc(it.subject) + badge + '</li>';
+			}
+			html += '</ul>';
+			box.innerHTML = html;
+			wrap.style.display = '';
+		} else {
+			wrap.style.display = 'none';
+		}
+	}
+
+	if (alertEl) {
+		if (conflictMsg) {
+			alertEl.textContent = conflictMsg;
+			alertEl.style.display = '';
+		} else {
+			alertEl.style.display = 'none';
+		}
+	}
+	if (btn) {
+		btn.disabled = !!conflictMsg || (ma >= 0 && mb >= 0 && mb <= ma);
+	}
+	return conflictMsg;
+}
 function moUpdateCalDur() {
 	var el = document.getElementById('cal-dur-hint');
 	var a = document.getElementById('cal-tin').value;
 	var b = document.getElementById('cal-tout').value;
-	if (!el || !a || !b) return;
-	var pa = a.split(':'), pb = b.split(':');
-	var ma = parseInt(pa[0], 10) * 60 + parseInt(pa[1], 10);
-	var mb = parseInt(pb[0], 10) * 60 + parseInt(pb[1], 10);
-	if (mb <= ma) {
-		el.className = 'form-text text-danger fw-semibold mt-1';
-		el.textContent = '⚠️ เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
-	} else {
-		var diff = mb - ma, h = Math.floor(diff / 60), m = diff % 60;
-		el.className = 'form-text text-primary fw-semibold mt-1';
-		el.textContent = 'ระยะเวลาการประชุม: ' + (h > 0 ? h + ' ชั่วโมง ' : '') + (m > 0 ? m + ' นาที' : '');
+	if (el && a && b) {
+		var ma = moCalToMins(a), mb = moCalToMins(b);
+		if (mb <= ma) {
+			el.className = 'form-text text-danger fw-semibold mt-1';
+			el.textContent = '⚠️ เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
+		} else {
+			var diff = mb - ma, h = Math.floor(diff / 60), m = diff % 60;
+			el.className = 'form-text text-primary fw-semibold mt-1';
+			el.textContent = 'ระยะเวลาการประชุม: ' + (h > 0 ? h + ' ชั่วโมง ' : '') + (m > 0 ? m + ' นาที' : '');
+		}
 	}
+	moCheckCalOverlap();
 }
-document.getElementById('cal-tin').addEventListener('change', moUpdateCalDur);
-document.getElementById('cal-tout').addEventListener('change', moUpdateCalDur);
+['cal-room', 'cal-date', 'cal-num', 'cal-tin', 'cal-tout'].forEach(function(id) {
+	var el = document.getElementById(id);
+	if (el) {
+		el.addEventListener('change', moUpdateCalDur);
+		el.addEventListener('input', moUpdateCalDur);
+	}
+});
 document.getElementById('mo-cal-form').addEventListener('submit', function(e){
 	var a = document.getElementById('cal-tin').value, b = document.getElementById('cal-tout').value;
 	if (a && b && b <= a) {
 		e.preventDefault();
 		alert('เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
+		return;
+	}
+	var cMsg = moCheckCalOverlap();
+	if (cMsg) {
+		e.preventDefault();
+		alert(cMsg);
 	}
 });
 moUpdateCalDur();
 </script>
+<?php } ?>

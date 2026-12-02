@@ -451,6 +451,125 @@ class DocumentFormModel
 		return $id;
 	}
 
+	public function getTabainCars(): array
+	{
+		try {
+			return Database::fetchAll("SELECT id, name FROM `" . TB_TABAINCAR . "` WHERE status='1' ORDER BY id ASC");
+		} catch (\Throwable $e) {
+			return [];
+		}
+	}
+
+	public function getCarDrivers(): array
+	{
+		try {
+			$cols = Database::fetchAll("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_mgr'");
+			if (empty($cols)) {
+				Database::execute("ALTER TABLE `" . TB_user . "` ADD COLUMN `driver_mgr` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
+			}
+			return Database::fetchAll("SELECT id, category_name FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20') ORDER BY id ASC");
+		} catch (\Throwable $e) {
+			return [];
+		}
+	}
+
+	public function getActiveCarBookings(): array
+	{
+		try {
+			$minDate = date('Y-m-d', strtotime('-7 day'));
+			return Database::fetchAll(
+				"SELECT id, tabain, driver, date1, time1, date2, time2, topic, comment1 "
+				. "FROM `" . TB_CAR . "` "
+				. "WHERE date2 >= ? AND (comment1 IS NULL OR comment1 <> 'ไม่อนุญาต') "
+				. "AND (TRIM(tabain) <> '' OR TRIM(driver) <> '') "
+				. "ORDER BY date1 ASC, time1 ASC",
+				[$minDate]
+			);
+		} catch (\Throwable $e) {
+			return [];
+		}
+	}
+
+	private static function carDateTimeToTs(string $date, string $time, bool $isEnd = false): int
+	{
+		$d = trim($date);
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) return 0;
+		$t = str_replace('.', ':', trim($time));
+		if (preg_match('/^(\d{1,2}):(\d{2})/', $t, $m)) {
+			$hh = str_pad((string)min(23, max(0, (int)$m[1])), 2, '0', STR_PAD_LEFT);
+			$mm = str_pad((string)min(59, max(0, (int)$m[2])), 2, '0', STR_PAD_LEFT);
+			return (int)strtotime("{$d} {$hh}:{$mm}:00");
+		}
+		return (int)strtotime($d . ($isEnd ? ' 23:59:00' : ' 00:00:00'));
+	}
+
+	public function checkCarBookingConflict(string $tabain, string $driver, string $date1, string $time1, string $date2, string $time2, int $excludeId = 0): array
+	{
+		$tabain = trim($tabain);
+		$driver = trim($driver);
+		if ($tabain === '' && $driver === '') {
+			return ['ok' => true, 'type' => '', 'message' => ''];
+		}
+		$startTs = self::carDateTimeToTs($date1, $time1, false);
+		$endTs   = self::carDateTimeToTs($date2, $time2, true);
+		if ($startTs <= 0 || $endTs <= 0) {
+			return ['ok' => true, 'type' => '', 'message' => ''];
+		}
+		if ($endTs <= $startTs) {
+			return ['ok' => false, 'type' => 'time', 'message' => 'วันและเวลากลับต้องมากกว่าวันและเวลาไป'];
+		}
+
+		$rows = Database::fetchAll(
+			"SELECT id, tabain, driver, date1, time1, date2, time2, topic, comment1 "
+			. "FROM `" . TB_CAR . "` "
+			. "WHERE date1 <= ? AND date2 >= ? AND (comment1 IS NULL OR comment1 <> 'ไม่อนุญาต')",
+			[$date2, $date1]
+		);
+
+		$carHit = null;
+		$drvHit = null;
+		foreach ($rows as $r) {
+			if ($excludeId > 0 && (int)($r['id'] ?? 0) === $excludeId) continue;
+			$exStart = self::carDateTimeToTs((string)($r['date1'] ?? ''), (string)($r['time1'] ?? ''), false);
+			$exEnd   = self::carDateTimeToTs((string)($r['date2'] ?? ''), (string)($r['time2'] ?? ''), true);
+			if ($exStart <= 0 || $exEnd <= $exStart) continue;
+			if (!($exStart < $endTs && $exEnd > $startTs)) continue;
+
+			$rTab = trim((string)($r['tabain'] ?? ''));
+			$rDrv = trim((string)($r['driver'] ?? ''));
+			if ($carHit === null && $tabain !== '' && $rTab !== '' && $rTab === $tabain) {
+				$carHit = $r;
+			}
+			if ($drvHit === null && $driver !== '' && $rDrv !== '' && $rDrv === $driver) {
+				$drvHit = $r;
+			}
+			if ($carHit !== null && $drvHit !== null) break;
+		}
+
+		if ($carHit !== null && $drvHit !== null) {
+			return [
+				'ok'      => false,
+				'type'    => 'both',
+				'message' => "ทั้งรถยนต์ (ทะเบียน {$tabain}) และพนักงานขับรถ ({$driver}) ไม่ว่างในช่วงวันและเวลานี้ (มีรายการใช้รถวันที่ {$carHit['date1']} {$carHit['time1']} น. – {$carHit['date2']} {$carHit['time2']} น.)",
+			];
+		}
+		if ($carHit !== null) {
+			return [
+				'ok'      => false,
+				'type'    => 'car',
+				'message' => "รถยนต์หมายเลขทะเบียน \"{$tabain}\" ไม่ว่างในช่วงวันและเวลานี้ (มีรายการใช้รถวันที่ {$carHit['date1']} {$carHit['time1']} น. – {$carHit['date2']} {$carHit['time2']} น.)",
+			];
+		}
+		if ($drvHit !== null) {
+			return [
+				'ok'      => false,
+				'type'    => 'driver',
+				'message' => "พนักงานขับรถ \"{$driver}\" ไม่ว่างในช่วงวันและเวลานี้ (มีภารกิจวันที่ {$drvHit['date1']} {$drvHit['time1']} น. – {$drvHit['date2']} {$drvHit['time2']} น.)",
+			];
+		}
+		return ['ok' => true, 'type' => '', 'message' => ''];
+	}
+
 	public function createCarBooking(array $data): int
 	{
 		$now = (string)time();
@@ -470,8 +589,8 @@ class DocumentFormModel
 			'date2'          => $data['date2'],
 			'time2'          => $data['time2'],
 			'sumday'         => (string)$data['sumday'],
-			'tabain'         => '',
-			'driver'         => '',
+			'tabain'         => (string)($data['tabain'] ?? ''),
+			'driver'         => (string)($data['driver'] ?? ''),
 			'pay'            => $data['pay'],
 			'reson'          => '',
 			'laysen2'        => '',

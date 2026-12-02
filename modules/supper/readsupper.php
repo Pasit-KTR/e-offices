@@ -6,7 +6,19 @@ mo_require_any_login();
 .tkk1-print-footer, .tkk1-print-head, .tkk1-print-foot { display: none; }
 .tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; }
 @media print {
-	@page { size: A4; margin: 0; }
+	@page {
+		size: A4;
+		margin: 2cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
+	}
 	html, body { margin: 0 !important; padding: 0 !important; }
 	.noprint, .mo-footer { display: none !important; }
 	.tkk1-print-shell {
@@ -18,7 +30,7 @@ mo_require_any_login();
 	.tkk1-print-head { display: table-header-group; }
 	.tkk1-print-foot { display: table-footer-group; }
 	.tkk1-print-spacer-top { padding: 0 !important; border: 0 !important; }
-	.tkk1-print-spacer-top > div { height: 2cm; }
+	.tkk1-print-spacer-top > div { height: 0; }
 	.tkk1-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
 	.tkk1-print-spacer-bottom > div { height: 3.8cm; }
 	.tkk1-print-shell > tbody > tr > td {

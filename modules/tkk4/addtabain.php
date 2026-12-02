@@ -64,7 +64,7 @@ return false ;
 	 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$query = $db->select_query("SELECT * FROM ".TB_TKK4." WHERE  year='".$arr['year']['name']."' ORDER BY id DESC LIMIT 1 ");
 		$arr['tkk4'] = $db->fetch($query);
-         $newid=$arr['tkk4']['idtabain']+1;
+         $newid = intval($arr['tkk4']['idtabain'] ?? 0) + 1;
 		$db->closedb ();
 		if (!$_POST['CATEGORY'] OR !$_POST['TOPIC'] OR !$_POST['GROUP_SKA'] OR !$_POST['KOM']OR !$_POST['POSTED'] ){
 			echo "<script language='javascript'>" ;

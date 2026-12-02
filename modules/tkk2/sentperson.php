@@ -62,7 +62,7 @@ if (($_GET['op'] ?? '') == "tkk2_edit" && ($_GET['action'] ?? '') == "edit") {
 				$wgInfo     = mo_tkk2_workgroup_category_value($wg_id);
 				$target_cat = $wgInfo['category'];
 				$hist_rid   = 'G' . $wg_id;
-				$to_lbl     = 'กลุ่มงาน' . $wgInfo['wg_name'] . ' (' . $wgInfo['member_count'] . ' คน)';
+				$to_lbl     = 'กลุ่มงาน' . $wgInfo['wg_name'];
 				$update_fields['group_ska'] = (string)$wg_id;
 			} else {
 				$to_lbl = mo_tkk2_format_category_label($target_cat);

@@ -65,7 +65,12 @@ function mo_tg_notify_fetch_row($table, $id) {
 	if ($id <= 0) return null;
 	$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$table);
 	if ($tbl === '') return null;
-	$res = @mysql_query("SELECT * FROM `{$tbl}` WHERE id = {$id} LIMIT 1");
+	$link = (function_exists('mo_telegram_db_connect') && defined('DB_NAME') && DB_NAME !== '')
+		? mo_telegram_db_connect(DB_NAME)
+		: null;
+	$res = $link
+		? @mysql_query("SELECT * FROM `{$tbl}` WHERE id = {$id} LIMIT 1", $link)
+		: @mysql_query("SELECT * FROM `{$tbl}` WHERE id = {$id} LIMIT 1");
 	if (!$res) return null;
 	$row = @mysql_fetch_assoc($res);
 	return is_array($row) ? $row : null;
@@ -127,7 +132,6 @@ function mo_tg_notify_send_to($category_key, $recipients, $title, $detail_lines 
 	}
 	if (empty($targets)) return;
 
-	$yr = defined('MO_ACTIVE_YEAR') ? MO_ACTIVE_YEAR : '';
 	$esc = function ($s) {
 		return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 	};
@@ -138,9 +142,6 @@ function mo_tg_notify_send_to($category_key, $recipients, $title, $detail_lines 
 	}
 	if ($actor['name'] !== '') {
 		$lines[] = 'โดย: ' . $esc(mo_tg_notify_clean_text($actor['name'], 80));
-	}
-	if ($yr !== '') {
-		$lines[] = 'ระบบ MyOffice พ.ศ. ' . $esc($yr);
 	}
 	$open_url = mo_tg_notify_make_url($link_query);
 	$reply_markup = null;
@@ -209,6 +210,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 		return;
 	}
 
+	static $notified_tkk1_result = array();
 	$in_notify = true;
 	try {
 		if ($row_id <= 0 && $where !== '') {
@@ -221,24 +223,61 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ($data['headline'] ?? ($row['headline'] ?? ''))));
 			$status = mo_tg_notify_clean_text($data['comment1'] ?? ($row['comment1'] ?? ''));
 			$q_link = $row_id > 0 ? ('name=tkk1&file=readtkk1&id=' . $row_id) : '';
+			$is_draft = in_array($status, array('รอเสนอแฟ้ม', 'รอเสนอ'), true);
+			$author_id = $row ? intval($row['posted'] ?? 0) : intval($data['posted'] ?? 0);
 
-			// แจ้งผู้รับพิจารณาคนถัดไป
-			if (isset($data['category'])) {
-				$rec = array();
-				foreach (mo_tg_notify_parse_ids($data['category']) as $uid) {
-					$rec[] = array('account_type' => 'user', 'user_id' => $uid);
-				}
-				if (!empty($rec)) {
-					mo_tg_notify_send_to('tkk1', $rec, '📝 มีบันทึกข้อความเสนอมาถึงคุณ', array(
-						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-						$status !== '' ? ('สถานะ: ' . $status) : '',
-					), $q_link);
+			// ตรวจสอบคำสั่งการผู้บริหาร (comment3) เช่น ลงนามแล้ว, ทราบ, ชอบ, แจ้ง, มอบ, ลงนัด, อนุญาต, อนุมัติ, ไม่อนุมัติ, ขอพบ (เลือกได้มากกว่า 1)
+			$c3_raw = array_key_exists('comment3', $data) ? trim((string)$data['comment3']) : '';
+			$c3_parts = array();
+			if ($c3_raw !== '') {
+				foreach (explode(',', $c3_raw) as $__p) {
+					$__p = mo_tg_notify_clean_text($__p, 60);
+					if ($__p !== '') $c3_parts[] = $__p;
 				}
 			}
-			// แจ้งผู้เสนอเมื่อบันทึกมีการอัปเดตผลการพิจารณา
-			if ($event_type === 'update' && $row && !empty($row['posted']) && (array_key_exists('comment1', $data) || array_key_exists('edit', $data))) {
-				$author_id = intval($row['posted']);
-				if ($author_id > 0) {
+			$c3_label = '';
+			if (count($c3_parts) === 1) {
+				$__one = $c3_parts[0];
+				$__no_suffix = in_array($__one, array('ไม่อนุมัติ', 'ขอพบ'), true)
+					|| (function_exists('mb_substr') ? mb_substr($__one, -4, null, 'UTF-8') === 'แล้ว' : substr($__one, -12) === 'แล้ว');
+				$c3_label = $__no_suffix ? $__one : ($__one . 'แล้ว');
+			} elseif (count($c3_parts) > 1) {
+				$c3_label = implode(', ', $c3_parts);
+			}
+
+			$cat_ids = isset($data['category']) ? mo_tg_notify_parse_ids($data['category']) : array();
+			$is_returned_to_author = ($event_type === 'update' && !$is_draft && (
+				$c3_label !== ''
+				|| ($status === '' && $author_id > 0 && count($cat_ids) === 1 && $cat_ids[0] === $author_id)
+			));
+
+			if ($is_returned_to_author) {
+				// ผู้บริหารสั่งการ/ลงนามส่งคืนเจ้าของเรื่อง -> แจ้งเฉพาะข้อความผลการสั่งการ (ไม่ส่งซ้ำเป็น "เสนอมาถึงคุณ")
+				$target_uid = $author_id > 0 ? $author_id : (!empty($cat_ids) ? $cat_ids[0] : 0);
+				if ($target_uid > 0) {
+					$msg_title = ($c3_label !== '')
+						? ('📝 บันทึกข้อความของคุณ ' . $c3_label)
+						: '✅ บันทึกข้อความของคุณได้รับการพิจารณาแล้ว';
+					mo_tg_notify_send_to('tkk1', array(array('account_type' => 'user', 'user_id' => $target_uid)), $msg_title, array(
+						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
+					), $q_link, true);
+					if ($row_id > 0) $notified_tkk1_result[$row_id] = true;
+				}
+			} else {
+				// แจ้งผู้รับพิจารณาคนถัดไป (ข้ามสถานะร่าง/รอเสนอแฟ้มที่ยังไม่กดส่ง และไม่แจ้งเตือนตัวเอง)
+				if (!$is_draft && !empty($cat_ids)) {
+					$rec = array();
+					foreach ($cat_ids as $uid) {
+						$rec[] = array('account_type' => 'user', 'user_id' => $uid);
+					}
+					if (!empty($rec)) {
+						mo_tg_notify_send_to('tkk1', $rec, '📝 มีบันทึกข้อความเสนอมาถึงคุณ', array(
+							$topic !== '' ? ('เรื่อง: ' . $topic) : '',
+						), $q_link, true);
+					}
+				}
+				// แจ้งผู้เสนอเมื่อบันทึกมีการอัปเดตขั้นตอนการพิจารณา
+				if (!$is_draft && $event_type === 'update' && $author_id > 0 && (array_key_exists('comment1', $data) || array_key_exists('edit', $data))) {
 					$msg_title = ($status === '') ? '✅ บันทึกข้อความของคุณได้รับการพิจารณาแล้ว' : '📝 อัปเดตสถานะบันทึกข้อความของคุณ';
 					mo_tg_notify_send_to('tkk1', array(array('account_type' => 'user', 'user_id' => $author_id)), $msg_title, array(
 						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
@@ -248,14 +287,18 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			}
 		} elseif ($tbl === 'web_tkk1_comment' && $event_type === 'insert') {
 			$pid = intval($data['tkk1_id'] ?? 0);
-			$parent = $pid > 0 ? mo_tg_notify_fetch_row('web_tkk1', $pid) : null;
-			if ($parent && !empty($parent['posted'])) {
-				$topic = mo_tg_notify_clean_text($parent['topic'] ?? ($parent['headline'] ?? ''));
-				$cmt = mo_tg_notify_clean_text($data['comment'] ?? ($data['detail'] ?? ''));
-				mo_tg_notify_send_to('tkk1', array(array('account_type' => 'user', 'user_id' => intval($parent['posted']))), '💬 มีความเห็น/ลงนามในบันทึกข้อความของคุณ', array(
-					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-					$cmt !== '' ? ('ความเห็น: ' . $cmt) : '',
-				), 'name=tkk1&file=readtkk1&id=' . $pid, true);
+			if ($pid > 0 && !empty($notified_tkk1_result[$pid])) {
+				// แจ้งผลการสั่งการผู้บริหารไปแล้วในขั้นตอน update web_tkk1 ไม่ต้องส่งซ้ำ
+			} else {
+				$parent = $pid > 0 ? mo_tg_notify_fetch_row('web_tkk1', $pid) : null;
+				if ($parent && !empty($parent['posted'])) {
+					$topic = mo_tg_notify_clean_text($parent['topic'] ?? ($parent['headline'] ?? ''));
+					$cmt = mo_tg_notify_clean_text($data['comment'] ?? ($data['detail'] ?? ''));
+					mo_tg_notify_send_to('tkk1', array(array('account_type' => 'user', 'user_id' => intval($parent['posted']))), '💬 มีความเห็น/ลงนามในบันทึกข้อความของคุณ', array(
+						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
+						$cmt !== '' ? ('ความเห็น: ' . $cmt) : '',
+					), 'name=tkk1&file=readtkk1&id=' . $pid, true);
+				}
 			}
 		}
 
@@ -279,7 +322,10 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 					$nc = intval($data['namecom'] ?? ($row['namecom'] ?? 0));
 					if ($nc > 0) $rec[] = array('account_type' => 'user', 'user_id' => $nc);
 				} elseif ($cat_val === 'B1') {
-					$q = @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (work='8' OR saraban='8')");
+					$u_link = function_exists('mo_telegram_user_db_connect') ? mo_telegram_user_db_connect() : null;
+					$q = $u_link
+						? @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (work='8' OR saraban='8')", $u_link)
+						: @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (work='8' OR saraban='8')");
 					if ($q) {
 						while ($u = @mysql_fetch_assoc($q)) {
 							$rec[] = array('account_type' => 'user', 'user_id' => intval($u['id']));
@@ -290,7 +336,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 					mo_tg_notify_send_to('tkk2', $rec, '📥 มีหนังสือรับราชการเข้าถึงคุณ', array(
 						$bookno !== '' ? ('เลขที่หนังสือ: ' . $bookno) : '',
 						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-					), $q_link);
+					), $q_link, true);
 				}
 			}
 		}
@@ -308,7 +354,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			if (isset($data['category']) && intval($data['category']) > 0 && ($c1 !== '' || $is_cancel)) {
 				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => intval($data['category']))), '🗓️ มี' . $label . 'เสนอมาถึงคุณ', array(
 					$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			}
 			// แจ้งผู้ขอลาเมื่อมีการอนุมัติ/อัปเดตสถานะ
 			if ($event_type === 'update' && $row) {
@@ -342,13 +388,14 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ''));
 			$cmt_state = trim((string)($data['comment'] ?? ($row['comment'] ?? '')));
 			$q_link = $row_id > 0 ? ('name=approval&file=readapproval&id=' . $row_id) : '';
+			$is_draft = in_array($cmt_state, array('รอเสนอแฟ้ม', 'รอเสนอ'), true);
 
-			if (isset($data['category']) && intval($data['category']) > 0) {
+			if (!$is_draft && isset($data['category']) && intval($data['category']) > 0) {
 				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => intval($data['category']))), '✈️ มีคำขออนุญาตไปราชการเสนอมาถึงคุณ', array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			}
-			if ($event_type === 'update' && $row) {
+			if (!$is_draft && $event_type === 'update' && $row) {
 				$req_id = intval($row['cat'] ?? ($row['posted'] ?? 0));
 				if ($req_id > 0 && (array_key_exists('comment', $data) || array_key_exists('category', $data))) {
 					$title = ($cmt_state === '' || intval($data['category'] ?? -1) === 0)
@@ -380,13 +427,38 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ($data['detail'] ?? ($row['detail'] ?? ''))));
 			$c1 = trim((string)($data['comment1'] ?? ($row['comment1'] ?? '')));
 			$q_link = $row_id > 0 ? ('name=car&file=readcar&id=' . $row_id) : '';
+			$is_draft = in_array($c1, array('A', '1', 'รอเสนอแฟ้ม', 'รอเสนอ'), true);
 
-			if (isset($data['category']) && intval($data['category']) > 0 && $c1 !== '') {
-				mo_tg_notify_send_to('car', array(array('account_type' => 'user', 'user_id' => intval($data['category']))), '🚗 มีคำขอใช้รถยนต์ราชการเสนอมาถึงคุณ', array(
-					$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
-				), $q_link);
+			if (!$is_draft && isset($data['category']) && $c1 !== '') {
+				$cat_car = trim((string)$data['category']);
+				$rec = array();
+				if ($cat_car === 'CAR_POOL') {
+					$u_link = function_exists('mo_telegram_user_db_connect') ? mo_telegram_user_db_connect() : null;
+					$q_co = $u_link
+						? @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (car='13' OR work='13')", $u_link)
+						: @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (car='13' OR work='13')");
+					while ($q_co && ($co = @mysql_fetch_assoc($q_co))) {
+						$rec[] = array('account_type' => 'user', 'user_id' => intval($co['id']));
+					}
+				} else {
+					foreach (mo_tg_notify_parse_ids($cat_car) as $__cuid) {
+						$rec[] = array('account_type' => 'user', 'user_id' => $__cuid);
+					}
+				}
+				if (!empty($rec)) {
+					if ($c1 === 'อนุญาต') {
+						$car_title = '✅ คำขอใช้รถยนต์ราชการได้รับการอนุญาตแล้ว';
+					} elseif ($c1 === 'ไม่อนุญาต') {
+						$car_title = '❌ คำขอใช้รถยนต์ราชการไม่ได้รับอนุญาต';
+					} else {
+						$car_title = '🚗 มีคำขอใช้รถยนต์ราชการเสนอมาถึงคุณ';
+					}
+					mo_tg_notify_send_to('car', $rec, $car_title, array(
+						$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
+					), $q_link, true);
+				}
 			}
-			if ($event_type === 'update' && $row) {
+			if (!$is_draft && $event_type === 'update' && $row && $c1 !== 'อนุญาต' && $c1 !== 'ไม่อนุญาต') {
 				$req_id = intval($row['posted'] ?? ($row['cat'] ?? 0));
 				if ($req_id > 0 && array_key_exists('comment1', $data)) {
 					$title = ($c1 === '') ? '✅ คำขอใช้รถยนต์ราชการของคุณได้รับการอนุมัติแล้ว' : '🚗 อัปเดตสถานะการจองรถยนต์ของคุณ';
@@ -417,10 +489,10 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 				$rec[] = array('account_type' => 'user', 'user_id' => $uid);
 			}
 			if (!empty($rec)) {
-				$q_link = $row_id > 0 ? ('name=tkk3&file=readtkk3&id=' . $row_id) : '';
-				mo_tg_notify_send_to('tkk3', $rec, '📢 มีหนังสือเวียนภายในส่งถึงคุณ', array(
+				$q_link = $row_id > 0 ? ('name=tkk3&file=readtkk3_1&id=' . $row_id) : '';
+				mo_tg_notify_send_to('tkk3', $rec, '📢 มีหนังสือเวียนภายในมาถึงคุณ', array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			}
 		}
 
@@ -435,7 +507,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 				$q_link = $row_id > 0 ? ('name=tkk9&file=readtkk9&id=' . $row_id) : '';
 				mo_tg_notify_send_to('tkk9', $rec, '📄 มีเอกสารทั่วไปส่งถึงคุณ', array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			}
 		}
 
@@ -459,7 +531,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 				mo_tg_notify_send_to('tkk4_8', array(array('account_type' => 'user', 'user_id' => intval($cat_str))), '🏫 มีรายการออกเลขส่งหนังสือถึงโรงเรียน', array(
 					$bookno !== '' ? ('เลขที่หนังสือ: ' . $bookno) : '',
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			} else {
 				$sch_ids = mo_tg_notify_parse_ids($cat_str);
 				if (!empty($sch_ids)) {
@@ -507,11 +579,16 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 				$title = ($tbl === 'web_kamsang') ? '📌 มีคำสั่งราชการส่งถึงคุณ' : '📌 มีรายงานการนิเทศส่งถึงคุณ';
 				mo_tg_notify_send_to('kamsang_supper', $rec, $title, array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
-				), $q_link);
+				), $q_link, true);
 			}
 		}
 	} catch (Throwable $e) {
 		// ไม่ให้ข้อผิดพลาดจากการแจ้งเตือนกระทบการบันทึกข้อมูลหลัก
+	} finally {
+		// คืนค่าการเชื่อมต่อฐานข้อมูลกลับไปที่ DB ประจำปี (DB_NAME) เสมอ
+		if (function_exists('mo_telegram_db_connect') && defined('DB_NAME') && DB_NAME !== '') {
+			@mo_telegram_db_connect(DB_NAME);
+		}
+		$in_notify = false;
 	}
-	$in_notify = false;
 }
