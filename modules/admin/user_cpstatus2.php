@@ -265,8 +265,11 @@ if ($op === '') {
 	$u = $res_u ? $db->fetch($res_u) : null;
 
 	$pos_list = array();
-	$res_p = $db->select_query("SELECT * FROM `" . TB_POSITION_CAT . "` WHERE area='2' ORDER BY level, id");
+	$res_p = $db->select_query("SELECT * FROM `" . TB_POSITION_CAT . "` WHERE area='2' ORDER BY category_name ASC, id ASC");
 	while ($res_p && ($r = $db->fetch($res_p))) $pos_list[] = $r;
+	if (function_exists('mo_sort_thai_rows')) {
+		$pos_list = mo_sort_thai_rows($pos_list, 'category_name');
+	}
 
 	$wg_list = array();
 	$res_w = $db->select_query("SELECT * FROM `" . TB_WORKING_CAT . "` WHERE status IN ('1','2') ORDER BY id");

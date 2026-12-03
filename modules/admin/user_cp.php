@@ -433,13 +433,21 @@ else if($_GET['op'] == "user_add"){
                                             <td><SELECT NAME="POSIT"><option></option>
 											<?php 
 												$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-												$res['category'] = $db->select_query("SELECT * FROM ".TB_POSITION_CAT." where area='2' ORDER BY level ,id ");
-												while ($arr['category'] = $db->fetch($res['category'])){
-												 echo "<option value=\"".$arr['category']['category_name']."\" ";
-												if($arr['category']['category_name'] == $arr['user']['posit']){echo " Selected";};
-												echo ">".$arr['category']['category_name']."</option>";
+												$res['category'] = $db->select_query("SELECT * FROM ".TB_POSITION_CAT." where area='2' ORDER BY category_name ASC, id ASC");
+												$pos_rows = array();
+												while ($res['category'] && ($pos_row = $db->fetch($res['category']))) {
+													$pos_rows[] = $pos_row;
 												}
 												$db->closedb ();
+												if (function_exists('mo_sort_thai_rows')) {
+													$pos_rows = mo_sort_thai_rows($pos_rows, 'category_name');
+												}
+												$cur_posit = isset($arr['user']['posit']) ? (string)$arr['user']['posit'] : '';
+												foreach ($pos_rows as $pos_row) {
+													$pos_name = (string)($pos_row['category_name'] ?? '');
+													$sel = ($pos_name !== '' && $pos_name === $cur_posit) ? ' selected' : '';
+													echo '<option value="' . htmlspecialchars($pos_name, ENT_QUOTES, 'UTF-8') . '"' . $sel . '>' . htmlspecialchars($pos_name, ENT_QUOTES, 'UTF-8') . '</option>';
+												}
 												?>
 											</SELECT>
 											</td>
@@ -647,8 +655,11 @@ else if($_GET['op'] == "minepass_edit"){
 		$u = $res['user'] ? $db->fetch($res['user']) : null;
 
 		$pos_list = array();
-		$res_p = $db->select_query("SELECT * FROM ".TB_POSITION_CAT." WHERE area='2' ORDER BY level, id");
+		$res_p = $db->select_query("SELECT * FROM ".TB_POSITION_CAT." WHERE area='2' ORDER BY category_name ASC, id ASC");
 		while ($res_p && ($r = $db->fetch($res_p))) $pos_list[] = $r;
+		if (function_exists('mo_sort_thai_rows')) {
+			$pos_list = mo_sort_thai_rows($pos_list, 'category_name');
+		}
 
 		$wg_list = array();
 		$res_w = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE status='1' OR status='2' ORDER BY " . mo_workgroup_order_sql());

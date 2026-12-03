@@ -2965,5 +2965,33 @@ function mo_require_valid_date_range($start_date, $end_date, $days = null) {
 	}
 }
 
+/**
+ * เรียงลำดับแถวข้อมูลตามตัวอักษรภาษาไทย (ก-ฮ) โดยรองรับทั้ง intl Collator และ fallback
+ */
+function mo_sort_thai_rows(array $rows, $field = 'category_name') {
+	if (count($rows) <= 1) {
+		return $rows;
+	}
+	if (class_exists('Collator')) {
+		$coll = new Collator('th_TH');
+		usort($rows, function ($a, $b) use ($coll, $field) {
+			$va = trim((string)(is_array($a) ? ($a[$field] ?? '') : $a));
+			$vb = trim((string)(is_array($b) ? ($b[$field] ?? '') : $b));
+			$cmp = $coll->compare($va, $vb);
+			return $cmp === false ? strcmp($va, $vb) : $cmp;
+		});
+		return $rows;
+	}
+	$norm = function ($s) {
+		return preg_replace('/([\x{0E40}-\x{0E44}])([\x{0E01}-\x{0E2E}])/u', '$2$1', trim((string)$s));
+	};
+	usort($rows, function ($a, $b) use ($norm, $field) {
+		$va = $norm(is_array($a) ? ($a[$field] ?? '') : $a);
+		$vb = $norm(is_array($b) ? ($b[$field] ?? '') : $b);
+		return strcmp($va, $vb);
+	});
+	return $rows;
+}
+
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>
