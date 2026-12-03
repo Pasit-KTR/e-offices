@@ -690,28 +690,15 @@ return false;
 <tr><td width="100%"  valign="top">
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1'  ");
-while ($arr['user'] = $db->fetch($res['user'])){
+$res['dir_list'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1' ORDER BY id ");
+while ($arr['dir_item'] = $db->fetch($res['dir_list'])){
 ?>
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><BR>
-
+<input type="radio" name="CATEGORY" value="<?=$arr['dir_item']['id'];?>"><b> <?=$arr['dir_item']['category_name'];?></b><BR>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" VALUE="3" id='rdo1' readonly style=\"color: #FF0000">	<b>	<font color=red><B>ลายเซ็นผู้ผ่านเรื่อง</b></font>
-
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
 }
 $db->closedb ();
 ?>
+<INPUT TYPE="radio" NAME="WORK" VALUE="3" id='rdo1' readonly style="color: #FF0000">	<b>	<font color=red><B>ลายเซ็นผู้ผ่านเรื่อง</b></font>
 </td></tr>
   </table>
 </div>
@@ -722,26 +709,15 @@ $db->closedb ();
 <td width="100%"  valign="top">
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' and status='1'  ");
-while ($arr['user'] = $db->fetch($res['user'])){
+$res['act_list'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' and status='1' ORDER BY id ");
+while ($arr['act_item'] = $db->fetch($res['act_list'])){
 ?>
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><BR>
+<input type="radio" name="CATEGORY" value="<?=$arr['act_item']['id'];?>"><b> <?=$arr['act_item']['category_name'];?></b><BR>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" VALUE="3"  id='rdo2' readonly style=\"color: #FF0000">	<b>	ลายเซ็นผู้ผ่านเรื่อง</b>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
 }
 $db->closedb ();
 ?>
+<INPUT TYPE="radio" NAME="WORK" VALUE="3"  id='rdo2' readonly style="color: #FF0000">	<b>	ลายเซ็นผู้ผ่านเรื่อง</b>
 </td></tr>
   </table>
 </div>

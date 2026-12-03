@@ -166,7 +166,10 @@ else if($_GET['op'] == "minepass_edit"){
                                   </tr>
                                 </table>
                               </form>
-<?php mo_telegram_render_profile_widget('usersch', intval($arr['usersch']['id'])); ?>
+<?php
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/social_login.in.php');
+mo_social_render_profile_widget('usersch', intval($arr['usersch']['id']));
+?>
                               <?php 
 	}else{
 		//กรณีไม่ผ่าน

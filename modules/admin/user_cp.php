@@ -224,6 +224,9 @@ if(($_GET['op'] ?? '') == ""){
 					} elseif ($work_id === 4) {
 						$tier_label = 'ผอ.กลุ่ม';
 						$tier_cls   = 'text-bg-primary';
+					} elseif ($work_id === 21) {
+						$tier_label = 'หัวหน้างาน';
+						$tier_cls   = 'text-bg-success';
 					} elseif ($work_id === 5 || in_array($work_id, array(7,8,9,10,11,13,14,15,17,18), true)) {
 						$tier_label = 'เจ้าหน้าที่สำนักงาน';
 						$tier_cls   = 'text-bg-info text-dark';
@@ -538,11 +541,12 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			// แปลง "ระดับสิทธิ์การใช้ระบบ" (5 ระดับ) เป็น level + work ให้ระบบทั้งหมดใช้งานได้ตรงกัน
 			$role_tier = trim((string)($_POST['ROLE_TIER'] ?? 'general_staff'));
 			$tier_map = array(
-				'director'      => array('level' => '4', 'work' => '2'), // 1. ผู้อำนวยการ
-				'deputy'        => array('level' => '4', 'work' => '3'), // 2. รองผู้อำนวยการ
-				'group_head'    => array('level' => '4', 'work' => '4'), // 3. ผอ.กลุ่ม
-				'office_staff'  => array('level' => '5', 'work' => '5'), // 4. เจ้าหน้าที่สำนักงาน
-				'general_staff' => array('level' => '5', 'work' => '6'), // 5. เจ้าหน้าที่ทั่วไป
+				'director'      => array('level' => '4', 'work' => '2'),  // 1. ผู้อำนวยการ
+				'deputy'        => array('level' => '4', 'work' => '3'),  // 2. รองผู้อำนวยการ
+				'group_head'    => array('level' => '4', 'work' => '4'),  // 3. ผอ.กลุ่ม
+				'unit_head'     => array('level' => '5', 'work' => '21'), // 4. หัวหน้างาน
+				'office_staff'  => array('level' => '5', 'work' => '5'),  // 5. เจ้าหน้าที่สำนักงาน
+				'general_staff' => array('level' => '5', 'work' => '6'),  // 6. เจ้าหน้าที่ทั่วไป
 			);
 			$mapped = $tier_map[$role_tier] ?? $tier_map['general_staff'];
 			$val_odgroup  = ($role_tier === 'group_head') ? '4' : '';
@@ -723,6 +727,8 @@ else if($_GET['op'] == "minepass_edit"){
 								$cur_tier = 'deputy';
 							} elseif ($cur_w === 4) {
 								$cur_tier = 'group_head';
+							} elseif ($cur_w === 21) {
+								$cur_tier = 'unit_head';
 							} elseif ($cur_w === 5 || in_array($cur_w, array(7,8,9,10,11,13,14,15,17,18), true)) {
 								$cur_tier = 'office_staff';
 							} else {
@@ -732,8 +738,9 @@ else if($_GET['op'] == "minepass_edit"){
 								'director'      => '1. ผู้อำนวยการ',
 								'deputy'        => '2. รองผู้อำนวยการ',
 								'group_head'    => '3. ผอ.กลุ่ม',
-								'office_staff'  => '4. เจ้าหน้าที่สำนักงาน',
-								'general_staff' => '5. เจ้าหน้าที่ทั่วไป',
+								'unit_head'     => '4. หัวหน้างาน',
+								'office_staff'  => '5. เจ้าหน้าที่สำนักงาน',
+								'general_staff' => '6. เจ้าหน้าที่ทั่วไป',
 							);
 							?>
 							<label class="form-label fw-semibold small" for="ROLE_TIER">ระดับสิทธิ์การใช้ระบบ <span class="text-danger">*</span></label>

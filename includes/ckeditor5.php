@@ -51,9 +51,9 @@ if (!class_exists('FCKeditor')) {
 			$raw_font_css = function_exists('mo_fonts_raw_css') ? mo_fonts_raw_css() : '';
 			$content_style = $raw_font_css
 				. "html,body{max-width:100%;overflow-x:hidden;box-sizing:border-box;}"
-				. "body{font-family:'{$def_font_css}',Sarabun,sans-serif;font-size:{$def_size};line-height:1.7;margin:14px 18px;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}"
+				. "body{font-family:'{$def_font_css}',Sarabun,sans-serif;font-size:{$def_size};line-height:1.15;margin:14px 18px;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}"
 				. "p,div,span,li{max-width:100%;word-break:normal;overflow-wrap:break-word;}"
-				. "p{margin:0 0 4px 0;}"
+				. "p{margin:0;}"
 				. "table{border-collapse:collapse;max-width:100%;table-layout:fixed;}";
 
 			$html = '';
@@ -150,6 +150,7 @@ if (!class_exists('FCKeditor')) {
 				. 'if(u==="pt")return v*2.54/72;'
 				. 'return v*2.54/96;'
 				. '};'
+				. 'var TAB_CM=1.25;'
 				. 'var adjustFirstIndent=function(delta){'
 				. 'var blocks=ed.selection.getSelectedBlocks();'
 				. 'if(!blocks||!blocks.length)return;'
@@ -158,7 +159,7 @@ if (!class_exists('FCKeditor')) {
 				. 'var b=blocks[i];'
 				. 'if(b.nodeName==="LI"||b.nodeName==="TD"||b.nodeName==="TH")continue;'
 				. 'var cur=getIndentCm(b);'
-				. 'var nxt=Math.round((cur+delta)*10)/10;'
+				. 'var nxt=Math.round((cur+delta)*100)/100;'
 				. 'if(nxt<=0){ed.dom.setStyle(b,"text-indent","");}'
 				. 'else{if(nxt>12)nxt=12;ed.dom.setStyle(b,"text-indent",nxt+"cm");}'
 				. '}'
@@ -176,9 +177,9 @@ if (!class_exists('FCKeditor')) {
 				. '}catch(err){return false;}'
 				. '};'
 				. 'ed.ui.registry.addToggleButton("firstindent",{'
-				. 'text:"ย่อหน้าแรก +1",'
-				. 'tooltip:"เพิ่มเยื้องเฉพาะบรรทัดแรกทีละ 1 ซม. (กด Tab เพิ่ม / กด Backspace ต้นบรรทัด หรือ Shift+Tab ลด)",'
-				. 'onAction:function(){adjustFirstIndent(1);},'
+				. 'text:"Tab",'
+				. 'tooltip:"ย่อหน้าบรรทัดแรกทีละ 1.25 ซม. (2 Tab = 2.5 ซม. | กด Tab เพิ่ม / กด Backspace ต้นบรรทัด หรือ Shift+Tab ลด)",'
+				. 'onAction:function(){adjustFirstIndent(TAB_CM);},'
 				. 'onSetup:function(api){'
 				. 'var upd=function(){'
 				. 'var node=ed.selection.getNode();'
@@ -189,17 +190,32 @@ if (!class_exists('FCKeditor')) {
 				. 'return function(){ed.off("NodeChange",upd);};'
 				. '}'
 				. '});'
+				. 'ed.on("NewBlock",function(e){'
+				. 'if(e&&e.newBlock&&!ed.dom.getParent(e.newBlock,"td,th,li")){'
+				. 'ed.dom.setStyle(e.newBlock,"text-indent","");'
+				. '}'
+				. '});'
 				. 'ed.on("keydown",function(e){'
 				. 'var node=ed.selection.getNode();'
 				. 'if(ed.dom.getParent(node,"td,th,li"))return;'
-				. 'if(e.key==="Tab"){'
+				. 'if(e.key==="Enter"&&!e.shiftKey){'
+				. 'var prevBlk=ed.dom.getParent(node,"p,div,h1,h2,h3,h4,h5,h6");'
+				. 'setTimeout(function(){'
+				. 'var curBlk=ed.dom.getParent(ed.selection.getNode(),"p,div,h1,h2,h3,h4,h5,h6");'
+				. 'if(curBlk&&curBlk!==prevBlk&&!ed.dom.getParent(curBlk,"td,th,li")){'
+				. 'ed.dom.setStyle(curBlk,"text-indent","");'
+				. 'sync();'
+				. 'ed.nodeChanged();'
+				. '}'
+				. '},0);'
+				. '}else if(e.key==="Tab"){'
 				. 'e.preventDefault();'
-				. 'adjustFirstIndent(e.shiftKey?-1:1);'
+				. 'adjustFirstIndent(e.shiftKey?-TAB_CM:TAB_CM);'
 				. '}else if(e.key==="Backspace"){'
 				. 'var blk=ed.dom.getParent(node,"p,div,h1,h2,h3,h4,h5,h6");'
 				. 'if(blk&&getIndentCm(blk)>0&&isAtBlockStart(blk)){'
 				. 'e.preventDefault();'
-				. 'adjustFirstIndent(-1);'
+				. 'adjustFirstIndent(-TAB_CM);'
 				. '}'
 				. '}'
 				. '});'

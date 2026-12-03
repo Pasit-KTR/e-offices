@@ -6,7 +6,7 @@ $mo_admin_system_tiles = array(
 	array('href' => '?name=admin&amp;file=manage_years',      'icon' => 'calendar-range', 'label' => 'จัดการปี พ.ศ. / เร่ง DB',   'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=db_indexes',        'icon' => 'database-gear',  'label' => 'เพิ่ม Index เร่งความเร็ว DB', 'tone' => 'text-success'),
 	array('href' => '?name=admin&amp;file=system_toggles',    'icon' => 'sliders',        'label' => 'สารบรรณ / CAPTCHA / SSL',   'tone' => 'text-success'),
-	array('href' => '?name=admin&amp;file=telegram_settings', 'icon' => 'send',           'label' => 'ตั้งค่า Telegram Login',     'tone' => 'text-info'),
+	array('href' => '?name=admin&amp;file=telegram_settings', 'icon' => 'send',           'label' => 'ตั้งค่า Login ด้วย Social',  'tone' => 'text-info'),
 	array('href' => '?name=admin&amp;file=time_settings',     'icon' => 'geo-alt',        'label' => 'ตั้งค่าลงเวลา (GPS / IP)',   'tone' => 'text-warning'),
 	array('href' => '?name=admin&amp;file=time_signers',      'icon' => 'pen',            'label' => 'ผู้ลงนามบัญชีลงเวลา',        'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=google_calendar',   'icon' => 'calendar-event', 'label' => 'Google Calendar หน้า Login', 'tone' => 'text-success'),

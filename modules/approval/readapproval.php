@@ -1,17 +1,168 @@
-<?php  mo_require_any_login(); ?><link href="style_web.css" rel="stylesheet" type="text/css">
+<?php
+mo_require_any_login();
+$__tkk1_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__tkk1_memo_font = trim((string)($__tkk1_font_cfg['default_font'] ?? ''));
+$__tkk1_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk1_memo_font);
+$__tkk1_font_stack = ($__tkk1_memo_font !== '' ? "'{$__tkk1_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+?>
+<link href="style_web.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.tkk1-print-footer, .tkk1-print-head, .tkk1-print-foot { display: none; }
+.tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; table-layout: fixed; font-family: <?=$__tkk1_font_stack;?> !important; }
+.tkk1-print-shell td { overflow-wrap: anywhere; word-break: break-word; }
+.tkk1-head-wrap {
+	position: relative;
+	min-height: 1.5cm;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	text-align: center;
+}
+.tkk1-head-wrap .tkk1-crut-img {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	max-width: none !important;
+	width: auto !important;
+	height: 1.5cm !important;
+	display: block !important;
+}
+.tkk1-head-wrap .tkk1-head-title,
+.tkk1-head-wrap .tkk1-head-title font {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 29pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+	line-height: 1.05;
+}
+.tkk1-print-shell .tkk1-label-lg {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.tkk1-print-shell .tkk1-label,
+.tkk1-print-shell .tkk1-ref-label {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.tkk1-print-shell > tbody > tr.tkk1-head-row > td {
+	padding-bottom: 2mm !important;
+}
+.tkk1-print-shell > tbody > tr.tkk1-meta-row > td {
+	padding-top: 0 !important;
+	padding-bottom: 1mm !important;
+	font-size: 16pt !important;
+	line-height: 1.15 !important;
+}
+.tkk1-print-shell .mo-memo-body {
+	padding-top: 0 !important;
+	padding-bottom: 0 !important;
+	font-size: 16pt !important;
+	line-height: 1.15 !important;
+}
+.tkk1-print-shell .mo-memo-body p {
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+	line-height: 1.15 !important;
+}
+.tkk1-print-shell .mo-memo-body.tkk1-center {
+	text-align: center !important;
+}
+@media print {
+	@page {
+		size: A4;
+		margin: 2cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
+	}
+	html, body { margin: 0 !important; padding: 0 !important; }
+	.noprint, .mo-footer { display: none !important; }
+	.tkk1-print-shell {
+		width: 100% !important;
+		height: auto !important;
+		border-collapse: collapse;
+		margin: 0 !important;
+	}
+	.tkk1-print-head { display: table-header-group; }
+	.tkk1-print-foot { display: table-footer-group; }
+	.tkk1-print-spacer-top { padding: 0 !important; border: 0 !important; }
+	.tkk1-print-spacer-top > div { height: 0; }
+	.tkk1-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
+	.tkk1-print-spacer-bottom > div { height: 2cm; }
+	.tkk1-print-shell > tbody > tr > td {
+		padding-left: 3cm !important;
+		padding-right: 2cm !important;
+	}
+	.tkk1-print-shell > tbody > tr.tkk1-head-row > td {
+		padding-left: 3cm !important;
+		padding-right: 2cm !important;
+	}
+	.tkk1-no-break {
+		page-break-inside: avoid;
+		break-inside: avoid;
+	}
+	.tkk1-print-footer {
+		display: block;
+		position: fixed;
+		bottom: 5mm;
+		left: 3cm;
+		right: 2cm;
+		font-family: Tahoma, sans-serif;
+		font-size: 9pt;
+		line-height: 1.35;
+		color: #000000;
+		text-align: left;
+		background: #ffffff;
+		overflow: hidden;
+	}
+	.tkk1-print-footer__line {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+</style>
 <SCRIPT LANGUAGE="JavaScript">
+function updatePrintFooter() {
+	var now = new Date();
+	var d = String(now.getDate()).padStart(2, '0');
+	var m = String(now.getMonth() + 1).padStart(2, '0');
+	var y = now.getFullYear() + 543;
+	var hh = String(now.getHours()).padStart(2, '0');
+	var mm = String(now.getMinutes()).padStart(2, '0');
+	var tEl = document.getElementById('tkk1-print-time');
+	var uEl = document.getElementById('tkk1-print-url');
+	if (tEl) tEl.textContent = d + '/' + m + '/' + y + ' ' + hh + ':' + mm;
+	if (uEl) uEl.textContent = window.location.href;
+}
+window.addEventListener('beforeprint', updatePrintFooter);
 function printPage() {
-if (window.print)
-window.print()
-else
-alert("Sorry, your browser doesn't support this feature.");
+	updatePrintFooter();
+	if (window.print)
+		window.print();
+	else
+		alert("Sorry, your browser doesn't support this feature.");
 }
 </SCRIPT>
-
-	<TABLE cellSpacing=0 cellPadding=0 width=1005 border=0 align="center">
-      <TBODY>
-        <TR>
-          <TD vAlign=top align=center>
+<div align=right class="noprint"><input type="button" name="Button" value="  พิมพ์เอกสาร " onclick="javascript:this.style.display='none';printPage();">&nbsp;&nbsp;&nbsp;  </div>
+<div class="tkk1-print-footer">
+	<div class="tkk1-print-footer__line">พิมพ์เมื่อ <span id="tkk1-print-time"></span></div>
+	<div class="tkk1-print-footer__line"><span id="tkk1-print-url"></span></div>
+</div>
+<BR class="noprint">
 <?php 
 $_GET['id'] = intval($_GET['id']);
 
@@ -31,247 +182,179 @@ $db->closedb ();
 if(!$arr['approval']['id']){
 	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
 }else{
-	
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$q['Pageview'] = "UPDATE ".TB_APPROVAL." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";
 	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
 	$__app_req = mo_approval_requester_info($arr['approval'], $arr['user']);
-	
+
+	$__app_persons_text = '';
+	if (!empty($arr['approval']['person']) && $arr['approval']['person'] != ',0,') {
+		if (!empty($__app_req['has_snap'])) {
+			$__app_persons_text = trim((string)($__app_req['person_names'] ?? ''));
+		} else {
+			$__person_list = array();
+			$__raw_ids = array_filter(array_map('intval', explode(',', (string)$arr['approval']['person'])));
+			if (!empty($__raw_ids)) {
+				$__res_p = $db->select_query("SELECT id, category_name FROM ".TB_user." WHERE status='1' ORDER BY id");
+				while ($__res_p && ($__pr = $db->fetch($__res_p))) {
+					if (in_array(intval($__pr['id']), $__raw_ids, true)) {
+						$__person_list[] = trim((string)$__pr['category_name']);
+					}
+				}
+			}
+			$__app_persons_text = implode(' ', $__person_list);
+		}
+	}
 	$db->closedb ();
+
+	$__req_school = '';
+	if ($__app_req['working'] == 12 || $__app_req['work'] == '2' || $__app_req['work'] == '3') {
+		$__req_school = trim((string)($__app_req['school'] ?? ''));
+	}
+	$__thai_date_str = preg_replace('/^\s*วันที่/u', '<span class="tkk1-label-lg">วันที่</span>', ltrim(thainumDigit(ThaiTimeConvert($arr['approval']['post_date'],'2',''))));
+	$__expense_tail = '';
+	if ((string)$arr['approval']['praman'] !== '') {
+		$__expense_tail .= ' ' . $arr['approval']['praman'];
+	}
+	if ((string)$arr['approval']['ao2'] !== '') {
+		$__expense_tail .= ' ' . $arr['approval']['ao2'];
+	}
 ?>
-	<TR>
-	<TD>
-<table width="840" align=center border="0" cellspacing="0" cellpadding="0"bgcolor=FFFFFF>
+<TABLE class="tkk1-print-shell" align=center bgcolor=#ffffff cellSpacing=0 cellPadding=0 border=0>
+	<THEAD class="tkk1-print-head"><TR><TD colspan="2" class="tkk1-print-spacer-top"><div></div></TD></TR></THEAD>
+	<TFOOT class="tkk1-print-foot"><TR><TD colspan="2" class="tkk1-print-spacer-bottom"><div></div></TD></TR></TFOOT>
+	<TBODY>
+	<TR class="tkk1-head-row tkk1-no-break">
+		<TD colspan="2">
+			<div class="tkk1-head-wrap">
+				<img src="images/crut.png" alt="ตราครุฑ" class="tkk1-crut-img">
+				<span class="tkk1-head-title"><FONT COLOR="#000000" size="5">บันทึกข้อความ</FONT></span>
+			</div>
+		</TD>
+	</tr>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">ส่วนราชการ</span>&nbsp;&nbsp;<?=WEB_TITLE;?></td>
+	</tr>
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body">
+			<div style="display:flex; width:100%; align-items:baseline;">
+				<div style="width:50%;"><span class="tkk1-label-lg">ที่</span>&nbsp;&nbsp;<?php echo thainumDigit(defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '');?></div>
+				<div style="width:50%;"><?php echo $__thai_date_str;?></div>
+			</div>
+		</td>
+	</tr> 
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['approval']['topic']);?></td>
+	</tr> 
+	<tr class="tkk1-no-break tkk1-meta-row"> 
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?=WEB_TITLE;?></td>
+	</tr> 
 	<tr>
-	<td width="100%"align=right>
-	<input type="button" name="Button" value="  พิมพ์เอกสาร " onclick="javascript:this.style.display='none';printPage();"></td>
-  <tr> 
-    <td >
-	<IMG SRC="images/crut.png">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong><font size=5>บันทึกข้อความ</font></strong>
-</td>
-</tr>
-<tr>
-<td>
-	<B>ส่วนราชการ   <?=WEB_TITLE;?>
-<br><BR>
-	ที่..............................................................................<?php echo thainumDigit("".ThaiTimeConvert($arr['approval']['post_date'],'1','')." " );?>  
-	<br><BR>
-	เรื่อง  <?=$arr['approval']['topic'];?>
-<BR><BR>
-	เรียน ผู้อำนวยการ<?=WEB_TITLE;?>
-<BR><BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ข้าพเจ้า <?=$__app_req['name'];?>    
-ตำแหน่ง <?php  echo $__app_req['posit'];?>
-<?php 
-if  ($__app_req['working']==12){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-<?php 
-if  ($__app_req['work']=='2'){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-<?php 
-if  ($__app_req['work']=='3'){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-
-&nbsp;สังกัด<?=WEB_TITLE;?> 
-<?php 
-if  ($arr['approval']['person']!=',0,'){
- ?>
-พร้อมด้วย 
-<?php  } ?>
-<?php 
-if ($__app_req['has_snap']) {
-	if ($__app_req['person_names'] !== '') {
-		echo ' ' . $__app_req['person_names'] . ' ';
-	}
-} else {
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE   status='1' ORDER BY id  ");
-while ($arr['user'] = $db->fetch($res['user'])){
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE person like '%,".$arr['user']['id'].",%'  and id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-
-?>
-<?php 
-					 if($arr['approval']['person']){ 	  
-?>
-  <?=$arr['user']['category_name'];?>
-		 <?php  } ?>
- <?php 
-	}
-	$db->closedb ();
-}
-?>		 
- <?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-?>
- ขออนุญาตไปราชการเพื่อ <?=$arr['approval']['rachakan'];?>    ณ     <?=$arr['approval']['na'];?>
-  ตั้งแต่วันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date']))."" );?>  ถึงวันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date1']))."" );?>
-  <?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-มีกำหนด  <?php echo thainumDigit("".$arr['approval']['day3']."");?>  วัน
-ในการเดินทางไปราชการครั้งนี้  ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ
-  <?=$arr['approval']['pahana'];?>    <?php echo thainumDigit("".$arr['approval']['tabain']."");?><?=$arr['approval']['ao'];?> 
-และมีความประสงค์    <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการ<?=$arr['approval']['praman'];?>
-<?php 
-if  ($arr['approval']['praman']==''){
- ?>
-<?=$arr['approval']['ao2'];?>
-<?php  } ?>
-<?php 
-if  ($arr['approval']['praman']){
- ?>
- <?=$arr['approval']['ao2'];?>
-<?php  } ?>
-<BR><BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ <BR>พ.ศ.๒๕๖๓  และ อื่น ๆ ที่เกี่ยวข้องทุกประการ
-<BR>
-<BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ
-</B>
-</FONT>
-	</td>
-  </tr>
-
-<tr>
-  <td  colspan="3" >
-<?php 
-					 if($arr['approval']['full_text']){ 	  
-?>
-<a href="data/approval/<?=$arr['approval']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <?php 
-					 if($arr['approval']['full_texts']){ 	  
-?>
-<a href="data/approval/<?=$arr['approval']['full_texts'];?>" target="_blank"><b>ไฟล์ที่ 2</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?>
-</td>
-  </tr>
-  <tr>
-<td align="center">
-<IMG SRC="laysen/<?=htmlspecialchars($__app_req['laysen'], ENT_QUOTES, 'UTF-8');?>">
-	<BR>
-<?php 
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['cat']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-?>
-	(<?=$__app_req['name'];?>)
-	<BR>
-	<?=$__app_req['posit'];?>
-	<br>
-	<?php  echo $__app_req['school'];?>
-<?php 
-}
-?>
-</td>
-  </tr>
+		<td colspan="2" align="left" class="mo-memo-body">
+			<p style="text-indent:2.5cm;">
+				ข้าพเจ้า <?=$__app_req['name'];?>
+				ตำแหน่ง <?=$__app_req['posit'];?><?=($__req_school !== '' ? ' ' . $__req_school : '');?>
+				&nbsp;สังกัด<?=WEB_TITLE;?>
+				<?php if ($arr['approval']['person'] != ',0,' && $__app_persons_text !== '') { ?>
+					พร้อมด้วย <?=$__app_persons_text;?>
+				<?php } ?>
+				ขออนุญาตไปราชการเพื่อ <?=$arr['approval']['rachakan'];?> ณ <?=$arr['approval']['na'];?>
+				ตั้งแต่วันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date']))."");?>
+				ถึงวันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date1']))."");?>
+				มีกำหนด <?php echo thainumDigit("".$arr['approval']['day3']."");?> วัน
+				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ
+				<?=$arr['approval']['pahana'];?> <?php echo thainumDigit("".$arr['approval']['tabain']."");?><?=$arr['approval']['ao'];?>
+				และมีความประสงค์ <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการ<?=$__expense_tail;?>
+			</p>
+			<p style="text-indent:2.5cm;">
+				ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓ และ อื่น ๆ ที่เกี่ยวข้องทุกประการ
+			</p>
+			<p style="text-indent:2.5cm;">
+				จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ
+			</p>
+		</td>
+	</tr>
+	<?php if(!empty($arr['approval']['full_text']) || !empty($arr['approval']['full_texts'])){ ?>
+	<tr class="tkk1-no-break">
+		<td width="100%" colspan="2" align="left" class="mo-memo-body">
+			<BR>
+			เอกสารแนบ :
+			<?php if($arr['approval']['full_text']){ ?>
+				<a href="data/approval/<?=$arr['approval']['full_text'];?>" target="_blank"><font color=blue>ไฟล์ที่ 1</font></a>
+			<?php } ?>
+			<?php if($arr['approval']['full_texts']){ ?>
+				<a href="data/approval/<?=$arr['approval']['full_texts'];?>" target="_blank"><font color=blue>ไฟล์ที่ 2</font></a>
+			<?php } ?>
+		</td>
+	</tr>
+	<?php } ?>
+	<tr class="tkk1-no-break">
+		<td width="100%" bgcolor="#ffffff" colspan="2" align="center" class="mo-memo-body tkk1-center">
+			<BR>
+			<IMG SRC="laysen/<?=htmlspecialchars($__app_req['laysen'], ENT_QUOTES, 'UTF-8');?>">
+			<BR>
+			(<?=$__app_req['name'];?>)
+			<BR>
+			<?=$__app_req['posit'];?>
+			<?php if(!empty($__app_req['school'])){ ?>
+			<BR>
+			<?=$__app_req['school'];?>
+			<?php } ?>
+			<BR><BR>
+		</td>
+	</tr>
 <?php 
 if($arr['approval']['enable_comment']){
-
 	//Check Comment
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$res['comment'] = $db->select_query("SELECT * FROM ".TB_APPROVAL_COMMENT." WHERE approval_id='".$arr['approval']['id']."' ORDER BY id ");
 	$count=0;
 	while($arr['comment'] = $db->fetch($res['comment'])){
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-	$__app_signer = mo_approval_signer_info($arr['comment'], $arr['user']);
-		$count  ++;
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
+		$arr['user'] = $db->fetch($res['user']);
+		$__app_signer = mo_approval_signer_info($arr['comment'], $arr['user']);
+		$count++;
 ?>
-			<TR>
-            <TD align="center"bgcolor=FFFFFF>
- <?php 
-	 if($arr['comment']['comment']=='อนุมัติ'){ 	  
-?>
-<?=$arr['comment']['comment'];?>  
-<BR>
-<?php  } else {echo "";}?>
- <?php 
-	 if($arr['comment']['comment']=='ไม่อนุมัติ'){ 	  
-?>
-<?=$arr['approval']['comment'];?>  
-<BR>
-<?php  } else {echo "";}?>
- <?php 
-	 if($arr['comment']['detail']){ 	  
-?>
-<?=($arr['comment']['detail']);?>
-<br>
-<?php  } else {echo "";}?>
-<IMG SRC="laysen/<?=htmlspecialchars($__app_signer['laysen'], ENT_QUOTES, 'UTF-8');?>">
-<br>
-(<?=($__app_signer['name']);?>)
-<br>
-<?php 
-		if  ($arr['comment']['work']==''){  
-?>
-<?=($__app_signer['posit']);?>
-<BR>
-<?php }?>
-<?php 
-		if  ($arr['comment']['work']=='1'){  
-?>
-<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?>
-<br>
-<?php }?>
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__app_signer['working']=='2')){ 	  
-?>
-<?=WEB_D_DIRECTOR;?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__app_signer['working']=='4')){ 	  
-?>
-<?=($__app_signer['posit']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__app_signer['working']=='12')){ 	  
-?>
-<?=($__app_signer['posit']);?><?=($__app_signer['school']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-<?php 
-		if  ($arr['comment']['work']=='3'){  
-?>
-<?=($__app_signer['posit']);?><?=WEB_TITLE;?>
-<br>
-<?php }?>
-
-<?php echo thainumDigit("".ThaiTimeConvert($arr['comment']['post_date'],'1','')." " );?>
-</div>
+	<TR class="tkk1-no-break">
+		<TD colspan="2" align="center" class="mo-memo-body tkk1-center">
+			<?php if($arr['comment']['comment']=='อนุมัติ' || $arr['comment']['comment']=='ไม่อนุมัติ'){ ?>
+				<?=thainumDigit($arr['comment']['comment']);?><BR>
+			<?php } ?>
+			<?php if($arr['comment']['detail']){ ?>
+				<?=thainumDigit($arr['comment']['detail']);?><br>
+			<?php } ?>
+			<IMG SRC="laysen/<?=htmlspecialchars($__app_signer['laysen'], ENT_QUOTES, 'UTF-8');?>"><br>
+			(<?=($__app_signer['name']);?>)<br>
+			<?php if($arr['comment']['work']==''){ ?>
+				<?=($__app_signer['posit']);?><BR>
+			<?php }?>
+			<?php if($arr['comment']['work']=='1'){ ?>
+				<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?><br>
+			<?php }?>
+			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='2')){ ?>
+				<?=WEB_D_DIRECTOR;?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+			<?php }?>
+			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='4')){ ?>
+				<?=($__app_signer['posit']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+			<?php }?>
+			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='12')){ ?>
+				<?=($__app_signer['posit']);?><?=($__app_signer['school']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+			<?php }?>
+			<?php if($arr['comment']['work']=='3'){ ?>
+				<?=($__app_signer['posit']);?><?=WEB_TITLE;?><br>
+			<?php }?>
+			<font color=blue><?php echo thainumDigit("".ThaiTimeConvert($arr['comment']['post_date'],'1','')." ");?></font>
+			<BR><BR>
+		</TD>
+	</TR>
 <?php 
 	}
 	$db->closedb ();
-?>	
-<?php  } ?>
-			<!-- End Enable Comment -->
-	
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
+}
+?>
+	</TBODY>
+</TABLE>
+<?php 
+}
+?>

@@ -1,5 +1,11 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'เสนอแฟ้มขออนุมัติไปราชการ');
+	return;
+}
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css">
 <script type="text/javascript">
@@ -86,10 +92,13 @@ if($_GET['op'] == "approval_edit" AND $_GET['action'] == "edit"){
 		)," id=$_GET[id] ");
 		$db->closedb ();
 }		
+		if ($__proxy['active']) {
+			mo_proxy_audit($__proxy, 'proxy_approval_sent', 'เสนอแฟ้มขออนุมัติไปราชการ (ID #' . intval($_GET['id'] ?? 0) . ') ถึง ' . (string)($_POST['COMMENT'] ?? ''));
+		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=approval&file=myline&op=approval_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุมัติไปราชการในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=approval&file=myline&op=approval_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -119,7 +128,9 @@ $db->closedb ();
 ?>
  		<TR>
 		<TD>
-	<FORM NAME="myform" METHOD=POST ACTION="?name=approval&file=sent&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
+	<?php if ($__proxy['active']) { mo_proxy_render_banner($__proxy, 'เลือกผู้พิจารณาอนุมัติไปราชการ'); } ?>
+	<FORM NAME="myform" METHOD=POST ACTION="?name=approval&file=sent&op=approval_edit&action=edit&id=<?=$_GET['id'];?><?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
+	<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 	<BR>
 	<BR>
  <table align="center" width="550" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">

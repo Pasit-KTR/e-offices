@@ -106,12 +106,44 @@ $db->add_db(TB_TKKNOLA_COMMENT,array(
 	"post_date"=>"".TIMESTAMP.""
 ));
 $db->closedb ();
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$db->update_db(TB_TKK6,array(
-"numpoi"=>"$_POST[NUMPOI]"
-));
-$db->closedb ();		
+// คืนวันลาไปยังใบลาเดิม (TB_TKK6) เมื่อผู้มีอำนาจอนุญาตยกเลิกวันลา
+if (trim((string)($_POST['COMMENT1'] ?? '')) === 'อนุญาต') {
+	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$__orig_id = intval($arr['tkknola']['edit'] ?? 0);
+	$__orig_row = null;
+	if ($__orig_id > 0) {
+		$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM ".TB_TKK6." WHERE id='".$__orig_id."' LIMIT 1");
+		$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
+	}
+	if (!$__orig_row && !empty($arr['tkknola']['cat'])) {
+		$__cat_e = mysql_real_escape_string((string)$arr['tkknola']['cat']);
+		$__la_e  = mysql_real_escape_string((string)($arr['tkknola']['la'] ?? ''));
+		$__d1_e  = mysql_real_escape_string((string)($arr['tkknola']['date1'] ?? ''));
+		$__d2_e  = mysql_real_escape_string((string)($arr['tkknola']['date2'] ?? ''));
+		$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM ".TB_TKK6." WHERE cat='{$__cat_e}' AND la='{$__la_e}' AND date1='{$__d1_e}' AND date2='{$__d2_e}' AND comment1='อนุญาต' ORDER BY id DESC LIMIT 1");
+		$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
+	}
+	if ($__orig_row && trim((string)($__orig_row['comment1'] ?? '')) === 'อนุญาต') {
+		$__orig_days   = (float)($__orig_row['numpoi'] ?? 0);
+		$__cancel_days = (float)($arr['tkknola']['tel'] ?? 0);
+		if ($__cancel_days <= 0) {
+			$__cancel_days = $__orig_days;
+		}
+		$__remain_days = round($__orig_days - $__cancel_days, 2);
+		$__target_id   = intval($__orig_row['id']);
+		if ($__remain_days <= 0) {
+			$db->update_db(TB_TKK6, array(
+				"numpoi"   => "0",
+				"comment1" => "ยกเลิกวันลา"
+			), " id='{$__target_id}' ");
+		} else {
+			$db->update_db(TB_TKK6, array(
+				"numpoi" => (string)$__remain_days
+			), " id='{$__target_id}' ");
+		}
+	}
+	$db->closedb ();
+}		
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";

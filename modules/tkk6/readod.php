@@ -1,29 +1,101 @@
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <script language="JavaScript">
+function moGetDetailText() {
+	if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+		return String(CKEDITOR.instances.DETAIL.getData() || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+	}
+	var ta = document.getElementById('DETAIL');
+	return ta ? String(ta.value || '').trim() : '';
+}
 
-//******************************************
+function moSyncOdState() {
+	var chk1 = document.getElementById('chk1');
+	var chk2 = document.getElementById('chk2');
+	var chk3 = document.getElementById('chk3');
+	var chk4 = document.getElementById('chk4');
+	var autoCat = document.getElementById('mo-auto-cat');
+	var g3 = document.getElementById('group3');
+	var reqNote = document.getElementById('mo-detail-req-note');
+	var btn = document.getElementById('btn_save_od');
+
+	var isDirectOwner = (chk1 && chk1.checked) || (chk2 && chk2.checked) || (chk4 && chk4.checked);
+	var isSendDirector = !!(chk3 && chk3.checked);
+
+	if (autoCat) {
+		autoCat.disabled = !isDirectOwner;
+	}
+	if (g3) {
+		g3.style.display = isSendDirector ? '' : 'none';
+		if (!isSendDirector) {
+			var radios = g3.querySelectorAll('input[type="radio"][name="CATEGORY"]');
+			for (var i = 0; i < radios.length; i++) radios[i].checked = false;
+		}
+	}
+
+	var isDeny = !!(chk2 && chk2.checked);
+	var detailOk = !isDeny || moGetDetailText() !== '';
+	if (reqNote) {
+		reqNote.style.display = isDeny ? '' : 'none';
+	}
+	if (btn) {
+		btn.disabled = !detailOk;
+	}
+}
+
+function moPickCommand(el) {
+	var ids = ['chk1', 'chk2', 'chk3', 'chk4'];
+	for (var i = 0; i < ids.length; i++) {
+		var c = document.getElementById(ids[i]);
+		if (c && c !== el) c.checked = false;
+	}
+	moSyncOdState();
+}
+
 function checkregis() {
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false )   
-{        
-alert('กรุณาเช็คเลือก 1 หัวข้อ ');       
-return false;    
-}    
-//********************************************
-}
-</script>
-<script type="text/javascript">
-function myoffice(val, group_num)
-{
-if(val==true)
-{
-	document.getElementById("group"+group_num+"").style.display="";
-}
-else
-{
-	document.getElementById("group"+group_num+"").style.display="none";
+	var chk1 = document.getElementById('chk1');
+	var chk2 = document.getElementById('chk2');
+	var chk3 = document.getElementById('chk3');
+	var chk4 = document.getElementById('chk4');
+	if ((!chk1 || !chk1.checked) && (!chk2 || !chk2.checked) && (!chk3 || !chk3.checked) && (!chk4 || !chk4.checked)) {
+		alert('กรุณาเช็คเลือก 1 หัวข้อ ');
+		return false;
+	}
+	if (chk3 && chk3.checked) {
+		var g3 = document.getElementById('group3');
+		if (g3 && !g3.querySelector('input[type="radio"][name="CATEGORY"]:checked')) {
+			alert('กรุณาเลือกผู้รับเพื่อเสนอผู้อำนวยการ');
+			return false;
+		}
+	}
+	if (chk2 && chk2.checked && moGetDetailText() === '') {
+		alert('กรุณากรอกบันทึกความเห็นกรณีไม่อนุญาต');
+		var ta = document.getElementById('DETAIL');
+		if (ta) ta.focus();
+		return false;
+	}
+	return true;
 }
 
-}
+document.addEventListener('DOMContentLoaded', function () {
+	var ta = document.getElementById('DETAIL');
+	if (ta) {
+		ta.addEventListener('input', moSyncOdState);
+		ta.addEventListener('change', moSyncOdState);
+	}
+	if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+		CKEDITOR.instances.DETAIL.on('change', moSyncOdState);
+		CKEDITOR.instances.DETAIL.on('key', function () { setTimeout(moSyncOdState, 0); });
+	} else if (window.CKEDITOR) {
+		CKEDITOR.on('instanceReady', function (ev) {
+			if (ev && ev.editor && ev.editor.name === 'DETAIL') {
+				ev.editor.on('change', moSyncOdState);
+				ev.editor.on('key', function () { setTimeout(moSyncOdState, 0); });
+				moSyncOdState();
+			}
+		});
+	}
+	moSyncOdState();
+});
 </script>
 	<TABLE cellSpacing=0 cellPadding=0 width=100% height=500  border=0>
       <TBODY>
@@ -48,7 +120,10 @@ if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
 		$db->closedb ();
 		//require("includes/class.resizepic.php");
 		//$FILE = $_FILES['FILE'];
-		$FILES = $_FILES['filesw'];
+		$FILES = $_FILES['filesw'] ?? null;
+		if (empty($_POST['CATEGORY']) && in_array((string)($_POST['COMMENT1'] ?? ''), array('อนุญาต', 'ไม่อนุญาต', '11'), true)) {
+			$_POST['CATEGORY'] = $arr['tkk6']['cat'] ?? '';
+		}
 		if (!$_POST['CATEGORY'] ){
 			echo "<script language='javascript'>" ;
 			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
@@ -491,37 +566,22 @@ if($arr['tkk6']['enable_comment']){
 	<table width="450" border="0" cellspacing="0" cellpadding="0" bgcolor=6699CC>
                         <tr>
                           <td valign="top">
-   <INPUT TYPE="checkbox" NAME="COMMENT1" id="chk1" VALUE="อนุญาต" onclick="myoffice(this.checked, '1')" />
+   <INPUT TYPE="checkbox" NAME="COMMENT1" id="chk1" VALUE="อนุญาต" onclick="moPickCommand(this)" />
    <b> อนุญาต </b> 
-<INPUT TYPE="checkbox" NAME="COMMENT1" id="chk2" VALUE="ไม่อนุญาต" onclick="myoffice(this.checked, '2')" />
+<INPUT TYPE="checkbox" NAME="COMMENT1" id="chk2" VALUE="ไม่อนุญาต" onclick="moPickCommand(this)" />
 <b>ไม่อนุญาต </b>
 <?php 
  if($arr['user']['tel']==3){ 	  
 ?>
-&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk3" VALUE="9"  onclick="myoffice(this.checked, '3')" /><b>เสนอผู้อำนวยการ</b>
-&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk2" VALUE="11"  onclick="myoffice(this.checked, '1')" /><b>ขอพบ</b></font>
+&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk3" VALUE="9"  onclick="moPickCommand(this)" /><b>เสนอผู้อำนวยการ</b>
+&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk4" VALUE="11"  onclick="moPickCommand(this)" /><b>ขอพบ</b></font>
  <?php  } else {echo ""; }?>
 <?php 
  if($arr['user']['tel']==1){ 	  
 ?>
-&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk2" VALUE="11"  onclick="myoffice(this.checked, '1')" /><b>ขอพบ</b></font>
+&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk4" VALUE="11"  onclick="moPickCommand(this)" /><b>ขอพบ</b></font>
  <?php  } else {echo ""; }?>
-<div id="group1" style="display:none;">
-<table width="450" border="0" bgcolor=6699CC cellspacing="3" cellpadding="0">
-<tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['tkk6']['cat'];?>"> เจ้าของเรื่อง
-</td></tr>
-  </table>
-</div>			
-<div id="group2" style="display:none;">
-<table width="450" border="0" bgcolor=6699CC cellspacing="3" cellpadding="0">
-<tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['tkk6']['cat'];?>"> เจ้าของเรื่อง
-</td></tr>
-  </table>
-</div>						
+<input type="hidden" id="mo-auto-cat" name="CATEGORY" value="<?=intval($arr['tkk6']['cat'] ?? 0);?>" disabled>
 <div id="group3" style="display:none;">
 <table width="450" border="0" bgcolor=6699CC cellspacing="3" cellpadding="0">
 <tr>
@@ -550,7 +610,7 @@ $db->closedb ();
                       </table>
   </td></tr>
 	  <tr> 
-      <td colspan="4"><div align="center">ความคิดเห็น<BR>
+      <td colspan="4"><div align="center">ความคิดเห็น <span id="mo-detail-req-note" style="display:none;color:#dc2626;font-weight:bold;">* (บังคับกรอกกรณีไม่อนุญาต)</span><BR>
 <textarea cols="60" id="DETAIL" rows="3" class="ckeditor"  name="DETAIL" ></textarea>
 
 <?php 
@@ -579,7 +639,7 @@ $db->closedb ();
 	<INPUT TYPE="hidden" NAME="WORK" VALUE="1" readonly style=\"color: #FF0000">
 <?php }?>
 	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit">
+	<INPUT TYPE="submit" id="btn_save_od" value=" บันทึกเอกสาร" name="submit">
 	</div></td>
     </tr>
   </table>

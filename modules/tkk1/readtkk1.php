@@ -1,14 +1,18 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+$__tkk1_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__tkk1_memo_font = trim((string)($__tkk1_font_cfg['default_font'] ?? ''));
+$__tkk1_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk1_memo_font);
+$__tkk1_font_stack = ($__tkk1_memo_font !== '' ? "'{$__tkk1_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <style type="text/css">
 .tkk1-print-footer, .tkk1-print-head, .tkk1-print-foot { display: none; }
-.tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; table-layout: fixed; }
+.tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; table-layout: fixed; font-family: <?=$__tkk1_font_stack;?> !important; }
 .tkk1-print-shell td { overflow-wrap: anywhere; word-break: break-word; }
 .tkk1-head-wrap {
 	position: relative;
-	min-height: 64px;
+	min-height: 1.5cm;
 	display: flex;
 	align-items: flex-end;
 	justify-content: center;
@@ -20,41 +24,52 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	bottom: 0;
 	max-width: none !important;
 	width: auto !important;
-	height: auto !important;
+	height: 1.5cm !important;
 	display: block !important;
 }
 .tkk1-head-wrap .tkk1-head-title,
 .tkk1-head-wrap .tkk1-head-title font {
-	font-family: var(--mo-font, 'Sarabun', sans-serif) !important;
-	font-size: 32px !important;
-	font-weight: 700;
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 29pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
 	color: #000000;
-	line-height: 1.2;
+	line-height: 1.05;
+}
+.tkk1-print-shell .tkk1-label-lg {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
 }
 .tkk1-print-shell .tkk1-label,
 .tkk1-print-shell .tkk1-ref-label {
-	font-family: var(--mo-font, 'Sarabun', sans-serif) !important;
-	font-size: 16px !important;
-	font-weight: 700;
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
 	color: #000000;
 }
 .tkk1-print-shell > tbody > tr.tkk1-head-row > td {
-	padding-bottom: 6px !important;
+	padding-bottom: 2mm !important;
 }
 .tkk1-print-shell > tbody > tr.tkk1-meta-row > td {
 	padding-top: 0 !important;
-	padding-bottom: 6px !important;
-	line-height: 1.3 !important;
+	padding-bottom: 1mm !important;
+	font-size: 16pt !important;
+	line-height: 1.15 !important;
 }
 .tkk1-print-shell .mo-memo-body {
 	padding-top: 0 !important;
 	padding-bottom: 0 !important;
-	line-height: 1.3 !important;
+	font-size: 16pt !important;
+	line-height: 1.15 !important;
 }
 .tkk1-print-shell .mo-memo-body p {
 	margin-top: 0 !important;
-	margin-bottom: 6px !important;
-	line-height: 1.3 !important;
+	margin-bottom: 0 !important;
+	line-height: 1.15 !important;
 }
 .tkk1-print-shell .mo-memo-body.tkk1-center {
 	text-align: center !important;
@@ -67,7 +82,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 @media print {
 	@page {
 		size: A4;
-		margin: 1.8cm 0 0 0;
+		margin: 2cm 0 0 0;
 		@top-right {
 			content: counter(page, thai) "/" counter(pages, thai);
 			font-family: 'Sarabun', Tahoma, sans-serif;
@@ -91,7 +106,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	.tkk1-print-spacer-top { padding: 0 !important; border: 0 !important; }
 	.tkk1-print-spacer-top > div { height: 0; }
 	.tkk1-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
-	.tkk1-print-spacer-bottom > div { height: 2.2cm; }
+	.tkk1-print-spacer-bottom > div { height: 2cm; }
 	.tkk1-print-shell > tbody > tr > td {
 		padding-left: 3cm !important;
 		padding-right: 2cm !important;
@@ -107,7 +122,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	.tkk1-print-footer {
 		display: block;
 		position: fixed;
-		bottom: 8mm;
+		bottom: 5mm;
 		left: 3cm;
 		right: 2cm;
 		font-family: Tahoma, sans-serif;
@@ -196,18 +211,18 @@ if(!$arr['tkk1']['id']){
 		</TD>
 	</tr>
 	<tr class="tkk1-no-break tkk1-meta-row"> 
-		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">ส่วนราชการ</span>&nbsp;&nbsp;<?=WEB_TITLE;?>&nbsp;&nbsp;<?=$arr['tkk1']['kom'];?></td>
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">ส่วนราชการ</span>&nbsp;&nbsp;<?=WEB_TITLE;?>&nbsp;&nbsp;<?=$arr['tkk1']['kom'];?></td>
 	</tr>
 	<tr class="tkk1-no-break tkk1-meta-row"> 
 		<td colspan="2" align="left" class="mo-memo-body">
 			<div style="display:flex; width:100%; align-items:baseline;">
-				<div style="width:50%;"><span class="tkk1-label">ที่</span>&nbsp;&nbsp;<?php echo thainumDigit(defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '');?></div>
-				<div style="width:50%;"><?php echo ltrim(thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2','')));?></div>
+				<div style="width:50%;"><span class="tkk1-label-lg">ที่</span>&nbsp;&nbsp;<?php echo thainumDigit(defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '');?></div>
+				<div style="width:50%;"><?php echo preg_replace('/^\s*วันที่/u', '<span class="tkk1-label-lg">วันที่</span>', ltrim(thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2',''))));?></div>
 			</div>
 		</td>
 	</tr> 
 	<tr class="tkk1-no-break tkk1-meta-row"> 
-		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk1']['topic']);?></td>
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk1']['topic']);?></td>
 	</tr> 
 	<tr class="tkk1-no-break tkk1-meta-row"> 
 		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรียน</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk1']['num']);?></td>

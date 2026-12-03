@@ -1,10 +1,20 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'ขออนุญาตลา');
+	return;
+}
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
-$res_u   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
-$u       = $res_u ? $db->fetch($res_u) : null;
+if ($__proxy['active']) {
+	$u = $__proxy['director'];
+} else {
+	$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$res_u   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+	$u       = $res_u ? $db->fetch($res_u) : null;
+}
 if (!$u || empty($u['id'])) {
 	mo_ui_alert('ไม่พบข้อมูลผู้ใช้งานในระบบ', 'danger', false);
 	return;
@@ -45,11 +55,12 @@ $db->closedb();
 $rest_file = ((int)($u['work'] ?? 0) === 3) ? 'addrest2' : 'addrest';
 $can_rest  = true;
 
+$__pq = $__proxy['qs_raw'];
 $leave_items = array(
 	array(
 		'title' => 'ลาป่วย',
 		'btn'   => 'เขียนขออนุญาตลาป่วย',
-		'href'  => '?name=tkk6&file=addsick&op=tkk6_add',
+		'href'  => '?name=tkk6&file=addsick&op=tkk6_add' . $__pq,
 		'icon'  => '🤒',
 		'tone'  => 'danger',
 		'times' => $st['poi_c'],
@@ -59,7 +70,7 @@ $leave_items = array(
 	array(
 		'title' => 'ลากิจส่วนตัว',
 		'btn'   => 'เขียนขออนุญาตลากิจส่วนตัว',
-		'href'  => '?name=tkk6&file=adddis&op=tkk6_add',
+		'href'  => '?name=tkk6&file=adddis&op=tkk6_add' . $__pq,
 		'icon'  => '📝',
 		'tone'  => 'primary',
 		'times' => $st['kit_c'],
@@ -69,7 +80,7 @@ $leave_items = array(
 	array(
 		'title' => 'ลาพักผ่อน',
 		'btn'   => 'เขียนขออนุญาตลาพักผ่อน',
-		'href'  => '?name=tkk6&file=' . $rest_file . '&op=tkk6_add',
+		'href'  => '?name=tkk6&file=' . $rest_file . '&op=tkk6_add' . $__pq,
 		'icon'  => '🏖️',
 		'tone'  => 'success',
 		'times' => $st['rest_c'],
@@ -79,7 +90,7 @@ $leave_items = array(
 	array(
 		'title' => 'ลาคลอดบุตร',
 		'btn'   => 'เขียนขออนุญาตลาคลอดบุตร',
-		'href'  => '?name=tkk6&file=addbirth&op=tkk6_add',
+		'href'  => '?name=tkk6&file=addbirth&op=tkk6_add' . $__pq,
 		'icon'  => '👶',
 		'tone'  => 'warning',
 		'times' => $st['klod_c'],
@@ -90,8 +101,11 @@ $leave_items = array(
 ?>
 <div class="container-lg py-3 px-2 px-md-3" style="max-width:920px;">
 <?php
+if ($__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'ขออนุญาตลา');
+}
 mo_ui_page_header(
-	'ขออนุญาตลาและสถิติการลา',
+	$__proxy['active'] ? 'ขออนุญาตลาในนาม ผอ.เขต และสถิติการลา' : 'ขออนุญาตลาและสถิติการลา',
 	($u['category_name'] ?? '') . ($yearla !== '' ? (' · ปีงบประมาณการลา ' . $yearla) : ''),
 	array(
 		array('label' => 'ขอยกเลิกวันลา', 'href' => '?name=tkk6&file=checkone&op=tkk6_read&category=' . $uid, 'class' => 'btn-outline-danger'),

@@ -336,7 +336,7 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 '2'   => array('label' => 'ด่วน',          'bg' => '#fef3c7', 'fg' => '#b45309', 'bd' => '#fcd34d', 'dot' => '#d97706'),
                 '3'   => array('label' => 'ด่วนมาก',       'bg' => '#ffedd5', 'fg' => '#c2410c', 'bd' => '#fdba74', 'dot' => '#ea580c'),
                 '4'   => array('label' => 'ด่วนที่สุด',     'bg' => '#fee2e2', 'fg' => '#b91c1c', 'bd' => '#fca5a5', 'dot' => '#dc2626'),
-                '100' => array('label' => '✓ เสร็จสิ้น',    'bg' => '#dcfce7', 'fg' => '#15803d', 'bd' => '#86efac', 'dot' => '#16a34a'),
+                '100' => array('label' => '📄',            'bg' => '#f1f5f9', 'fg' => '#475569', 'bd' => '#cbd5e1', 'dot' => '#64748b'),
             );
             $buf = preg_replace_callback(
                 '#<img\b[^>]*\bsrc\s*=\s*["\'](?:\./|/)?myoffice/(\d+)\.(?:png|gif|jpg)["\'][^>]*>(\s*(?:ปกติ|ด่วนที่สุด|ด่วนมาก|ด่วน))?#iu',

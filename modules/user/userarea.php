@@ -282,27 +282,18 @@ else if($_GET['op'] == "minepass_edit"){
 				<div class="col-12">
 					<div class="border rounded-3 p-3 bg-light">
 						<div class="fw-bold text-primary mb-2">👔 การแสดงตำแหน่ง ผอ.กลุ่ม (ระดับสิทธิ์ 3. ผอ.กลุ่ม)</div>
-						<div class="d-flex flex-column gap-2">
-							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
-								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="" <?= $__ghm_cur === '' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
-								<span>
-									<strong>ไม่แสดงเพิ่มเติม</strong>
-									<span class="d-block text-muted small">แสดงเฉพาะตำแหน่งปกติ</span>
-								</span>
+						<div class="d-flex flex-wrap gap-2">
+							<label class="d-inline-flex align-items-center gap-2 bg-white border rounded-2 py-2 px-3 flex-fill" style="cursor:pointer;">
+								<input type="radio" class="form-check-input m-0" name="GROUP_HEAD_MODE" value="" <?= $__ghm_cur === '' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span class="fw-semibold small">ไม่แสดงเพิ่มเติม</span>
 							</label>
-							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
-								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="show" <?= $__ghm_cur === 'show' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
-								<span>
-									<strong>แสดง ตำแหน่งผู้อำนวยการกลุ่ม</strong>
-									<span class="d-block text-muted small">แสดงคำว่า “<?= htmlspecialchars($__gh_line, ENT_QUOTES, 'UTF-8'); ?>” ใต้ตำแหน่ง</span>
-								</span>
+							<label class="d-inline-flex align-items-center gap-2 bg-white border rounded-2 py-2 px-3 flex-fill" style="cursor:pointer;">
+								<input type="radio" class="form-check-input m-0" name="GROUP_HEAD_MODE" value="show" <?= $__ghm_cur === 'show' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span class="fw-semibold small">แสดง ตำแหน่งผู้อำนวยการกลุ่ม</span>
 							</label>
-							<label class="d-flex align-items-start gap-2 bg-white border rounded-2 p-2 px-3" style="cursor:pointer;">
-								<input type="radio" class="form-check-input mt-1" name="GROUP_HEAD_MODE" value="acting" <?= $__ghm_cur === 'acting' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
-								<span>
-									<strong>ปฏิบัติหน้าที่ ผู้อำนวยการกลุ่ม</strong>
-									<span class="d-block text-muted small">แสดงคำว่า “ปฏิบัติหน้าที่” ต่อท้ายตำแหน่ง 1 เคาะ และคำว่า “<?= htmlspecialchars($__gh_line, ENT_QUOTES, 'UTF-8'); ?>” ใต้ตำแหน่ง</span>
-								</span>
+							<label class="d-inline-flex align-items-center gap-2 bg-white border rounded-2 py-2 px-3 flex-fill" style="cursor:pointer;">
+								<input type="radio" class="form-check-input m-0" name="GROUP_HEAD_MODE" value="acting" <?= $__ghm_cur === 'acting' ? 'checked' : ''; ?> onchange="moUpdateGhPreview()">
+								<span class="fw-semibold small">ปฏิบัติหน้าที่ ผู้อำนวยการกลุ่ม</span>
 							</label>
 						</div>
 						<div class="mt-3 p-2 px-3 bg-white border border-primary-subtle rounded-2 text-center">
@@ -359,7 +350,10 @@ function moPreviewAvatar(input) {
 	}
 }
 </script>
-<?php mo_telegram_render_profile_widget('user', intval($arr['user']['id'])); ?>
+<?php
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/social_login.in.php');
+mo_social_render_profile_widget('user', intval($arr['user']['id']));
+?>
 <?php 
 	}else{
 		//กรณีไม่ผ่าน

@@ -1,5 +1,11 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'จองรถยนต์');
+	return;
+}
 ?>
 <script type="text/javascript">
 function myoffice(val, group_num)
@@ -120,6 +126,11 @@ function IsNumeric(sText,obj)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+		}
 			$FILE = $_FILES['files1'];
 		if (!$_POST['CATEGORY']){
 			echo "<script language='javascript'>" ;
@@ -253,10 +264,13 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/car/$new1_upload");
 		$db->closedb ();
 }
 
+		if ($__proxy['active']) {
+			mo_proxy_audit($__proxy, 'proxy_car_add', 'จองรถยนต์: ' . (string)($_POST['TOPIC'] ?? ''));
+		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=car&op=car_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกคำขอจองรถยนต์ในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=car&op=car_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -272,15 +286,24 @@ else if($_GET['op'] == "car_add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+		}
 	$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
 	$arr['working'] = $db->fetch($res['working']);
 	//ดึงค่า
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['years'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id ");
 		$arr['years'] = $db->fetch($res['years']);	
+		if ($__proxy['active']) {
+			mo_proxy_render_banner($__proxy, 'จองรถยนต์');
+		}
 		?>
 <script type="text/javascript" src="datepicker.js"></script>
-<FORM NAME="myform" METHOD=POST ACTION="?name=car&file=add&op=car_add&action=add" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<FORM NAME="myform" METHOD=POST ACTION="?name=car&file=add&op=car_add&action=add<?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <tr>
 <td width="100%" align="center"><font size="3" color="#FF0000"><B>บันทึกขอจองรถ ของ <?php  echo $arr['user']['category_name'];?></B></font>
 <BR>

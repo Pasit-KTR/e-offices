@@ -238,7 +238,7 @@ function mo_fonts_raw_css() {
 		if ($name === '' || $file === '' || !is_file($dir . '/' . $file)) continue;
 		$v = @filemtime($dir . '/' . $file) ?: 1;
 		$url = 'assets/fonts/custom/' . rawurlencode($file) . '?v=' . $v;
-		$css .= "@font-face{font-family:'{$name}';src:url('{$url}') format('{$fmt}');font-weight:normal;font-style:normal;font-display:swap;}\n";
+		$css .= "@font-face{font-family:'{$name}';src:url('{$url}') format('{$fmt}');font-weight:400;font-style:normal;font-display:swap;}\n";
 	}
 	return $css;
 }

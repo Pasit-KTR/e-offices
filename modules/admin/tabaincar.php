@@ -50,7 +50,7 @@ while ($arr['tabaincar'] = mysql_fetch_array($res['tabaincar'])){
      <td width="550"><?php echo $arr['tabaincar']['name'];?></td>
 	 <td align="center"><?php echo $arr['tabaincar']['id'];?></td>
      <td align="center">
-	 				  <a href="?name=admin&file=tabaincar&op=tkk2_del&id=<?php  echo $arr['tabaincar']['id'];?>"><img src="images/delete.gif"  border="0" alt="ลบ" ></a>
+	 				  <a href="?name=admin&file=tabaincar&op=tkk2_del&id=<?php  echo intval($arr['tabaincar']['id']);?>" onclick="return confirm('คุณมั่นใจในการลบทะเบียนรถ <?=htmlspecialchars((string)$arr['tabaincar']['name'], ENT_QUOTES, 'UTF-8');?> ?');"><img src="images/delete.gif"  border="0" alt="ลบ" ></a>
 	 
 	 <A HREF="?name=admin&file=tabaincar&op=workcat_edit&action=sort&setsort=<?php echo $SETSORT_UP ;?>&move=up&id=<?php  echo $arr['tabaincar']['id'];?>"><IMG SRC="images/icon/arrow_up.gif"  BORDER="0" ALT="เลื่อนขึ้น"></A>&nbsp;&nbsp;&nbsp;<A HREF="?name=admin&file=tabaincar&op=workcat_edit&action=sort&setsort=<?php echo $SETSORT_DOWN ;?>&move=down&id=<?php  echo $arr['tabaincar']['id'];?>"><IMG SRC="images/icon/arrow_down.gif"  BORDER="0" ALT="เลื่อนลง"></A></td>
     </tr>

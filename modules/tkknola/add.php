@@ -286,6 +286,12 @@ $arr['user'] = $db->fetch($res['user']);
 				</div>
 			</div>
 
+			<?php
+			$__nola_today = !empty($_GET['dates']) ? (string)$_GET['dates'] : date('Y-m-d');
+			$__nola_d3    = !empty($arr['tkk6']['date1']) ? (string)$arr['tkk6']['date1'] : $__nola_today;
+			$__nola_d4    = !empty($arr['tkk6']['date2']) ? (string)$arr['tkk6']['date2'] : $__nola_today;
+			$__nola_tel   = isset($arr['tkk6']['numpoi']) && $arr['tkk6']['numpoi'] !== '' ? (string)$arr['tkk6']['numpoi'] : '';
+			?>
 			<div class="row g-3">
 				<div class="col-12 col-md-6">
 					<label for="nola_address" class="form-label fw-semibold">เขียนที่ <span class="text-danger">*</span></label>
@@ -293,7 +299,7 @@ $arr['user'] = $db->fetch($res['user']);
 				</div>
 				<div class="col-12 col-md-6">
 					<label for="nola_date" class="form-label fw-semibold">วันที่เขียน <span class="text-danger">*</span></label>
-					<input type="date" class="form-control" name="DATE" id="nola_date" value="<?=htmlspecialchars((string)($_GET['dates'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
+					<input type="date" class="form-control" name="DATE" id="nola_date" value="<?=htmlspecialchars($__nola_today, ENT_QUOTES, 'UTF-8');?>">
 				</div>
 				<div class="col-12">
 					<label for="nola_reason" class="form-label fw-semibold">จึงขอยกเลิกวันลาเนื่องจาก <span class="text-danger">*</span></label>
@@ -301,16 +307,16 @@ $arr['user'] = $db->fetch($res['user']);
 				</div>
 				<div class="col-12 col-md-4">
 					<label for="nola_date3" class="form-label fw-semibold">ตั้งแต่วันที่ <span class="text-danger">*</span></label>
-					<input type="date" class="form-control" name="DATE3" id="nola_date3" value="<?=htmlspecialchars((string)($_GET['dates'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
+					<input type="date" class="form-control" name="DATE3" id="nola_date3" value="<?=htmlspecialchars($__nola_d3, ENT_QUOTES, 'UTF-8');?>" onchange="moNolaCalcDays()">
 				</div>
 				<div class="col-12 col-md-4">
 					<label for="nola_date4" class="form-label fw-semibold">ถึงวันที่ <span class="text-danger">*</span></label>
-					<input type="date" class="form-control" name="DATE4" id="nola_date4" value="<?=htmlspecialchars((string)($_GET['dates'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
+					<input type="date" class="form-control" name="DATE4" id="nola_date4" value="<?=htmlspecialchars($__nola_d4, ENT_QUOTES, 'UTF-8');?>" onchange="moNolaCalcDays()">
 				</div>
 				<div class="col-12 col-md-4">
 					<label for="nola_tel" class="form-label fw-semibold">จำนวน <span class="text-danger">*</span></label>
 					<div class="input-group">
-						<input type="text" class="form-control" name="TEL" id="nola_tel" onkeypress="return chkNumber(this)" placeholder="0">
+						<input type="text" class="form-control" name="TEL" id="nola_tel" value="<?=htmlspecialchars($__nola_tel, ENT_QUOTES, 'UTF-8');?>" onkeypress="return chkNumber(this)" placeholder="0">
 						<span class="input-group-text">วัน</span>
 					</div>
 				</div>
@@ -319,6 +325,23 @@ $arr['user'] = $db->fetch($res['user']);
 					<button type="submit" name="submit" value="บันทึกยกเลิกการลา" class="btn btn-primary px-4">💾 บันทึกยกเลิกการลา</button>
 				</div>
 			</div>
+			<script>
+			function moNolaCalcDays() {
+				var d3 = document.getElementById('nola_date3');
+				var d4 = document.getElementById('nola_date4');
+				var tel = document.getElementById('nola_tel');
+				if (!d3 || !d4 || !tel || !d3.value || !d4.value) return;
+				var dt1 = new Date(d3.value + 'T00:00:00');
+				var dt2 = new Date(d4.value + 'T00:00:00');
+				if (isNaN(dt1.getTime()) || isNaN(dt2.getTime())) return;
+				if (dt2 < dt1) {
+					d4.value = d3.value;
+					dt2 = dt1;
+				}
+				var diff = Math.round((dt2 - dt1) / 86400000) + 1;
+				if (diff > 0) tel.value = diff;
+			}
+			</script>
 		</form>
 	</div>
 </div>

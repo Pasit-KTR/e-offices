@@ -460,6 +460,59 @@ function CheckUsersch($usersch = "", $pwd =""){
 	}
 }
 
+/**
+ * ดึงข้อมูลบุคลากรที่ล็อกอินจากฐานข้อมูลปีหลัก Login (mo_user_auth_db)
+ * เพื่อให้สิทธิ์และรายงานทุกระดับแสดงครบถ้วนแม้กำลังย้อนดูปี พ.ศ. อื่น
+ */
+function mo_current_staff_user($username = '') {
+	static $cache = array();
+	$u = trim((string)$username);
+	if ($u === '') return false;
+	if (array_key_exists($u, $cache)) return $cache[$u];
+	global $db;
+	if (!isset($db) || !is_object($db)) return false;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$db->connectdb($auth_db, DB_USERNAME, DB_PASSWORD);
+	$u_esc = mysql_real_escape_string($u);
+	$res = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
+	$row = $res ? $db->fetch($res) : false;
+	if (!$row && $auth_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res2 = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
+		$row = $res2 ? $db->fetch($res2) : false;
+	} elseif ($auth_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	}
+	$cache[$u] = $row ?: false;
+	return $cache[$u];
+}
+
+/**
+ * ดึงข้อมูลบัญชีโรงเรียนที่ล็อกอินจากฐานข้อมูลปีหลัก Login (mo_user_auth_db)
+ */
+function mo_current_school_user($username = '') {
+	static $cache = array();
+	$u = trim((string)$username);
+	if ($u === '') return false;
+	if (array_key_exists($u, $cache)) return $cache[$u];
+	global $db;
+	if (!isset($db) || !is_object($db)) return false;
+	$auth_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$db->connectdb($auth_db, DB_USERNAME, DB_PASSWORD);
+	$u_esc = mysql_real_escape_string($u);
+	$res = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
+	$row = $res ? $db->fetch($res) : false;
+	if (!$row && $auth_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res2 = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$u_esc}' LIMIT 1");
+		$row = $res2 ? $db->fetch($res2) : false;
+	} elseif ($auth_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	}
+	$cache[$u] = $row ?: false;
+	return $cache[$u];
+}
+
 //ตรวจสอบระดับของผู้ดูแลระบบ (ยึดฐานข้อมูลกลาง AUTH_DB_NAME และ Staff Admin ใน mo_user_auth_db)
 function CheckLevel($Username = "", $Action = ""){
 	global $db ;
@@ -2633,15 +2686,16 @@ function mo_comment_actor_info($comment_table, $comment_row, $actor_row = null) 
 }
 
 /**
- * ระบบระดับสิทธิ์การใช้ระบบ 5 ระดับ (จัดการได้ที่ ?name=admin&file=role_permissions)
+ * ระบบระดับสิทธิ์การใช้ระบบ 6 ระดับ (จัดการได้ที่ ?name=admin&file=role_permissions)
  */
 function mo_role_tiers_meta() {
 	return array(
-		'director'      => array('short' => '1. ผู้อำนวยการ',       'level' => '4', 'work' => '2', 'badge' => 'text-bg-danger'),
-		'deputy'        => array('short' => '2. รองผู้อำนวยการ',    'level' => '4', 'work' => '3', 'badge' => 'text-bg-warning text-dark'),
-		'group_head'    => array('short' => '3. ผอ.กลุ่ม',           'level' => '4', 'work' => '4', 'badge' => 'text-bg-primary'),
-		'office_staff'  => array('short' => '4. เจ้าหน้าที่สำนักงาน', 'level' => '5', 'work' => '5', 'badge' => 'text-bg-info text-dark'),
-		'general_staff' => array('short' => '5. เจ้าหน้าที่ทั่วไป',  'level' => '5', 'work' => '6', 'badge' => 'text-bg-secondary'),
+		'director'      => array('short' => '1. ผู้อำนวยการ',       'level' => '4', 'work' => '2',  'badge' => 'text-bg-danger'),
+		'deputy'        => array('short' => '2. รองผู้อำนวยการ',    'level' => '4', 'work' => '3',  'badge' => 'text-bg-warning text-dark'),
+		'group_head'    => array('short' => '3. ผอ.กลุ่ม',           'level' => '4', 'work' => '4',  'badge' => 'text-bg-primary'),
+		'unit_head'     => array('short' => '4. หัวหน้างาน',         'level' => '5', 'work' => '21', 'badge' => 'text-bg-success'),
+		'office_staff'  => array('short' => '5. เจ้าหน้าที่สำนักงาน', 'level' => '5', 'work' => '5',  'badge' => 'text-bg-info text-dark'),
+		'general_staff' => array('short' => '6. เจ้าหน้าที่ทั่วไป',  'level' => '5', 'work' => '6',  'badge' => 'text-bg-secondary'),
 	);
 }
 
@@ -2705,6 +2759,15 @@ function mo_role_permissions_defaults() {
 			'tile_numbook' => 1, 'tile_calendar' => 1, 'tile_supper' => 1, 'tile_car' => 1,
 			'tile_calendars' => 1, 'tile_approval' => 1, 'tile_tkk6' => 1,
 		),
+		'unit_head' => array(
+			'inspection_office' => 0, 'inspection_group' => 1, 'office_reports' => 1,
+			'group_reports' => 1, 'person_reports' => 1, 'secret_docs' => 1,
+			'secret_group_reg' => 0, 'secret_person_reg' => 1, 'extra_roles' => 1,
+			'tile_tkk1' => 1, 'tile_tkk2_in' => 1, 'tile_tkk4' => 1, 'tile_tkk3' => 1,
+			'tile_kamsang' => 1, 'tile_publish' => 1, 'tile_tkk9' => 1, 'tile_number' => 1,
+			'tile_numbook' => 1, 'tile_calendar' => 1, 'tile_supper' => 1, 'tile_car' => 1,
+			'tile_calendars' => 1, 'tile_approval' => 1, 'tile_tkk6' => 1,
+		),
 		'office_staff' => array(
 			'inspection_office' => 0, 'inspection_group' => 0, 'office_reports' => 1,
 			'group_reports' => 1, 'person_reports' => 1, 'secret_docs' => 1,
@@ -2731,6 +2794,7 @@ function mo_get_user_tier($user) {
 	if ($w === 2) return 'director';
 	if ($w === 3) return 'deputy';
 	if ($w === 4) return 'group_head';
+	if ($w === 21) return 'unit_head';
 	if ($w === 5 || in_array($w, array(7,8,9,10,11,13,14,15,17,18), true)) return 'office_staff';
 	return 'general_staff';
 }

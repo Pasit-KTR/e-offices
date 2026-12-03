@@ -8,9 +8,10 @@ $selMoney  = (string)($_POST['MONEY'] ?? 'ไม่ขอเบิก');
 $selPraman = (string)($_POST['PRAMAN'] ?? '');
 ?>
 <div class="container-md px-0" style="max-width:820px;">
+	<?php if (!empty($proxy['active']) && function_exists('mo_proxy_render_banner')) mo_proxy_render_banner($proxy, 'ไปราชการ'); ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
-			<h4 class="mb-0 fw-bold text-dark">✈️ บันทึกการขออนุญาตไปราชการ</h4>
+			<h4 class="mb-0 fw-bold text-dark">✈️ บันทึกการขออนุญาตไปราชการ<?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?></h4>
 			<div class="text-muted small">ผู้ขออนุญาต: <?= Security::e($user['category_name'] ?? '') ?> · ปี พ.ศ. <?= Security::e($year) ?></div>
 		</div>
 		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
@@ -22,8 +23,9 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 
 	<div class="card border-0 shadow-sm">
 		<div class="card-body p-3 p-md-4">
-			<form method="post" action="?name=approval&amp;file=add&amp;op=approval_add&amp;action=add" enctype="multipart/form-data" class="row g-3">
+			<form method="post" action="?name=approval&amp;file=add&amp;op=approval_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
 				<?= Security::csrfField() ?>
+				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
 
 				<!-- ผู้ร่วมเดินทาง -->
 				<div class="col-12">
@@ -195,15 +197,26 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 </div>
 <script>
 function moAppCalcDays() {
-	var d1 = document.getElementById('mo-app-d1').value;
-	var d2 = document.getElementById('mo-app-d2').value;
-	if (!d1 || !d2) return;
-	var t1 = new Date(d1 + 'T00:00:00');
-	var t2 = new Date(d2 + 'T00:00:00');
-	var rawDiff = Math.round((t2 - t1) / 86400000);
-	var diff = rawDiff >= 0 ? (rawDiff + 1) : rawDiff;
-	document.getElementById('mo-app-days').value = diff;
+	var el1 = document.getElementById('mo-app-d1');
+	var el2 = document.getElementById('mo-app-d2');
+	var daysEl = document.getElementById('mo-app-days');
+	if (!el1 || !el2 || !daysEl || !el1.value || !el2.value) return;
+	var t1 = new Date(el1.value + 'T00:00:00');
+	var t2 = new Date(el2.value + 'T00:00:00');
+	if (isNaN(t1.getTime()) || isNaN(t2.getTime())) return;
+	if (t2 < t1) {
+		el2.value = el1.value;
+		t2 = t1;
+	}
+	var diff = Math.round((t2 - t1) / 86400000) + 1;
+	daysEl.value = diff > 0 ? diff : 1;
 }
+(function(){
+	var el1 = document.getElementById('mo-app-d1');
+	var el2 = document.getElementById('mo-app-d2');
+	if (el1) el1.addEventListener('input', moAppCalcDays);
+	if (el2) el2.addEventListener('input', moAppCalcDays);
+})();
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');
 	var box = document.getElementById('mo-app-budget-box');

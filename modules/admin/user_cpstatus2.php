@@ -207,6 +207,7 @@ if ($op === '') {
 			'director'      => array('level' => '4', 'work' => '2'),
 			'deputy'        => array('level' => '4', 'work' => '3'),
 			'group_head'    => array('level' => '4', 'work' => '4'),
+			'unit_head'     => array('level' => '5', 'work' => '21'),
 			'office_staff'  => array('level' => '5', 'work' => '5'),
 			'general_staff' => array('level' => '5', 'work' => '6'),
 		);
@@ -279,6 +280,7 @@ if ($op === '') {
 		if ($cur_w === 2) $cur_tier = 'director';
 		elseif ($cur_w === 3) $cur_tier = 'deputy';
 		elseif ($cur_w === 4) $cur_tier = 'group_head';
+		elseif ($cur_w === 21) $cur_tier = 'unit_head';
 		elseif ($cur_w === 5 || in_array($cur_w, array(7,8,9,10,11,13,14,15,17,18), true)) $cur_tier = 'office_staff';
 		else $cur_tier = 'general_staff';
 
@@ -286,8 +288,9 @@ if ($op === '') {
 			'director'      => '1. ผู้อำนวยการ',
 			'deputy'        => '2. รองผู้อำนวยการ',
 			'group_head'    => '3. ผอ.กลุ่ม',
-			'office_staff'  => '4. เจ้าหน้าที่สำนักงาน',
-			'general_staff' => '5. เจ้าหน้าที่ทั่วไป',
+			'unit_head'     => '4. หัวหน้างาน',
+			'office_staff'  => '5. เจ้าหน้าที่สำนักงาน',
+			'general_staff' => '6. เจ้าหน้าที่ทั่วไป',
 		);
 ?>
 	<div class="mx-auto" style="max-width:720px;">

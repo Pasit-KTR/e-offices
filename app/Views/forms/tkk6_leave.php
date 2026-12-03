@@ -8,12 +8,13 @@ $defAddr = Security::safeStr($_POST['ADDRESS'] ?? (defined('WEB_TITLE') ? strip_
 $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 ?>
 <div class="container-md px-0" style="max-width:740px;">
+	<?php if (!empty($proxy['active']) && function_exists('mo_proxy_render_banner')) mo_proxy_render_banner($proxy, (string)($cfg['topic'] ?? 'ขออนุญาตลา')); ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
-			<h4 class="mb-0 fw-bold text-dark"><?= Security::e($cfg['title']) ?></h4>
+			<h4 class="mb-0 fw-bold text-dark"><?= Security::e($cfg['title']) ?><?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?></h4>
 			<div class="text-muted small">ผู้ลา: <?= Security::e($user['category_name'] ?? '') ?> · ปีงบประมาณ <?= Security::e($yearla) ?></div>
 		</div>
-		<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าเลือกประเภทการลา</a>
+		<a href="?name=tkk6&amp;file=from<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าเลือกประเภทการลา</a>
 	</div>
 
 	<?php if (!empty($cfg['is_rest']) && is_array($restInfo)): ?>
@@ -37,8 +38,9 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 
 	<div class="card border-0 shadow-sm">
 		<div class="card-body p-3 p-md-4">
-			<form method="post" action="?name=tkk6&amp;file=<?= Security::e($cfg['file']) ?>&amp;op=tkk6_add&amp;action=add" enctype="multipart/form-data" class="row g-3">
+			<form method="post" action="?name=tkk6&amp;file=<?= Security::e($cfg['file']) ?>&amp;op=tkk6_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
 				<?= Security::csrfField() ?>
+				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
 
 				<div class="col-12 col-sm-7">
 					<label for="mo-lv-addr" class="form-label fw-semibold small mb-1">เขียนที่ <span class="text-danger">*</span></label>
@@ -103,13 +105,24 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 </div>
 <script>
 function moLeaveCalcDays() {
-	var d1 = document.getElementById('mo-lv-d1').value;
-	var d2 = document.getElementById('mo-lv-d2').value;
-	if (!d1 || !d2) return;
-	var t1 = new Date(d1 + 'T00:00:00');
-	var t2 = new Date(d2 + 'T00:00:00');
-	var rawDiff = Math.round((t2 - t1) / 86400000);
-	var diff = rawDiff >= 0 ? (rawDiff + 1) : rawDiff;
-	document.getElementById('mo-lv-days').value = diff;
+	var el1 = document.getElementById('mo-lv-d1');
+	var el2 = document.getElementById('mo-lv-d2');
+	var daysEl = document.getElementById('mo-lv-days');
+	if (!el1 || !el2 || !daysEl || !el1.value || !el2.value) return;
+	var t1 = new Date(el1.value + 'T00:00:00');
+	var t2 = new Date(el2.value + 'T00:00:00');
+	if (isNaN(t1.getTime()) || isNaN(t2.getTime())) return;
+	if (t2 < t1) {
+		el2.value = el1.value;
+		t2 = t1;
+	}
+	var diff = Math.round((t2 - t1) / 86400000) + 1;
+	daysEl.value = diff > 0 ? diff : 1;
 }
+(function(){
+	var el1 = document.getElementById('mo-lv-d1');
+	var el2 = document.getElementById('mo-lv-d2');
+	if (el1) el1.addEventListener('input', moLeaveCalcDays);
+	if (el2) el2.addEventListener('input', moLeaveCalcDays);
+})();
 </script>

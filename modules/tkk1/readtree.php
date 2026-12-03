@@ -3,31 +3,53 @@
 <script type="text/javascript">
 function myoffice(val, group_num)
 {
+var g = document.getElementById("group"+group_num+"");
 if(val==true)
 {
-	document.getElementById("group"+group_num+"").style.display="";
+	if (g) g.style.display="";
+	var rdo = document.getElementById("rdo"+group_num);
+	if (rdo) rdo.checked = true;
 }
 else
 {
-	document.getElementById("group"+group_num+"").style.display="none";
+	if (g) g.style.display="none";
 }
-
+var errBox = document.getElementById("mo-readtree-err");
+if (errBox) { errBox.style.display = "none"; errBox.textContent = ""; }
 }
 </script>
 <script language="JavaScript">
 
 //******************************************
 function checkregis() {
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false&& document.myform.chk4.checked == false )   
-{        
-alert('กรุณาเช็ค  1 รายการ ');       
-return false;    
+var errBox = document.getElementById("mo-readtree-err");
+function showErr(msg) {
+	if (errBox) {
+		errBox.textContent = "⚠️ " + msg;
+		errBox.style.display = "block";
+		errBox.scrollIntoView({ behavior: "smooth", block: "center" });
+	}
+	try { alert(msg); } catch (e) {}
+	return false;
 }
-if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false&& document.myform.rdo4.checked == false)   
+if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false && document.myform.chk4.checked == false )   
 {        
-alert('กรุณาเช็คลายเซ็น...... ');       
-return false;    
+return showErr('กรุณาเลือกการดำเนินการอย่างน้อย 1 รายการ');
+}
+var hasCat = false;
+var cats = document.myform.querySelectorAll('input[name="CATEGORY"]');
+for (var i = 0; i < cats.length; i++) {
+	if (cats[i].checked) { hasCat = true; break; }
+}
+if (!hasCat) {
+	return showErr('กรุณาเลือกรายชื่อผู้รับ (เช่น ผู้อำนวยการ หรือ เจ้าของเรื่อง)');
+}
+if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false && document.myform.rdo4.checked == false)   
+{        
+return showErr('กรุณาเช็คเลือก "ลายเซ็นรอง" ก่อนบันทึกเอกสาร');
 }    
+if (errBox) { errBox.style.display = "none"; }
+return true;
 //********************************************
 }
 </script>
@@ -415,6 +437,7 @@ $arr['user'] = $db->fetch($res['user']);
 <INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">
 <INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['id'];?> " readonly style=\"color: #FF0000">
 <BR>
+<div id="mo-readtree-err" style="display:none;margin:8px auto;padding:10px 14px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-weight:bold;text-align:center;"></div>
 <div align="center"><INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit"> </div>
 </td>
     </tr>

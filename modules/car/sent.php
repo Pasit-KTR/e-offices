@@ -1,5 +1,11 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'เสนอแฟ้มขออนุญาตใช้รถยนต์ราชการ');
+	return;
+}
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <script type="text/javascript">
@@ -70,10 +76,13 @@ return false;
 		)," id=".intval($_GET['id'])." ");
 		$db->closedb ();
 
+		if ($__proxy['active']) {
+			mo_proxy_audit($__proxy, 'proxy_car_sent', 'เสนอแฟ้มขออนุญาตใช้รถยนต์ราชการ (ID #' . intval($_GET['id'] ?? 0) . ')');
+		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=car&op=car_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุญาตใช้รถยนต์ราชการในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=car&op=car_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
@@ -99,7 +108,9 @@ else if($_GET['op'] == "car_edit"){
 		$arr['years'] = $db->fetch($res['years']);	
 		?>
 
-<FORM NAME="myform" METHOD=POST ACTION="?name=car&file=sent&op=car_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
+<?php if ($__proxy['active']) { mo_proxy_render_banner($__proxy, 'เสนอแฟ้มขออนุญาตใช้รถยนต์ราชการ'); } ?>
+<FORM NAME="myform" METHOD=POST ACTION="?name=car&file=sent&op=car_edit&action=edit&id=<?=$_GET['id'];?><?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
+<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <TABLE width="750" align=center cellSpacing=0 cellPadding=0 border=0>
 <?php 
 $_GET['id'] = intval($_GET['id']);

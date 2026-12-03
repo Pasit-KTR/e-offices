@@ -34,35 +34,42 @@ CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
   <br>
   </form>
 <?php 
+// ปรับให้ค้นหาได้ทั้ง GET/POST และแก้คอลัมน์เปิดใช้งานให้ลิงก์ไปหน้าแก้ไข/เปิดใช้งานของโรงเรียน (user_cp_school)
+$op     = (string)($_GET['op'] ?? '');
+$action = (string)($_GET['action'] ?? '');
+$search = trim((string)($_REQUEST['search'] ?? ''));
 //////////////////////////////////////////// แสดงรายชื่อ
-if($_GET['op'] == ""){
+if($op == ""){
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 $limit = 50 ;
-$SUMPAGE = $db->num_rows(TB_user,"id"," category_name like '%" . mysql_real_escape_string((string)($search ?? "")) . "%'  and level='3'  and status='2'");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
+$search_esc = mysql_real_escape_string($search);
+$where_sch = "level='3' and status='2'";
+if ($search !== '') {
+	$where_sch .= " and (category_name like '%{$search_esc}%' or username like '%{$search_esc}%' or school like '%{$search_esc}%')";
 }
+$SUMPAGE = $db->num_rows(TB_user,"id",$where_sch);
+$page = max(1, intval($_GET['page'] ?? 1));
 $rt = $SUMPAGE%$limit ;
-$search=$_POST['search'];
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
+$totalpage = $SUMPAGE > 0 ? (($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit)) : 1;
+if ($page > $totalpage) $page = $totalpage;
 $goto = ($page-1)*$limit ;
 ?>
                                  <table width="100%" align="center" cellspacing="2" cellpadding="1" >
                                           <tr bgcolor="#009900" height="25">
-											<td width="30"><div align="center"><font color="#FFFFFF"><b>edit</b></font></div></td>
+											<td width="30"><div align="center"><font color="#FFFFFF"><b>แก้ไข</b></font></div></td>
                                             <td width="80"><div align="center"><font color="#FFFFFF"><b>ชื่อผู้ใช้</b></font></div></td>
                                             <td width="170"><div align="center"><font color="#FFFFFF"><b>ชื่อ - นามสกุล</b></font></div></td>
 											<td width="80"><div align="center"><font color="#FFFFFF"><b>ตำแหน่ง</b></font></div></td>
 											<td width="200"><div align="center"><font color="#FFFFFF"><b>โรงเรียน</b></font></div></td>
 											<td width="150"><div align="center"><font color="#FFFFFF"><b>ลายเซ็น</b></font></div></td>
 											<td width="100"><div align="center"><font color="#FFFFFF"><b>จัดการลายเซ็น</b></font></div></td>
-                                            <td width="50"><div align="center"><font color="#FFFFFF"><b>ปิด</b></font></div></td>
+                                            <td width="80"><div align="center"><font color="#FFFFFF"><b>เปิด</b></font></div></td>
 
                                            
                                           </tr>
      <?php 
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE  category_name like '%" . mysql_real_escape_string((string)($search ?? "")) . "%'  and level='3' and status='2' ORDER BY id DESC LIMIT $goto, $limit ");
+$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE {$where_sch} ORDER BY id DESC LIMIT $goto, $limit ");
+$i = $goto + 1;
 while($arr['user'] = $db->fetch($res['user'])){
 	$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
 	$arr['working'] = $db->fetch($res['working']);
@@ -75,19 +82,19 @@ while($arr['user'] = $db->fetch($res['user'])){
 	?><tr bgcolor="ffffff" class="unnamed1"><?php 
 } ?>
 
-											<td><a href="?name=admin&file=user_cp_school&op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>"><img src="images/icon/edit.gif" border="0" alt="แก้ไข" /></a></td>
-                                            <td> <?php echo $arr['user']['username'];?></td>
-                                            <td><?php  echo $arr['user']['category_name'];?></td>
-											<td><?php  echo $arr['user']['posit'];?></td>
-											<td><?php  echo $arr['user']['school'];?></td>
-											<td align="center"><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></div><br>
-	<div align="center">&nbsp;<b><?php  echo $arr['user']['id'];?></b></td>
-											<td ><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+											<td><a href="?name=admin&amp;file=user_cp_school&amp;op=minepass_edit&amp;id=<?php echo intval($arr['user']['id']);?>"><img src="images/icon/edit.gif" border="0" alt="แก้ไข" /></a></td>
+                                            <td> <?php echo htmlspecialchars((string)$arr['user']['username'], ENT_QUOTES, 'UTF-8');?></td>
+                                            <td><?php echo htmlspecialchars((string)$arr['user']['category_name'], ENT_QUOTES, 'UTF-8');?></td>
+											<td><?php echo htmlspecialchars((string)$arr['user']['posit'], ENT_QUOTES, 'UTF-8');?></td>
+											<td><?php echo htmlspecialchars((string)$arr['user']['school'], ENT_QUOTES, 'UTF-8');?></td>
+											<td align="center"><img src="laysen/<?php echo intval($arr['user']['id']);?>.jpg" alt="Not Found!"  border="0"></div><br>
+	<div align="center">&nbsp;<b><?php echo intval($arr['user']['id']);?></b></td>
+											<td ><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php echo intval($arr['user']['id']);?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
 											<?php  
 											if  ($arr['user']['status']=='4'){  // 
 											?>
 											<td align="center" >
-											<form method="post" action="?name=admin&file=user_cpout&op=minepass_edit&action=edit&id=<?php  echo $arr['user']['id'];?>" enctype="multipart/form-data">  
+											<form method="post" action="?name=admin&file=user_cpout&op=minepass_edit&action=edit&id=<?php echo intval($arr['user']['id']);?>" enctype="multipart/form-data">  
 											<INPUT TYPE="hidden" NAME="WORKING" VALUE="0">
 											<INPUT TYPE="hidden" NAME="LEVEL" VALUE="<?=$arr['user']['level'];?>">
 											<INPUT TYPE="hidden" NAME="STATUS" VALUE="2">
@@ -96,10 +103,10 @@ while($arr['user'] = $db->fetch($res['user'])){
 											</form>
 											</td>
 											<?php 
-											} else 	if   ($arr['user']['status']=='2'){  // แก้ไขสมาชิกในอดีต ============================================ 
+											} else if ($arr['user']['status']=='2'){  // เปิดใช้งานบัญชีโรงเรียนในอดีต ============================================ 
 											?>
-											<td align="center" width="60" >
-											<a href="?name=admin&amp;file=user_cp&amp;op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>"><font color="#FF0000"><img src="images/<?php  echo $arr['user']['status'];?>.png"></font></a> 
+											<td align="center" width="80" >
+											<a href="?name=admin&amp;file=user_cp_school&amp;op=minepass_edit&amp;id=<?php echo intval($arr['user']['id']);?>" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold" title="เปิดใช้งานบัญชีโรงเรียน">เปิด</a>
 											</td>
 											<?php  } ?>
                                             
@@ -113,7 +120,7 @@ while($arr['user'] = $db->fetch($res['user'])){
                                         </table>
                                       </form>
                                     <?php 
-	SplitPage($page,$totalpage,"?name=admin&file=user_cp_schooladeet&search=$search");
+	SplitPage($page,$totalpage,"?name=admin&file=user_cp_schooladeet&search=" . urlencode($search));
 	echo $ShowSumPages ;
 	echo "<BR>";
 	echo $ShowPages ;

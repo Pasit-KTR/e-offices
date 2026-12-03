@@ -77,9 +77,8 @@ while ($__duty = $db->fetch($res['duty'])){
 <?php 
 } else {
 	//	CheckUser($_SESSION['user_user']);
+		$arr['usersch'] = mo_current_school_user($_SESSION['usersch_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
-		$arr['usersch'] = $db->fetch($res['usersch']);
 		?>
 <?php 
 // นับจำนวน หนังสือเวียน ที่ไม่ได้เปิดอ่าน
@@ -244,13 +243,12 @@ $stat_now = $arr['online']['ct_count'];
 <?php 
 		 if ($_SESSION['user_user']!="") { 
 	//	CheckUser($_SESSION['user_user']);
+		//=====================
+		
+		
+		//=====================
+		$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		//=====================
-		
-		
-		//=====================
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
 		//echo "  level = ".$arr[user][level];
 
 		?>
@@ -445,8 +443,10 @@ $stat_now = $arr['online']['ct_count'];
 <td>		 
 </B><center>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$__adm_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : DB_NAME;
+$db->connectdb($__adm_db,DB_USERNAME,DB_PASSWORD);
 $res['admin'] = $db->select_query("SELECT * FROM ".TB_ADMIN." WHERE level='1' LIMIT 1");
+if ($__adm_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 while ($arr['admin'] = $db->fetch($res['admin'])){
 ?>
 <table width="100%"  align="center"border="0"  cellspacing="0" cellpadding="0" >
@@ -527,16 +527,6 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 <HR color='blue'>
 &nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk1&file=indexod1&op=tkk1_read "> ตรวจสอบทะเบียนเสนอ</A>
 <?php  }}?>
-<?php 
-					 if(($arr['user']['status']==1) AND (mo_role_can($arr['user'], 'secret_docs') || ($arr['user']['work']==17) || (($arr['user']['lab'] ?? '')=='17'))){ //สำหรับเจ้าหน้าที่หนังสือลับ (ยึดตาม user_cp) และระดับสิทธิ์ที่เปิดเมนูหนังสือลับ	  
-?>
-<HR color='blue'>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=lab&file=addgroup&op=tkk2_add"> ลงทะเบียนรับหนังสือลับ</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=sent&file=add&op=tkk4_add"> ออกเลขส่งหนังสือลับ</A>
-<BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=sang&file=add&op=kamsang_add"> ออกเลขคำสั่งหนังสือลับ</A>
-<?php  }?>
 </td>
 </tr>
 </table>
@@ -658,9 +648,8 @@ include("includes/layout/login_card.php");
 <?php 
 		 if ($_SESSION['usersch_user']!="") { 
 	//	CheckUser($_SESSION['user_user']);
+		$arr['usersch'] = mo_current_school_user($_SESSION['usersch_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
-		$arr['usersch'] = $db->fetch($res['usersch']);
 		//echo "  level = ".$arr[user][level];
 ?>
 
@@ -786,9 +775,8 @@ foreach ($__dir_rows as $__dir) {
 	<?php 
 		 if ($_SESSION['user_user']!="") { 
 	//	CheckUser($_SESSION['user_user']);
+		$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
 		//echo "  level = ".$arr[user][level];
 ?>
 
@@ -981,9 +969,7 @@ if  (($arr['user']['work']=='2')AND($arr['user']['status']==1)){  // ผู้�
 <div style="margin:8px 12px 14px; padding:10px 14px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; color:#b71c1c; font-size:15px; font-weight:bold; text-align:center;">ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)</div>
 <?php } ?>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
+$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 if(!$_GET['month']) $_GET['month'] = date("m");
 if(!$_GET['year']) $_GET['year'] = date("Y");
 ?>
@@ -1078,9 +1064,7 @@ if (!function_exists('mo_render_inspection_reports_fold')) {
 ?>
 <?php  } ?>	
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
+$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 if  (($arr['user']['level']=='5')AND($arr['user']['status']==1) OR ($arr['user']['work']=='3')AND($arr['user']['status']==1) OR ($arr['user']['work']=='4')AND($arr['user']['status']==1)){  // ตรวจสิทธิ์ เจ้าหน้าที่ / รอง  ผอ.กลุ่ม
 ?>
 <?php
@@ -1178,9 +1162,7 @@ if (mo_get_user_tier($arr['user']) === 'general_staff') {
 }
 ?>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
+$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 if ($_SESSION['user_user']!="") {  // รายงานการตรวจราชการ + รายงานระดับกลุ่ม (ตามตารางระดับสิทธิ์)============================ 
 	$__u_status_top = intval($arr['user']['status'] ?? 0);
 	if ($__u_status_top === 1 && mo_role_can($arr['user'], 'inspection_office')) {
@@ -1261,9 +1243,7 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 </details>
 <?php  } } ?>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
+$arr['user'] = mo_current_staff_user($_SESSION['user_user']);
 $__u_work_lv = intval($arr['user']['work'] ?? 0);
 $__u_status_lv = intval($arr['user']['status'] ?? 0);
 // แสดงรายงานระดับสำนักงานตามตารางระดับสิทธิ์ (จัดการได้ที่ ?name=admin&file=role_permissions)
@@ -1465,6 +1445,9 @@ if  ((($arr['user']['work']=='9') || ($arr['user']['raekha']=='9')) AND ($arr['u
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=add&amp;op=car_add&amp;for_director=1">&raquo; จองรถยนต์ในนาม ผอ.เขต</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนาม ผอ.เขต</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนาม ผอ.เขต</a>
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
 	</div>

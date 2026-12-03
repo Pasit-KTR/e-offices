@@ -10,10 +10,11 @@ $valDate2 = (string)($_POST['DATE2'] ?? $today);
 $valPay   = (string)($_POST['PAY'] ?? 'ส่วนกลาง');
 ?>
 <div class="container-md py-3 px-0" style="max-width:780px;">
+	<?php if (!empty($proxy['active']) && function_exists('mo_proxy_render_banner')) mo_proxy_render_banner($proxy, 'จองรถยนต์'); ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
 			<h4 class="mb-0 fw-bold text-dark">
-				🚗 บันทึกขอจองรถยนต์ส่วนกลาง
+				🚗 บันทึกขอจองรถยนต์ส่วนกลาง<?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?>
 				<span class="badge rounded-pill text-bg-light border text-secondary align-middle ms-1">ปี <?= $e($year) ?></span>
 			</h4>
 			<div class="text-muted small">ผู้ขอใช้รถ: <?= $e($user['category_name'] ?? '') ?><?= !empty($user['posit']) ? ' · ' . $e($user['posit']) : '' ?></div>
@@ -27,21 +28,26 @@ $valPay   = (string)($_POST['PAY'] ?? 'ส่วนกลาง');
 
 	<div class="card border-0 shadow-sm">
 		<div class="card-body p-3 p-md-4">
-			<form method="post" action="?name=car&amp;file=add&amp;op=car_add&amp;action=add" enctype="multipart/form-data" id="moCarForm">
+			<form method="post" action="?name=car&amp;file=add&amp;op=car_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" id="moCarForm">
 				<?= Security::csrfField() ?>
+				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
 
 				<div class="row g-3 mb-3">
 					<div class="col-12 col-md-7">
 						<label class="form-label fw-semibold small" for="KOM">ส่วนราชการ / กลุ่มงาน <span class="text-danger">*</span></label>
-						<select class="form-select" id="KOM" name="KOM" required>
-							<option value="">-- เลือกกลุ่มงาน --</option>
-							<?php foreach ($workgroups as $wg):
-								$wname = (string)($wg['category_name'] ?? '');
-								$sel = ($valKom === $wname) ? ' selected' : '';
-							?>
-								<option value="<?= $e($wname) ?>"<?= $sel ?>><?= $e($wname) ?></option>
-							<?php endforeach; ?>
-						</select>
+						<?php if (!empty($proxy['active'])): ?>
+							<input type="text" class="form-control bg-light fw-semibold" id="KOM" name="KOM" value="<?= $e($defaultKom) ?>" readonly required>
+						<?php else: ?>
+							<select class="form-select" id="KOM" name="KOM" required>
+								<option value="">-- เลือกกลุ่มงาน --</option>
+								<?php foreach ($workgroups as $wg):
+									$wname = (string)($wg['category_name'] ?? '');
+									$sel = ($valKom === $wname) ? ' selected' : '';
+								?>
+									<option value="<?= $e($wname) ?>"<?= $sel ?>><?= $e($wname) ?></option>
+								<?php endforeach; ?>
+							</select>
+						<?php endif; ?>
 					</div>
 					<div class="col-12 col-md-5">
 						<label class="form-label fw-semibold small" for="DATE">วันที่เขียนคำขอ <span class="text-danger">*</span></label>
@@ -307,8 +313,8 @@ function moCarToggleDriverOther() {
 		if (diff > 0) sum.value = diff;
 		moCarCheckConflict();
 	}
-	if (d1) d1.addEventListener('change', calcDays);
-	if (d2) d2.addEventListener('change', calcDays);
+	if (d1) { d1.addEventListener('change', calcDays); d1.addEventListener('input', calcDays); }
+	if (d2) { d2.addEventListener('change', calcDays); d2.addEventListener('input', calcDays); }
 	['TABAIN', 'DRIVER_SEL', 'DRIVER_OTHER', 'TIME1', 'TIME2'].forEach(function(id){
 		var el = document.getElementById(id);
 		if (el) {

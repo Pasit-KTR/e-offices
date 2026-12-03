@@ -14,6 +14,21 @@ class DocumentFormController extends Controller
 		$this->model = new DocumentFormModel();
 	}
 
+	/**
+	 * ตรวจโหมดเลขาบันทึกในนาม ผอ.เขต (?for_director=1)
+	 * @return array|null คืนค่า $proxy (หรือ null หากไม่มีสิทธิ์/ไม่พบ ผอ.เขต ซึ่งแสดงแจ้งเตือนแล้ว)
+	 */
+	private function resolveDirectorProxy(string $moduleLabel): ?array
+	{
+		require_once dirname(__DIR__, 2) . '/includes/director_proxy.in.php';
+		$proxy = mo_proxy_resolve_actor($GLOBALS['db']);
+		if (!empty($proxy['requested']) && empty($proxy['active'])) {
+			mo_proxy_render_banner($proxy, $moduleLabel);
+			return null;
+		}
+		return $proxy;
+	}
+
 	public function tkk4AddTabain(): void
 	{
 		$user = Security::requireUser();
@@ -502,6 +517,11 @@ class DocumentFormController extends Controller
 	public function approvalAdd(): void
 	{
 		$user  = Security::requireUser();
+		$proxy = $this->resolveDirectorProxy('ไปราชการ');
+		if ($proxy === null) return;
+		if (!empty($proxy['active'])) {
+			$user = $proxy['director'];
+		}
 		$year  = Security::activeYearName();
 		$uid   = (int)($user['id'] ?? 0);
 		$error = '';
@@ -548,7 +568,7 @@ class DocumentFormController extends Controller
 					} elseif (!$u2['ok']) {
 						$error = $u2['error'];
 					} else {
-						$this->model->createApproval([
+						$newApprovalId = $this->model->createApproval([
 							'category'   => $uid,
 							'year'       => $year,
 							'persons'    => array_values($persons),
@@ -570,9 +590,15 @@ class DocumentFormController extends Controller
 							'full_text'  => $u1['filename'],
 							'full_texts' => $u2['filename'],
 						]);
+						if (!empty($proxy['active'])) {
+							mo_proxy_audit($proxy, 'proxy_approval_add', 'ขออนุมัติไปราชการ: ' . $rachakan);
+						}
+						$nextUrl = (!empty($proxy['active']) && $newApprovalId > 0)
+							? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . '&for_director=1')
+							: ('?name=approval&op=approval_read&category=' . $uid);
 						$this->renderResult(
-							'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว',
-							'?name=approval&op=approval_read&category=' . $uid,
+							!empty($proxy['active']) ? 'บันทึกคำขอไปราชการในนาม ผอ.เขต แล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว',
+							$nextUrl,
 							'success',
 							1,
 							$rachakan
@@ -587,6 +613,7 @@ class DocumentFormController extends Controller
 			'user'   => $user,
 			'year'   => $year,
 			'groups' => $this->model->getRecipientsGrouped(),
+			'proxy'  => $proxy,
 			'error'  => $error,
 		]);
 	}
@@ -659,6 +686,11 @@ class DocumentFormController extends Controller
 	private function handleLeaveForm(array $cfg): void
 	{
 		$user   = Security::requireUser();
+		$proxy  = $this->resolveDirectorProxy((string)($cfg['topic'] ?? 'ขออนุญาตลา'));
+		if ($proxy === null) return;
+		if (!empty($proxy['active'])) {
+			$user = $proxy['director'];
+		}
 		$uid    = (int)($user['id'] ?? 0);
 		$yearla = $this->model->getLatestLeaveYear();
 		$level  = (int)($user['level'] ?? 0);
@@ -718,9 +750,12 @@ class DocumentFormController extends Controller
 							'cat'       => $uid,
 							'full_text' => $up['filename'],
 						]);
+						if (!empty($proxy['active'])) {
+							mo_proxy_audit($proxy, 'proxy_leave_add', $cfg['topic'] . ' (' . $date1 . ' - ' . $date2 . ')');
+						}
 						$this->renderResult(
-							'บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว',
-							'?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid,
+							!empty($proxy['active']) ? ('บันทึก' . $cfg['topic'] . 'ในนาม ผอ.เขต เรียบร้อยแล้ว') : ('บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว'),
+							!empty($proxy['active']) ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid),
 							'success',
 							1,
 							$cfg['topic'] . ' ' . $numpoi . ' วัน (' . $date1 . ' ถึง ' . $date2 . ')'
@@ -736,6 +771,7 @@ class DocumentFormController extends Controller
 			'user'     => $user,
 			'yearla'   => $yearla,
 			'restInfo' => $restInfo,
+			'proxy'    => $proxy,
 			'error'    => $error,
 		]);
 	}
@@ -797,6 +833,11 @@ class DocumentFormController extends Controller
 	public function carAdd(): void
 	{
 		$user       = Security::requireUser();
+		$proxy      = $this->resolveDirectorProxy('จองรถยนต์');
+		if ($proxy === null) return;
+		if (!empty($proxy['active'])) {
+			$user = $proxy['director'];
+		}
 		$year       = Security::activeYearName();
 		$uid        = (int)($user['id'] ?? 0);
 		$workgroups = $this->model->getWorkgroups();
@@ -805,6 +846,12 @@ class DocumentFormController extends Controller
 		$groups     = $this->model->getRecipientsGrouped();
 		$myWgs      = $this->model->getWorkgroups((int)($user['working'] ?? 0));
 		$defaultKom = !empty($myWgs[0]['category_name']) ? (string)$myWgs[0]['category_name'] : '';
+		if (!empty($proxy['active'])) {
+			$officeFull = trim(strip_tags(defined('WEB_TITLE') ? (string)WEB_TITLE : ''));
+			if ($officeFull !== '') {
+				$defaultKom = $officeFull;
+			}
+		}
 		$error      = '';
 
 		if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'add') {
@@ -854,13 +901,13 @@ class DocumentFormController extends Controller
 						if (!$up['ok']) {
 							$error = $up['error'];
 						} else {
-							$this->model->createCarBooking([
+							$newCarId = $this->model->createCarBooking([
 								'year'      => $year,
 								'category'  => $uid,
 								'date'      => $date,
 								'name'      => (string)($user['category_name'] ?? ''),
 								'position'  => (string)($user['posit'] ?? ''),
-								'kom'       => $kom !== '' ? $kom : $defaultKom,
+								'kom'       => !empty($proxy['active']) ? $defaultKom : ($kom !== '' ? $kom : $defaultKom),
 								'person'    => $person,
 								'tabain'    => $tabain,
 								'driver'    => $driver,
@@ -876,9 +923,15 @@ class DocumentFormController extends Controller
 								'cat'       => $uid,
 								'full_text' => $up['filename'],
 							]);
+							if (!empty($proxy['active'])) {
+								mo_proxy_audit($proxy, 'proxy_car_add', 'จองรถยนต์: ' . $topic);
+							}
+							$nextCarUrl = (!empty($proxy['active']) && $newCarId > 0)
+								? ('?name=car&file=sent&op=car_edit&id=' . $newCarId . '&for_director=1')
+								: ('?name=car&op=car_read&category=' . $uid);
 							$this->renderResult(
-								'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
-								'?name=car&op=car_read&category=' . $uid,
+								!empty($proxy['active']) ? 'บันทึกคำขอจองรถยนต์ในนาม ผอ.เขต แล้ว — กำลังพาไปหน้าเสนอแฟ้ม' : 'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
+								$nextCarUrl,
 								'success',
 								1,
 								$topic . ' (' . $date1 . ' - ' . $date2 . ')'
@@ -900,6 +953,7 @@ class DocumentFormController extends Controller
 			'activeBookings' => $this->model->getActiveCarBookings(),
 			'defaultKom'     => $defaultKom,
 			'prefDate'       => Security::safeStr($_GET['dates'] ?? '', 20),
+			'proxy'          => $proxy,
 			'error'          => $error,
 		]);
 	}

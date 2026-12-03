@@ -60,7 +60,7 @@ if (($_GET['op'] ?? '') == "tkk1_edit" && ($_GET['action'] ?? '') == "edit") {
 		$cur_uid = intval($cur_u['id'] ?? 0);
 
 		$groups = array(
-			'1' => array('title' => 'หัวหน้างาน',      'val' => 'หัวหน้างาน',      'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='5' AND status='1' ORDER BY id"),
+			'1' => array('title' => 'หัวหน้างาน',      'val' => 'หัวหน้างาน',      'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='21' AND status='1' ORDER BY id"),
 			'2' => array('title' => 'ผอ.กลุ่ม',        'val' => 'ผู้อำนวยการกลุ่ม', 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id"),
 			'3' => array('title' => 'รองผู้อำนวยการ',  'val' => 'รองผู้อำนวยการ',  'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND odpr!='D2' AND status!='2' ORDER BY id"),
 			'5' => array('title' => 'ผู้อำนวยการ',     'val' => 'ผู้อำนวยการ',     'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='2' AND status='1' ORDER BY id"),

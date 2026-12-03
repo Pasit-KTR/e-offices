@@ -1,5 +1,11 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'ไปราชการ');
+	return;
+}
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css">
 
@@ -106,6 +112,14 @@ if($op == "approval_add" AND $action == "add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+			$_POST['NAME'] = $arr['user']['category_name'];
+			$_POST['WORKING'] = $arr['user']['working'];
+			$_POST['STATUS'] = $arr['user']['status'];
+		}
 
 		if ((!isset($_POST['CATEGORY']) || !$_POST['CATEGORY']) OR (!isset($_POST['TOPIC']) || !$_POST['TOPIC'])){
 			echo "<script language='javascript'>" ;
@@ -208,10 +222,14 @@ if($op == "approval_add" AND $action == "add"){
 		));
 		$db->closedb ();
 
+		if ($__proxy['active']) {
+			mo_proxy_audit($__proxy, 'proxy_approval_add', 'ขออนุมัติไปราชการ: ' . (string)($_POST['RACHAKAN'] ?? ''));
+		}
+
 		$ProcessOutput = "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=approval&op=approval_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกขออนุมัติไปราชการในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการเพิ่ม เข้าสู่ระบบเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=approval&op=approval_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -225,6 +243,14 @@ else if($op == "approval_add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+			$_POST['NAME'] = $arr['user']['category_name'];
+			$_POST['WORKING'] = $arr['user']['working'];
+			$_POST['STATUS'] = $arr['user']['status'];
+		}
 
 		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
@@ -235,9 +261,13 @@ else if($op == "approval_add"){
 		$cat_name_val = isset($arr['user']['category_name']) ? $arr['user']['category_name'] : '';
 		$user_id_val = isset($arr['user']['id']) ? $arr['user']['id'] : '';
 		$dates_val = isset($_GET['dates']) ? $_GET['dates'] : '';
+		if ($__proxy['active']) {
+			mo_proxy_render_banner($__proxy, 'ไปราชการ');
+		}
 		?>
 <script type="text/javascript" src="datepicker.js"></script>
-<FORM NAME="myform" METHOD=POST ACTION="?name=approval&file=add&op=approval_add&action=add" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<FORM NAME="myform" METHOD=POST ACTION="?name=approval&file=add&op=approval_add&action=add<?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <table width="100%" border="0" cellspacing="0" cellpadding="0" background="images/1234.jpg">
   <tr> 
     <td width="100%" align="right">
@@ -358,6 +388,14 @@ if ($count % 2 != 0) {
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+			$_POST['NAME'] = $arr['user']['category_name'];
+			$_POST['WORKING'] = $arr['user']['working'];
+			$_POST['STATUS'] = $arr['user']['status'];
+		}
 		$user_id_val2 = isset($arr['user']['id']) ? $arr['user']['id'] : '';
 ?>
  <table width="100%" border="0" cellspacing="0" cellpadding="0">

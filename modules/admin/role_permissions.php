@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	$now = time();
 	if ($act === 'reset') {
 		@$db->select_query("DELETE FROM `web_role_permissions`");
-		$flash = 'คืนค่าเริ่มต้นระดับสิทธิ์การใช้ระบบทั้ง 5 ระดับเรียบร้อยแล้ว';
+		$flash = 'คืนค่าเริ่มต้นระดับสิทธิ์การใช้ระบบทั้ง 6 ระดับเรียบร้อยแล้ว';
 	} else {
 		$posted = isset($_POST['perm']) && is_array($_POST['perm']) ? $_POST['perm'] : array();
 		foreach ($tiers as $tk => $tinfo) {
@@ -69,7 +69,7 @@ $extra_role_list = array(
 <div class="container-lg py-3 px-2 px-md-3" style="max-width:1040px;">
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
 		<div>
-			<h2 class="h5 fw-bold text-dark mb-1">🛡️ จัดการระดับสิทธิ์การใช้ระบบ (5 ระดับ)</h2>
+			<h2 class="h5 fw-bold text-dark mb-1">🛡️ จัดการระดับสิทธิ์การใช้ระบบ (6 ระดับ)</h2>
 			<div class="small text-muted">กำหนดและตรวจสอบว่าผู้ใช้แต่ละระดับสิทธิ์สามารถเห็นเมนูและใช้งานส่วนใดในระบบได้บ้าง</div>
 		</div>
 		<div class="d-flex flex-wrap gap-2">
@@ -83,7 +83,7 @@ $extra_role_list = array(
 	<?php endif; ?>
 
 	<!-- สรุปจำนวนผู้ใช้ในแต่ละระดับ -->
-	<div class="row row-cols-2 row-cols-md-5 g-2 mb-4">
+	<div class="row row-cols-2 row-cols-sm-3 row-cols-lg-6 g-2 mb-4">
 		<?php foreach ($tiers as $tk => $tinfo): ?>
 		<div class="col">
 			<div class="card border-0 shadow-sm h-100">

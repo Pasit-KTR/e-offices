@@ -82,6 +82,12 @@ if ($op === '') {
 		$rows[] = $r;
 	}
 	$total_wg = count($rows);
+
+	$wg_member_counts = array();
+	$res_mc = $db->select_query("SELECT working, COUNT(*) AS cnt FROM `" . TB_user . "` WHERE status='1' GROUP BY working");
+	while ($res_mc && ($mc = $db->fetch($res_mc))) {
+		$wg_member_counts[intval($mc['working'] ?? 0)] = intval($mc['cnt'] ?? 0);
+	}
 ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
 		<div>
@@ -135,6 +141,7 @@ if ($op === '') {
 						$clvl   = (string)($cat['level'] ?? $cid);
 						$is_off = ($cstat === 'p1');
 						$st_info = $__wg_status_labels[$cstat] ?? array('label' => ($is_off ? 'ปิดการใช้งาน' : 'ใช้งาน'), 'badge' => 'text-bg-success');
+						$mcount = intval($wg_member_counts[$cid] ?? 0);
 					?>
 					<tr<?= $is_off ? ' class="table-light"' : '' ?>>
 						<td class="text-center text-nowrap">
@@ -159,7 +166,12 @@ if ($op === '') {
 							<?php endif; ?>
 						</td>
 						<td>
-							<div class="fw-semibold <?= $is_off ? 'text-danger text-decoration-line-through' : 'text-dark' ?>"><?= htmlspecialchars($cname, ENT_QUOTES, 'UTF-8') ?></div>
+							<div class="fw-semibold <?= $is_off ? 'text-danger text-decoration-line-through' : 'text-dark' ?>">
+								<?= htmlspecialchars($cname, ENT_QUOTES, 'UTF-8') ?>
+								<?php if ($mcount > 0): ?>
+									<span class="badge rounded-pill text-bg-light border text-secondary fw-normal ms-1"><?= number_format($mcount) ?> คน</span>
+								<?php endif; ?>
+							</div>
 						</td>
 						<td class="text-center">
 							<span class="badge rounded-pill <?= $st_info['badge'] ?>"><?= htmlspecialchars($st_info['label'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -167,7 +179,11 @@ if ($op === '') {
 						<td class="text-center text-muted font-monospace"><?= htmlspecialchars($clvl, ENT_QUOTES, 'UTF-8') ?></td>
 						<td class="text-center text-nowrap">
 							<a href="?name=admin&amp;file=working_cat&amp;op=workingcat_edit&amp;id=<?= $cid ?>" class="btn btn-outline-primary btn-sm py-0 px-2" title="แก้ไข">แก้ไข</a>
-							<a href="?name=admin&amp;file=working_cat&amp;op=workingcat_del&amp;id=<?= $cid ?>" class="btn btn-outline-danger btn-sm py-0 px-2" title="ลบ" onclick="return confirm('คุณมั่นใจในการลบกลุ่มงาน <?= htmlspecialchars($cname, ENT_QUOTES, 'UTF-8') ?> ?');">ลบ</a>
+							<?php if ($mcount > 0): ?>
+								<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" title="ไม่สามารถลบได้ เนื่องจากยังมีสมาชิก <?= $mcount ?> คน" onclick="alert('ไม่สามารถลบกลุ่มงาน <?= htmlspecialchars($cname, ENT_QUOTES, 'UTF-8') ?> ได้ เนื่องจากยังมีบุคลากรสังกัดอยู่ <?= $mcount ?> คน กรุณาย้ายบุคลากรออกจากกลุ่มก่อน');">ลบ</button>
+							<?php else: ?>
+								<a href="?name=admin&amp;file=working_cat&amp;op=workingcat_del&amp;id=<?= $cid ?>" class="btn btn-outline-danger btn-sm py-0 px-2" title="ลบ" onclick="return confirm('คุณมั่นใจในการลบกลุ่มงาน <?= htmlspecialchars($cname, ENT_QUOTES, 'UTF-8') ?> ?');">ลบ</a>
+							<?php endif; ?>
 						</td>
 					</tr>
 					<?php endforeach; ?>
@@ -351,17 +367,26 @@ elseif ($op === 'workingcat_edit') {
 //////////////////////////////////////////// 6. ลบหลายรายการ
 elseif ($op === 'workingcat_del' && $action === 'multidel') {
 	if (CheckLevel($_SESSION['admin_user'], $op)) {
+		$skipped = 0;
 		foreach ((array)($_POST['list'] ?? array()) as $value) {
 			$del_id = intval($value);
 			if ($del_id > 0) {
+				$cnt_m = intval($db->num_rows(TB_user, "id", " working='{$del_id}' AND status='1' "));
+				if ($cnt_m > 0) {
+					$skipped++;
+					continue;
+				}
 				$db->del(TB_WORKING_CAT, " id='{$del_id}' ");
 			}
 		}
 		$db->closedb();
+		$msg_del = $skipped > 0
+			? "ลบกลุ่มงานที่ไม่มีสมาชิกเรียบร้อยแล้ว (ข้าม {$skipped} กลุ่มที่ยังมีบุคลากรสังกัดอยู่)"
+			: 'ลบกลุ่มงานที่เลือกเรียบร้อยแล้ว';
 		if (function_exists('mo_ui_result_card')) {
-			mo_ui_result_card('ลบกลุ่มงานที่เลือกเรียบร้อยแล้ว', '?name=admin&file=working_cat', 'success', 1);
+			mo_ui_result_card($msg_del, '?name=admin&file=working_cat', $skipped > 0 ? 'warning' : 'success', 2);
 		} else {
-			echo '<div class="alert alert-success text-center my-4 fw-semibold">ลบกลุ่มงานที่เลือกเรียบร้อยแล้ว <div class="mt-2"><a href="?name=admin&amp;file=working_cat" class="btn btn-primary btn-sm">กลับหน้ารายการกลุ่มงาน</a></div></div>';
+			echo '<div class="alert alert-success text-center my-4 fw-semibold">' . htmlspecialchars($msg_del, ENT_QUOTES, 'UTF-8') . ' <div class="mt-2"><a href="?name=admin&amp;file=working_cat" class="btn btn-primary btn-sm">กลับหน้ารายการกลุ่มงาน</a></div></div>';
 		}
 	} else {
 		echo $PermissionFalse;
@@ -372,6 +397,17 @@ elseif ($op === 'workingcat_del') {
 	if (CheckLevel($_SESSION['admin_user'], $op)) {
 		$del_id = intval($_GET['id'] ?? 0);
 		if ($del_id > 0) {
+			$cnt_m = intval($db->num_rows(TB_user, "id", " working='{$del_id}' AND status='1' "));
+			if ($cnt_m > 0) {
+				$db->closedb();
+				$err_msg = "ไม่สามารถลบกลุ่มงานนี้ได้ เนื่องจากยังมีบุคลากรสังกัดอยู่ {$cnt_m} คน กรุณาย้ายบุคลากรออกจากกลุ่มก่อน";
+				if (function_exists('mo_ui_result_card')) {
+					mo_ui_result_card($err_msg, '?name=admin&file=working_cat', 'danger', 3);
+				} else {
+					echo '<div class="alert alert-danger text-center my-4 fw-semibold">' . htmlspecialchars($err_msg, ENT_QUOTES, 'UTF-8') . ' <div class="mt-2"><a href="?name=admin&amp;file=working_cat" class="btn btn-outline-danger btn-sm">กลับหน้ารายการกลุ่มงาน</a></div></div>';
+				}
+				return;
+			}
 			$db->del(TB_WORKING_CAT, " id='{$del_id}' ");
 		}
 		$db->closedb();

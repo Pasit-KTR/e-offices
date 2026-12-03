@@ -1,5 +1,11 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once('includes/director_proxy.in.php');
+$__proxy = mo_proxy_resolve_actor($db);
+if ($__proxy['requested'] && !$__proxy['active']) {
+	mo_proxy_render_banner($__proxy, 'ลาป่วย');
+	return;
+}
 ?>
 <script language="JavaScript">
 
@@ -99,6 +105,11 @@ function IsNumeric(sText,obj)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+		}
 
 			$FILE = $_FILES['files1'];
 			$FILE = $_FILES['files2'];
@@ -218,10 +229,13 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 		$db->closedb ();
 }
 
+		if ($__proxy['active']) {
+			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาป่วย (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
+		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&file=sentline&op=tkk6_read&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาป่วยในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -237,6 +251,11 @@ else if($_GET['op'] == "tkk6_add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
+		if ($__proxy['active']) {
+			$arr['user'] = $__proxy['director'];
+			$_POST['CAT'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = $arr['user']['id'];
+		}
 	$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
 	$arr['working'] = $db->fetch($res['working']);
 	$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$arr['user']['sangkad']."'  ");
@@ -245,10 +264,14 @@ else if($_GET['op'] == "tkk6_add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
 		$arr['yearla'] = $db->fetch($res['yearla']);	
+		if ($__proxy['active']) {
+			mo_proxy_render_banner($__proxy, 'ลาป่วย');
+		}
 		?>
 
 <script type="text/javascript" src="datepicker.js"></script>
-<FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=addsick&op=tkk6_add&action=add" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=addsick&op=tkk6_add&action=add<?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
+<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <tr><td width="100%" align="center"><font size="3" color="#FF0000"><B>บันทึกลาป่วยของ<?=$arr['user']['category_name'];?></B></font>
 <BR>	<INPUT TYPE="hidden" NAME="YEARLA" VALUE="<?=$arr['yearla']['name'];?>">
 <table width="1000" height="300">
