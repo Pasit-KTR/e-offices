@@ -465,7 +465,7 @@ function mo_telegram_save_config($enabled, $bot_token_input, $bot_username_input
 	$final_user = mo_telegram_normalize_username($raw_user);
 
 	if ($raw_user !== '' && $final_user === '') {
-		return array('ok' => false, 'error' => 'รูปแบบ Bot Username ไม่ถูกต้อง (ใช้ได้เฉพาะ A-Z, 0-9 และ _ เช่น MyOfficeBot)');
+		return array('ok' => false, 'error' => 'รูปแบบ Bot Username ไม่ถูกต้อง (ใช้ได้เฉพาะ A-Z, 0-9 และ _ เช่น EOfficeBot)');
 	}
 	if ($final_token !== '' && !preg_match('/^[0-9]{5,15}:[A-Za-z0-9_-]{20,100}$/', $final_token)) {
 		return array('ok' => false, 'error' => 'รูปแบบ Bot Token ไม่ถูกต้อง กรุณาคัดลอก Token เต็มจาก @BotFather');
@@ -1004,7 +1004,7 @@ function mo_telegram_handle_update_message($msg) {
 		$res = @mysqli_query($link, $q);
 		$tok = $res ? mysqli_fetch_assoc($res) : null;
 		if (!$tok) {
-			mo_telegram_send_message($chat_id, "❌ ลิงก์เชื่อมต่อหมดอายุหรือไม่ถูกต้อง กรุณากลับไปกดปุ่ม 'เชื่อมต่อ Telegram' ใหม่บนหน้าเว็บ MyOffice");
+			mo_telegram_send_message($chat_id, "❌ ลิงก์เชื่อมต่อหมดอายุหรือไม่ถูกต้อง กรุณากลับไปกดปุ่ม 'เชื่อมต่อ Telegram' ใหม่บนหน้าเว็บ E-Office");
 			return;
 		}
 
@@ -1040,7 +1040,7 @@ function mo_telegram_handle_update_message($msg) {
 		$ins = "REPLACE INTO `web_user_telegram` (`account_type`, `user_id`, `telegram_id`, `chat_id`, `tg_username`, `tg_first_name`, `linked_at`, `notify_enabled`) VALUES ('" . $acct . "', '" . $uid . "', '" . mo_telegram_sql_str($from_id, $link) . "', '" . mo_telegram_sql_str($chat_id, $link) . "', '" . mo_telegram_sql_str($tg_user, $link) . "', '" . mo_telegram_sql_str($tg_name, $link) . "', '" . $now . "', '1')";
 		@mysqli_query($link, $ins);
 
-		mo_telegram_send_message($chat_id, "✅ เชื่อมต่อบัญชี MyOffice เรียบร้อยแล้ว\nบัญชี: " . $target['_display_name'] . " (" . $target['username'] . ")\nคุณสามารถใช้ Telegram เข้าสู่ระบบได้ทันที");
+		mo_telegram_send_message($chat_id, "✅ เชื่อมต่อบัญชี E-Office เรียบร้อยแล้ว\nบัญชี: " . $target['_display_name'] . " (" . $target['username'] . ")\nคุณสามารถใช้ Telegram เข้าสู่ระบบได้ทันที");
 		return;
 	}
 
@@ -1056,7 +1056,7 @@ function mo_telegram_handle_update_message($msg) {
 
 		$existing = mo_telegram_get_link_by_tg_id($from_id);
 		if (!$existing) {
-			mo_telegram_send_message($chat_id, "⚠️ บัญชี Telegram นี้ยังไม่ได้เชื่อมต่อกับระบบ MyOffice\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านปกติก่อน แล้วไปที่เมนู 'แก้ไขข้อมูลส่วนตัว' เพื่อเชื่อมต่อ Telegram");
+			mo_telegram_send_message($chat_id, "⚠️ บัญชี Telegram นี้ยังไม่ได้เชื่อมต่อกับระบบ E-Office\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านปกติก่อน แล้วไปที่เมนู 'แก้ไขข้อมูลส่วนตัว' เพื่อเชื่อมต่อ Telegram");
 			return;
 		}
 
@@ -1075,7 +1075,7 @@ function mo_telegram_handle_update_message($msg) {
 
 		@mysqli_query($link, "UPDATE `web_telegram_tokens` SET account_type='" . $acct . "', user_id='" . $uid . "', telegram_id='" . mo_telegram_sql_str($from_id, $link) . "' WHERE id='" . intval($tok['id']) . "' AND used_at='0' AND user_id='0'");
 		if (mysqli_affected_rows($link) === 1) {
-			mo_telegram_send_message($chat_id, "✅ ยืนยันการเข้าสู่ระบบ MyOffice เรียบร้อยแล้ว\nบัญชี: " . $target['_display_name'] . " (" . $target['username'] . ")\nกรุณากลับไปที่หน้าเว็บเบราว์เซอร์ ระบบกำลังนำคุณเข้าสู่หน้าหลัก");
+			mo_telegram_send_message($chat_id, "✅ ยืนยันการเข้าสู่ระบบ E-Office เรียบร้อยแล้ว\nบัญชี: " . $target['_display_name'] . " (" . $target['username'] . ")\nกรุณากลับไปที่หน้าเว็บเบราว์เซอร์ ระบบกำลังนำคุณเข้าสู่หน้าหลัก");
 		}
 		return;
 	}
@@ -1085,11 +1085,11 @@ function mo_telegram_handle_update_message($msg) {
 	if ($existing) {
 		$target = mo_telegram_fetch_active_account($existing['account_type'], intval($existing['user_id']));
 		if ($target) {
-			mo_telegram_send_message($chat_id, "สวัสดีคุณ " . $target['_display_name'] . "\nบัญชี Telegram นี้เชื่อมต่อกับ MyOffice (" . $target['username'] . ") เรียบร้อยแล้ว\nหากต้องการเข้าสู่ระบบ กรุณากดปุ่ม 'เข้าสู่ระบบด้วย Telegram' บนหน้าเว็บ");
+			mo_telegram_send_message($chat_id, "สวัสดีคุณ " . $target['_display_name'] . "\nบัญชี Telegram นี้เชื่อมต่อกับ E-Office (" . $target['username'] . ") เรียบร้อยแล้ว\nหากต้องการเข้าสู่ระบบ กรุณากดปุ่ม 'เข้าสู่ระบบด้วย Telegram' บนหน้าเว็บ");
 			return;
 		}
 	}
-	mo_telegram_send_message($chat_id, "สวัสดีครับ บอทนี้ใช้สำหรับเข้าสู่ระบบ MyOffice\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านปกติก่อน แล้วไปที่เมนู 'แก้ไขข้อมูลส่วนตัว' เพื่อกดเชื่อมต่อ Telegram");
+	mo_telegram_send_message($chat_id, "สวัสดีครับ บอทนี้ใช้สำหรับเข้าสู่ระบบ E-Office\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านปกติก่อน แล้วไปที่เมนู 'แก้ไขข้อมูลส่วนตัว' เพื่อกดเชื่อมต่อ Telegram");
 }
 
 /**
@@ -1354,7 +1354,7 @@ function mo_telegram_request_otp($username) {
 	}
 	$tok_id = intval(mysqli_insert_id($link));
 
-	$msg = "🔐 รหัส OTP สำหรับเข้าสู่ระบบ MyOffice\nบัญชี: " . $found['user']['_display_name'] . " (" . $found['user']['username'] . ")\nรหัสของคุณคือ: " . $otp . "\n(ใช้ได้ภายใน 5 นาที หากคุณไม่ได้เป็นผู้ร้องขอ กรุณาเพิกเฉยข้อความนี้)";
+	$msg = "🔐 รหัส OTP สำหรับเข้าสู่ระบบ E-Office\nบัญชี: " . $found['user']['_display_name'] . " (" . $found['user']['username'] . ")\nรหัสของคุณคือ: " . $otp . "\n(ใช้ได้ภายใน 5 นาที หากคุณไม่ได้เป็นผู้ร้องขอ กรุณาเพิกเฉยข้อความนี้)";
 	$sent = mo_telegram_send_message($tg_link['chat_id'], $msg);
 	if (empty($sent['ok'])) {
 		@mysqli_query($link, "UPDATE `web_telegram_tokens` SET used_at='" . $now . "' WHERE id='" . $tok_id . "'");
@@ -1940,7 +1940,7 @@ function mo_telegram_render_login_widget($widget_id = 'main') {
 	<div data-pane="otp" style="display:none;">
 		<div class="mo-tg-field">
 			<label for="<?php echo htmlspecialchars($dom_id . '_user', ENT_QUOTES, 'UTF-8'); ?>">ชื่อผู้ใช้ (Username)</label>
-			<input type="text" id="<?php echo htmlspecialchars($dom_id . '_user', ENT_QUOTES, 'UTF-8'); ?>" data-role="otp-user" autocomplete="username" placeholder="กรอกชื่อผู้ใช้ในระบบ MyOffice">
+			<input type="text" id="<?php echo htmlspecialchars($dom_id . '_user', ENT_QUOTES, 'UTF-8'); ?>" data-role="otp-user" autocomplete="username" placeholder="กรอกชื่อผู้ใช้ในระบบ E-Office">
 		</div>
 		<button type="button" class="mo-tg-btn mo-tg-btn--primary mo-tg-btn--full" data-role="btn-req-otp">ส่งรหัส OTP ทาง Telegram</button>
 		<div data-role="otp-verify-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #93c5fd;">

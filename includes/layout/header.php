@@ -27,9 +27,9 @@ if (!function_exists('mo_nav_cur')) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?=defined('WEB_TITLE') ? WEB_TITLE : 'MyOffice';?> — พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></title>
-<meta name="keywords" content="<?=defined('WEB_TITLE') ? WEB_TITLE : 'MyOffice';?>">
-<meta name="description" content="<?=defined('WEB_TITLE') ? WEB_TITLE : 'MyOffice';?>">
+<title><?=defined('WEB_TITLE') ? WEB_TITLE : 'E-Office';?> — พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></title>
+<meta name="keywords" content="<?=defined('WEB_TITLE') ? WEB_TITLE : 'E-Office';?>">
+<meta name="description" content="<?=defined('WEB_TITLE') ? WEB_TITLE : 'E-Office';?>">
 <?php $__fav_v = @filemtime('favicon.ico') ?: 1; ?>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=<?=$__fav_v;?>">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=<?=$__fav_v;?>">

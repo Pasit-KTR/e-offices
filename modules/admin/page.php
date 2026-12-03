@@ -132,8 +132,8 @@ else if($_GET['op'] == "page_add"){
 <BR><BR>
 <B>ประเภท:</B><BR>
 <INPUT TYPE="radio" NAME="PRAPHET" size="50" value="1">ทั่วไป
-<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="2">MyOffice เขต
-<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="3">MyOffice โรงเรียน
+<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="2">E-Office เขต
+<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="3">E-Office โรงเรียน
 <INPUT TYPE="radio" NAME="PRAPHET" size="50" value="4">ระบบงานของเขต
 <BR>
 <input type=hidden name=LEFTMENU value=1 checked><BR>
@@ -258,8 +258,8 @@ else if($_GET['op'] == "page_edit" ){
 <BR><BR>
 <B>ประเภท:</B><BR>
 <INPUT TYPE="radio" NAME="PRAPHET" size="50" value="1">ทั่วไป
-<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="2">MyOffice เขต
-<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="3">MyOffice โรงเรียน
+<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="2">E-Office เขต
+<INPUT TYPE="radio" NAME="PRAPHET" size="50" value="3">E-Office โรงเรียน
 <INPUT TYPE="radio" NAME="PRAPHET" size="50" value="4">ระบบงานของเขต
 <BR><BR>
 <?php 

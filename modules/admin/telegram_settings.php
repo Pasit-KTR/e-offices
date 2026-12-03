@@ -158,7 +158,7 @@ mo_ui_alert($mo_err, 'danger');
 
 		<div class="mb-3">
 			<label for="mo_tg_bot_username" class="form-label small fw-semibold">Bot Username (ไม่ต้องใส่ @)</label>
-			<input type="text" id="mo_tg_bot_username" name="tg_bot_username" value="<?=mo_e($tg_cfg['bot_username']);?>" class="form-control" placeholder="เช่น MyOfficeKanBot">
+			<input type="text" id="mo_tg_bot_username" name="tg_bot_username" value="<?=mo_e($tg_cfg['bot_username']);?>" class="form-control" placeholder="เช่น EOfficeKanBot">
 		</div>
 
 		<div class="d-flex flex-wrap gap-2">

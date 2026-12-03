@@ -68,7 +68,7 @@ if (in_array($act, array('start_link', 'poll_link', 'test_message', 'save_notify
 		if (!$link) {
 			mo_tg_json_exit(array('ok' => false, 'error' => 'บัญชีนี้ยังไม่ได้เชื่อมต่อ Telegram'));
 		}
-		$msg = "🔔 ทดสอบการเชื่อมต่อ Telegram กับระบบ MyOffice สำเร็จ!\nบัญชี: " . $acct['display_name'] . " (" . $acct['username'] . ")";
+		$msg = "🔔 ทดสอบการเชื่อมต่อ Telegram กับระบบ E-Office สำเร็จ!\nบัญชี: " . $acct['display_name'] . " (" . $acct['username'] . ")";
 		$sent = mo_telegram_send_message($link['chat_id'], $msg);
 		if (empty($sent['ok'])) {
 			mo_tg_json_exit(array(

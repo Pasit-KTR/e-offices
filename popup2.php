@@ -20,7 +20,7 @@ $mo_theme = function_exists('mo_year_theme') ? mo_year_theme() : array('primary'
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=<?=$__fav_v;?>">
 <link rel="icon" href="favicon.ico?v=<?=$__fav_v;?>" type="image/x-icon">
 <link rel="manifest" href="site.webmanifest?v=<?=$__fav_v;?>">
-<title><?=defined('WEB_TITLE') ? htmlspecialchars(strip_tags(WEB_TITLE), ENT_QUOTES, 'UTF-8') : 'MyOffice';?></title>
+<title><?=defined('WEB_TITLE') ? htmlspecialchars(strip_tags(WEB_TITLE), ENT_QUOTES, 'UTF-8') : 'E-Office';?></title>
 <link href="assets/vendor/bootstrap-5.3.9/css/bootstrap.min.css?v=<?=filemtime('assets/vendor/bootstrap-5.3.9/css/bootstrap.min.css');?>" rel="stylesheet">
 <link href="assets/css/app.css?v=<?=filemtime('assets/css/app.css');?>" rel="stylesheet">
 <link href="assets/css/bootstrap-bridge.css?v=<?=filemtime('assets/css/bootstrap-bridge.css');?>" rel="stylesheet">
