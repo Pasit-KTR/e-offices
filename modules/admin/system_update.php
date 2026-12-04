@@ -30,7 +30,7 @@ function mo_upd_is_protected($rel) {
 		'includes/custom_fonts.json',
 	);
 	if (in_array($rel, $exact, true)) return true;
-	if (preg_match('#^(\.git|audit_log|backups|data|data25[0-9]{2}(?:_bak_[^/]*)?|graphify-out|images/school_logo|adminicon|usericon|userschicon)(/|$)#i', $rel)) {
+	if (preg_match('#^(\.git|audit_log|backups|data[^/]*|graphify-out|images/school_logo|adminicon|usericon|userschicon)(/|$)#i', $rel)) {
 		return true;
 	}
 	return false;
@@ -129,6 +129,7 @@ function mo_upd_create_local_backup($root, $bkp_dir, $cur_ver) {
 	$count = 0;
 	foreach ($it as $f) {
 		if (!$f->isFile() || $f->isLink()) continue;
+		if ($f->getSize() > 52428800) continue; // ข้ามไฟล์เดี่ยวที่ใหญ่เกิน 50MB (ไม่ใช่ไฟล์โค้ดระบบ)
 		$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
 		if (mo_upd_is_protected($rel)) continue;
 		$zip->addFile($f->getPathname(), $rel);
