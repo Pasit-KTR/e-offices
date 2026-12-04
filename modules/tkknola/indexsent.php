@@ -37,6 +37,10 @@ if($_GET['op'] == "tkknola_read"){
 
 ?>
 		
+		<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
+			<h2 class="h5 fw-bold text-primary mb-0">📋 ทะเบียนยกเลิกวันลา</h2>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
 				<TABLE width="100%" align=center cellSpacing=0 cellPadding=0 border=0 >
 
  <table width="100%" cellspacing="2" cellpadding="1" >

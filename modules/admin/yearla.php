@@ -1,10 +1,29 @@
 <?php 
-CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
+$is_admin = !empty($_SESSION['admin_user']);
+$can_manage_yearla = false;
+if ($is_admin) {
+	CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
+	$can_manage_yearla = true;
+} else {
+	CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	$__u_esc = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
+	$res_me = $db->select_query("SELECT id, la, status FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+	$me = $res_me ? $db->fetch($res_me) : null;
+	if (!$me || intval($me['status'] ?? 0) !== 1 || (string)($me['la'] ?? '') !== '10') {
+		echo $PermissionFalse;
+		return;
+	}
+	$can_manage_yearla = true;
+}
 ?>
 	<TABLE cellSpacing=0 cellPadding=0 width=100% height=420 border=0>
       <TBODY>
         <TR>
 <TD>
+				<div class="d-flex justify-content-end mb-2 px-3">
+					<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+				</div>
 				<TABLE width="300" align=center cellSpacing=0 cellPadding=0 border=0>
 				<TR>
 					<TD height="1" class="dotline"></TD>
@@ -14,7 +33,7 @@ CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 					<BR><BR>
 <?php 
 //////////////////////////////////////////// แสดงรายการ
-if($_GET['op'] == ""){
+if(($_GET['op'] ?? '') == ""){
 ?>
  <table width="100%" cellspacing="2" cellpadding="1" >
   <tr bgcolor="#990000" height=25>
@@ -49,7 +68,7 @@ $db->closedb ();
 
 else if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
 	//////////////////////////////////////////// กรณีแก้ไข Database
-	if(!empty($_SESSION['admin_user'])){
+	if($can_manage_yearla){
 		//แก้ไขข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_YEARLA_CAT,array(
@@ -71,7 +90,7 @@ else if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
 }
 else if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "sort"){
 	//////////////////////////////////////////// Set Sort
-	if(!empty($_SESSION['admin_user'])){
+	if($can_manage_yearla){
 			
 		//กรณีเลื่อนขึ้น
 		if($_GET['move'] == "up"){
@@ -112,7 +131,7 @@ else if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "sort"){
 }
 else if($_GET['op'] == "tkk6_edit"){
 	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(!empty($_SESSION['admin_user'])){
+	if($can_manage_yearla){
 		//ดึงค่า
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".intval($_GET['id'])."' ");

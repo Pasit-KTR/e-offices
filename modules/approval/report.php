@@ -23,6 +23,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
                                       <!-- แสดงผลรายการสมาชิกเว็บ -->
 
  <form action="?name=user&amp;file=user_cp&amp;op=user_del&amp;action=multidel" method="post" name="myform" id="myform">
+ <div class="table-responsive">
  <table width="100%" cellspacing="2" cellpadding="1" >
   <tr bgcolor="#00FFFF" height=25> 
     <td rowspan="2"  align=center>ที่</td>
@@ -71,8 +72,8 @@ if ($count==0) { echo "<TR>"; }
 					
 
     <td width="5%"  align=center><?php  echo"".$i?></td>
+    <td width="16%" ><?php  echo $arr['usersch']['name'];?></td>
     <td width="15%"  ><?php  echo $arr['user']['category_name'];?></td>
-	<td width="16%" ><?php  echo $arr['usersch']['name'];?></td>
     
    <td width="4%"  align=center><A HREF="?name=approval&file=mount1&op=approval_read&id=<?=$arr['user']['id'];?> ">
 <?php
@@ -237,6 +238,7 @@ if (($count%1) == 0) { echo ""; $count=0; }
 ?>
                                         </table>
 
+</div>
                                       </form>
 <div align="left">
  <?php 

@@ -211,7 +211,9 @@ else if($_GET['op'] == "minepass_edit"){
 					<div class="border rounded-3 p-3 bg-light text-center h-100 d-flex flex-column align-items-center justify-content-center">
 						<div class="small text-muted fw-semibold mb-2">รูปประจำตัว</div>
 <?php 
-		  $__pic_src = !empty($arr['user']['pic']) ? ('usericon/' . $arr['user']['pic'] . '.jpg') : 'usericon/user.jpg';
+		  $__pic_cand = !empty($arr['user']['pic']) ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg') : '';
+		  $__pic_src = ($__pic_cand !== '' && is_file($__pic_cand)) ? $__pic_cand : 'usericon/user.jpg';
+		  $__sign_src = 'laysen/' . intval($arr['user']['id']) . '.jpg';
 ?>
 						<img id="mo-avatar-preview" src="<?= htmlspecialchars($__pic_src, ENT_QUOTES, 'UTF-8'); ?>" alt="ภาพสมาชิก" class="rounded border shadow-sm" style="width:100px;height:120px;object-fit:cover;">
 						<div class="small fw-bold mt-2"><?= htmlspecialchars((string)($arr['user']['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
@@ -223,7 +225,11 @@ else if($_GET['op'] == "minepass_edit"){
 				<div class="col-12 col-md-6">
 					<div class="border rounded-3 p-3 bg-light text-center h-100 d-flex flex-column align-items-center justify-content-center">
 						<div class="small text-muted fw-semibold mb-2">ลายเซ็น</div>
-						<img src="laysen/<?=$arr['user']['id'];?>.jpg" alt="ลายเซ็น" class="img-fluid border rounded bg-white p-1" style="max-height:90px;">
+<?php if (is_file($__sign_src)) { ?>
+						<img src="<?= htmlspecialchars($__sign_src, ENT_QUOTES, 'UTF-8'); ?>" alt="ลายเซ็น" class="img-fluid border rounded bg-white p-1" style="max-height:90px;">
+<?php } else { ?>
+						<div class="small text-muted border rounded bg-white py-3 px-4">ยังไม่มีรูปลายเซ็น</div>
+<?php } ?>
 						<div class="small fw-bold mt-2"><?=$arr['user']['category_name'];?></div>
 						<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');" class="btn btn-sm btn-outline-danger mt-2">✍️ แก้ไขลายเซ็น</a>
 					</div>

@@ -43,7 +43,7 @@ $goto = ($page-1)*$limit ;
 ?>
 											<table id='myTable' width="100%" cellspacing="1" cellpadding="1" bgcolor=green>
 											<tr>
-											<td align="center"colspan="13"><font color=ffffff><u><font  size=4px>สถิติการลาของบุคลากรครั้งที่ 2  วันที่  1  เมษายน -  30  กันยายน ปึงบประมาณ <?=$arr['year']['name'];?></u></font></td>
+											<td align="center"colspan="13"><font color=ffffff><u><font  size=4px>สถิติการลาของบุคลากรครั้งที่ 2  วันที่  1  เมษายน -  30  กันยายน ปีงบประมาณ <?=$arr['year']['name'];?></u></font></td>
 											</tr>
 											<tr bgcolor="#99ccff" height="25">
                                                 <td rowspan="2"><div align="center"><font color="#000000"><b></b></font></div>

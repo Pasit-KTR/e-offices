@@ -23,6 +23,10 @@ if($_GET['op'] == "tkk1_read"){
 {
 	
 ?>	<!-- tkk4 -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
+	<h2 class="h5 fw-bold text-primary mb-0">📂 ตรวจสอบทะเบียนเสนอ (ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา)</h2>
+	<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+</div>
 <form action="?name=admin&file=tkk1&op=tkk1_del&action=multidel" name="myform" method="post">
  <table width="100%" cellspacing="2" cellpadding="1" >
   <tr bgcolor="#336633" height=25>

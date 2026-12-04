@@ -519,13 +519,13 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 ?>
 <HR color='blue' >
 &nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=calendars&file=person&person=<?=$arr['user']['id'];?>"><font color=blue>ปฏิทินปฏิบัติงานของฉัน</font></A><BR>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk1&file=from&op=tkk1_read "> ตรวจสอบทะเบียนเสนอ</A>
+&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk1&file=from&op=tkk1_read"> ตรวจสอบทะเบียนเสนอ</A>
 <?php  }?>
 <?php 
 					 if(($arr['user']['work']==2)AND($arr['user']['status']==1)){ 	  
 ?>
 <HR color='blue'>
-&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk1&file=indexod1&op=tkk1_read "> ตรวจสอบทะเบียนเสนอ</A>
+&nbsp;&nbsp;&nbsp;<img src="images/arrow2.gif"> <A HREF="?name=tkk1&file=indexod1&op=tkk1_read"> ตรวจสอบทะเบียนเสนอ</A>
 <?php  }}?>
 </td>
 </tr>
@@ -672,7 +672,7 @@ $__sch_tiles[] = array('href' => '?name=user&amp;file=user_area', 'icon' => 'peo
 ?>
 <div class="px-2 px-md-3 py-2">
 	<div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-		<img src="myoffice/main.jpg" alt="" style="height:26px;width:auto;">
+		<span class="text-primary d-inline-flex align-items-center"><?=mo_bi('journal-text', 24);?></span>
 		<h2 class="h5 fw-bold text-primary mb-0">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
 	</div>
 	<?php if (!$__sch_saraban_open) { ?>

@@ -77,7 +77,8 @@ if ($total_rows === 0) {
 		$od_tel_href = preg_replace('/[^0-9+]/', '', $od_tel);
 		$web = trim((string)($r['school_web'] ?? ''));
 		$has_pic = (!empty($r['update_date']) && !empty($r['pic']));
-		$pic_src = $has_pic ? ('usericon/' . basename((string)$r['pic']) . '.jpg') : 'usericon/user.jpg';
+		$pic_cand = $has_pic ? ('usericon/' . basename((string)$r['pic']) . '.jpg') : '';
+		$pic_src = ($pic_cand !== '' && is_file($pic_cand)) ? $pic_cand : 'usericon/user.jpg';
 ?>
 	<tr>
 		<td class="text-center text-muted small text-nowrap"><?=mo_e($r['school_code'] ?? '-');?></td>

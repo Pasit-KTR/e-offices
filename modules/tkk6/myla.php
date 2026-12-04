@@ -1,5 +1,9 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$__u_esc = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
+$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
+$arr['user'] = $res['user'] ? $db->fetch($res['user']) : array();
 ?>
 <div align="left">
 	  <table cellspacing="0" cellpadding="0" width="100%" height=500 border="0">
@@ -8,9 +12,9 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
             <td valign="top" width="100%" ><div align="center">
                   <table cellspacing="0" cellpadding="0" width="100%" border="0">
                       <tr>
-                         <td width=70% align="left"valign="top"><img src="images/back.png" align="absmiddle" ><font color=red><b>สถิติการลาของ <?=$arr['user']['category_name'];?></b></font>
+                         <td width=70% align="left"valign="top"><img src="images/back.png" align="absmiddle" ><font color=red><b>สถิติการลาของ <?= htmlspecialchars((string)($arr['user']['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></b></font>
 						</td>
-                         <td width=30% valign="top" align="right"><b><img src="images/nextblue.gif" align="absmiddle" >&nbsp;&nbsp;<A HREF="?name=tkk6&file=checkone&op=tkk6_read&category=<?=$arr['user']['id'];?> "><font color=blue>ดูใบลา</font></a></b>
+                         <td width=30% valign="top" align="right"><b><img src="images/nextblue.gif" align="absmiddle" >&nbsp;&nbsp;<A HREF="?name=tkk6&file=checkone&op=tkk6_read&category=<?= intval($arr['user']['id'] ?? 0); ?>"><font color=blue>ดูใบลา</font></a></b>
 						</td>
 					</tr>
 					</table>

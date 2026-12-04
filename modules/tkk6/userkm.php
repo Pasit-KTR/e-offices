@@ -31,7 +31,7 @@ function ExcelReport()//function สำหรับสร้าง ไฟล์ 
 <!-- แสดงผลรายการสมาชิกเว็บ -->
 											<table id='myTable' width="100%" cellspacing="1" cellpadding="1" bgcolor=green>
 											<tr>
-											<td align="center"colspan="13"><font color=ffffff><b><u><font  size=4px>สถิติการลาของบุคลากรปึงบประมาณ <?=$arr['year']['name'];?></u></b></font></td>
+											<td align="center"colspan="13"><font color=ffffff><b><u><font  size=4px>สถิติการลาของบุคลากรปีงบประมาณ <?=$arr['year']['name'];?></u></b></font></td>
 											</tr>
 												<tr bgcolor="#99ccff" height="25">
                                                 <td rowspan="2"><div align="center"><font color="#000000"><b></b></font></div>

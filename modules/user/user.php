@@ -207,15 +207,19 @@ else if($_GET['op'] == "minepass_edit"){
         <div class="row g-3 align-items-center mb-4 p-3 rounded bg-light border">
           <div class="col-12 col-sm-4 text-center">
 <?php 
-		  if($arr['user']['pic']){ 	  
+		  $__u_pic = (!empty($arr['user']['pic']) && is_file('usericon/' . basename((string)$arr['user']['pic']) . '.jpg'))
+		      ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg')
+		      : 'usericon/user.jpg';
+		  $__u_sign = 'laysen/' . intval($arr['user']['id']) . '.jpg';
 ?>
-            <img src="usericon/<?=$arr['user']['pic'];?>.jpg" alt="ภาพสมาชิก" class="img-thumbnail" width="100" height="120">
-<?php  } else {
-		 echo '<img src="usericon/user.jpg" alt="ภาพสมาชิก" class="img-thumbnail" width="100" height="120">';
-	 }?>
+            <img src="<?= htmlspecialchars($__u_pic, ENT_QUOTES, 'UTF-8'); ?>" alt="ภาพสมาชิก" class="img-thumbnail" width="100" height="120">
           </div>
           <div class="col-12 col-sm-8 text-center">
-            <img src="laysen/<?=$arr['user']['id'];?>.jpg" alt="ลายเซ็น" class="img-fluid mb-2" style="max-height: 90px;">
+<?php if (is_file($__u_sign)) { ?>
+            <img src="<?= htmlspecialchars($__u_sign, ENT_QUOTES, 'UTF-8'); ?>" alt="ลายเซ็น" class="img-fluid mb-2" style="max-height: 90px;">
+<?php } else { ?>
+            <div class="small text-muted border rounded bg-white py-3 px-4 mb-2">ยังไม่มีรูปลายเซ็น</div>
+<?php } ?>
             <div class="fw-semibold mb-2"><?=$arr['user']['category_name'];?></div>
             <a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php echo $arr['user']['id'];?>','acepopup','500','400','center','front');" class="btn btn-sm btn-outline-danger">✍️ แก้ไขลายเซ็น</a>
           </div>

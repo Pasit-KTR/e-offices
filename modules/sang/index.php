@@ -54,7 +54,7 @@ $search = trim((string)($_REQUEST['search'] ?? ''));
 		<table width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
 			<tr class="unnamed1">
 				<td align="left" width="60%" class="unnamed2"><A HREF="index.php">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>ทะเบียนคำสั่ง หนังสือลับ <?=WEB_AREA;?><?=$__scope_label;?></B></td>
-				<td width="20%" class="unnamed2"><div align="right"><B>ระบุชื่อหนังสือที่ต้องการคันหา&nbsp;&nbsp;</B> </div></td>
+				<td width="20%" class="unnamed2"><div align="right"><B>ระบุชื่อหนังสือที่ต้องการค้นหา&nbsp;&nbsp;</B> </div></td>
 				<td align="right" width="15%"><input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($search ?? ''), ENT_QUOTES, 'UTF-8');?>"></td>
 				<td width="5%"><div align="right"><input type="submit" name="Submit2" value="ค้นหา">&nbsp;&nbsp;</div></td>
 			</tr>
