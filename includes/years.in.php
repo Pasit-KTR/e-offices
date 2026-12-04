@@ -189,6 +189,217 @@ function mo_years_create_data_dir($data_dir) {
     return is_dir($base);
 }
 
+/**
+ * ลบ Symlink (รองรับทั้ง Linux และ Windows Directory Symlink/Junction)
+ */
+function mo_years_remove_symlink($link_path) {
+    if (!@is_link($link_path)) return false;
+    if (DIRECTORY_SEPARATOR === '\\') {
+        if (@rmdir($link_path)) return true;
+        return @unlink($link_path);
+    }
+    return @unlink($link_path);
+}
+
+/**
+ * ตรวจสอบว่าโฟลเดอร์ไม่มีไฟล์ใช้งานจริง (มีเฉพาะ .htaccess และ/หรือโฟลเดอร์ย่อยมาตรฐานที่ว่างเปล่า)
+ */
+function mo_years_dir_is_empty_skeleton($dir) {
+    if (!@is_dir($dir) || @is_link($dir)) return false;
+    $items = @scandir($dir);
+    if (!is_array($items)) return false;
+    $allowed_subs = array_flip(mo_years_data_subfolders());
+    foreach ($items as $it) {
+        if ($it === '.' || $it === '..' || $it === '.htaccess') continue;
+        $full = $dir . DIRECTORY_SEPARATOR . $it;
+        if (@is_link($full) || !@is_dir($full) || !isset($allowed_subs[$it])) {
+            return false;
+        }
+        $sub_items = @scandir($full);
+        if (!is_array($sub_items)) return false;
+        $sub_non_dot = array_diff($sub_items, array('.', '..', '.htaccess', 'index.html', 'index.htm'));
+        if (!empty($sub_non_dot)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * ลบโครงโฟลเดอร์ว่างเปล่า (เฉพาะกรณีผ่าน mo_years_dir_is_empty_skeleton แล้ว)
+ */
+function mo_years_remove_empty_skeleton($dir) {
+    if (!mo_years_dir_is_empty_skeleton($dir)) return false;
+    $items = @scandir($dir);
+    if (!is_array($items)) return false;
+    foreach ($items as $it) {
+        if ($it === '.' || $it === '..') continue;
+        $full = $dir . DIRECTORY_SEPARATOR . $it;
+        if (@is_dir($full)) {
+            $sub_items = @scandir($full);
+            if (is_array($sub_items)) {
+                foreach ($sub_items as $si) {
+                    if ($si === '.' || $si === '..') continue;
+                    @unlink($full . DIRECTORY_SEPARATOR . $si);
+                }
+            }
+            @rmdir($full);
+        } else {
+            @unlink($full);
+        }
+    }
+    return @rmdir($dir);
+}
+
+/**
+ * Mount / เชื่อม Symlink โฟลเดอร์ไฟล์แนบรายปี (<webroot>/<data_dir> -> <external_path>)
+ */
+function mo_years_mount_symlink($data_dir, $external_path, $opts = array()) {
+    $data_dir = trim((string)$data_dir, "/\\");
+    $external_path = rtrim(trim((string)$external_path), "/\\");
+    $backup_existing = !empty($opts['backup_existing']);
+    $create_subfolders = !empty($opts['create_subfolders']);
+
+    if (!preg_match('/^[a-zA-Z0-9_-]{2,40}$/', $data_dir)) {
+        return array('ok' => false, 'message' => 'ชื่อโฟลเดอร์หลักไม่ถูกต้อง', 'backup_name' => '', 'cmd' => '', 'target' => '');
+    }
+    if ($external_path === '' || !preg_match('#^(/|[A-Za-z]:[\\\\/])#', $external_path)) {
+        return array('ok' => false, 'message' => 'กรุณาระบุ Path เต็มของโฟลเดอร์ปลายทาง (เช่น /www/wwwroot/myoffice65.sesaok.go.th/data หรือ /mnt/nas/data2569)', 'backup_name' => '', 'cmd' => '', 'target' => '');
+    }
+    if (strpos($external_path, '..') !== false) {
+        return array('ok' => false, 'message' => 'Path ภายนอกไม่อนุญาตให้มี ".."', 'backup_name' => '', 'cmd' => '', 'target' => '');
+    }
+
+    $web_root = dirname(dirname(__FILE__));
+    $link_path = $web_root . DIRECTORY_SEPARATOR . $data_dir;
+    $cmd_hint = (DIRECTORY_SEPARATOR === '\\')
+        ? ('mklink /D "' . $link_path . '" "' . $external_path . '"')
+        : ('ln -sfn ' . escapeshellarg($external_path) . ' ' . escapeshellarg($link_path));
+
+    $real_root = @realpath($web_root);
+    $real_ext = @realpath($external_path);
+    if ($real_ext !== false && $real_root !== false) {
+        if ($real_ext === $real_root || $real_ext === @realpath($link_path)) {
+            if (!@is_link($link_path)) {
+                return array('ok' => false, 'message' => 'ไม่อนุญาตให้ Mount ชี้กลับมาที่โฟลเดอร์เว็บหลักหรือโฟลเดอร์เดิม', 'backup_name' => '', 'cmd' => $cmd_hint, 'target' => '');
+            }
+        }
+    }
+
+    if (!@is_dir($external_path)) {
+        return array(
+            'ok' => false,
+            'message' => "PHP มองไม่เห็นโฟลเดอร์ {$external_path} — ตรวจสอบว่ามีโฟลเดอร์นี้อยู่จริง และปิด open_basedir (Anti-XSS) ใน aaPanel แล้ว หรือรันคำสั่งใน Terminal: {$cmd_hint}",
+            'backup_name' => '',
+            'cmd' => $cmd_hint,
+            'target' => '',
+        );
+    }
+
+    $backup_name = '';
+    if (@is_link($link_path)) {
+        if (!mo_years_remove_symlink($link_path)) {
+            return array(
+                'ok' => false,
+                'message' => "ไม่สามารถลบ Symlink เดิมที่ {$data_dir} ได้ — กรุณารันใน Terminal: {$cmd_hint}",
+                'backup_name' => '',
+                'cmd' => $cmd_hint,
+                'target' => '',
+            );
+        }
+    } elseif (@is_dir($link_path)) {
+        if (mo_years_dir_is_empty_skeleton($link_path)) {
+            if (!mo_years_remove_empty_skeleton($link_path)) {
+                return array(
+                    'ok' => false,
+                    'message' => "ไม่สามารถลบโฟลเดอร์ว่างเดิม {$data_dir}/ ได้ (ติดสิทธิ์ Permission) — กรุณาลบเองแล้วรัน: {$cmd_hint}",
+                    'backup_name' => '',
+                    'cmd' => $cmd_hint,
+                    'target' => '',
+                );
+            }
+        } elseif ($backup_existing) {
+            $backup_name = $data_dir . '_bak_' . date('Ymd_His');
+            $backup_path = $web_root . DIRECTORY_SEPARATOR . $backup_name;
+            if (!@rename($link_path, $backup_path)) {
+                return array(
+                    'ok' => false,
+                    'message' => "ไม่สามารถเปลี่ยนชื่อสำรองโฟลเดอร์เดิม {$data_dir}/ เป็น {$backup_name}/ ได้ (ติดสิทธิ์ Permission)",
+                    'backup_name' => '',
+                    'cmd' => $cmd_hint,
+                    'target' => '',
+                );
+            }
+        } else {
+            return array(
+                'ok' => false,
+                'message' => "มีโฟลเดอร์ {$data_dir}/ ที่มีไฟล์อยู่แล้ว ระบบจึงไม่เขียนทับ — ติ๊ก \"สำรองโฟลเดอร์เดิมอัตโนมัติ\" เพื่อย้ายเก็บไว้แล้ว Mount ทับอย่างปลอดภัย หรือย้ายโฟลเดอร์เดิมออกเองแล้วรัน: {$cmd_hint}",
+                'backup_name' => '',
+                'cmd' => $cmd_hint,
+                'target' => '',
+            );
+        }
+    } elseif (@file_exists($link_path)) {
+        return array(
+            'ok' => false,
+            'message' => "พบไฟล์ชื่อ {$data_dir} ขวางอยู่ที่โฟลเดอร์เว็บหลัก กรุณาย้ายหรือลบออกก่อน",
+            'backup_name' => '',
+            'cmd' => $cmd_hint,
+            'target' => '',
+        );
+    }
+
+    if (!function_exists('symlink') || !@symlink($external_path, $link_path)) {
+        return array(
+            'ok' => false,
+            'message' => "ไม่สามารถสร้าง Symlink จาก PHP อัตโนมัติได้ (อาจถูกปิดฟังก์ชัน symlink หรือสิทธิ์ไม่พอ) กรุณารันใน Terminal: {$cmd_hint}",
+            'backup_name' => $backup_name,
+            'cmd' => $cmd_hint,
+            'target' => '',
+        );
+    }
+
+    if ($create_subfolders) {
+        mo_years_create_data_dir($data_dir);
+    }
+
+    $actual_target = @readlink($link_path);
+    if ($actual_target === false || $actual_target === '') {
+        $actual_target = $external_path;
+    }
+
+    $msg = "Mount (Symlink) {$data_dir}/ → {$actual_target} สำเร็จ";
+    if ($backup_name !== '') {
+        $msg .= " (สำรองโฟลเดอร์เดิมไว้ที่ {$backup_name}/ แล้ว)";
+    }
+    return array(
+        'ok' => true,
+        'message' => $msg,
+        'backup_name' => $backup_name,
+        'cmd' => $cmd_hint,
+        'target' => $actual_target,
+    );
+}
+
+/**
+ * ยกเลิกการ Mount (ลบเฉพาะ Symlink โดยไม่ลบไฟล์จริงที่ปลายทาง)
+ */
+function mo_years_unmount_symlink($data_dir) {
+    $data_dir = trim((string)$data_dir, "/\\");
+    if (!preg_match('/^[a-zA-Z0-9_-]{2,40}$/', $data_dir)) {
+        return array('ok' => false, 'message' => 'ชื่อโฟลเดอร์หลักไม่ถูกต้อง', 'was_link' => false);
+    }
+    $web_root = dirname(dirname(__FILE__));
+    $link_path = $web_root . DIRECTORY_SEPARATOR . $data_dir;
+    if (@is_link($link_path)) {
+        if (mo_years_remove_symlink($link_path)) {
+            return array('ok' => true, 'message' => "ยกเลิกการ Mount (ลบ Symlink {$data_dir}) เรียบร้อยแล้ว (ไฟล์ต้นทางยังอยู่ครบ)", 'was_link' => true);
+        }
+        return array('ok' => false, 'message' => "ไม่สามารถลบ Symlink {$data_dir} ได้ กรุณาตรวจสอบสิทธิ์โฟลเดอร์", 'was_link' => true);
+    }
+    return array('ok' => true, 'message' => "ล้างค่า Path ภายนอกของ {$data_dir} แล้ว (ไม่ได้เป็น Symlink อยู่ก่อนแล้ว)", 'was_link' => false);
+}
+
 // โหลดการตั้งค่าปีทั้งหมด
 $__mo_ycfg = mo_years_load_config();
 $GLOBALS['MO_YEARS'] = $__mo_ycfg['years'];

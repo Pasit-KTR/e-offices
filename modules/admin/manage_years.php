@@ -210,32 +210,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 				// ถ้ากรอก Path เต็ม ให้สร้าง Symlink อัตโนมัติ (<webroot>/dataXXXX -> $external_path)
 				$symlink_note = '';
 				if ($mo_err === '' && $external_path !== '') {
-					$web_root = dirname(dirname(dirname(__FILE__)));
-					$link_path = $web_root . DIRECTORY_SEPARATOR . $data_dir;
-					if (!@is_dir($external_path)) {
-						$symlink_note = " (⚠️ PHP มองไม่เห็นโฟลเดอร์ {$external_path} — ตรวจสอบว่าปิด open_basedir ใน aaPanel แล้ว หรือรัน: ln -s {$external_path} {$link_path})";
+					$mres = mo_years_mount_symlink($data_dir, $external_path, array('backup_existing' => false, 'create_subfolders' => false));
+					if (!empty($mres['ok'])) {
+						$symlink_note = ' · ' . $mres['message'] . ' 🔗';
 					} else {
-						$can_link = true;
-						if (is_link($link_path)) {
-							@unlink($link_path);
-						} elseif (is_dir($link_path)) {
-							$items = @scandir($link_path);
-							$non_dot = is_array($items) ? array_diff($items, array('.', '..', '.htaccess')) : array('x');
-							if (empty($non_dot)) {
-								@unlink($link_path . DIRECTORY_SEPARATOR . '.htaccess');
-								@rmdir($link_path);
-							} else {
-								$can_link = false;
-								$symlink_note = " (⚠️ มีโฟลเดอร์ {$data_dir}/ ที่มีไฟล์อยู่แล้ว ระบบจึงไม่เขียนทับ — หากต้องการเชื่อม Symlink กรุณาลบโฟลเดอร์เดิมแล้วรัน: ln -s {$external_path} {$link_path})";
-							}
-						}
-						if ($can_link) {
-							if (function_exists('symlink') && @symlink($external_path, $link_path)) {
-								$symlink_note = " · เชื่อม Symlink อัตโนมัติ → {$external_path} สำเร็จ 🔗";
-							} else {
-								$symlink_note = " (⚠️ ไม่สามารถสร้าง Symlink จาก PHP อัตโนมัติได้ กรุณารันใน Terminal: ln -s {$external_path} {$link_path})";
-							}
-						}
+						$symlink_note = ' (⚠️ ' . $mres['message'] . ')';
 					}
 				}
 				if ($mo_err === '') {
@@ -433,6 +412,7 @@ mo_ui_page_header(
 	'ปีที่กำลังใช้งาน: พ.ศ. ' . MO_ACTIVE_YEAR . ' (' . DB_NAME . ' / ' . DATA_DIR . '/) · ปีหลักสำหรับ Login: พ.ศ. ' . $latest_year,
 	array(
 		array('label' => '← กลับหน้าจัดการระบบ', 'href' => 'index.php?name=admin&file=main', 'class' => 'btn-outline-secondary'),
+		array('label' => '📁 จัดการ / Mount โฟลเดอร์รายปี', 'href' => 'index.php?name=admin&file=data_subfolders', 'class' => 'btn-outline-primary'),
 	)
 );
 mo_ui_alert($mo_msg, 'success');

@@ -13,7 +13,7 @@ $mo_admin_system_tiles = array(
 	array('href' => '?name=admin&amp;file=font_settings',     'icon' => 'pen',            'label' => 'จัดการฟอนต์เอกสาร',         'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=module_colors',     'icon' => 'sliders',        'label' => 'ตั้งค่าสีเมนูและรายงาน',    'tone' => 'text-danger'),
 	array('href' => '?name=admin&amp;file=snapshot_tools',    'icon' => 'lock',           'label' => 'ล็อก Snapshot เอกสารเก่า',   'tone' => 'text-warning'),
-	array('href' => '?name=admin&amp;file=data_subfolders',   'icon' => 'folder-check',   'label' => 'ตรวจโฟลเดอร์ไฟล์แนบรายปี (Data Subfolders)', 'tone' => 'text-info'),
+	array('href' => '?name=admin&amp;file=data_subfolders',   'icon' => 'folder-check',   'label' => 'จัดการ / Mount โฟลเดอร์รายปี', 'tone' => 'text-info'),
 	array('href' => '?name=admin&amp;file=system_update',     'icon' => 'arrow-clockwise','label' => 'อัปเดต / ดาวน์เกรดระบบ',    'tone' => 'text-primary'),
 );
 
