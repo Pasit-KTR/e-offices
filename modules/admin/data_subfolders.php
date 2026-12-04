@@ -13,13 +13,7 @@ $mo_root = dirname(dirname(dirname(__FILE__)));
 function mo_ds_inspect_dir($path) {
 	$is_link = @is_link($path);
 	$exists = @is_dir($path);
-	$link_target = '';
-	if ($is_link) {
-		$rl = @readlink($path);
-		if ($rl !== false) {
-			$link_target = (string)$rl;
-		}
-	}
+	$link_target = $is_link ? mo_years_read_symlink($path) : '';
 	return array(
 		'exists'      => $exists,
 		'is_link'     => $is_link,

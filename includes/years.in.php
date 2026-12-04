@@ -252,6 +252,28 @@ function mo_years_remove_empty_skeleton($dir) {
 }
 
 /**
+ * อ่านปลายทางของ Symlink อย่างปลอดภัย (ไม่พังแม้ PHP ปิดฟังก์ชัน readlink ใน disable_functions)
+ */
+function mo_years_read_symlink($path) {
+    if (!@is_link($path)) return '';
+    if (function_exists('readlink')) {
+        $rl = @readlink($path);
+        if ($rl !== false && $rl !== '') {
+            return (string)$rl;
+        }
+    }
+    $rp = @realpath($path);
+    return ($rp !== false && $rp !== '') ? (string)$rp : '';
+}
+
+/**
+ * Quote argument สำหรับแสดงคำสั่ง Linux Shell โดยไม่พึ่ง escapeshellarg()
+ */
+function mo_years_sh_quote($arg) {
+    return "'" . str_replace("'", "'\\''", (string)$arg) . "'";
+}
+
+/**
  * Mount / เชื่อม Symlink โฟลเดอร์ไฟล์แนบรายปี (<webroot>/<data_dir> -> <external_path>)
  */
 function mo_years_mount_symlink($data_dir, $external_path, $opts = array()) {
@@ -274,7 +296,7 @@ function mo_years_mount_symlink($data_dir, $external_path, $opts = array()) {
     $link_path = $web_root . DIRECTORY_SEPARATOR . $data_dir;
     $cmd_hint = (DIRECTORY_SEPARATOR === '\\')
         ? ('mklink /D "' . $link_path . '" "' . $external_path . '"')
-        : ('ln -sfn ' . escapeshellarg($external_path) . ' ' . escapeshellarg($link_path));
+        : ('ln -sfn ' . mo_years_sh_quote($external_path) . ' ' . mo_years_sh_quote($link_path));
 
     $real_root = @realpath($web_root);
     $real_ext = @realpath($external_path);
@@ -363,8 +385,8 @@ function mo_years_mount_symlink($data_dir, $external_path, $opts = array()) {
         mo_years_create_data_dir($data_dir);
     }
 
-    $actual_target = @readlink($link_path);
-    if ($actual_target === false || $actual_target === '') {
+    $actual_target = mo_years_read_symlink($link_path);
+    if ($actual_target === '') {
         $actual_target = $external_path;
     }
 
