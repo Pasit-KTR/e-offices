@@ -30,7 +30,7 @@ function mo_upd_is_protected($rel) {
 		'includes/custom_fonts.json',
 	);
 	if (in_array($rel, $exact, true)) return true;
-	if (preg_match('#^(\.git|audit_log|backups|data|data25[0-9]{2}|images/school_logo|adminicon|usericon|userschicon)(/|$)#i', $rel)) {
+	if (preg_match('#^(\.git|audit_log|backups|data|data25[0-9]{2}(?:_bak_[^/]*)?|graphify-out|images/school_logo|adminicon|usericon|userschicon)(/|$)#i', $rel)) {
 		return true;
 	}
 	return false;
@@ -118,13 +118,17 @@ function mo_upd_create_local_backup($root, $bkp_dir, $cur_ver) {
 	if ($zip->open($zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 		return array('ok' => false, 'error' => 'ไม่สามารถสร้างไฟล์สำรองก่อนอัปเดตได้');
 	}
-	$it = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-		RecursiveIteratorIterator::LEAVES_ONLY
-	);
+	$dir_it = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
+	$filter_it = new RecursiveCallbackFilterIterator($dir_it, function ($current) use ($root) {
+		if ($current->isLink()) return false;
+		$rel = ltrim(str_replace('\\', '/', substr($current->getPathname(), strlen($root))), '/');
+		if (mo_upd_is_protected($rel)) return false;
+		return true;
+	});
+	$it = new RecursiveIteratorIterator($filter_it, RecursiveIteratorIterator::LEAVES_ONLY);
 	$count = 0;
 	foreach ($it as $f) {
-		if (!$f->isFile()) continue;
+		if (!$f->isFile() || $f->isLink()) continue;
 		$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
 		if (mo_upd_is_protected($rel)) continue;
 		$zip->addFile($f->getPathname(), $rel);
