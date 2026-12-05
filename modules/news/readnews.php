@@ -290,22 +290,7 @@ if($_SESSION['user_user']){
 							<TD width="80" align="right"><B>ผู้บันทึก : </B></TD>
 						<TD><INPUT TYPE="text" NAME="POSTED" style="width:300px" VALUE="<?=$arr['admin']['name'];?> <?=$arr['user']['name'];?> "  readonly style=\"color: #FF0000" ></TD><br>
 						</TR>
-<?php 
-if(USE_CAPCHA){
-?>
-						<TR>
-							<TD width="80" align="right">
-							<?php if(CAPCHA_TYPE == 1){ 
-								echo "<img src=\"capcha/CaptchaSecurityImages.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-							}else if(CAPCHA_TYPE == 2){ 
-								echo "<img src=\"capcha/val_img.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-							};?>
-							</TD>
-							<TD><input name="security_code" type="text" id="security_code" size="20" maxlength="6" style="width:80px" > ใส่รหัสที่ท่านเห็นลงในช่องนี้ </TD>
-						</TR>
-<?php 
-}
-?>
+<?php echo function_exists('mo_challenge_render_html') ? mo_challenge_render_html('mo-news-readnews', true) : ''; ?>
 						<TR>
 							<TD width="80" align="right" valign=top></TD>
 							<TD><INPUT TYPE="submit" value=" แสดงความคิดเห็น "><BR>

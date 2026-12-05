@@ -6,16 +6,7 @@ if(!$_POST['NAME'] OR !$_POST['COMMENT']){
 	echo "<script language='javascript'>javascript:history.go(-1)</script>";
 	exit() ;
 }
-if(USE_CAPCHA){
-	$__code = $_SESSION['security_code']; unset($_SESSION['security_code']); //SEC-027: one attempt per code
-	if($__code != $_POST['security_code'] OR empty($_POST['security_code'])) {
-		echo "<script language='javascript'>" ;
-		echo "alert('!!!! กรุณากรอกโค๊ดให้ถูกต้อง !!!!')" ;
-		echo "</script>" ;
-		echo "<script language='javascript'>javascript:history.go(-1)</script>";
-		exit();
-	}
-}
+mo_challenge_verify_or_fail();
 checkban($_POST['NAME']);
 checkban($_POST['COMMENT']);
 

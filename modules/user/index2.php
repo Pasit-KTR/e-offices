@@ -23,7 +23,14 @@ alert("กรุณากรอก  รหัสผ่าน");
 document.frmlogin.password.focus() ;
 return false ;
 }
-<?php if(USE_CAPCHA){ ?>
+<?php $__ch_mode = function_exists('mo_challenge_mode') ? mo_challenge_mode() : ((defined('USE_CAPCHA') && USE_CAPCHA) ? 'legacy' : 'none'); ?>
+<?php if ($__ch_mode === 'turnstile') { ?>
+var tsResp = document.frmlogin.querySelector('input[name="cf-turnstile-response"]');
+if (tsResp && tsResp.value.trim() === "") {
+alert("กรุณารอสักครู่หรือยืนยันตัวตน Cloudflare Turnstile");
+return false ;
+}
+<?php } elseif ($__ch_mode === 'legacy') { ?>
 if(document.frmlogin.security_code && document.frmlogin.security_code.value=="") {
 alert("กรุณากรอก  โค๊ด");
 document.frmlogin.security_code.focus() ;
@@ -49,24 +56,7 @@ return false ;
                   <td align="right"><b>รหัสผ่าน : </b></td>
                   <td><input type="password" name="password" /></td>
                 </tr>
-                <?php 
-if(USE_CAPCHA){
-?>
-                <tr>
-                  <td width="27%" align="right">&nbsp;</td>
-                  <td><?php if(CAPCHA_TYPE == 1){ 
-							echo "<img src=\"capcha/CaptchaSecurityImages.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-						}else if(CAPCHA_TYPE == 2){ 
-							echo "<img src=\"capcha/val_img.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-						};?></td>
-                </tr>
-                <tr>
-                  <td width="27%" align="right"></td>
-                  <td><input name="security_code" type="text" id="security_code" size="6" maxlength="6" /></td>
-                </tr>
-                <?php 
-}
-?>
+<?php echo function_exists('mo_challenge_render_html') ? mo_challenge_render_html('mo-user-idx2', true) : ''; ?>
                 <tr>
                   <td align="right"></td>
                   <td><input type="submit" value=" เข้าระบบ " /></td>

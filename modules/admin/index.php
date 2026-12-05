@@ -24,22 +24,7 @@ if($_SESSION['admin_user']){
 						<TD width="100" align="right"><B>รหัสผ่าน : </B></TD>
 						<TD><INPUT TYPE="password" NAME="password"></TD>
 					</TR>
-<?php 
-if(USE_CAPCHA){
-?>
-					<TR>
-						<TD width="100" align="right">
-						<?php if(CAPCHA_TYPE == 1){ 
-							echo "<img src=\"capcha/CaptchaSecurityImages.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-						}else if(CAPCHA_TYPE == 2){ 
-							echo "<img src=\"capcha/val_img.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
-						};?>
-						</TD>
-						<TD><input name="security_code" type="text" id="security_code" maxlength="6" ></TD>
-					</TR>
-<?php 
-}
-?>
+<?php echo function_exists('mo_challenge_render_html') ? mo_challenge_render_html('mo-admin-login', true) : ''; ?>
 					<TR>
 						<TD width="100" align="right"></TD>
 						<TD><INPUT TYPE="submit" VALUE=" เข้าระบบ "></TD>

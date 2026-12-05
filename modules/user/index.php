@@ -16,7 +16,14 @@ function checklogin() {
 		document.frmlogin.password.focus();
 		return false;
 	}
-	<?php if (defined('USE_CAPCHA') && USE_CAPCHA) { ?>
+	<?php $__ch_mode = function_exists('mo_challenge_mode') ? mo_challenge_mode() : ((defined('USE_CAPCHA') && USE_CAPCHA) ? 'legacy' : 'none'); ?>
+	<?php if ($__ch_mode === 'turnstile') { ?>
+	var tsResp = document.frmlogin.querySelector('input[name="cf-turnstile-response"]');
+	if (tsResp && tsResp.value.trim() === "") {
+		alert("กรุณารอสักครู่หรือยืนยันตัวตน Cloudflare Turnstile");
+		return false;
+	}
+	<?php } elseif ($__ch_mode === 'legacy') { ?>
 	if (document.frmlogin.security_code && document.frmlogin.security_code.value.trim() === "") {
 		alert("กรุณากรอก โค๊ดยืนยัน");
 		document.frmlogin.security_code.focus();

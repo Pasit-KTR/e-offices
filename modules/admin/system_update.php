@@ -25,6 +25,7 @@ function mo_upd_is_protected($rel) {
 		'includes/staff_admins.json',
 		'includes/google_calendar_config.json',
 		'includes/captcha_status.txt',
+		'includes/turnstile_config.json',
 		'includes/saraban_status.txt',
 		'includes/time_config.json',
 		'includes/custom_fonts.json',

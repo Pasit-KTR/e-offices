@@ -41,16 +41,7 @@ if (!$__is_post) {
 		echo '</td></tr></table></td></tr></tbody></table></td></tr></tbody></table></div>';
 		return;
 	}
-	if (USE_CAPCHA) {
-		$__code = isset($_SESSION['security_code']) ? $_SESSION['security_code'] : '';
-		unset($_SESSION['security_code']); //SEC-027: one attempt per code
-		$__input_code = isset($_POST['security_code']) ? (string)$_POST['security_code'] : '';
-		if ($__code === '' || $__code != $__input_code || $__input_code === '') {
-			echo "<script language='javascript'>alert('!!!! กรุณากรอกโค๊ดให้ถูกต้อง !!!!');</script>";
-			echo "<script language='javascript'>javascript:history.go(-1)</script>";
-			exit();
-		}
-	}
+	mo_challenge_verify_or_fail();
 
 	$__safe_user = mysql_real_escape_string($__login_user);
 	$__pwd_hash = '';

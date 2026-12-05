@@ -5,6 +5,10 @@ if (preg_match("/security\.in\.php/i", $_SERVER['PHP_SELF'] ?? '')) {
 }
 
 function mo_sec_client_ip() {
+	if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+		$cf_ip = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+		if (filter_var($cf_ip, FILTER_VALIDATE_IP)) return $cf_ip;
+	}
 	if (!empty($_SERVER['HTTP_CLIENT_IP'])) return trim((string)$_SERVER['HTTP_CLIENT_IP']);
 	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
 		$parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
@@ -237,7 +241,7 @@ function mo_sec_audit_log_request() {
 		$safe_keys = array();
 		foreach ((array)$_POST as $pk => $pv) {
 			$kl = strtolower((string)$pk);
-			if (preg_match('/pass|pwd|pin|token|csrf|secret|captcha/', $kl)) {
+			if (preg_match('/pass|pwd|pin|token|csrf|secret|captcha|turnstile/', $kl)) {
 				$safe_keys[] = $pk . '=[REDACTED]';
 				continue;
 			}
@@ -540,4 +544,195 @@ function mo_staff_is_admin_id($uid) {
 	$i = intval($uid);
 	if ($i <= 0) return false;
 	return in_array($i, mo_staff_admin_ids(), true);
+}
+
+/**
+ * ระบบยืนยันตัวตน Cloudflare Turnstile (ใช้แทน CAPTCHA ภาพแบบเดิม)
+ */
+function mo_turnstile_config_path() {
+	return dirname(__FILE__) . '/turnstile_config.json';
+}
+
+function mo_turnstile_load_config() {
+	$def = array(
+		'enabled'    => false,
+		'site_key'   => '',
+		'secret_key' => '',
+		'theme'      => 'auto',
+		'updated_at' => 0,
+	);
+	$p = mo_turnstile_config_path();
+	if (!is_file($p)) return $def;
+	$raw = @file_get_contents($p);
+	$d = $raw !== false ? @json_decode($raw, true) : null;
+	if (!is_array($d)) return $def;
+
+	$theme = strtolower(trim((string)($d['theme'] ?? 'auto')));
+	if (!in_array($theme, array('auto', 'light', 'dark'), true)) $theme = 'auto';
+
+	return array(
+		'enabled'    => !empty($d['enabled']),
+		'site_key'   => trim((string)($d['site_key'] ?? '')),
+		'secret_key' => trim((string)($d['secret_key'] ?? '')),
+		'theme'      => $theme,
+		'updated_at' => intval($d['updated_at'] ?? 0),
+	);
+}
+
+function mo_turnstile_save_config($in) {
+	if (!is_array($in)) return array('ok' => false, 'error' => 'ข้อมูลไม่ถูกต้อง');
+	$cur = mo_turnstile_load_config();
+	$enabled = !empty($in['ts_enabled']);
+	$site_key = trim((string)($in['ts_site_key'] ?? ''));
+	$secret_key = trim((string)($in['ts_secret_key'] ?? ''));
+	if ($secret_key === '' && $cur['secret_key'] !== '') {
+		$secret_key = $cur['secret_key'];
+	}
+	$theme = strtolower(trim((string)($in['ts_theme'] ?? 'auto')));
+	if (!in_array($theme, array('auto', 'light', 'dark'), true)) $theme = 'auto';
+
+	if ($enabled && ($site_key === '' || $secret_key === '')) {
+		return array('ok' => false, 'error' => 'กรุณากรอก Site Key และ Secret Key ของ Cloudflare Turnstile ก่อนเปิดใช้งาน');
+	}
+
+	$payload = array(
+		'enabled'    => $enabled,
+		'site_key'   => $site_key,
+		'secret_key' => $secret_key,
+		'theme'      => $theme,
+		'updated_at' => time(),
+	);
+	$json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	if ($json === false || @file_put_contents(mo_turnstile_config_path(), $json . "\n", LOCK_EX) === false) {
+		return array('ok' => false, 'error' => 'ไม่สามารถบันทึกไฟล์ includes/turnstile_config.json ได้');
+	}
+	return array('ok' => true, 'message' => $enabled ? 'เปิดใช้งาน Cloudflare Turnstile แทน CAPTCHA เรียบร้อยแล้ว' : 'บันทึกการตั้งค่า Cloudflare Turnstile (ปิดใช้งาน) เรียบร้อยแล้ว');
+}
+
+function mo_turnstile_is_ready() {
+	$cfg = mo_turnstile_load_config();
+	return !empty($cfg['enabled']) && $cfg['site_key'] !== '' && $cfg['secret_key'] !== '';
+}
+
+function mo_challenge_mode() {
+	if (mo_turnstile_is_ready()) return 'turnstile';
+	if (defined('USE_CAPCHA') && USE_CAPCHA) return 'legacy';
+	return 'none';
+}
+
+function mo_turnstile_render_widget($id_prefix = 'mo-ts') {
+	$cfg = mo_turnstile_load_config();
+	if (empty($cfg['enabled']) || $cfg['site_key'] === '' || $cfg['secret_key'] === '') return '';
+	static $script_emitted = false;
+	$out = '';
+	if (!$script_emitted) {
+		$out .= '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' . "\n";
+		$script_emitted = true;
+	}
+	$sk = htmlspecialchars($cfg['site_key'], ENT_QUOTES, 'UTF-8');
+	$th = htmlspecialchars($cfg['theme'], ENT_QUOTES, 'UTF-8');
+	$pid = htmlspecialchars(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$id_prefix), ENT_QUOTES, 'UTF-8');
+	$out .= '<div id="' . $pid . '-turnstile" class="cf-turnstile" data-sitekey="' . $sk . '" data-theme="' . $th . '"></div>';
+	return $out;
+}
+
+function mo_challenge_render_html($id_prefix = 'mo-cap', $as_table_row = false) {
+	$mode = mo_challenge_mode();
+	if ($mode === 'none') return '';
+	$pfx = htmlspecialchars(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$id_prefix), ENT_QUOTES, 'UTF-8');
+
+	if ($mode === 'turnstile') {
+		$widget = mo_turnstile_render_widget($pfx);
+		if ($as_table_row) {
+			return '<tr><td colspan="2" align="center" style="padding:8px 0;">' . $widget . '</td></tr>';
+		}
+		return '<div class="mb-3"><div class="d-flex justify-content-center">' . $widget . '</div></div>';
+	}
+
+	$cap_file = (defined('CAPCHA_TYPE') && CAPCHA_TYPE == 2) ? 'capcha/val_img.php' : 'capcha/CaptchaSecurityImages.php';
+	$cap_w = defined('CAPCHA_WIDTH') ? intval(CAPCHA_WIDTH) : 80;
+	$cap_h = defined('CAPCHA_HEIGHT') ? intval(CAPCHA_HEIGHT) : 25;
+	$cap_n = defined('CAPCHA_NUM') ? intval(CAPCHA_NUM) : 3;
+	$cap_src = $cap_file . '?width=' . $cap_w . '&amp;height=' . $cap_h . '&amp;characters=' . $cap_n;
+
+	if ($as_table_row) {
+		return '<tr>'
+			. '<td align="right"><img src="' . $cap_src . '" width="' . $cap_w . '" height="' . $cap_h . '" align="absmiddle" alt="CAPTCHA" /></td>'
+			. '<td><input name="security_code" type="text" id="' . $pfx . '-code" maxlength="6" style="width:90px" /></td>'
+			. '</tr>';
+	}
+
+	return '<div class="mb-3">'
+		. '<label class="form-label fw-semibold small mb-1" for="' . $pfx . '-code">รหัสยืนยัน (CAPTCHA)</label>'
+		. '<div class="mo-captcha-box">'
+		. '<img id="' . $pfx . '-cap-img" src="' . $cap_src . '" width="' . $cap_w . '" height="' . $cap_h . '" alt="รหัสยืนยัน CAPTCHA">'
+		. '<button type="button" class="btn btn-outline-secondary btn-sm" data-mo-refresh-captcha="' . $pfx . '-cap-img" title="เปลี่ยนรหัสยืนยันใหม่" aria-label="เปลี่ยนรหัสยืนยันใหม่">&#x21bb;</button>'
+		. '<input id="' . $pfx . '-code" name="security_code" type="text" class="form-control" maxlength="6" placeholder="กรอกรหัส" autocomplete="off" required>'
+		. '</div>'
+		. '</div>';
+}
+
+function mo_turnstile_verify($token = null, $remote_ip = null) {
+	$cfg = mo_turnstile_load_config();
+	if (empty($cfg['enabled']) || $cfg['site_key'] === '' || $cfg['secret_key'] === '') {
+		return array('ok' => true);
+	}
+	$resp = ($token !== null) ? trim((string)$token) : trim((string)($_POST['cf-turnstile-response'] ?? ''));
+	if ($resp === '') {
+		return array('ok' => false, 'error' => 'กรุณายืนยันตัวตน Cloudflare Turnstile ก่อนดำเนินการ');
+	}
+	$ip = ($remote_ip !== null) ? trim((string)$remote_ip) : mo_sec_client_ip();
+	$post_fields = http_build_query(array(
+		'secret'   => $cfg['secret_key'],
+		'response' => $resp,
+		'remoteip' => $ip,
+	));
+	$url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+	$raw = false;
+	if (function_exists('curl_init')) {
+		$ch = curl_init($url);
+		curl_setopt($ch, CURLOPT_POST, true);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, $post_fields);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+		$raw = curl_exec($ch);
+		curl_close($ch);
+	} else {
+		$ctx = stream_context_create(array(
+			'http' => array(
+				'method'  => 'POST',
+				'header'  => "Content-Type: application/x-www-form-urlencoded\r\n",
+				'content' => $post_fields,
+				'timeout' => 8,
+			),
+		));
+		$raw = @file_get_contents($url, false, $ctx);
+	}
+	$data = is_string($raw) ? @json_decode($raw, true) : null;
+	if (is_array($data) && !empty($data['success'])) {
+		return array('ok' => true);
+	}
+	return array('ok' => false, 'error' => 'การยืนยันตัวตน Cloudflare Turnstile ไม่ผ่านหรือหมดอายุ กรุณาลองใหม่อีกครั้ง');
+}
+
+function mo_challenge_verify_or_fail() {
+	$mode = mo_challenge_mode();
+	if ($mode === 'none') return;
+	if ($mode === 'turnstile') {
+		$res = mo_turnstile_verify();
+		if (empty($res['ok'])) {
+			$msg = json_encode((string)($res['error'] ?? 'การยืนยันตัวตนไม่ผ่าน'), JSON_UNESCAPED_UNICODE);
+			echo "<script>alert({$msg});javascript:history.go(-1);</script>";
+			exit();
+		}
+		return;
+	}
+	$code = isset($_SESSION['security_code']) ? (string)$_SESSION['security_code'] : '';
+	unset($_SESSION['security_code']); //SEC-027: one attempt per code
+	$input_code = isset($_POST['security_code']) ? (string)$_POST['security_code'] : '';
+	if ($code === '' || $code != $input_code || $input_code === '') {
+		echo "<script>alert('!!!! กรุณากรอกโค๊ดให้ถูกต้อง !!!!');javascript:history.go(-1);</script>";
+		exit();
+	}
 }
