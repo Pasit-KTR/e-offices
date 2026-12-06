@@ -37,7 +37,18 @@ if ($__is_post) {
 		);
 		return;
 	}
-	mo_challenge_verify_or_fail();
+	if(USE_CAPCHA){
+		$__code = isset($_SESSION['security_code']) ? $_SESSION['security_code'] : '';
+		unset($_SESSION['security_code']); //SEC-027: one attempt per code
+		$__input_code = isset($_POST['security_code']) ? (string)$_POST['security_code'] : '';
+		if($__code === '' || $__code != $__input_code || $__input_code === '') {
+			echo "<script language='javascript'>" ;
+			echo "alert('!!!! กรุณากรอกโค๊ดให้ถูกต้อง !!!!')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.go(-1)</script>";
+			exit();
+		}
+	}
 
 	$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
 	if (!empty($_SESSION['user_user'])) {

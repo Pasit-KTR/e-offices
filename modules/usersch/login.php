@@ -55,7 +55,18 @@ if ($__is_post) {
 		);
 		return;
 	}
-	mo_challenge_verify_or_fail();
+	if(USE_CAPCHA){
+		$__code = isset($_SESSION['security_code']) ? $_SESSION['security_code'] : '';
+		unset($_SESSION['security_code']); //SEC-027: one attempt per code
+		$__input_code = isset($_POST['security_code']) ? (string)$_POST['security_code'] : '';
+		if($__code === '' || $__code != $__input_code || $__input_code === '') {
+			echo "<script language='javascript'>" ;
+			echo "alert('!!!! กรุณากรอกโค๊ดให้ถูกต้อง !!!!')" ;
+			echo "</script>" ;
+			echo "<script language='javascript'>javascript:history.go(-1)</script>";
+			exit();
+		}
+	}
 	$db->connectdb(function_exists('mo_user_auth_db') ? mo_user_auth_db() : AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$__sch_pwd_hash = '';
 	$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".mysql_real_escape_string($__login_user)."' AND status<>'2' LIMIT 1");
@@ -150,7 +161,21 @@ if($arr['usersch'] && !empty($arr['usersch']['id'])){
                             <td width="100" align="right"><b>รหัสผ่าน : </b></td>
                             <td><input type="password" name="password" /></td>
                           </tr>
-<?php echo function_exists('mo_challenge_render_html') ? mo_challenge_render_html('mo-sch-login2', true) : ''; ?>
+                          <?php 
+if(USE_CAPCHA){
+?>
+                          <tr>
+                            <td width="100" align="right"><?php if(CAPCHA_TYPE == 1){ 
+							echo "<img src=\"capcha/CaptchaSecurityImages.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
+						}else if(CAPCHA_TYPE == 2){ 
+							echo "<img src=\"capcha/val_img.php?width=".CAPCHA_WIDTH."&height=".CAPCHA_HEIGHT."&characters=".CAPCHA_NUM."\" width=\"".CAPCHA_WIDTH."\" height=\"".CAPCHA_HEIGHT."\" align=\"absmiddle\" />";
+						};?>
+                            </td>
+                            <td><input name="security_code" type="text" id="security_code" maxlength="6" /></td>
+                          </tr>
+                          <?php 
+}
+?>
                           <tr>
                             <td width="100" align="right"></td>
                             <td><input type="submit" value=" เข้าระบบ " /></td>

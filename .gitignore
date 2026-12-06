@@ -9,7 +9,6 @@ includes/security_locks.json
 includes/staff_admins.json
 includes/google_calendar_config.json
 includes/social_login_config.json
-includes/turnstile_config.json
 
 # Runtime logs & backups
 audit_log/*.log

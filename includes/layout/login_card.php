@@ -47,6 +47,11 @@ if ($__social_login) {
 	}
 }
 
+$__cap_src = '';
+if (defined('USE_CAPCHA') && USE_CAPCHA) {
+	$__cap_file = (defined('CAPCHA_TYPE') && CAPCHA_TYPE == 2) ? 'capcha/val_img.php' : 'capcha/CaptchaSecurityImages.php';
+	$__cap_src = $__cap_file . '?width=' . CAPCHA_WIDTH . '&amp;height=' . CAPCHA_HEIGHT . '&amp;characters=' . CAPCHA_NUM;
+}
 $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-login-wrap';
 ?>
 <div class="<?=$__wrap_cls;?>">
@@ -90,7 +95,16 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 					</div>
 				</div>
 
-				<?php echo function_exists('mo_challenge_render_html') ? mo_challenge_render_html($__pfx, false) : ''; ?>
+				<?php if (defined('USE_CAPCHA') && USE_CAPCHA) { ?>
+				<div class="mb-3">
+					<label class="form-label fw-semibold small mb-1" for="<?=$__pfx;?>-code">รหัสยืนยัน (CAPTCHA)</label>
+					<div class="mo-captcha-box">
+						<img id="<?=$__pfx;?>-cap-img" src="<?=$__cap_src;?>" width="<?=CAPCHA_WIDTH;?>" height="<?=CAPCHA_HEIGHT;?>" alt="รหัสยืนยัน CAPTCHA">
+						<button type="button" class="btn btn-outline-secondary btn-sm" data-mo-refresh-captcha="<?=$__pfx;?>-cap-img" title="เปลี่ยนรหัสยืนยันใหม่" aria-label="เปลี่ยนรหัสยืนยันใหม่">&#x21bb;</button>
+						<input id="<?=$__pfx;?>-code" name="security_code" type="text" class="form-control" maxlength="6" placeholder="กรอกรหัส" autocomplete="off" required>
+					</div>
+				</div>
+				<?php } ?>
 
 				<div class="d-grid mt-3">
 					<button type="submit" name="submit" value="เข้าระบบ" class="btn btn-primary btn-lg fw-semibold">
@@ -210,4 +224,4 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 		</div>
 	</div>
 </div>
-<?php unset($mo_login_opts, $__opt, $__action, $__form_name, $__onsubmit, $__title, $__subtitle, $__error, $__show_links, $__telegram, $__social_login, $__has_tg, $__gg_ready, $__ln_ready, $__social_ret, $__show_tg_btn, $__social_cols, $__standalone, $__pfx, $__wrap_cls); ?>
+<?php unset($mo_login_opts, $__opt, $__action, $__form_name, $__onsubmit, $__title, $__subtitle, $__error, $__show_links, $__telegram, $__social_login, $__has_tg, $__gg_ready, $__ln_ready, $__social_ret, $__show_tg_btn, $__social_cols, $__standalone, $__pfx, $__cap_src, $__wrap_cls); ?>
