@@ -15,6 +15,7 @@ $mo_tags_list = array();
 function mo_upd_is_protected($rel) {
 	$rel = ltrim(str_replace('\\', '/', (string)$rel), '/');
 	$exact = array(
+		'.user.ini',
 		'includes/config.local.php',
 		'includes/admin_pin.in.php',
 		'includes/years_config.json',
@@ -22,6 +23,8 @@ function mo_upd_is_protected($rel) {
 		'includes/updater_config.json',
 		'includes/security_audit.jsonl',
 		'includes/security_locks.json',
+		'includes/security_config.json',
+		'includes/social_login_config.json',
 		'includes/staff_admins.json',
 		'includes/google_calendar_config.json',
 		'includes/captcha_status.txt',
@@ -31,7 +34,10 @@ function mo_upd_is_protected($rel) {
 		'includes/custom_fonts.json',
 	);
 	if (in_array($rel, $exact, true)) return true;
-	if (preg_match('#^(\.git|audit_log|backups|data[^/]*|graphify-out|images/school_logo|adminicon|usericon|userschicon)(/|$)#i', $rel)) {
+	if (preg_match('#^laysen/#i', $rel) && !in_array($rel, array('laysen/Received stamp.png', 'laysen/index.php'), true)) {
+		return true;
+	}
+	if (preg_match('#^(\.git|\.agents|audit_log|backups|data[^/]*|graphify-out|images/school_logo|adminicon|usericon|userschicon|รายงานทดสอบระบบ)(/|$)#i', $rel)) {
 		return true;
 	}
 	return false;
@@ -60,46 +66,111 @@ function mo_upd_http_get($url, $token = '', $save_to = null) {
 		return array('ok' => false, 'error' => 'เซิร์ฟเวอร์ไม่ได้เปิด PHP Extension: cURL');
 	}
 	$headers = array(
-		'User-Agent: E-Offices-Updater/1.0',
+		'User-Agent: E-Offices-Updater/1.1',
 		'Accept: application/vnd.github+json',
 	);
 	if ($token !== '') {
 		$headers[] = 'Authorization: Bearer ' . $token;
 	}
+
+	// กรณีดาวน์โหลดไฟล์ (เช่น zipball): แยกขั้นตอนรับ 302 Location จาก api.github.com ก่อน
+	// แล้วค่อยดาวน์โหลดจาก codeload.github.com โดยไม่ส่ง header Authorization ข้ามโดเมน
+	if ($save_to !== null) {
+		$ch1 = curl_init($url);
+		curl_setopt($ch1, CURLOPT_HTTPHEADER, $headers);
+		curl_setopt($ch1, CURLOPT_FOLLOWLOCATION, false);
+		curl_setopt($ch1, CURLOPT_HEADER, true);
+		curl_setopt($ch1, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch1, CURLOPT_CONNECTTIMEOUT, 15);
+		curl_setopt($ch1, CURLOPT_TIMEOUT, 60);
+		curl_setopt($ch1, CURLOPT_SSL_VERIFYPEER, true);
+
+		$raw1 = curl_exec($ch1);
+		$code1 = (int)curl_getinfo($ch1, CURLINFO_HTTP_CODE);
+		$hdr_size = (int)curl_getinfo($ch1, CURLINFO_HEADER_SIZE);
+		$cerr1 = curl_error($ch1);
+		curl_close($ch1);
+
+		if ($cerr1 !== '') {
+			return array('ok' => false, 'code' => $code1, 'error' => 'เชื่อมต่อ GitHub ไม่สำเร็จ: ' . $cerr1);
+		}
+		$hdr_str = is_string($raw1) ? substr($raw1, 0, $hdr_size) : '';
+		$body1   = is_string($raw1) ? substr($raw1, $hdr_size) : '';
+
+		if ($code1 >= 300 && $code1 < 400 && preg_match('/^location:\s*(\S+)/im', $hdr_str, $m)) {
+			$dl_url = trim($m[1]);
+			$fp = @fopen($save_to, 'wb');
+			if (!$fp) {
+				return array('ok' => false, 'error' => 'ไม่สามารถสร้างไฟล์ชั่วคราวได้: ' . basename($save_to));
+			}
+			$ch2 = curl_init($dl_url);
+			curl_setopt($ch2, CURLOPT_HTTPHEADER, array('User-Agent: E-Offices-Updater/1.1', 'Accept: */*'));
+			curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, true);
+			curl_setopt($ch2, CURLOPT_MAXREDIRS, 5);
+			curl_setopt($ch2, CURLOPT_CONNECTTIMEOUT, 15);
+			curl_setopt($ch2, CURLOPT_TIMEOUT, 120);
+			curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, true);
+			curl_setopt($ch2, CURLOPT_FILE, $fp);
+			curl_exec($ch2);
+			$code2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+			$cerr2 = curl_error($ch2);
+			curl_close($ch2);
+			fclose($fp);
+
+			if ($cerr2 !== '') {
+				return array('ok' => false, 'code' => $code2, 'error' => 'ดาวน์โหลดไฟล์อัปเดตไม่สำเร็จ: ' . $cerr2);
+			}
+			if ($code2 < 200 || $code2 >= 300) {
+				return array('ok' => false, 'code' => $code2, 'error' => "ดาวน์โหลด ZIP จาก GitHub ไม่สำเร็จ (HTTP {$code2})");
+			}
+			return array('ok' => true, 'code' => $code2, 'body' => true);
+		}
+
+		if ($code1 >= 200 && $code1 < 300) {
+			if (@file_put_contents($save_to, $body1) === false) {
+				return array('ok' => false, 'error' => 'ไม่สามารถบันทึกไฟล์ชั่วคราวได้: ' . basename($save_to));
+			}
+			return array('ok' => true, 'code' => $code1, 'body' => true);
+		}
+
+		$gh_msg = '';
+		$ej = @json_decode($body1, true);
+		if (is_array($ej) && !empty($ej['message'])) {
+			$gh_msg = ' — ' . (string)$ej['message'];
+		}
+		$hint = ($code1 === 401 || $code1 === 403 || $code1 === 404)
+			? ' (ตรวจสอบชื่อ Repo และ GitHub Token — หากเป็น Private Repo ต้องใส่ Token ที่มีสิทธิ์ Contents: Read-only)'
+			: '';
+		return array('ok' => false, 'code' => $code1, 'error' => "GitHub ตอบกลับ HTTP {$code1}{$gh_msg}{$hint}");
+	}
+
 	$ch = curl_init($url);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 	curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-	curl_setopt($ch, CURLOPT_TIMEOUT, 120);
+	curl_setopt($ch, CURLOPT_TIMEOUT, 60);
 	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-
-	$fp = null;
-	if ($save_to !== null) {
-		$fp = @fopen($save_to, 'wb');
-		if (!$fp) {
-			curl_close($ch);
-			return array('ok' => false, 'error' => 'ไม่สามารถสร้างไฟล์ชั่วคราวได้: ' . basename($save_to));
-		}
-		curl_setopt($ch, CURLOPT_FILE, $fp);
-	} else {
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-	}
+	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
 	$body = curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$cerr = curl_error($ch);
 	curl_close($ch);
-	if ($fp) fclose($fp);
 
 	if ($cerr !== '') {
 		return array('ok' => false, 'code' => $code, 'error' => 'เชื่อมต่อ GitHub ไม่สำเร็จ: ' . $cerr);
 	}
 	if ($code < 200 || $code >= 300) {
+		$gh_msg = '';
+		$ej = is_string($body) ? @json_decode($body, true) : null;
+		if (is_array($ej) && !empty($ej['message'])) {
+			$gh_msg = ' — ' . (string)$ej['message'];
+		}
 		$hint = ($code === 401 || $code === 403 || $code === 404)
 			? ' (ตรวจสอบชื่อ Repo และ GitHub Token — หากเป็น Private Repo ต้องใส่ Token ที่มีสิทธิ์ Contents: Read-only)'
 			: '';
-		return array('ok' => false, 'code' => $code, 'error' => "GitHub ตอบกลับ HTTP {$code}{$hint}");
+		return array('ok' => false, 'code' => $code, 'error' => "GitHub ตอบกลับ HTTP {$code}{$gh_msg}{$hint}");
 	}
 	return array('ok' => true, 'code' => $code, 'body' => $body);
 }
@@ -119,24 +190,55 @@ function mo_upd_create_local_backup($root, $bkp_dir, $cur_ver) {
 	if ($zip->open($zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 		return array('ok' => false, 'error' => 'ไม่สามารถสร้างไฟล์สำรองก่อนอัปเดตได้');
 	}
-	$dir_it = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
-	$filter_it = new RecursiveCallbackFilterIterator($dir_it, function ($current) use ($root) {
-		if ($current->isLink()) return false;
-		$rel = ltrim(str_replace('\\', '/', substr($current->getPathname(), strlen($root))), '/');
-		if (mo_upd_is_protected($rel)) return false;
-		return true;
-	});
-	$it = new RecursiveIteratorIterator($filter_it, RecursiveIteratorIterator::LEAVES_ONLY);
+
 	$count = 0;
-	foreach ($it as $f) {
-		if (!$f->isFile() || $f->isLink()) continue;
-		if ($f->getSize() > 52428800) continue; // ข้ามไฟล์เดี่ยวที่ใหญ่เกิน 50MB (ไม่ใช่ไฟล์โค้ดระบบ)
-		$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
-		if (mo_upd_is_protected($rel)) continue;
-		$zip->addFile($f->getPathname(), $rel);
-		$count++;
+	$batch = 0;
+	try {
+		$dir_it = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
+		$filter_it = new RecursiveCallbackFilterIterator($dir_it, function ($current) use ($root) {
+			if ($current->isLink()) return false;
+			$rel = ltrim(str_replace('\\', '/', substr($current->getPathname(), strlen($root))), '/');
+			if (mo_upd_is_protected($rel)) return false;
+			return true;
+		});
+		$it = new RecursiveIteratorIterator(
+			$filter_it,
+			RecursiveIteratorIterator::LEAVES_ONLY,
+			RecursiveIteratorIterator::CATCH_GET_CHILD
+		);
+		foreach ($it as $f) {
+			if (!$f->isFile() || $f->isLink() || !$f->isReadable()) continue;
+			if ($f->getSize() > 52428800) continue; // ข้ามไฟล์เดี่ยวที่ใหญ่เกิน 50MB (ไม่ใช่ไฟล์โค้ดระบบ)
+			$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
+			if (mo_upd_is_protected($rel)) continue;
+			$zip->addFile($f->getPathname(), $rel);
+			$count++;
+			$batch++;
+			// ปิดและเปิด ZIP ใหม่ทุก 200 ไฟล์ เพื่อป้องกันปัญหา Linux/aaPanel ulimit (Too many open files)
+			if ($batch >= 200) {
+				if (!$zip->close()) {
+					$st = method_exists($zip, 'getStatusString') ? $zip->getStatusString() : '';
+					@unlink($zip_path);
+					return array('ok' => false, 'error' => 'บันทึกไฟล์สำรองไม่สำเร็จระหว่างบีบอัด (' . $st . ')');
+				}
+				if ($zip->open($zip_path) !== true) {
+					@unlink($zip_path);
+					return array('ok' => false, 'error' => 'ไม่สามารถเปิดไฟล์สำรองต่อเนื่องได้');
+				}
+				$batch = 0;
+			}
+		}
+	} catch (Throwable $e) {
+		@$zip->close();
+		@unlink($zip_path);
+		return array('ok' => false, 'error' => 'เกิดข้อผิดพลาดขณะสแกนไฟล์สำรอง: ' . $e->getMessage());
 	}
-	$zip->close();
+
+	if (!$zip->close()) {
+		$st = method_exists($zip, 'getStatusString') ? $zip->getStatusString() : '';
+		@unlink($zip_path);
+		return array('ok' => false, 'error' => 'ไม่สามารถปิดและบันทึกไฟล์สำรอง ZIP ได้ (' . $st . ')');
+	}
 
 	// เก็บไฟล์สำรองล่าสุดไม่เกิน 5 ชุด
 	$all = glob($bkp_dir . '/backup_*.zip');
@@ -155,9 +257,10 @@ function mo_upd_extract_zip_to_root($zip_path, $root, $strip_top_dir = true) {
 	}
 	$zip = new ZipArchive();
 	if ($zip->open($zip_path) !== true) {
-		return array('ok' => false, 'error' => 'ไฟล์ ZIP เสียหายหรือไม่สามารถเปิดได้');
+		return array('ok' => false, 'error' => 'ไฟล์ ZIP เสียหายหรือไม่สามารถเปิดได้ (ตรวจสอบว่า Token ยังไม่หมดอายุ)');
 	}
 	$copied = 0;
+	$unchanged = 0;
 	$skipped = 0;
 	for ($i = 0; $i < $zip->numFiles; $i++) {
 		$entry = $zip->getNameIndex($i);
@@ -175,15 +278,28 @@ function mo_upd_extract_zip_to_root($zip_path, $root, $strip_top_dir = true) {
 			continue;
 		}
 		$target = $root . '/' . $rel;
+		$data = $zip->getFromIndex($i);
+		if ($data === false) {
+			$zip->close();
+			return array('ok' => false, 'error' => 'อ่านข้อมูลจากไฟล์ ZIP ไม่สำเร็จ: ' . $rel);
+		}
+		// ข้ามไฟล์ที่เนื้อหาเหมือนเดิมทุกประการ (ลดเวลาอัปเดตและลดปัญหาสิทธิ์บนไฟล์ที่ไม่ได้เปลี่ยน)
+		if (is_file($target) && @filesize($target) === strlen($data) && @file_get_contents($target) === $data) {
+			$unchanged++;
+			continue;
+		}
 		$dir = dirname($target);
 		if (!is_dir($dir) && !@mkdir($dir, 0775, true)) {
+			$err = error_get_last();
+			$detail = !empty($err['message']) ? ' (' . $err['message'] . ')' : '';
 			$zip->close();
-			return array('ok' => false, 'error' => 'สร้างโฟลเดอร์ไม่สำเร็จ: ' . dirname($rel));
+			return array('ok' => false, 'error' => 'สร้างโฟลเดอร์ไม่สำเร็จ: ' . dirname($rel) . $detail);
 		}
-		$data = $zip->getFromIndex($i);
-		if ($data === false || @file_put_contents($target, $data) === false) {
+		if (@file_put_contents($target, $data) === false) {
+			$err = error_get_last();
+			$detail = !empty($err['message']) ? ' (' . $err['message'] . ')' : '';
 			$zip->close();
-			return array('ok' => false, 'error' => 'เขียนไฟล์ไม่สำเร็จ: ' . $rel);
+			return array('ok' => false, 'error' => 'เขียนไฟล์ไม่สำเร็จ: ' . $rel . $detail . ' — กรุณาตรวจสอบสิทธิ์เจ้าของไฟล์ (chown -R www:www)');
 		}
 		$copied++;
 	}
@@ -191,7 +307,7 @@ function mo_upd_extract_zip_to_root($zip_path, $root, $strip_top_dir = true) {
 	if (function_exists('opcache_reset')) {
 		@opcache_reset();
 	}
-	return array('ok' => true, 'copied' => $copied, 'skipped' => $skipped);
+	return array('ok' => true, 'copied' => $copied, 'unchanged' => $unchanged, 'skipped' => $skipped);
 }
 
 $cfg = mo_upd_load_cfg($mo_cfg_file);
@@ -251,7 +367,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_upd_action'])) {
 					if ($cm_date !== '') $cm_date = date('d/m/Y H:i', strtotime($cm_date));
 				}
 
-				$r_tags = mo_upd_http_get("https://api.github.com/repos/{$repo}/tags?per_page=20", $tok);
+				$r_tags = mo_upd_http_get("https://api.github.com/repos/{$repo}/tags?per_page=50", $tok);
 				if ($r_tags['ok']) {
 					$tj = @json_decode($r_tags['body'], true);
 					if (is_array($tj)) {
@@ -263,6 +379,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_upd_action'])) {
 								);
 							}
 						}
+						usort($mo_tags_list, function ($a, $b) {
+							return version_compare(ltrim($b['name'], 'vV'), ltrim($a['name'], 'vV'));
+						});
 					}
 				}
 
@@ -284,11 +403,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_upd_action'])) {
 			if (!preg_match('/^[A-Za-z0-9._\/-]{1,80}$/', $ref_name)) {
 				$mo_err = 'ชื่อเวอร์ชัน (Ref/Tag) ไม่ถูกต้อง';
 			} else {
-				// 3.1 สำรองโค้ดเวอร์ชันปัจจุบันก่อนทุกครั้ง
-				$bkp = mo_upd_create_local_backup($mo_root, $mo_bkp_dir, $mo_cur_ver);
+				$skip_backup = !empty($_POST['skip_backup']);
+				// 3.1 สำรองโค้ดเวอร์ชันปัจจุบันก่อน (เว้นแต่เลือกข้าม)
+				$bkp = $skip_backup
+					? array('ok' => true, 'file' => '(ข้ามการสำรอง)', 'count' => 0)
+					: mo_upd_create_local_backup($mo_root, $mo_bkp_dir, $mo_cur_ver);
 				if (!$bkp['ok']) {
 					$mo_err = 'ยกเลิกการอัปเดตเพราะสำรองข้อมูลก่อนอัปเดตไม่สำเร็จ: ' . $bkp['error'];
 				} else {
+					if (!is_dir($mo_bkp_dir)) @mkdir($mo_bkp_dir, 0775, true);
 					// 3.2 ดาวน์โหลด ZIP จาก GitHub
 					$zip_ref = ($ref_type === 'tag') ? ('refs/tags/' . rawurlencode($ref_name)) : rawurlencode($ref_name);
 					$url = "https://api.github.com/repos/{$cfg['repo']}/zipball/{$zip_ref}";
@@ -298,7 +421,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_upd_action'])) {
 						@unlink($tmp_zip);
 						$mo_err = $dl['error'];
 					} else {
-						// 3.3 แตกไฟล์ทับเฉพาะโค้ดระบบ (ข้ามไฟล์ config/PIN/years/data ของเซิร์ฟเวอร์)
+						// 3.3 แตกไฟล์ทับเฉพาะไฟล์โค้ดที่มีการเปลี่ยนแปลง (ข้ามไฟล์ config/PIN/years/data/laysen ของเซิร์ฟเวอร์)
 						$ex = mo_upd_extract_zip_to_root($tmp_zip, $mo_root, true);
 						@unlink($tmp_zip);
 						if (!$ex['ok']) {
@@ -307,10 +430,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_upd_action'])) {
 							$new_ver = is_file($mo_root . '/VERSION') ? trim((string)@file_get_contents($mo_root . '/VERSION')) : $ref_name;
 							$verb = ($ref_type === 'tag' && version_compare(ltrim($ref_name, 'vV'), $mo_cur_ver, '<')) ? 'ดาวน์เกรด' : 'อัปเดต';
 							if (function_exists('mo_sec_audit_log')) {
-								mo_sec_audit_log('system_update', (string)($_SESSION['admin_user'] ?? 'admin'), "{$verb}ระบบจาก v{$mo_cur_ver} -> {$ref_name} (v{$new_ver}) สำเร็จ (+{$ex['copied']} ไฟล์, สำรอง: {$bkp['file']})", 'admin');
+								mo_sec_audit_log('system_update', (string)($_SESSION['admin_user'] ?? 'admin'), "{$verb}ระบบจาก v{$mo_cur_ver} -> {$ref_name} (v{$new_ver}) สำเร็จ (อัปเดต {$ex['copied']} ไฟล์, เหมือนเดิม {$ex['unchanged']}, สำรอง: {$bkp['file']})", 'admin');
 							}
 							$mo_cur_ver = $new_ver;
-							$mo_msg = "{$verb}ระบบเป็น {$ref_name} (v{$new_ver}) เรียบร้อยแล้ว! อัปเดต {$ex['copied']} ไฟล์ (ข้ามไฟล์ตั้งค่าเฉพาะเซิร์ฟเวอร์ {$ex['skipped']} รายการ · สำรองเวอร์ชันเดิมไว้ที่ {$bkp['file']})";
+							$mo_msg = "{$verb}ระบบเป็น {$ref_name} (v{$new_ver}) เรียบร้อยแล้ว! อัปเดต {$ex['copied']} ไฟล์ (เหมือนเดิม {$ex['unchanged']} ไฟล์ · ข้ามไฟล์ตั้งค่า {$ex['skipped']} รายการ · สำรอง: {$bkp['file']})";
 						}
 					}
 				}
@@ -404,14 +527,17 @@ mo_ui_alert($mo_err, 'danger');
 							<div class="small text-muted mt-1">รายละเอียดล่าสุด: <?=mo_e($mo_check_res['commit_msg']);?></div>
 						<?php } ?>
 					</div>
-					<form method="post" action="index.php?name=admin&amp;file=system_update" class="m-0">
+					<form method="post" action="index.php?name=admin&amp;file=system_update" class="m-0 d-flex flex-column align-items-end gap-1">
 						<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 						<input type="hidden" name="mo_upd_action" value="apply_ref">
 						<input type="hidden" name="ref_type" value="branch">
 						<input type="hidden" name="ref_name" value="<?=mo_e($cfg['branch']);?>">
-						<button type="submit" class="btn btn-success fw-bold" onclick="return confirm('ยืนยันอัปเดตระบบจาก GitHub (<?=mo_e($cfg['branch']);?> → v<?=mo_e($mo_check_res['remote_ver']);?>)?\n\nระบบจะสำรองโค้ดเวอร์ชันเดิมให้อัตโนมัติ และไม่แตะต้องไฟล์ตั้งค่า/ฐานข้อมูล/data25XX');">
+						<button type="submit" class="btn btn-success fw-bold" onclick="return confirm('ยืนยันอัปเดตระบบจาก GitHub (<?=mo_e($cfg['branch']);?> → v<?=mo_e($mo_check_res['remote_ver']);?>)?\n\nระบบจะอัปเดตเฉพาะไฟล์โค้ดที่เปลี่ยนแปลง และไม่แตะต้องไฟล์ตั้งค่า/ฐานข้อมูล/data25XX/laysen');">
 							🚀 อัปเดตเป็น v<?=mo_e($mo_check_res['remote_ver']);?> ทันที
 						</button>
+						<label class="small text-muted user-select-none" style="cursor:pointer;">
+							<input type="checkbox" name="skip_backup" value="1" class="form-check-input me-1"> ข้ามการสำรอง ZIP ก่อนอัปเดต (เร็วขึ้น / ลด timeout)
+						</label>
 					</form>
 				</div>
 			</div>
