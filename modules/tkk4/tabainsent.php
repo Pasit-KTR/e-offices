@@ -23,11 +23,10 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 <form name="form3" method="post" action="?name=tkk4&file=tabainsent">
   <table width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
     <tr class="unnamed1">
-		<td  width="55%" class="unnamed2"><A HREF="?name=tkk4&file=tabainsent">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>&nbsp;&nbsp;<B>ทะเบียนส่งหนังสือราชการ<?=WEB_AREA;?></B></td>
+		<td  width="60%" class="unnamed2"><A HREF="?name=tkk4&file=tabainsent">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>&nbsp;&nbsp;<B>ทะเบียนส่งหนังสือราชการ<?=WEB_AREA;?></B></td>
 		<td width="20%" class="unnamed2"><div align="right"><strong>ระบุชื่อหรือเลขทะเบียนที่ต้องการค้นหา&nbsp;&nbsp;</strong></div></td>
 		<td align="right" width="15%"><input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($_REQUEST['search'] ?? ''), ENT_QUOTES, 'UTF-8');?>"></td>
       <td width="5%"><div align="right"><input type="submit" name="Submit2" value="ค้นหา">&nbsp;&nbsp;</div></td>
-<td width="5%"><div align="center"><A HREF="javascript:NewWindow('popup2.php?name=tkk4&amp;file=printtabain','acepopup','1024','720','center','front');">พิมพ์</FONT></a></div></td>
     </tr>
   </table>
   </form>

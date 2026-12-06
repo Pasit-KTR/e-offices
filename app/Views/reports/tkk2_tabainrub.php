@@ -13,7 +13,7 @@ $months = [1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ
 			<div class="text-muted small">คลิกที่ชื่อเรื่องเพื่อเปิดดูรายละเอียดและเอกสารแนบ</div>
 		</div>
 		<div class="d-flex flex-wrap gap-2">
-			<a href="?name=tkk2&amp;file=tabainrubexcel" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
+			<a href="export_register_excel.php?type=tkk2&amp;scope=office<?= $search !== '' ? '&amp;search=' . urlencode($search) : '' ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
 			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
 		</div>
 	</div>

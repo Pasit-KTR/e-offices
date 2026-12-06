@@ -48,7 +48,10 @@ $base_url = '?name=tkk4&file=sentschool&category=' . $uid . ($search_q !== '' ? 
 			</h4>
 			<div class="text-muted small">คลิกที่ชื่อเรื่องเพื่อเปิดดูรายละเอียดและไฟล์แนบ</div>
 		</div>
-		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="export_register_excel.php?type=tkk4&amp;scope=person<?= $search_q !== '' ? '&amp;search=' . urlencode($search_q) : '' ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
 	</div>
 
 	<div class="card border-0 shadow-sm mb-3">

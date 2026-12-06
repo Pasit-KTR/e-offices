@@ -12,6 +12,7 @@ use App\Core\Security;
 			<div class="text-muted small">ตรวจสอบเลขที่คำสั่ง วันที่บังคับใช้ และดาวน์โหลดไฟล์คำสั่ง</div>
 		</div>
 		<div class="d-flex flex-wrap gap-2">
+			<a href="export_register_excel.php?type=kamsang&amp;scope=office<?= $search !== '' ? '&amp;search=' . urlencode($search) : '' ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
 			<?php if (!$isReadonly): ?>
 				<a href="?name=kamsang&amp;file=addtabain&amp;op=kamsang_add" class="btn btn-outline-primary btn-sm">+ ออกเลขคำสั่ง</a>
 			<?php endif; ?>

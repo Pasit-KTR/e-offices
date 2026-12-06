@@ -18,14 +18,34 @@ $__tkk1_font_stack = ($__tkk1_memo_font !== '' ? "'{$__tkk1_memo_font}', " : "")
 	justify-content: center;
 	text-align: center;
 }
-.tkk1-head-wrap .tkk1-crut-img {
+.tkk1-head-wrap .tkk1-head-left {
 	position: absolute;
 	left: 0;
 	bottom: 0;
+	display: flex;
+	align-items: flex-end;
+}
+.tkk1-head-wrap .tkk1-crut-img {
 	max-width: none !important;
 	width: auto !important;
 	height: 1.5cm !important;
 	display: block !important;
+}
+.tkk1-head-wrap .tkk1-priority-spacer {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 16pt !important;
+	white-space: pre;
+}
+.tkk1-head-wrap .tkk1-priority-stamp {
+	font-family: <?=$__tkk1_font_stack;?> !important;
+	font-size: 32pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #cc0000 !important;
+	line-height: 0.95;
+	white-space: nowrap;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
 }
 .tkk1-head-wrap .tkk1-head-title,
 .tkk1-head-wrap .tkk1-head-title font {
@@ -229,10 +249,19 @@ if(!$arr['tkk1']['id']){
 	<THEAD class="tkk1-print-head"><TR><TD colspan="2" class="tkk1-print-spacer-top"><div></div></TD></TR></THEAD>
 	<TFOOT class="tkk1-print-foot"><TR><TD colspan="2" class="tkk1-print-spacer-bottom"><div></div></TD></TR></TFOOT>
 	<TBODY>
+<?php
+$__tkk1_pr_map = array(2 => 'ด่วน', 3 => 'ด่วนมาก', 4 => 'ด่วนที่สุด');
+$__tkk1_pr_text = $__tkk1_pr_map[intval($arr['tkk1']['praphet'] ?? 0)] ?? '';
+?>
 	<TR class="tkk1-head-row tkk1-no-break">
 		<TD colspan="2">
 			<div class="tkk1-head-wrap">
-				<img src="images/crut.png" alt="ตราครุฑ" class="tkk1-crut-img">
+				<div class="tkk1-head-left">
+					<img src="images/crut.png" alt="ตราครุฑ" class="tkk1-crut-img">
+					<?php if ($__tkk1_pr_text !== ''): ?>
+					<span class="tkk1-priority-spacer">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="tkk1-priority-stamp"><?= $__tkk1_pr_text ?></span>
+					<?php endif; ?>
+				</div>
 				<span class="tkk1-head-title"><FONT COLOR="#000000" size="5">บันทึกข้อความ</FONT></span>
 			</div>
 		</TD>

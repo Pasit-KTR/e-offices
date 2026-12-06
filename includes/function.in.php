@@ -1043,23 +1043,8 @@ function CheckSecretReader(){
 	global $db ;
 	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
 	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
-	$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
-	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
-	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
-	$arr['admin'] = false;
-	if ($au !== '' && $ap !== '') {
-		$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
-		$arr['admin'] = $res['admin'] ? $db->fetch($res['admin']) : false;
-	}
-	if ($arr['admin'] && !empty($arr['admin']['id'])) {
-		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
-		return;
-	}
-	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
-		if (empty($GLOBALS['MO_ADMIN_PIN_PAGE'])) mo_require_admin_pin(1);
-		return;
-	}
+
+	// 1. ตรวจสิทธิ์บุคลากรก่อน เพื่อไม่ให้ผู้ใช้ที่มี session admin ค้างอยู่ถูกเด้งไปหน้า Admin PIN
 	$db->connectdb($user_db,DB_USERNAME,DB_PASSWORD);
 	$uu = mysql_real_escape_string(isset($_SESSION['user_user']) ? $_SESSION['user_user'] : '');
 	$up = mysql_real_escape_string(isset($_SESSION['user_pwd']) ? $_SESSION['user_pwd'] : '');
@@ -1072,19 +1057,48 @@ function CheckSecretReader(){
 		$arr['user'] = $res['user'] ? $db->fetch($res['user']) : false;
 	}
 	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$__allow_secret = false;
+
 	if ($arr['user'] && !empty($arr['user']['id'])) {
-		$__allow_secret = mo_role_can($arr['user'], 'secret_docs')
+		$__req_scope = strtolower(trim((string)($_REQUEST['scope'] ?? '')));
+		$__allow_secret = (function_exists('mo_role_can') && mo_role_can($arr['user'], 'secret_docs'))
 			|| (string)($arr['user']['lab'] ?? '') === '17'
 			|| (string)($arr['user']['work'] ?? '') === '17';
+		if (!$__allow_secret && $__req_scope === 'group') {
+			$__allow_secret = (function_exists('mo_role_can') && mo_role_can($arr['user'], 'secret_group_reg'))
+				|| (string)($arr['user']['odgroup'] ?? '') === '4';
+		}
+		if (!$__allow_secret && $__req_scope === 'person') {
+			$__allow_secret = (function_exists('mo_role_can') && mo_role_can($arr['user'], 'secret_person_reg'));
+		}
+		if ($__allow_secret) {
+			return;
+		}
 	}
-	if(!$__allow_secret){
-		echo "<script language='javascript'>" ;
-		echo "alert('เฉพาะเจ้าหน้าที่หนังสือลับและผู้บริหารเท่านั้น')" ;
-		echo "</script>" ;
-		echo "<script language='javascript'>javascript:history.go(-1)</script>";
-		exit();
+
+	// 2. ตรวจสิทธิ์ผู้ดูแลระบบ (ไม่ต้องถาม Admin PIN ซ้ำในหน้าทะเบียนลับ)
+	$db->connectdb($admin_db,DB_USERNAME,DB_PASSWORD);
+	$au = mysql_real_escape_string(isset($_SESSION['admin_user']) ? $_SESSION['admin_user'] : '');
+	$ap = mysql_real_escape_string(isset($_SESSION['admin_pwd']) ? $_SESSION['admin_pwd'] : '');
+	$arr['admin'] = false;
+	if ($au !== '' && $ap !== '') {
+		$res['admin'] = $db->select_query("SELECT id FROM ".TB_ADMIN." WHERE username='$au' AND password='$ap' AND username<>'' ");
+		$arr['admin'] = $res['admin'] ? $db->fetch($res['admin']) : false;
 	}
+	if ($arr['admin'] && !empty($arr['admin']['id'])) {
+		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		return;
+	}
+	if ($au !== '' && $ap !== '' && mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '')) {
+		if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		return;
+	}
+	if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+
+	echo "<script language='javascript'>" ;
+	echo "alert('เฉพาะเจ้าหน้าที่หนังสือลับและผู้บริหารเท่านั้น')" ;
+	echo "</script>" ;
+	echo "<script language='javascript'>javascript:history.go(-1)</script>";
+	exit();
 }
 
 function mo_require_any_login() {

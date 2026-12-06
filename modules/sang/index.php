@@ -1,13 +1,13 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 $__u_esc = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
-$__cur_u = $db->fetch($db->select_query("SELECT id, category_name, work, odgroup, working, lab FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1")) ?: array();
+$__cur_u = $db->fetch($db->select_query("SELECT id, category_name, work, odgroup, working, lab FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1")) ?: array();
 $__uid = intval($__cur_u['id'] ?? 0);
 $__uname = trim((string)($__cur_u['category_name'] ?? ''));
 $__uwork = (string)($__cur_u['work'] ?? '');
 $__is_admin = !empty($_SESSION['admin_user']);
-$__is_full_secret = $__is_admin || in_array($__uwork, array('2','3','17'), true) || ((string)($__cur_u['lab'] ?? '') === '17');
+$__is_full_secret = $__is_admin || in_array($__uwork, array('2', '3', '17'), true) || ((string)($__cur_u['lab'] ?? '') === '17');
 $__is_odgroup = ($__uwork === '4' || (string)($__cur_u['odgroup'] ?? '') === '4');
 
 $__scope = trim((string)($_REQUEST['scope'] ?? ''));
@@ -31,7 +31,7 @@ if ($__scope === 'person') {
 	$__vals = array("'" . $__uid . "'");
 	if ($__uname !== '') $__vals[] = "'" . mysql_real_escape_string($__uname) . "'";
 	if ($__wg > 0) {
-		$__q_mem = $db->select_query("SELECT id, category_name FROM ".TB_user." WHERE working='{$__wg}'");
+		$__q_mem = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE working='{$__wg}'");
 		while ($__q_mem && ($__m = $db->fetch($__q_mem))) {
 			$__mid = "'" . intval($__m['id']) . "'";
 			$__ids[] = $__mid;
@@ -46,75 +46,118 @@ if ($__scope === 'person') {
 }
 $__scope_qs = ($__scope === 'person' || $__scope === 'group') ? '&scope=' . $__scope : '';
 $search = trim((string)($_REQUEST['search'] ?? ''));
-?>
-  <table width=100%  height=500 border="0" align="left" cellpadding="0" cellspacing="0">
-    <tr >
-		<td Valign="top" >
-		<form name="form3" method="post" action="?name=sang<?=$__scope_qs;?>">
-		<table width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
-			<tr class="unnamed1">
-				<td align="left" width="60%" class="unnamed2"><A HREF="index.php">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>ทะเบียนคำสั่ง หนังสือลับ <?=WEB_AREA;?><?=$__scope_label;?></B></td>
-				<td width="20%" class="unnamed2"><div align="right"><B>ระบุชื่อหนังสือที่ต้องการค้นหา&nbsp;&nbsp;</B> </div></td>
-				<td align="right" width="15%"><input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($search ?? ''), ENT_QUOTES, 'UTF-8');?>"></td>
-				<td width="5%"><div align="right"><input type="submit" name="Submit2" value="ค้นหา">&nbsp;&nbsp;</div></td>
-			</tr>
-		</table>
-  </form>
-<br>
-<table width="100%"   border="0" align="center" cellpadding="1" cellspacing="1" bordercolor="#999999" bordercolordark="#FFFFFF">
-	<tr height=25 bgcolor="#6dbae0">
-		<td width="15%" class="unnamed2 text-nowrap"><font color="#FFFFFF"><div align="center" class="style3"><B>เลขที่คำสั่ง</B></div></font></td>
-		<td width="55%" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">เรื่อง</div></font></td>
-		<td width="15%" class="unnamed2 d-none d-lg-table-cell"><font color="#FFFFFF"><div align="center" class="style3"><B>ทั้งนี้ต้งแต่วันที่</B></div></font></td>
-		<td width="15%" class="unnamed2 d-none d-lg-table-cell"><font color="#FFFFFF"><div align="center" class="style3"><B>สั่ง ณ วันที่</B></div></font></td>
-	</tr>
- <?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
 
-		$res['category'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1");
-		$arr['category'] = $db->fetch($res['category']);
- ?>
- <?php 
-//แสดงบทความ
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 10 ;
-$__s_esc = mysql_real_escape_string((string)$search);
-$__cond = "year='".$arr['category']['name']."' and topic like '%{$__s_esc}%'{$__scope_where}";
-$SUMPAGE = $db->num_rows(TB_SANG,"id","$SQLwhere {$__cond}");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
+$res['category'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+$arr['category'] = $res['category'] ? $db->fetch($res['category']) : array();
+$year_name = (string)($arr['category']['name'] ?? '');
+
+$limit = 20;
+$__s_esc = mysql_real_escape_string($search);
+$__cond = "year='" . mysql_real_escape_string($year_name) . "' AND (topic LIKE '%{$__s_esc}%' OR idtabain LIKE '%{$__s_esc}%'){$__scope_where}";
+$SUMPAGE = intval($db->num_rows(TB_SANG, "id", $__cond));
+$page = max(1, intval($_GET['page'] ?? 1));
+$totalpage = $SUMPAGE > 0 ? (int)ceil($SUMPAGE / $limit) : 1;
+if ($page > $totalpage) $page = $totalpage;
+$goto = ($page - 1) * $limit;
+
+$rows = array();
+$res['kamsang'] = $db->select_query("SELECT * FROM " . TB_SANG . " WHERE {$__cond} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+while ($res['kamsang'] && ($r = $db->fetch($res['kamsang']))) {
+	$rows[] = $r;
 }
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
-$res['kamsang'] = $db->select_query("SELECT * FROM ".TB_SANG." WHERE {$__cond} ORDER BY id DESC LIMIT $goto, $limit   ");
-
-while($arr['kamsang'] = $db->fetch($res['kamsang']))
-	{
- ?>
-<tr bgcolor="#FFFFFF" >
-	<td align="center" class="text-nowrap"><?php  echo $arr['kamsang']['idtabain']; ?>/<?php  echo $arr['kamsang']['year']; ?></td>
-	<td align="left"><?php  echo $arr['kamsang']['topic']; ?></td>
-	<td valign="top" align="left" class="d-none d-lg-table-cell">&nbsp;<?php echo thai_date_fullmonth(strtotime($arr['kamsang']['date']),'','');?></td>
-	<td valign="top" align="left" class="d-none d-lg-table-cell">&nbsp;<?php echo thai_date_fullmonth(strtotime($arr['kamsang']['date1']),'','');?></td>
-</tr>
-<tr>
-<td colspan="4" height="1" class="dotline" color=FFFF00></td>
-</tr>
-<?php 
-}
+$db->closedb();
+$base_url = '?name=sang' . $__scope_qs . ($search !== '' ? '&search=' . urlencode($search) : '');
+$clear_url = '?name=sang' . $__scope_qs;
 ?>
-</table>
-				<?php 
-				SplitPage($page,$totalpage,"?name=sang".$__scope_qs."&search=".urlencode($search));
-				echo $ShowSumPages ;
-				echo $ShowPages ;
-				?>
-			</td>
-			</tr>
-			</table>	
+<div class="container-fluid px-0">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+		<div>
+			<h4 class="mb-0 fw-bold text-dark">
+				🔒 ทะเบียนคำสั่ง หนังสือลับ <?= htmlspecialchars(defined('WEB_AREA') ? (string)WEB_AREA : '', ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($__scope_label, ENT_QUOTES, 'UTF-8') ?>
+				<span class="badge rounded-pill text-bg-light border text-secondary align-middle ms-1">ปี <?= htmlspecialchars($year_name, ENT_QUOTES, 'UTF-8') ?></span>
+				<span class="badge rounded-pill text-bg-primary align-middle ms-1"><?= number_format($SUMPAGE) ?></span>
+			</h4>
+			<div class="text-muted small">ตรวจสอบเลขที่คำสั่งหนังสือลับและวันที่บังคับใช้</div>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="export_register_excel.php?type=sang&amp;scope=<?= htmlspecialchars($__scope, ENT_QUOTES, 'UTF-8') ?><?= $search !== '' ? '&amp;search=' . urlencode($search) : '' ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
+	</div>
 
+	<div class="card border-0 shadow-sm mb-3">
+		<div class="card-body py-3">
+			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">
+				<input type="hidden" name="name" value="sang">
+				<?php if ($__scope === 'person' || $__scope === 'group'): ?>
+					<input type="hidden" name="scope" value="<?= htmlspecialchars($__scope, ENT_QUOTES, 'UTF-8') ?>">
+				<?php endif; ?>
+				<div class="col-12 col-md-auto">
+					<label for="mo-s-sang" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเลขที่คำสั่ง / เรื่อง</label>
+				</div>
+				<div class="col-12 col-md">
+					<div class="input-group input-group-sm">
+						<input id="mo-s-sang" name="search" type="text" class="form-control" placeholder="พิมพ์คำค้นหา..." value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+						<button type="submit" class="btn btn-outline-primary px-3 fw-semibold">ค้นหา</button>
+						<?php if ($search !== ''): ?>
+							<a href="<?= htmlspecialchars($clear_url, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-secondary">ล้างค่า</a>
+						<?php endif; ?>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<?php if (empty($rows)): ?>
+		<div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-5">ไม่พบรายการทะเบียนคำสั่งหนังสือลับ</div></div>
+	<?php else: ?>
+		<!-- เดสก์ท็อป -->
+		<div class="card border-0 shadow-sm d-none d-lg-block">
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0 small">
+					<thead class="table-light border-bottom">
+						<tr class="text-secondary">
+							<th class="text-center" style="width:120px;">เลขที่คำสั่ง</th>
+							<th>เรื่อง</th>
+							<th class="text-center" style="width:150px;">ทั้งนี้ตั้งแต่วันที่</th>
+							<th class="text-center" style="width:150px;">สั่ง ณ วันที่</th>
+						</tr>
+					</thead>
+					<tbody>
+					<?php foreach ($rows as $r):
+						$d1 = !empty($r['date']) ? thai_date_fullmonth(strtotime((string)$r['date'])) : '-';
+						$d2 = !empty($r['date1']) ? thai_date_fullmonth(strtotime((string)$r['date1'])) : '-';
+					?>
+						<tr>
+							<td class="text-center fw-semibold text-primary text-nowrap"><?= htmlspecialchars(($r['idtabain'] ?? '') . '/' . ($r['year'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+							<td class="fw-medium text-dark"><?= $r['topic'] ?></td>
+							<td class="text-center text-muted text-nowrap"><?= $d1 ?></td>
+							<td class="text-center text-muted text-nowrap"><?= $d2 ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- มือถือ & แท็บเล็ต -->
+		<div class="d-lg-none">
+			<?php foreach ($rows as $r):
+				$d1 = !empty($r['date']) ? thai_date_fullmonth(strtotime((string)$r['date'])) : '-';
+				$d2 = !empty($r['date1']) ? thai_date_fullmonth(strtotime((string)$r['date1'])) : '-';
+			?>
+				<div class="card border-0 shadow-sm mb-2">
+					<div class="card-body p-3">
+						<div class="d-flex flex-wrap justify-content-between gap-2 mb-1 small">
+							<span class="badge text-bg-light border text-primary fw-semibold">คำสั่งที่ <?= htmlspecialchars(($r['idtabain'] ?? '') . '/' . ($r['year'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+							<span class="text-muted">สั่ง ณ <?= $d2 ?></span>
+						</div>
+						<div class="fw-semibold text-dark mb-1"><?= $r['topic'] ?></div>
+						<div class="small text-secondary">ทั้งนี้ตั้งแต่วันที่: <?= $d1 ?></div>
+					</div>
+				</div>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
+	<?php if (function_exists('mo_ui_pagination')) mo_ui_pagination($page, $totalpage, $base_url); ?>
+</div>

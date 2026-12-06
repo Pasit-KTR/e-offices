@@ -127,6 +127,42 @@ else if($_GET['op'] == "tkk1_add"){
 	color: var(--mo-primary-dark, #073f78);
 	box-shadow: 0 0 0 2px rgba(11, 92, 173, 0.14);
 }
+.mo-tkk1-head-wrap {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 8px;
+}
+.mo-tkk1-head-left {
+	display: flex;
+	align-items: flex-end;
+}
+.mo-tkk1-pr-preview {
+	font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+	font-size: 32pt;
+	font-weight: 700;
+	color: #cc0000;
+	line-height: 1;
+	white-space: nowrap;
+}
+.mo-tkk1-pr-spacer {
+	font-size: 16pt;
+	white-space: pre;
+}
+@media (min-width: 576px) {
+	.mo-tkk1-head-wrap {
+		flex-wrap: nowrap;
+		justify-content: center;
+		min-height: 64px;
+	}
+	.mo-tkk1-head-left {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+	}
+}
 </style>
 <form NAME="myform" METHOD="POST" ACTION="?name=tkk1&file=add&op=tkk1_add&action=add" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
 <input TYPE="hidden" NAME="YEAR" VALUE="<?=$arr['year']['name'];?>" >
@@ -149,17 +185,35 @@ else if($_GET['op'] == "tkk1_add"){
 </div>
 <script>
 function moTkk1PrHighlight() {
+	var prMap = { '2': 'ด่วน', '3': 'ด่วนมาก', '4': 'ด่วนที่สุด' };
+	var selectedVal = '1';
 	document.querySelectorAll('.mo-tkk1-pr-radio').forEach(function(r) {
 		var p = r.closest('.mo-tkk1-pill');
 		if (p) p.classList.toggle('is-active', r.checked);
+		if (r.checked) selectedVal = r.value;
 	});
+	var prBox = document.getElementById('mo-tkk1-pr-preview');
+	var prTxt = document.getElementById('mo-tkk1-pr-preview-text');
+	if (prBox && prTxt) {
+		var label = prMap[selectedVal] || '';
+		if (label) {
+			prTxt.textContent = label;
+			prBox.classList.remove('d-none');
+		} else {
+			prTxt.textContent = '';
+			prBox.classList.add('d-none');
+		}
+	}
 }
+document.addEventListener('DOMContentLoaded', moTkk1PrHighlight);
 </script>
 
-<div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-	<img src="images/crut.png" alt="ครุฑ" class="img-fluid" style="max-height: 64px;">
+<div class="mo-tkk1-head-wrap mb-3 pb-2 border-bottom">
+	<div class="mo-tkk1-head-left">
+		<img src="images/crut.png" alt="ครุฑ" class="img-fluid" style="max-height: 64px;">
+		<span id="mo-tkk1-pr-preview" class="mo-tkk1-pr-preview d-none"><span class="mo-tkk1-pr-spacer">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span id="mo-tkk1-pr-preview-text"></span></span>
+	</div>
 	<h4 class="fw-bold text-dark mb-0 mx-auto">บันทึกข้อความ</h4>
-	<div class="d-none d-sm-block" style="width: 64px;"></div>
 </div>
 
 <div class="mb-3">

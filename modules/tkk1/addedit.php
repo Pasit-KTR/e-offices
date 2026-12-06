@@ -130,9 +130,18 @@ else if($_GET['op'] == "tkk1_edit"){
 <div class="container-md py-3 px-2 px-md-3" style="max-width:860px;">
 <form name="myform" method="post" action="?name=tkk1&file=addedit&op=tkk1_edit&action=edit&id=<?=htmlspecialchars((string)($_GET['id'] ?? ''), ENT_QUOTES, 'UTF-8');?>" enctype="multipart/form-data" onsubmit="return checkregis()">
 	<div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
+		<?php
+		$__tkk1_pr_map = array(2 => 'ด่วน', 3 => 'ด่วนมาก', 4 => 'ด่วนที่สุด');
+		$__tkk1_pr_text = $__tkk1_pr_map[intval($arr['tkk1']['praphet'] ?? 0)] ?? '';
+		?>
 		<div class="card-header bg-light border-bottom py-3 px-3 px-md-4 d-flex align-items-center justify-content-between gap-3">
-			<div class="d-flex align-items-center gap-3">
-				<img src="images/crut.png" alt="ครุฑ" style="height:52px;width:auto;">
+			<div class="d-flex align-items-center flex-wrap gap-3">
+				<div class="d-flex align-items-end">
+					<img src="images/crut.png" alt="ครุฑ" style="height:52px;width:auto;">
+					<?php if ($__tkk1_pr_text !== ''): ?>
+					<span style="font-size:16pt;white-space:pre;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span style="font-family:'TH Sarabun New','TH SarabunPSK','Sarabun',sans-serif;font-size:32pt;font-weight:700;color:#cc0000;line-height:1;white-space:nowrap;"><?= $__tkk1_pr_text ?></span>
+					<?php endif; ?>
+				</div>
 				<div>
 					<h4 class="mb-0 fw-bold text-dark">บันทึกข้อความ</h4>
 					<div class="text-muted small">แก้ไขบันทึกข้อความ — <?php echo ThaiTimeConvert($arr['tkk1']['post_date'],'1','');?></div>

@@ -1,89 +1,119 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-?>
-<SCRIPT LANGUAGE='JAVASCRIPT' TYPE='TEXT/JAVASCRIPT'>
- <!--
-var win=null;
-function NewWindow(mypage,myname,w,h,pos,infocus){
-if(pos=="random"){myleft=(screen.width)?Math.floor(Math.random()*(screen.width-w)):100;mytop=(screen.height)?Math.floor(Math.random()*((screen.height-h)-75)):100;}
-if(pos=="center"){myleft=(screen.width)?(screen.width-w)/2:100;mytop=(screen.height)?(screen.height-h)/2:100;}
-else if((pos!='center' && pos!="random") || pos==null){myleft=0;mytop=20}
-settings="width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=no";win=window.open(mypage,myname,settings);
-win.focus();}
-// -->
-</script>
-<TABLE cellSpacing=0 cellPadding=0 width=100% height=400 align=center  border=0>
-      <TBODY>
-		<TR>
-			<TD colspan="3" valign="top" >
-<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?> 
-<A HREF="?name=tkk9&file=bookperson">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>แฟ้มเอกสารทั่วไปเข้าใหม่ของ<?php  echo $arr['user']['category_name'];?></B>
-<form action="?name=tkk9&file=index2&op=tkk9_del&action=multidel" name="myform" method="post">
- <table width="100%"  align=center cellspacing="2" cellpadding="1" >
-  <tr bgcolor="#336633" height=25>
-   <td width="75%" align="center"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
-   <td width="20%" align="center"><font color="#FFFFFF"><B>วันที่ส่ง</B></font></td>
- <td width="5%" align="center"><font color="#FFFFFF"><B>ลบ</B></font></td>
-  </tr>  
- <?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-//แสดงบทความ
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 10 ;
-$SUMPAGE = $db->num_rows(TB_TKK9,"id","$SQLwhere cat ='".$arr['user']['id']."' ");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
-}
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
-$res['tkk9'] = $db->select_query("SELECT * FROM ".TB_TKK9." WHERE cat ='".$arr['user']['id']."'  ORDER BY id DESC LIMIT $goto, $limit   ");
-$count=0;
-$i=1;
-while($arr['tkk9'] = $db->fetch($res['tkk9']))
-	{
-	if ($i%2==0) 
-			{
-				?><tr bgcolor="#FFFFCC"><?php 
-			} else {
-				?><tr bgcolor="#FFFFFF" ><?php 
-			} ?>
 
-		<td valign="top">&nbsp;<img src="images/arrow_b.gif" width=15 align="absmiddle">&nbsp;&nbsp;<a href="?name=tkk9&file=readtkk9&id=<?php echo $arr['tkk9']['id'];?>"><?php echo $arr['tkk9']['topic'];?></a></td>
-		<td valign="top" align="center" ><?php echo ThaiTimeConvert($arr['tkk9']['post_date'],'','2');?></td>
-		<td valign="top"align="center" ><input type="checkbox" name="list[]" value="<?php  echo $arr['tkk9']['id'];?>"></td> 
-		</TR>
-	<?php 
-$count++;
-$i++;
-if (($count%1) == 0) { echo ""; $count=0; }
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$__u_esc = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
+$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+$cur_u = $res['user'] ? $db->fetch($res['user']) : array();
+$uid = intval($cur_u['id'] ?? 0);
+$user_name = (string)($cur_u['category_name'] ?? '');
+$cat_param = intval($_GET['category'] ?? $uid);
+
+$search = trim((string)($_REQUEST['search'] ?? ''));
+$s_esc = mysql_real_escape_string($search);
+
+$where_sql = "cat='{$uid}'";
+if ($search !== '') {
+	$where_sql .= " AND topic LIKE '%{$s_esc}%'";
 }
-$db->closedb ();
-//จบการแสดงข่าวสาร
-?> 																																	
-</table>
-<div align="right">
- <input type="hidden" name="ACTION" value="tkk9_del">
- <input type="submit" name="submit" value="ลบเอกสาร" onclick="return delConfirm(document.myform)"style="background-color:#FFFF99">&nbsp;
- </div> 
- </form>	
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
-	<div align=right>
-<?php 
-SplitPage($page,$totalpage,"?name=tkk9&file=bookperson&op=tkk9_read&category=".$_GET['category']."");
-				echo $ShowSumPages ;
-				echo $ShowPages ;
+
+$limit = 20;
+$SUMPAGE = intval($db->num_rows(TB_TKK9, "id", $where_sql));
+$page = max(1, intval($_GET['page'] ?? 1));
+$totalpage = $SUMPAGE > 0 ? (int)ceil($SUMPAGE / $limit) : 1;
+if ($page > $totalpage) $page = $totalpage;
+$goto = ($page - 1) * $limit;
+
+$rows = array();
+$res['tkk9'] = $db->select_query("SELECT * FROM " . TB_TKK9 . " WHERE {$where_sql} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+while ($res['tkk9'] && ($r = $db->fetch($res['tkk9']))) {
+	$rows[] = $r;
+}
+$db->closedb();
+$isReadonly = function_exists('mo_is_readonly_year') ? mo_is_readonly_year() : false;
+$base_url = '?name=tkk9&file=bookperson&category=' . $cat_param . ($search !== '' ? '&search=' . urlencode($search) : '');
+$clear_url = '?name=tkk9&file=bookperson&category=' . $cat_param;
 ?>
+<div class="container-fluid px-0">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+		<div>
+			<h4 class="mb-0 fw-bold text-dark">
+				📤 ทะเบียนส่งเอกสารส่วนบุคคลของ <?= htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8') ?>
+				<span class="badge rounded-pill text-bg-primary align-middle ms-1"><?= number_format($SUMPAGE) ?></span>
+			</h4>
+			<div class="text-muted small">คลิกที่ชื่อเรื่องเพื่อเปิดดูรายละเอียดและเอกสารแนบ</div>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="export_register_excel.php?type=tkk9&amp;scope=person_sent<?= $search !== '' ? '&amp;search=' . urlencode($search) : '' ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
+	</div>
+
+	<div class="card border-0 shadow-sm mb-3">
+		<div class="card-body py-3">
+			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">
+				<input type="hidden" name="name" value="tkk9">
+				<input type="hidden" name="file" value="bookperson">
+				<input type="hidden" name="category" value="<?= $cat_param ?>">
+				<div class="col-12 col-md-auto">
+					<label for="mo-s-tkk9-bp" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาชื่อเรื่อง</label>
+				</div>
+				<div class="col-12 col-md">
+					<div class="input-group input-group-sm">
+						<input id="mo-s-tkk9-bp" name="search" type="text" class="form-control" placeholder="พิมพ์คำค้นหา..." value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+						<button type="submit" class="btn btn-outline-primary px-3 fw-semibold">ค้นหา</button>
+						<?php if ($search !== ''): ?>
+							<a href="<?= htmlspecialchars($clear_url, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-secondary">ล้างค่า</a>
+						<?php endif; ?>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<?php if (empty($rows)): ?>
+		<div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-5">ไม่พบรายการส่งเอกสารส่วนบุคคล</div></div>
+	<?php else: ?>
+		<form action="?name=tkk9&amp;file=index2&amp;op=tkk9_del&amp;action=multidel" name="myform" method="post">
+			<div class="card border-0 shadow-sm">
+				<div class="table-responsive">
+					<table class="table table-hover align-middle mb-0 small">
+						<thead class="table-light border-bottom">
+							<tr class="text-secondary">
+								<th>เรื่อง</th>
+								<th class="text-center" style="width:180px;">วันที่ส่ง</th>
+								<?php if (!$isReadonly): ?><th class="text-center" style="width:70px;">ลบ</th><?php endif; ?>
+							</tr>
+						</thead>
+						<tbody>
+						<?php foreach ($rows as $r):
+							$rid = intval($r['id']);
+						?>
+							<tr>
+								<td>
+									<a href="?name=tkk9&amp;file=readtkk9&amp;id=<?= $rid ?>" class="text-decoration-none fw-medium text-dark">
+										<?= $r['topic'] ?>
+									</a>
+								</td>
+								<td class="text-center text-muted text-nowrap"><?= !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '2') : '-' ?></td>
+								<?php if (!$isReadonly): ?>
+									<td class="text-center">
+										<input type="checkbox" class="form-check-input" name="list[]" value="<?= $rid ?>">
+									</td>
+								<?php endif; ?>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<?php if (!$isReadonly): ?>
+					<div class="card-footer bg-light d-flex justify-content-end py-2">
+						<input type="hidden" name="ACTION" value="tkk9_del">
+						<button type="submit" name="submit" class="btn btn-outline-danger btn-sm fw-semibold" onclick="if(typeof delConfirm==='function'){return delConfirm(document.myform);}return confirm('ยืนยันการลบเอกสารที่เลือก?');">🗑️ ลบเอกสารที่เลือก</button>
+					</div>
+				<?php endif; ?>
+			</div>
+		</form>
+	<?php endif; ?>
+	<?php if (function_exists('mo_ui_pagination')) mo_ui_pagination($page, $totalpage, $base_url); ?>
 </div>
