@@ -106,10 +106,8 @@ $db->closedb ();
 if(!$arr['supper']['id']){
 	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
 }else{
-	$FilesupperTopic = DATA_DIR."/suppertext/".$arr['supper']['post_date'].".txt";
-	$file_open = @fopen($FilesupperTopic, "r");
-	$content = (is_resource($file_open) && ($__sz = (int)@filesize($FilesupperTopic)) > 0 ? @fread($file_open, $__sz) : "");
-	if (is_resource($file_open)) @fclose($file_open);
+	$FilesupperTopic = DATA_DIR."/suppertext/".trim((string)$arr['supper']['post_date']).".txt";
+	$content = is_file($FilesupperTopic) ? (string)@file_get_contents($FilesupperTopic) : "";
 	$Detail = stripslashes(FixQuotes($content));
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -117,11 +115,37 @@ if(!$arr['supper']['id']){
 	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
 	$db->closedb ();
 
-	$detailHtml = thainumDigit($Detail);
-	if (stripos($detailHtml, '<table') === false && !preg_match('~<div\b[^>]*>(?:(?!</div>).)*<div\b~is', $detailHtml)) {
-		$detailBlocks = explode("\x00", preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml));
+	$detailHtml = (string)thainumDigit($Detail);
+	$__hasNestedDiv = false;
+	if (stripos($detailHtml, '<div') !== false) {
+		$__divDepth = 0;
+		if (preg_match_all('~<(/?)div\b~i', $detailHtml, $__dm) === false) {
+			$__hasNestedDiv = true;
+		} else {
+			foreach ($__dm[1] as $__slash) {
+				if ($__slash === '') {
+					$__divDepth++;
+					if ($__divDepth > 1) { $__hasNestedDiv = true; break; }
+				} elseif ($__divDepth > 0) {
+					$__divDepth--;
+				}
+			}
+		}
+	}
+	if (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
+		$__splitHtml = preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml);
+		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
 	} else {
 		$detailBlocks = array($detailHtml);
+	}
+	if (trim($detailHtml) !== '') {
+		$__hasNonEmptyBlock = false;
+		foreach ($detailBlocks as $__blk) {
+			if (trim($__blk) !== '') { $__hasNonEmptyBlock = true; break; }
+		}
+		if (!$__hasNonEmptyBlock) {
+			$detailBlocks = array($detailHtml);
+		}
 	}
 ?>
 <TABLE class="tkk1-print-shell" align=center bgcolor=#ffffff cellSpacing=0 cellPadding=0 border=0>

@@ -557,11 +557,14 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
     ob_start(function ($buf) {
         if ($buf === '') return $buf;
         if (defined('DATA_DIR') && DATA_DIR !== '' && DATA_DIR !== 'data' && stripos($buf, 'data/') !== false) {
-            $buf = preg_replace(
+            $__rewritten = preg_replace(
                 '#(\b(?:href|src)\s*=\s*["\'](?:\./|/)?)data/([^"\']+)#i',
                 '$1' . DATA_DIR . '/$2',
                 $buf
             );
+            if (is_string($__rewritten)) {
+                $buf = $__rewritten;
+            }
         }
         if (stripos($buf, 'myoffice/') !== false) {
             $badge_map = array(
@@ -571,7 +574,7 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 '4'   => array('label' => 'ด่วนที่สุด',     'bg' => '#fee2e2', 'fg' => '#b91c1c', 'bd' => '#fca5a5', 'dot' => '#dc2626'),
                 '100' => array('label' => '📄',            'bg' => '#f1f5f9', 'fg' => '#475569', 'bd' => '#cbd5e1', 'dot' => '#64748b'),
             );
-            $buf = preg_replace_callback(
+            $__rewritten = preg_replace_callback(
                 '#<img\b[^>]*\bsrc\s*=\s*["\'](?:\./|/)?myoffice/(\d+)\.(?:png|gif|jpg)["\'][^>]*>(\s*(?:ปกติ|ด่วนที่สุด|ด่วนมาก|ด่วน))?#iu',
                 function ($m) use ($badge_map) {
                     $code = $m[1];
@@ -588,6 +591,9 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 },
                 $buf
             );
+            if (is_string($__rewritten)) {
+                $buf = $__rewritten;
+            }
         }
         return $buf;
     });

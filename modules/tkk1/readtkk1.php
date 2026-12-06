@@ -180,10 +180,8 @@ $db->closedb ();
 if(!$arr['tkk1']['id']){
 	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
 }else{
-	$Filetkk1Topic = DATA_DIR."/tkk1text/".$arr['tkk1']['post_date'].".txt";
-	$file_open = @fopen($Filetkk1Topic, "r");
-	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk1Topic)) > 0 ? @fread($file_open, $__sz) : "");
-	if (is_resource($file_open)) @fclose($file_open);
+	$Filetkk1Topic = DATA_DIR."/tkk1text/".trim((string)$arr['tkk1']['post_date']).".txt";
+	$content = is_file($Filetkk1Topic) ? (string)@file_get_contents($Filetkk1Topic) : "";
 	$Detail = stripslashes(FixQuotes($content));
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -191,11 +189,37 @@ if(!$arr['tkk1']['id']){
 	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
 	$db->closedb ();
 
-	$detailHtml = thainumDigit($Detail);
-	if (stripos($detailHtml, '<table') === false && !preg_match('~<div\b[^>]*>(?:(?!</div>).)*<div\b~is', $detailHtml)) {
-		$detailBlocks = explode("\x00", preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml));
+	$detailHtml = (string)thainumDigit($Detail);
+	$__hasNestedDiv = false;
+	if (stripos($detailHtml, '<div') !== false) {
+		$__divDepth = 0;
+		if (preg_match_all('~<(/?)div\b~i', $detailHtml, $__dm) === false) {
+			$__hasNestedDiv = true;
+		} else {
+			foreach ($__dm[1] as $__slash) {
+				if ($__slash === '') {
+					$__divDepth++;
+					if ($__divDepth > 1) { $__hasNestedDiv = true; break; }
+				} elseif ($__divDepth > 0) {
+					$__divDepth--;
+				}
+			}
+		}
+	}
+	if (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
+		$__splitHtml = preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml);
+		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
 	} else {
 		$detailBlocks = array($detailHtml);
+	}
+	if (trim($detailHtml) !== '') {
+		$__hasNonEmptyBlock = false;
+		foreach ($detailBlocks as $__blk) {
+			if (trim($__blk) !== '') { $__hasNonEmptyBlock = true; break; }
+		}
+		if (!$__hasNonEmptyBlock) {
+			$detailBlocks = array($detailHtml);
+		}
 	}
 ?>
 <TABLE class="tkk1-print-shell" align=center bgcolor=#ffffff cellSpacing=0 cellPadding=0 border=0>
@@ -217,7 +241,7 @@ if(!$arr['tkk1']['id']){
 		<td colspan="2" align="left" class="mo-memo-body">
 			<div style="display:flex; width:100%; align-items:baseline;">
 				<div style="width:50%;"><span class="tkk1-label-lg">ที่</span>&nbsp;&nbsp;<?php echo thainumDigit(defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '');?></div>
-				<div style="width:50%;"><?php echo preg_replace('/^\s*วันที่/u', '<span class="tkk1-label-lg">วันที่</span>', ltrim(thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2',''))));?></div>
+				<div style="width:50%;"><?php $__tkk1_date_str = ltrim(thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'2',''))); $__tkk1_date_rep = preg_replace('/^\s*วันที่/u', '<span class="tkk1-label-lg">วันที่</span>', $__tkk1_date_str); echo is_string($__tkk1_date_rep) ? $__tkk1_date_rep : $__tkk1_date_str; ?></div>
 			</div>
 		</td>
 	</tr> 

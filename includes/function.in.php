@@ -954,9 +954,56 @@ function thainumDigit($num){
 	if (strpos($str, '<') === false && strpos($str, '&') === false) {
 		return strtr($str, $map);
 	}
-	return preg_replace_callback('/(<[^>]+>|&[a-zA-Z0-9#]+;)|([0-9])/', function($m) use ($map) {
-		return isset($m[2]) && $m[2] !== '' ? $map[$m[2]] : $m[1];
-	}, $str);
+	$pos = 0;
+	$len = strlen($str);
+	$out = '';
+	while ($pos < $len) {
+		$span = strcspn($str, '<&', $pos);
+		if ($span > 0) {
+			$out .= strtr(substr($str, $pos, $span), $map);
+			$pos += $span;
+		}
+		if ($pos >= $len) {
+			break;
+		}
+		if ($str[$pos] === '<') {
+			$end = strpos($str, '>', $pos + 1);
+			if ($end !== false) {
+				$out .= substr($str, $pos, $end - $pos + 1);
+				$pos = $end + 1;
+			} else {
+				$out .= '<';
+				$pos++;
+			}
+		} else {
+			$semi = strpos($str, ';', $pos + 1);
+			if ($semi !== false && $semi - $pos <= 33) {
+				$cand = substr($str, $pos + 1, $semi - $pos - 1);
+				$isEntity = false;
+				if ($cand !== '') {
+					if ($cand[0] === '#') {
+						$rest = substr($cand, 1);
+						if ($rest !== '' && ($rest[0] === 'x' || $rest[0] === 'X')) {
+							$hex = substr($rest, 1);
+							$isEntity = ($hex !== '' && strlen($hex) <= 6 && ctype_xdigit($hex));
+						} else {
+							$isEntity = (strlen($rest) <= 7 && ctype_digit($rest));
+						}
+					} elseif (ctype_alpha($cand[0]) && ctype_alnum($cand)) {
+						$isEntity = true;
+					}
+				}
+				if ($isEntity) {
+					$out .= substr($str, $pos, $semi - $pos + 1);
+					$pos = $semi + 1;
+					continue;
+				}
+			}
+			$out .= '&';
+			$pos++;
+		}
+	}
+	return $out;
 }
 
 // สถานะเปิด-ปิดระบบสารบรรณอิเล็กทรอนิกส์ (กล่องสี่เหลี่ยมสำหรับบันทึกข้อมูลหน้าหลัก)
