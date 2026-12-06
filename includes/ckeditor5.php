@@ -50,8 +50,8 @@ if (!class_exists('FCKeditor')) {
 
 			$raw_font_css = function_exists('mo_fonts_raw_css') ? mo_fonts_raw_css() : '';
 			$content_style = $raw_font_css
-				. "html,body{max-width:100%;overflow-x:hidden;box-sizing:border-box;}"
-				. "body{font-family:'{$def_font_css}',Sarabun,sans-serif;font-size:{$def_size};line-height:1.15;margin:14px 18px;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}"
+				. "html{max-width:100%;overflow-x:hidden;overflow-y:auto;box-sizing:border-box;}"
+				. "body{max-width:100%;overflow:visible;box-sizing:border-box;font-family:'{$def_font_css}',Sarabun,sans-serif;font-size:{$def_size};line-height:1.15;margin:14px 18px;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}"
 				. "p,div,span,li{max-width:100%;word-break:normal;overflow-wrap:break-word;}"
 				. "p{margin:0;}"
 				. "table{border-collapse:collapse;max-width:100%;table-layout:fixed;}";
