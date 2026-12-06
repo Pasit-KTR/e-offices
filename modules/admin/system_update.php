@@ -31,6 +31,7 @@ function mo_upd_is_protected($rel) {
 		'includes/saraban_status.txt',
 		'includes/time_config.json',
 		'includes/custom_fonts.json',
+		'includes/tkk1_format_config.json',
 	);
 	if (in_array($rel, $exact, true)) return true;
 	if (preg_match('#^laysen/#i', $rel) && !in_array($rel, array('laysen/Received stamp.png', 'laysen/index.php'), true)) {

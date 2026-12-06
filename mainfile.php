@@ -125,6 +125,7 @@ require_once("includes/telegram_notify.in.php");
 require_once("includes/ui.php");
 require_once("includes/security.in.php");
 require_once("includes/tkk1_refs.in.php");
+require_once("includes/tkk1_format.in.php");
 require_once("includes/fonts.in.php");
 require_once("app/bootstrap.php");
 require_once("images/customer/config.php");

@@ -11,6 +11,7 @@ $mo_admin_system_tiles = array(
 	array('href' => '?name=admin&amp;file=time_signers',      'icon' => 'pen',            'label' => 'ผู้ลงนามบัญชีลงเวลา',        'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=google_calendar',   'icon' => 'calendar-event', 'label' => 'Google Calendar หน้า Login', 'tone' => 'text-success'),
 	array('href' => '?name=admin&amp;file=font_settings',     'icon' => 'pen',            'label' => 'จัดการฟอนต์เอกสาร',         'tone' => 'text-primary'),
+	array('href' => '?name=admin&amp;file=tkk1_format',       'icon' => 'sliders',        'label' => 'จัดรูปแบบบันทึกข้อความเก่า', 'tone' => 'text-info'),
 	array('href' => '?name=admin&amp;file=module_colors',     'icon' => 'sliders',        'label' => 'ตั้งค่าสีเมนูและรายงาน',    'tone' => 'text-danger'),
 	array('href' => '?name=admin&amp;file=snapshot_tools',    'icon' => 'lock',           'label' => 'ล็อก Snapshot เอกสารเก่า',   'tone' => 'text-warning'),
 	array('href' => '?name=admin&amp;file=data_subfolders',   'icon' => 'folder-check',   'label' => 'จัดการ / Mount โฟลเดอร์รายปี', 'tone' => 'text-info'),
