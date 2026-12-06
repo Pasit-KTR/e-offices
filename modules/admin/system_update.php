@@ -193,39 +193,47 @@ function mo_upd_create_local_backup($root, $bkp_dir, $cur_ver) {
 
 	$count = 0;
 	$batch = 0;
+	$root_norm = rtrim(str_replace('\\', '/', $root), '/');
 	try {
-		$dir_it = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
-		$filter_it = new RecursiveCallbackFilterIterator($dir_it, function ($current) use ($root) {
-			if ($current->isLink()) return false;
-			$rel = ltrim(str_replace('\\', '/', substr($current->getPathname(), strlen($root))), '/');
-			if (mo_upd_is_protected($rel)) return false;
-			return true;
-		});
-		$it = new RecursiveIteratorIterator(
-			$filter_it,
-			RecursiveIteratorIterator::LEAVES_ONLY,
-			RecursiveIteratorIterator::CATCH_GET_CHILD
-		);
-		foreach ($it as $f) {
-			if (!$f->isFile() || $f->isLink() || !$f->isReadable()) continue;
-			if ($f->getSize() > 52428800) continue; // ข้ามไฟล์เดี่ยวที่ใหญ่เกิน 50MB (ไม่ใช่ไฟล์โค้ดระบบ)
-			$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/');
-			if (mo_upd_is_protected($rel)) continue;
-			$zip->addFile($f->getPathname(), $rel);
-			$count++;
-			$batch++;
-			// ปิดและเปิด ZIP ใหม่ทุก 200 ไฟล์ เพื่อป้องกันปัญหา Linux/aaPanel ulimit (Too many open files)
-			if ($batch >= 200) {
-				if (!$zip->close()) {
-					$st = method_exists($zip, 'getStatusString') ? $zip->getStatusString() : '';
-					@unlink($zip_path);
-					return array('ok' => false, 'error' => 'บันทึกไฟล์สำรองไม่สำเร็จระหว่างบีบอัด (' . $st . ')');
+		$stack = array(array($root_norm, ''));
+		while (!empty($stack)) {
+			list($cur_dir, $rel_prefix) = array_pop($stack);
+			$entries = @scandir($cur_dir);
+			if (!is_array($entries)) continue;
+			foreach ($entries as $entry) {
+				if ($entry === '.' || $entry === '..') continue;
+				$rel = ($rel_prefix === '') ? $entry : ($rel_prefix . '/' . $entry);
+				// ตรวจชื่อพาธที่สงวนไว้ก่อนเรียก stat/is_file เพื่อหลีกเลี่ยง open_basedir บน symlink (เช่น data25XX)
+				if (mo_upd_is_protected($rel)) continue;
+				$full = $cur_dir . '/' . $entry;
+				try {
+					if (@is_link($full)) continue;
+					if (@is_dir($full)) {
+						$stack[] = array($full, $rel);
+						continue;
+					}
+					if (!@is_file($full) || !@is_readable($full)) continue;
+					$sz = @filesize($full);
+					if ($sz === false || $sz > 52428800) continue; // ข้ามไฟล์เดี่ยวที่ใหญ่เกิน 50MB (ไม่ใช่ไฟล์โค้ดระบบ)
+				} catch (Throwable $inner_e) {
+					continue;
 				}
-				if ($zip->open($zip_path) !== true) {
-					@unlink($zip_path);
-					return array('ok' => false, 'error' => 'ไม่สามารถเปิดไฟล์สำรองต่อเนื่องได้');
+				$zip->addFile($full, $rel);
+				$count++;
+				$batch++;
+				// ปิดและเปิด ZIP ใหม่ทุก 200 ไฟล์ เพื่อป้องกันปัญหา Linux/aaPanel ulimit (Too many open files)
+				if ($batch >= 200) {
+					if (!$zip->close()) {
+						$st = method_exists($zip, 'getStatusString') ? $zip->getStatusString() : '';
+						@unlink($zip_path);
+						return array('ok' => false, 'error' => 'บันทึกไฟล์สำรองไม่สำเร็จระหว่างบีบอัด (' . $st . ')');
+					}
+					if ($zip->open($zip_path) !== true) {
+						@unlink($zip_path);
+						return array('ok' => false, 'error' => 'ไม่สามารถเปิดไฟล์สำรองต่อเนื่องได้');
+					}
+					$batch = 0;
 				}
-				$batch = 0;
 			}
 		}
 	} catch (Throwable $e) {
