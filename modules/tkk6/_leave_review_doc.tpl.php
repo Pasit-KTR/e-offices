@@ -1,0 +1,539 @@
+<?php
+/**
+ * Shared leave review document layout for tkk6 approval pages:
+ * readod.php, readodrest.php, readtwo.php, readtworest.php, readtree.php
+ *
+ * Expects:
+ * - $review_mode        ('general'|'rest')
+ * - $review_doc_id      (int)
+ * - $review_tkk6        (array)
+ * - $review_applicant   (array|false)
+ * - $review_yearla      (string)
+ * - $review_category    (array|false)   // for 'rest'
+ * - $review_stats       (array)         // poi,poi1,kit,kit1,klod,klod1 OR rest,rest1
+ * - $review_last_leave  (array|false)   // for 'general'
+ * - $review_checker     (array|false)
+ * - $review_delegate    (array|false)   // for 'rest'
+ * - $review_comments    (array)
+ * - $review_attach_url  (string)
+ * - $review_action_html (string)
+ */
+$__tkk6_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__tkk6_memo_font = trim((string)($__tkk6_font_cfg['default_font'] ?? ''));
+$__tkk6_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk6_memo_font);
+$__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+
+$review_mode        = ($review_mode ?? 'general') === 'rest' ? 'rest' : 'general';
+$review_doc_id      = intval($review_doc_id ?? 0);
+$review_tkk6        = is_array($review_tkk6 ?? null) ? $review_tkk6 : array();
+$review_applicant   = is_array($review_applicant ?? null) ? $review_applicant : false;
+$review_yearla      = trim((string)($review_yearla ?? ''));
+$review_category    = is_array($review_category ?? null) ? $review_category : false;
+$review_stats       = is_array($review_stats ?? null) ? $review_stats : array();
+$review_last_leave  = is_array($review_last_leave ?? null) ? $review_last_leave : false;
+$review_checker     = is_array($review_checker ?? null) ? $review_checker : false;
+$review_delegate    = is_array($review_delegate ?? null) ? $review_delegate : false;
+$review_comments    = is_array($review_comments ?? null) ? $review_comments : array();
+$review_attach_url  = trim((string)($review_attach_url ?? ''));
+$review_action_html = (string)($review_action_html ?? '');
+
+$esc = function ($v) {
+	return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+};
+$fmt_thai_date = function ($val) {
+	$s = trim((string)$val);
+	if ($s === '' || $s === '0000-00-00') return '-';
+	$ts = strtotime($s);
+	if ($ts === false) return '-';
+	return thainumDigit((string)thai_date_fullmonth($ts));
+};
+$fmt_num = function ($n) {
+	$v = round((float)$n, 1);
+	$str = ($v == floor($v)) ? (string)intval($v) : (string)$v;
+	return thainumDigit($str);
+};
+
+$la_raw  = trim((string)($review_tkk6['la'] ?? ''));
+$la_word = preg_replace('/^ลา/u', '', $la_raw);
+if ($la_raw === '') {
+	$doc_heading = ($review_mode === 'rest') ? 'แบบใบลาพักผ่อน' : 'แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว';
+} elseif (preg_match('/^ลา/u', $la_raw)) {
+	$doc_heading = 'แบบใบ' . $la_raw;
+} else {
+	$doc_heading = 'แบบใบลา' . $la_raw;
+}
+
+$applicant_uid = intval($review_tkk6['cat'] ?? 0);
+$checker_uid   = intval($review_tkk6['laysen2'] ?? 0);
+$delegate_uid  = intval($review_tkk6['reason'] ?? 0);
+?>
+<link href="style_web.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.tkk6-review-wrap {
+	width: 100%;
+	max-width: 960px;
+	margin: 0 auto 24px;
+	text-align: left !important;
+}
+.tkk6-toolbar {
+	margin: 12px 0 10px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+.tkk6-print-shell {
+	width: 100%;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+	padding: 1.2cm 1.4cm;
+	box-sizing: border-box;
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	color: #000000;
+	text-align: left !important;
+}
+.tkk6-print-shell td,
+.tkk6-print-shell th,
+.tkk6-print-shell div,
+.tkk6-print-shell p,
+.tkk6-print-shell span {
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.tkk6-doc-title {
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+	text-align: center;
+	line-height: 1.15;
+	margin-bottom: 4mm;
+}
+.tkk6-body-text {
+	font-size: 16pt !important;
+	font-weight: 400;
+	line-height: 1.25 !important;
+	color: #000000;
+	text-align: left;
+}
+.tkk6-label {
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.tkk6-indent {
+	text-indent: 2.5cm;
+	text-align: justify;
+	margin: 2mm 0;
+}
+.tkk6-sign-img {
+	max-height: 60px;
+	max-width: 160px;
+	width: auto;
+	object-fit: contain;
+	display: inline-block;
+}
+.tkk6-stats-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 4mm;
+	font-size: 14pt !important;
+	line-height: 1.15 !important;
+}
+.tkk6-stats-table th,
+.tkk6-stats-table td {
+	border: 1px solid #000000;
+	padding: 3px 6px;
+	color: #000000;
+	vertical-align: middle;
+}
+.tkk6-stats-table th {
+	font-weight: 700 !important;
+	text-align: center;
+	background: #f8f9fa;
+}
+.tkk6-cols-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.tkk6-cols-table > tbody > tr > td {
+	vertical-align: top;
+	padding-top: 4mm;
+	text-align: left;
+}
+.tkk6-comment-item {
+	padding-bottom: 2.5mm;
+	margin-bottom: 2.5mm;
+	border-bottom: 1px dotted #999999;
+}
+.tkk6-comment-item:last-child {
+	border-bottom: none;
+	margin-bottom: 0;
+}
+.tkk6-action-card,
+.tkk6-action-card * {
+	font-family: inherit !important;
+}
+.tkk6-action-card {
+	background: #f8fafc;
+	border: 1px solid #cbd5e1;
+	border-radius: 10px;
+	padding: 14px 16px;
+	margin-top: 12px;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #1e293b;
+	text-align: left;
+}
+.tkk6-action-card .tkk6-action-title {
+	font-weight: 700;
+	font-size: 15px;
+	color: #0f172a;
+	padding-bottom: 8px;
+	margin-bottom: 10px;
+	border-bottom: 1px solid #e2e8f0;
+}
+.tkk6-action-card .tkk6-pick-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	margin-bottom: 10px;
+}
+.tkk6-action-card .tkk6-pick-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	cursor: pointer;
+	margin: 0;
+}
+.tkk6-action-card .tkk6-recipient-box {
+	background: #ffffff;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	padding: 8px 10px;
+	margin-bottom: 10px;
+	max-height: 220px;
+	overflow-y: auto;
+}
+.tkk6-action-card .tkk6-recipient-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 2px;
+	border-bottom: 1px dashed #e2e8f0;
+	font-size: 13.5px;
+}
+.tkk6-action-card .tkk6-recipient-row:last-child {
+	border-bottom: none;
+}
+@media (max-width: 767.98px) {
+	.tkk6-print-shell { padding: 16px 14px; }
+	.tkk6-cols-table,
+	.tkk6-cols-table > tbody,
+	.tkk6-cols-table > tbody > tr,
+	.tkk6-cols-table > tbody > tr > td {
+		display: block;
+		width: 100% !important;
+		padding-left: 0 !important;
+		padding-right: 0 !important;
+	}
+}
+@media print {
+	@page {
+		size: A4;
+		margin: 2cm 2cm 2cm 3cm;
+	}
+	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+	.noprint, .mo-footer, .mo-header, nav, header, footer { display: none !important; }
+	.tkk6-review-wrap { max-width: none !important; margin: 0 !important; }
+	.tkk6-print-shell {
+		border: none !important;
+		box-shadow: none !important;
+		padding: 0 !important;
+		border-radius: 0 !important;
+	}
+}
+</style>
+
+<div class="tkk6-review-wrap">
+	<div class="tkk6-toolbar noprint">
+		<div class="small text-muted">
+			เลขที่ใบลา #<?= $review_doc_id; ?>
+			<?= $review_yearla !== '' ? (' · ปีงบประมาณ ' . $esc($review_yearla)) : ''; ?>
+		</div>
+		<div class="d-flex gap-2">
+			<button type="button" class="btn btn-primary btn-sm px-3 d-inline-flex align-items-center gap-1" onclick="window.print();">
+				<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+					<path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1"/>
+					<path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1"/>
+				</svg>
+				<span>พิมพ์เอกสาร</span>
+			</button>
+		</div>
+	</div>
+
+	<div class="tkk6-print-shell">
+		<div class="tkk6-doc-title"><?= $esc($doc_heading); ?></div>
+
+		<div class="tkk6-body-text" style="text-align: right; margin-bottom: 1mm;">
+			<span class="tkk6-label">ที่</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['address'] ?? '-'))); ?>
+		</div>
+		<div class="tkk6-body-text" style="display: flex; width: 100%; margin-bottom: 2mm;">
+			<div style="width: 50%;"></div>
+			<div style="width: 50%; text-align: left;">
+				<span class="tkk6-label">วันที่</span>&nbsp;&nbsp;<?= $esc($fmt_thai_date($review_tkk6['date'] ?? '')); ?>
+			</div>
+		</div>
+		<div class="tkk6-body-text" style="text-align: left; margin-bottom: 1mm;">
+			<span class="tkk6-label">เรื่อง</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['topic'] ?? '-'))); ?>
+		</div>
+		<div class="tkk6-body-text" style="text-align: left; margin-bottom: 2mm;">
+			<span class="tkk6-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?>
+		</div>
+
+		<div class="tkk6-body-text">
+			<?php if ($review_mode === 'rest'): ?>
+				<?php
+				$cum_days   = (float)($review_category['cumulative'] ?? 0);
+				$claim_days = (float)($review_category['claim'] ?? 0);
+				$total_days = $cum_days + $claim_days;
+				?>
+				<p class="tkk6-indent">
+					<span class="tkk6-label">ข้าพเจ้า</span>&nbsp;<?= $esc($review_tkk6['name'] ?? '-'); ?>
+					&nbsp;<span class="tkk6-label">ตำแหน่ง</span>&nbsp;<?= $esc(trim((string)($review_tkk6['position'] ?? '') . ' ' . (string)($review_tkk6['kom'] ?? ''))); ?>
+					&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
+					&nbsp;มีวันลาพักผ่อนสะสม&nbsp;<?= $esc($fmt_num($cum_days)); ?>&nbsp;วันทำการ
+					&nbsp;มีสิทธิลาพักผ่อนประจำปีนี้&nbsp;<?= $esc($fmt_num($claim_days)); ?>&nbsp;วันทำการ
+					&nbsp;รวมเป็น&nbsp;<?= $esc($fmt_num($total_days)); ?>&nbsp;วันทำการ
+					&nbsp;ขอลา<?= $esc($la_word !== '' ? $la_word : 'พักผ่อน'); ?>
+					&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($review_tkk6['date1'] ?? '')); ?>
+					&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($review_tkk6['date2'] ?? '')); ?>
+					&nbsp;มีกำหนด&nbsp;<?= $esc($fmt_num($review_tkk6['numpoi'] ?? 0)); ?>&nbsp;วัน
+					&nbsp;ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['satanti'] ?? '-'))); ?>
+					&nbsp;โทรศัพท์&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['tel'] ?? '-'))); ?>
+				</p>
+			<?php else: ?>
+				<p class="tkk6-indent">
+					<span class="tkk6-label">ข้าพเจ้า</span>&nbsp;<?= $esc($review_tkk6['name'] ?? '-'); ?>
+					&nbsp;<span class="tkk6-label">ตำแหน่ง</span>&nbsp;<?= $esc(trim((string)($review_tkk6['position'] ?? '') . ' ' . (string)($review_tkk6['kom'] ?? ''))); ?>
+					&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
+					&nbsp;ขอลา<?= $esc($la_word !== '' ? $la_word : '-'); ?>
+					&nbsp;เนื่องจาก&nbsp;<?= $esc($review_tkk6['reason'] ?? '-'); ?>
+					&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($review_tkk6['date1'] ?? '')); ?>
+					&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($review_tkk6['date2'] ?? '')); ?>
+					&nbsp;มีกำหนด&nbsp;<?= $esc($fmt_num($review_tkk6['numpoi'] ?? 0)); ?>&nbsp;วัน
+				</p>
+				<p class="tkk6-indent">
+					ข้าพเจ้าได้ลา<?= $esc($la_word !== '' ? $la_word : '-'); ?>
+					<?php if ($review_last_leave && !empty($review_last_leave['numpoi'])): ?>
+						&nbsp;ครั้งสุดท้ายตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($review_last_leave['date1'] ?? '')); ?>
+						&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($review_last_leave['date2'] ?? '')); ?>
+						&nbsp;มีกำหนด&nbsp;<?= $esc($fmt_num($review_last_leave['numpoi'])); ?>&nbsp;วัน
+					<?php else: ?>
+						&nbsp;ครั้งสุดท้ายตั้งแต่วันที่&nbsp;-&nbsp;เดือน&nbsp;-&nbsp;พ.ศ.&nbsp;-
+						&nbsp;ถึงวันที่&nbsp;-&nbsp;เดือน&nbsp;-&nbsp;พ.ศ.&nbsp;-
+						&nbsp;จำนวน&nbsp;-&nbsp;วัน
+					<?php endif; ?>
+				</p>
+				<p class="tkk6-indent">
+					ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['satanti'] ?? '-'))); ?>
+					&nbsp;โทรศัพท์&nbsp;<?= $esc(thainumDigit((string)($review_tkk6['tel'] ?? '-'))); ?>
+				</p>
+			<?php endif; ?>
+		</div>
+
+		<!-- ลงชื่อผู้ขอลา -->
+		<div class="tkk6-body-text" style="padding-top: 3mm; padding-bottom: 4mm;">
+			<div style="display: flex; width: 100%;">
+				<div style="width: 45%;"></div>
+				<div style="width: 55%; text-align: center;">
+					<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
+					<?php if ($applicant_uid > 0 && is_file('laysen/' . $applicant_uid . '.jpg')): ?>
+						<div><img src="laysen/<?= $applicant_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+					<?php endif; ?>
+					<div>(<?= $esc($review_tkk6['name'] ?? '-'); ?>)</div>
+					<?php if ($review_applicant && !empty($review_applicant['posit'])): ?>
+						<div>
+							<?= $esc($review_applicant['posit']); ?>
+							<?php
+							if ($review_mode === 'rest') {
+								if (($review_applicant['work'] ?? '') == '2' || ($review_applicant['work'] ?? '') == '3') {
+									echo ' ' . $esc($review_applicant['school'] ?? '');
+								}
+							} else {
+								if (($review_applicant['level'] ?? '') == '3' || ($review_applicant['level'] ?? '') == '6' || ($review_applicant['work'] ?? '') == '3') {
+									echo ' ' . $esc($review_applicant['school'] ?? '');
+								}
+							}
+							?>
+						</div>
+					<?php endif; ?>
+				</div>
+			</div>
+
+			<?php if (!empty($review_tkk6['full_text']) && $review_attach_url !== ''): ?>
+				<div class="noprint" style="margin-top: 3mm; text-align: left;">
+					<span class="tkk6-label" style="color: #990000;">เอกสารแนบ</span>
+					[<a href="<?= $esc($review_attach_url); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<!-- ส่วนล่าง 2 คอลัมน์ -->
+		<table class="tkk6-cols-table tkk6-body-text" cellspacing="0" cellpadding="0" border="0">
+			<tr>
+				<!-- คอลัมน์ซ้าย: สถิติการลา + ผู้ตรวจสอบ + (มอบหมายงาน) -->
+				<td style="width: 46%; padding-right: 4mm;">
+					<div class="tkk6-label" style="text-align: left; margin-bottom: 2mm;">สถิติการลาในปีงบประมาณนี้</div>
+					<table class="tkk6-stats-table" cellspacing="0" cellpadding="0">
+						<thead>
+							<tr>
+								<th>ประเภทการลา</th>
+								<th>ลามาแล้ว<br>วันทำการ</th>
+								<th>ลาครั้งนี้<br>วันทำการ</th>
+								<th>รวมเป็น<br>วันทำการ</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php if ($review_mode === 'rest'):
+								$r0 = (float)($review_stats['rest'] ?? 0);
+								$r1 = (float)($review_stats['rest1'] ?? 0);
+							?>
+								<tr>
+									<td style="text-align: left; font-weight: 700;">ลาพักผ่อน</td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r1)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0 + $r1)); ?></td>
+								</tr>
+							<?php else:
+								$p0 = (float)($review_stats['poi'] ?? 0);   $p1 = (float)($review_stats['poi1'] ?? 0);
+								$k0 = (float)($review_stats['kit'] ?? 0);   $k1 = (float)($review_stats['kit1'] ?? 0);
+								$m0 = (float)($review_stats['klod'] ?? 0);  $m1 = (float)($review_stats['klod1'] ?? 0);
+							?>
+								<tr>
+									<td style="text-align: left; font-weight: 700;">ลาป่วย</td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p0)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p1)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p0 + $p1)); ?></td>
+								</tr>
+								<tr>
+									<td style="text-align: left; font-weight: 700;">ลากิจส่วนตัว</td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k0)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k1)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k0 + $k1)); ?></td>
+								</tr>
+								<tr>
+									<td style="text-align: left; font-weight: 700;">ลาคลอดบุตร</td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m0)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m1)); ?></td>
+									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m0 + $m1)); ?></td>
+								</tr>
+							<?php endif; ?>
+						</tbody>
+					</table>
+
+					<?php if ($checker_uid > 0 || $review_checker): ?>
+						<div style="text-align: center; margin: 4mm 0;">
+							<?php if ($checker_uid > 0 && is_file('laysen/' . $checker_uid . '.jpg')): ?>
+								<div><img src="laysen/<?= $checker_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+							<?php endif; ?>
+							<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
+							<?php if ($review_checker): ?>
+								<div>(<?= $esc($review_checker['category_name'] ?? ''); ?>)</div>
+								<?php if (!empty($review_checker['posit'])): ?>
+									<div><?= $esc($review_checker['posit']); ?></div>
+								<?php endif; ?>
+							<?php endif; ?>
+						</div>
+					<?php endif; ?>
+
+					<?php if ($review_mode === 'rest' && $review_delegate && intval($review_delegate['work'] ?? 0) > 2): ?>
+						<div style="margin-top: 4mm;">
+							<div style="text-align: left;">
+								<u>หมายเหตุ</u> ในการลาพักผ่อนครั้งนี้ข้าพเจ้าได้มอบหมายงานในหน้าที่ให้
+								<?= $esc($review_delegate['category_name'] ?? ''); ?>
+								ปฏิบัติหน้าที่แทน
+							</div>
+							<div style="text-align: center; margin-top: 3mm;">
+								<div>
+									ลงชื่อ
+									<?php if ($applicant_uid > 0 && is_file('laysen/' . $applicant_uid . '.jpg')): ?>
+										<img src="laysen/<?= $applicant_uid; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+									<?php else: ?>
+										........................
+									<?php endif; ?>
+									ผู้มอบ
+								</div>
+								<div>(<?= $esc($review_tkk6['name'] ?? ''); ?>)</div>
+								<div>
+									<?= $esc($review_tkk6['position'] ?? ''); ?>
+									<?php if (($review_delegate['level'] ?? '') == '5' || ($review_delegate['level'] ?? '') == '6'): ?>
+										&nbsp;<?= $esc($review_delegate['school'] ?? ''); ?>
+									<?php endif; ?>
+								</div>
+							</div>
+							<div style="text-align: center; margin-top: 3mm;">
+								<div>
+									ลงชื่อ
+									<?php if ($delegate_uid > 0 && is_file('laysen/' . $delegate_uid . '.jpg')): ?>
+										<img src="laysen/<?= $delegate_uid; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+									<?php else: ?>
+										........................
+									<?php endif; ?>
+									ผู้รับมอบ
+								</div>
+								<div>(<?= $esc($review_delegate['category_name'] ?? ''); ?>)</div>
+								<div>
+									<?= $esc($review_delegate['posit'] ?? ''); ?>
+									<?php if (($review_delegate['level'] ?? '') == '5' || ($review_delegate['level'] ?? '') == '6'): ?>
+										&nbsp;<?= $esc($review_delegate['school'] ?? ''); ?>
+									<?php endif; ?>
+								</div>
+							</div>
+						</div>
+					<?php endif; ?>
+				</td>
+
+				<!-- คอลัมน์ขวา: ประวัติความเห็น + ฟอร์มสั่งการ -->
+				<td style="width: 54%; padding-left: 4mm;">
+					<div class="tkk6-label" style="text-align: left; margin-bottom: 2mm;"><u>ความเห็นผู้บังคับบัญชา</u></div>
+					<?php if (!empty($review_comments)): ?>
+						<?php foreach ($review_comments as $cmt):
+							$actor = is_array($cmt['_actor'] ?? null) ? $cmt['_actor'] : array();
+						?>
+							<div class="tkk6-comment-item" style="text-align: center;">
+								<?php if (!empty($cmt['detail'])): ?>
+									<div class="tkk6-label"><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div>
+								<?php endif; ?>
+								<?php if (!empty($cmt['comment1'])): ?>
+									<div><?= $esc($cmt['comment1']); ?></div>
+								<?php endif; ?>
+								<?php if (!empty($actor['name'])): ?>
+									<div class="tkk6-label"><?= $esc($actor['name']); ?></div>
+								<?php endif; ?>
+								<?php if (!empty($cmt['post_date'])): ?>
+									<div><?= $esc(thainumDigit((string)ThaiTimeConvert($cmt['post_date'], '1', ''))); ?></div>
+								<?php endif; ?>
+							</div>
+						<?php endforeach; ?>
+					<?php else: ?>
+						<div style="color: #666666; margin-bottom: 2mm;">ยังไม่มีความเห็นผู้บังคับบัญชา</div>
+					<?php endif; ?>
+
+					<?php if ($review_action_html !== ''): ?>
+						<div class="noprint">
+							<?= $review_action_html; ?>
+						</div>
+					<?php endif; ?>
+				</td>
+			</tr>
+		</table>
+	</div>
+</div>

@@ -211,6 +211,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 	}
 
 	static $notified_tkk1_result = array();
+	static $__tg_tkk6_notified_req = array();
 	$in_notify = true;
 	try {
 		if ($row_id <= 0 && $where !== '') {
@@ -341,30 +342,54 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			}
 		}
 
-		// 3) การขออนุญาตลา / ยกเลิกวันลา (web_tkk6 / web_tkk6_comment / web_tkknola / web_tkknola_comment)
+		// 3) การขออนุญาตลา / ยกเลิกวันลา (web_tkk6 / web_tkknola)
 		elseif ($tbl === 'web_tkk6' || $tbl === 'web_tkknola') {
 			$is_cancel = ($tbl === 'web_tkknola');
 			$label = $is_cancel ? 'คำขอยกเลิกวันลา' : 'คำขออนุญาตลา';
 			$row = $row_id > 0 ? mo_tg_notify_fetch_row($tbl, $row_id) : null;
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ($data['detail'] ?? ($row['detail'] ?? ''))));
 			$c1 = trim((string)($data['comment1'] ?? ($row['comment1'] ?? '')));
-			$q_link = $row_id > 0 ? ($is_cancel ? ('name=tkknola&file=readtkknola_1&id=' . $row_id) : ('name=tkk6&file=readtkk6&id=' . $row_id)) : '';
+			$req_id = intval($row['cat'] ?? ($row['posted'] ?? ($data['cat'] ?? ($data['posted'] ?? 0))));
+			$target_cat = intval($data['category'] ?? 0);
+			$is_final_or_owner = ($target_cat > 0 && $req_id > 0 && $target_cat === $req_id)
+				|| in_array($c1, array('อนุญาต', 'ไม่อนุญาต', 'ส่งคืน', '11', '12', '13'), true);
 
-			// แจ้งผู้มีอำนาจพิจารณา/อนุมัติ
-			if (isset($data['category']) && intval($data['category']) > 0 && ($c1 !== '' || $is_cancel)) {
-				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => intval($data['category']))), '🗓️ มี' . $label . 'เสนอมาถึงคุณ', array(
+			if ($row_id > 0) {
+				if ($is_cancel) {
+					$q_link = 'name=tkknola&file=readtkknola_1&id=' . $row_id;
+				} else {
+					$la_val = trim((string)($data['la'] ?? ($row['la'] ?? '')));
+					$is_rest_leave = in_array($la_val, array('พักผ่อน', 'ลาพักผ่อน'), true);
+					$q_link = 'name=tkk6&file=' . ($is_rest_leave ? 'readtkk6' : 'readtkk6_1') . '&id=' . $row_id;
+				}
+			} else {
+				$q_link = '';
+			}
+
+			// แจ้งผู้มีอำนาจพิจารณา/อนุมัติ (ไม่ยิงซ้ำเมื่อส่งกลับเจ้าของเรื่องหรือปิดเรื่องแล้ว)
+			if ($target_cat > 0 && !$is_final_or_owner && ($c1 !== '' || $is_cancel)) {
+				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => $target_cat)), '🗓️ มี' . $label . 'เสนอมาถึงคุณ', array(
 					$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
 				), $q_link, true);
 			}
+
 			// แจ้งผู้ขอลาเมื่อมีการอนุมัติ/อัปเดตสถานะ
-			if ($event_type === 'update' && $row) {
-				$req_id = intval($row['cat'] ?? ($row['posted'] ?? 0));
-				if ($req_id > 0 && (array_key_exists('comment1', $data) || array_key_exists('status', $data))) {
-					$title = ($c1 === '') ? ('✅ ' . $label . 'ของคุณได้รับการอนุมัติ/ดำเนินการแล้ว') : ('🗓️ อัปเดตสถานะ' . $label . 'ของคุณ');
-					mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
-						$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
-					), $q_link, true);
+			if ($event_type === 'update' && $row && $req_id > 0 && (array_key_exists('comment1', $data) || array_key_exists('status', $data))) {
+				if ($c1 === 'อนุญาต' || $c1 === '') {
+					$title = '✅ ' . $label . 'ของคุณได้รับอนุญาตแล้ว';
+				} elseif ($c1 === 'ไม่อนุญาต') {
+					$title = '❌ ' . $label . 'ของคุณไม่ได้รับอนุญาต';
+				} elseif (in_array($c1, array('ส่งคืน', '13', '2'), true)) {
+					$title = '↩️ ' . $label . 'ของคุณถูกส่งคืนเพื่อแก้ไข';
+				} elseif (in_array($c1, array('11', '12'), true)) {
+					$title = '💬 ผู้บริหารขอพบเกี่ยวกับ' . $label . 'ของคุณ';
+				} else {
+					$title = '🗓️ อัปเดตสถานะ' . $label . 'ของคุณ';
 				}
+				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
+					$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
+				), $q_link, true);
+				$__tg_tkk6_notified_req[($is_cancel ? 'tkknola' : 'tkk6') . ':' . $row_id . ':' . $req_id] = true;
 			}
 		} elseif (($tbl === 'web_tkk6_comment' || $tbl === 'web_tkknola_comment') && $event_type === 'insert') {
 			$is_cancel = ($tbl === 'web_tkknola_comment');
@@ -373,12 +398,24 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$pid = intval($data[$fk] ?? 0);
 			$parent = $pid > 0 ? mo_tg_notify_fetch_row($parent_tbl, $pid) : null;
 			$req_id = $parent ? intval($parent['cat'] ?? ($parent['posted'] ?? 0)) : 0;
-			if ($req_id > 0) {
+			$dedup_key = ($is_cancel ? 'tkknola' : 'tkk6') . ':' . $pid . ':' . $req_id;
+			if ($req_id > 0 && empty($__tg_tkk6_notified_req[$dedup_key])) {
 				$cmt = mo_tg_notify_clean_text($data['comment'] ?? ($data['detail'] ?? ''));
-				$q_link = $pid > 0 ? ($is_cancel ? ('name=tkknola&file=readtkknola_1&id=' . $pid) : ('name=tkk6&file=readtkk6&id=' . $pid)) : '';
+				if ($pid > 0) {
+					if ($is_cancel) {
+						$q_link = 'name=tkknola&file=readtkknola_1&id=' . $pid;
+					} else {
+						$la_val = trim((string)($parent['la'] ?? ''));
+						$is_rest_leave = in_array($la_val, array('พักผ่อน', 'ลาพักผ่อน'), true);
+						$q_link = 'name=tkk6&file=' . ($is_rest_leave ? 'readtkk6' : 'readtkk6_1') . '&id=' . $pid;
+					}
+				} else {
+					$q_link = '';
+				}
 				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => $req_id)), '✅ มีการพิจารณา/อนุมัติใบลาของคุณ', array(
 					$cmt !== '' ? ('ความเห็น: ' . $cmt) : '',
 				), $q_link, true);
+				$__tg_tkk6_notified_req[$dedup_key] = true;
 			}
 		}
 

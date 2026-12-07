@@ -1,496 +1,291 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 ?>
-
 <script type="text/javascript">
-function myoffice(val, group_num)
-{
-if(val==true)
-{
-	document.getElementById("group"+group_num+"").style.display="";
-}
-else
-{
-	document.getElementById("group"+group_num+"").style.display="none";
-}
-
+function myoffice(val, group_num) {
+	var groups = ['1', '2'];
+	for (var i = 0; i < groups.length; i++) {
+		var el = document.getElementById("group" + groups[i]);
+		if (el && groups[i] !== String(group_num)) {
+			el.style.display = "none";
+		}
+	}
+	var target = document.getElementById("group" + group_num);
+	if (target) {
+		target.style.display = val ? "" : "none";
+	}
 }
 </script>
 <script language="JavaScript">
-
-//******************************************
 function checkregis() {
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false )   
-{        
-alert('กรุณาเช็คเลือก 1 หัวข้อ ');       
-return false;    
-}
-
-//********************************************
+	var checked = document.querySelectorAll('form[name="myform"] input[name="COMMENT1"]:checked');
+	if (!checked || checked.length === 0) {
+		alert('กรุณาเช็คเลือก 1 หัวข้อ ');
+		return false;
+	}
+	return true;
 }
 </script>
-	<TABLE cellSpacing=0 cellPadding=0 width=1005 height=500 border=0>
-      <TBODY>
-        <TR>
-          <TD vAlign=top>
-		  <!-- user -->
-				<TABLE width="880" align=center cellSpacing=0 cellPadding=0 bgcolor=FFFFFF border=0>
-				<TR>
-					<TD>
-
-<?php 
-if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
-	//////////////////////////////////////////// กรณีแก้ไข Database Edit
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-	//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+<?php
+$ProcessOutput = '';
+if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='" . $_SESSION['user_user'] . "' ");
 		$arr['user'] = $db->fetch($res['user']);
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='".$_GET['id']."' ");
+		$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='" . $_GET['id'] . "' ");
 		$arr['tkk6'] = $db->fetch($res['tkk6']);
-		$db->closedb ();
-		//require("includes/class.resizepic.php");
-		//$FILE = $_FILES['FILE'];
-		$FILES = $_FILES['filesw'];
-		if (!$_POST['CATEGORY'] ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
-			echo "</script>" ;
+		$db->closedb();
+
+		$FILES = $_FILES['filesw'] ?? null;
+		if (!$_POST['CATEGORY']) {
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน');</script>";
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
-/*		}
-		if ((( $FILE['type']!="image/gif" ) AND ($FILE['type']!="image/jpg") AND ($FILE['type']!="image/jpeg") AND ($FILE['type']!="image/pjpeg")) AND $FILE['size']){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์นามสกุล jpg เท่านั้น')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}else{
-			@copy ($FILE['tmp_name'] , "tkk6icon/".$arr[tkk6][post_date].".jpg" );
-			$original_image = "tkk6icon/".$arr[tkk6][post_date].".jpg" ;
-			$desired_width = _Itkk6_W ;
-			$desired_height = _Itkk6_H ;
-			$image = new hft_image($original_image);
-			$image->resize($desired_width, $desired_height, '0');
-			$image->output_resized("tkk6icon/".$arr[tkk6][post_date].".jpg", "JPG");
-*/		}
-
-		if ($FILES['tmp_name'] != '' )
-{
-			   unlink($arr['tkk6']['full_text'] ,"tkk6/".$arr['tkk6']['full_text']);
-                if ( $upload=copy( $FILES['tmp_name'], "tkk6/".TIMESTAMP."_$FILES[name]")) {
-                }else{
-                        print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";
-                }
-
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"".htmlspecialchars($_POST['COMMENT1'])."",
-			"namecom"=>"".htmlspecialchars($_POST['NAME'])."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
-
-} else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"".htmlspecialchars($_POST['COMMENT1'])."",
-			"namecom"=>"".htmlspecialchars($_POST['NAMECOM'])."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
-}
-$_GET['id'] = intval($_GET['id']);
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$db->add_db(TB_TKK6_COMMENT,array(
-	"tkk6_id"=>"$_GET[id]",
-	"detail"=>"".($_POST['detail'])."",
-	"category_name"=>"".htmlspecialchars($_POST['CATEGORY_NAME'])."",
-    "laysen1"=>"".htmlspecialchars($_POST['LAYSEN1'])."",
-	"post_date"=>"".TIMESTAMP.""
-));
-$db->closedb ();
-		
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&op=tkk6_read&category=".$arr['user']['id']."\">";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkk6_edit"){
-	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(CheckLevelUser($_SESSION['user_user'], $_GET['op'])){
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='".$_GET['id']."' ");
-		$arr['tkk6'] = $db->fetch($res['tkk6']);
-		$db->closedb ();
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-		?>
-
-<FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=readtwo&op=tkk6_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
-<FORM NAME="form2" METHOD=POST ACTION="?name=tkk6&file=comment&id=<?=$_GET['id'];?>">
-				<TABLE width="850" align=center cellSpacing=0 cellPadding=0 border=0 bgcolor=ffffff>
-<?php 
-$_GET['id'] = intval($_GET['id']);
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='$_GET[id]' ");
-$arr['tkk6'] = $db->fetch($res['tkk6']);
-$db->closedb ();
-if(!$arr['tkk6']['id']){
-	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
-}else{
-	$Filetkk6Topic = "tkk6data/".$arr['tkk6']['post_date'].".txt";
-	$file_open = @fopen($Filetkk6Topic, "r");
-	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk6Topic)) > 0 ? @fread($file_open, $__sz) : "");
-	$Detail = stripslashes(FixQuotes($content));
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$q['Pageview'] = "UPDATE ".TB_TKK6." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";
-	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
-
-	$db->closedb ();
-?>
- 		<TR>
-					<TD>
-
-<table width="850" border="0" cellspacing="0" cellpadding="0">
-  <tr> 
-   <td width="850"align="right">
-   <BR><B>ที่ &nbsp;&nbsp;<?=$arr['tkk6']['address'];?></B>
-   </td>
-   </tr>
-   <tr>
-   <td>
-<BR><BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>วันที่&nbsp;&nbsp;<?php echo ("".thai_date_fullmonth(strtotime($arr['tkk6']['date']))."" );?>
-	<BR><BR>
- <B>เรื่อง&nbsp;&nbsp;<?=$arr['tkk6']['topic'];?></B>
-	<BR><BR>
- <B>เรียน&nbsp;&nbsp;ผู้อำนวยการ<?=WEB_TITLE;?></B>
-<BR><BR>
- &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>ข้าพเจ้า&nbsp;&nbsp;<?=$arr['tkk6']['name'];?></B>  <B>ตำแหน่ง&nbsp;&nbsp;
- <?php 
-					 if($arr['user']['level']==3){ 	  
-?>
-   ผู้อำนวยการโรงเรียน<?=$arr['tkk6']['position'];?> 
-  <?php   }?>	 
- <?php 
-					 if($arr['user']['level']>3){ 	  
-?>
-<?=$arr['tkk6']['position'];?> <?=$arr['tkk6']['kom'];?>
- <?php   }?>	 </B>  
- <B>สังกัด <?=WEB_TITLE;?></B><B>&nbsp;ขอลา&nbsp<?=$arr['tkk6']['la'];?> 
-&nbsp;&nbsp;<B>เนื่องจาก&nbsp;&nbsp;<?=$arr['tkk6']['reason'];?></B><B>&nbsp;ตั้งแต่วันที่&nbsp;&nbsp;<?php echo ("".thai_date_fullmonth(strtotime($arr['tkk6']['date1']))."" );?></B>    <B>ถึงวันที่&nbsp;&nbsp;<?php echo ("".thai_date_fullmonth(strtotime($arr['tkk6']['date2']))."" );?></B> <B>มีกำหนด&nbsp;&nbsp;<?=$arr['tkk6']['numpoi'];?> <?=$arr['tkk6']['numkit'];?> <?=$arr['tkk6']['numklod'];?>&nbsp;&nbsp; วัน</B><B>&nbsp;ข้าพเจ้าลา&nbsp;&nbsp;
-<?php 
- if($arr['tkk6']['la2']){ 	  
-?>
-<?=$arr['tkk6']['la2'];?></B>  
-<?php  } else {echo "-"; }?>
-<B>ครั้งสุดท้ายตั้งแต่วันที่
-<?php 
- if($arr['tkk6']['date3']){ 	  
-?>
-&nbsp;&nbsp;<?php echo ("".thai_date_fullmonth(strtotime($arr['tkk6']['date3']))."" );?> </B>
-<?php  } else {echo "-"; }?>
-&nbsp;&nbsp;ถึงวันที่
-<?php 
- if($arr['tkk6']['date4']){ 	  
-?>
-&nbsp;&nbsp;<?php echo ("".thai_date_fullmonth(strtotime($arr['tkk6']['date4']))."" );?> 
-<?php  } else { echo "-";}?>
-<B>&nbsp;&nbsp;มีกำหนด
-<?php 
- if($arr['tkk6']['numla2']){ 	  
-?>
-&nbsp;&nbsp;<?=$arr['tkk6']['numla2'];?></B> 
-<?php  } else { echo "-";}?>
-&nbsp;&nbsp; วัน
-<BR>
-<B>ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;&nbsp;<?=$arr['tkk6']['satanti'];?></B>  
-<tr><td align="center"><BR><B>ขอแสดงความนับถือ</B>
-</td>
-  </tr>
-
-<tr>
-<td align="center"><IMG SRC="laysen/<?=$arr['tkk6']['laysen'];?>.jpg"></td>
-  </tr>
-<tr>
-<td>
-
-<?php 
-					 if($arr['tkk6']['full_text']){ 	  
-?>
-<BR>
-<b><FONT COLOR="#990000">เอกสารแนบ</FONT></B> [<a href="data/tkk6/<?=$arr['tkk6']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>]  
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <BR>
-</td>
-  </tr>
-<tr>
-<td align="center">
-<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk6']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-?>
-<?php
-$_GET['id'] = intval($_GET['id']);
-// Make a MySQL Connection
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."' "; 
-$sql1="select sum(numpoi) as tt1 from web_tkk6 where   cat='".$arr['user']['id']."'  and la='ป่วย' and yearla='".$arr['yearla']['name']."' and id<'$_GET[id]' ";
-			$dbquery1 = mysql_query($sql1);
-			$result1 = mysql_fetch_array($dbquery1);
-			$poi=$result1['tt1'];
-
-$sql2="select numpoi as tt2 , la='ป่วย' from web_tkk6 where   cat='".$arr['user']['id']."'  and la='ป่วย' and yearla='".$arr['yearla']['name']."'and id='$_GET[id]'   ";
-			$dbquery2 = mysql_query($sql2);
-			$num_rows2 = mysql_num_rows($dbquery2);
-			$result2 = mysql_fetch_array($dbquery2);
-			$poi1=$result2['tt2'];
-
-
-?>
-
-<?php
-// Make a MySQL Connection
-$_GET['id'] = intval($_GET['id']);
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT numpoi SUM(numpoi SUM(numpoi)  FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'  and la='กิจส่วนตัว'  "; 
-$sql3="select sum(numpoi) as tt3 from web_tkk6 where   cat='".$arr['user']['id']."'  and la='กิจส่วนตัว' and yearla='".$arr['yearla']['name']."' and id<'$_GET[id]'  ";
-			$dbquery3 = mysql_query($sql3);
-			$result3= mysql_fetch_array($dbquery3);
-			$kit=$result3['tt3'];
-
-$sql4="select numpoi as tt4 from web_tkk6 where  cat='".$arr['user']['id']."'  and la='กิจส่วนตัว' and yearla='".$arr['yearla']['name']."' and id='$_GET[id]' ";
-			$dbquery4 = mysql_query($sql4);
-			$result4= mysql_fetch_array($dbquery4);
-			$kit1=$result4['tt4'];
-
-
-?>
-
-<?php
-$_GET['id'] = intval($_GET['id']);
-// Make a MySQL Connection
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT numpoi SUM(numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."' and la='คลอดบุตร' and id<'$_GET[id]' "; 
-$sql5="select sum(numpoi) as tt5 from web_tkk6 where   cat='".$arr['user']['id']."' and la='คลอดบุตร' and yearla='".$arr['yearla']['name']."' and id<'$_GET[id]'  ";
-			$dbquery5 = mysql_query($sql5);
-			$result5= mysql_fetch_array($dbquery5);
-			$klod=$result5['tt5'];
-$sql6="select numpoi as tt6 from web_tkk6 where  cat='".$arr['user']['id']."'  and la='คลอดบุตร' and yearla='".$arr['yearla']['name']."'and id='$_GET[id]' ";
-			$dbquery6 = mysql_query($sql6);
-			$result6= mysql_fetch_array($dbquery6);
-			$laklod=$result6['tt6'];
-?>
-
-<table cellspacing="1" cellpadding="1" align="center"width="850" border="0">
-  <tr>
-    <td valign="top">	
-	<table cellspacing="1" cellpadding="1" align="center"width="400" border="0">
-  <tbody>สถิติการลาในปีงบประมาณนี้
-<BR>
-     <tr bgcolor="#66FFFF" > 
-      <td align="center"><B>ประเภทการลา</B></td>
-      <td align="center"><B>ลามาแล้ว<br>(วันทำการ)</B></td>
-      <td align="center"><B>ลาครั้งนี้ <br>(วันทำการ)</B></td>
-      <td height="25"><B>รวมเป็น<br>(วันทำการ)</B></td>
-    </tr>
-
-    <tr bgcolor="#FFFFCC">
-      <td align="left"><B>ลาป่วย</B></td>
-		<td align="center"><b><?php $a=$poi; echo thainumDigit("" .round((float)$a,1));?></b></td>
-      <td align="center"><B><?php $a=$poi1; echo thainumDigit("" .round((float)$a,1));?></B>
-	  </td><td align="center"> <B><?php $a=(float)$poi+(float)$poi1;echo thainumDigit("" .round((float)$a,1))?></B></td>
-    </tr>
-    <tr bgcolor="#CCFFCC"> 
-     <td align="left"><B>ลากิจส่วนตัว</B></td>
-		<td align="center"><b><?php $a=$kit; echo  thainumDigit("" .round((float)$a,1));?></b></td>
-      <td align="center"><B><?php $a=$kit1; echo thainumDigit("" .round((float)$a,1));?></B>
-	  </td><td align="center"> <B><?php $a=(float)$kit+(float)$kit1;echo thainumDigit("" .round((float)$a,1))?></B></td>
-
-    </tr>
-    <tr bgcolor="#CCFF99"> 
-      <td align="left"><B>ลาคลอดบุตร</B></td>
-	<td align="center"><b><?php $a=$klod; echo thainumDigit ("" .round((float)$a,1));?></b></td>   
-	<td align="center"><B><?php $a=$laklod; echo thainumDigit ("" .round((float)$a,1));?></B></td>
-	<td align="center"><B><?php $a=(float)$klod+(float)$laklod; echo thainumDigit ("" .round((float)$a,1));?></B></td>
-    </tr>
-</table>
-</td>
-    <td> 
-	<table align="center" width="450" border="0" cellpadding="0" cellspacing="0" bordercolor="#003300">
-    <tr> 
-<td bgcolor="#99ff66" valign="top"><strong> 
-<!--เมนู2-->
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<input type="checkbox" NAME="COMMENT1" id="chk1" VALUE="เจ้าหน้าที่วันลา"  onclick="myoffice(this.checked, '1')" />นำส่งเจ้าหน้าที่วันลา
-<!--เมนู2-->
-<input type="checkbox" NAME="COMMENT1" id="chk2" VALUE="2"  onclick="myoffice(this.checked, '2')" />แก้ไข</font></td></tr>
- <tr> 
-      <td colspan="4"><div align="center">
-<?php 
-//รอง ผอ.
-?>
-<div id="group1" style="display:none;">
-<table width="400" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE  workshop='3' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<div id="group2" style="display:none;">
-<table width="400" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['tkk6']['cat'];?>"> เจ้าของเรื่อง
-</td></tr>
-  </table>
-</div>
-  </td>
-  </tr>
-	  <tr> 
-      <td align="center" colspan="4"><div align="left">
-	  <BR>
-<B><font  size="3" face="MS Sans Serif">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ความเห็นผู้บังคับบัญชา</FONT> </B></div>
-<BR>
-<?php 
-include("includes/ckeditor5.php") ;
-$oFCKeditor = new FCKeditor('detail') ;
-$oFCKeditor->BasePath	= 'FCKeditor/' ;
-$oFCKeditor->Width	= '450' ;
-$oFCKeditor->Height	= '100' ;
-$oFCKeditor->Create() ;
-?>
-</strong></p>	
- <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>.jpg" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-<INPUT TYPE="hidden" NAME="CATEGORY_NAME" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกความเห็น " name="submit">
-	</div></td>
-    </tr>
-  </table>
-<?php  } ?>
-
-<BR>
-
-</FORM>
-<?php 
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkk6_del" AND $_GET['action'] == "multidel"){
-	//////////////////////////////////////////// กรณีลบ Multi
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		foreach ((array)($_POST['list'] ?? []) as $key => $value){
-			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='".$value."' ");
-			$arr['tkk6'] = $db->fetch($res['tkk6']);
-			$db->del(TB_TKK6," id='".$value."' "); 
-
-			@unlink("tkk6data/".$arr['tkk6']['post_date'].".txt");
-			@unlink("tkk6icon/".$arr['tkk6']['post_date'].".jpg");
-			@unlink("tkk6/".$arr['tkk6']['full_text']);
-			$db->closedb ();
 		}
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=user&file=tkk6\"><B>กลับหน้า จัดการ</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkk6_del"){
-	//////////////////////////////////////////// กรณีลบ Form
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-//		$db->del(TB_TKK6," id='".$_GET[id]."' ");
-			$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='".$_GET['id']."' ");
-			$arr['tkk6'] = $db->fetch($res['tkk6']);
-			$db->del(TB_TKK6," id='".$_GET['id']."' "); 
 
-			@unlink("tkk6data/".$arr['tkk6']['post_date'].".txt");
-			@unlink("tkk6icon/".$arr['tkk6']['post_date'].".jpg");
-			@unlink("tkk6/".$arr['tkk6']['full_text']);
-		$db->closedb ();
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=admin&file=tkk6\"><B>กลับหน้า จัดการขุมความรู้</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+		if (!empty($FILES['tmp_name'])) {
+			@unlink("tkk6/" . $arr['tkk6']['full_text']);
+			if (!@copy($FILES['tmp_name'], "tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
+				print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ {$FILES['name']} ได้</font></center><br>";
+			}
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$db->update_db(TB_TKK6, array(
+				"category"       => "$_POST[CATEGORY]",
+				"comment1"       => "" . htmlspecialchars($_POST['COMMENT1']) . "",
+				"namecom"        => "" . htmlspecialchars($_POST['NAME'] ?? $_POST['NAMECOM'] ?? '') . "",
+				"update_date"    => "" . TIMESTAMP . "",
+				"enable_comment" => "1"
+			), " id=" . intval($_GET['id']) . " ");
+			$db->closedb();
+		} else {
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$db->update_db(TB_TKK6, array(
+				"category"       => "$_POST[CATEGORY]",
+				"comment1"       => "" . htmlspecialchars($_POST['COMMENT1']) . "",
+				"namecom"        => "" . htmlspecialchars($_POST['NAMECOM']) . "",
+				"update_date"    => "" . TIMESTAMP . "",
+				"enable_comment" => "1"
+			), " id=" . intval($_GET['id']) . " ");
+			$db->closedb();
+		}
+
+		$_GET['id'] = intval($_GET['id']);
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$db->add_db(TB_TKK6_COMMENT, array(
+			"tkk6_id"       => "$_GET[id]",
+			"detail"        => "" . ($_POST['detail']) . "",
+			"category_name" => "" . htmlspecialchars($_POST['CATEGORY_NAME']) . "",
+			"laysen1"       => "" . htmlspecialchars($_POST['LAYSEN1']) . "",
+			"post_date"     => "" . TIMESTAMP . ""
+		));
+		$db->closedb();
+
+		$ProcessOutput .= "<BR><BR><CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&op=tkk6_read&category=" . $arr['user']['id'] . "\">";
+		$ProcessOutput .= "</CENTER><BR><BR>";
+	} else {
+		$ProcessOutput = $PermissionFalse;
 	}
-	echo $ProcessOutput ;
+	echo $ProcessOutput;
+} else if ($_GET['op'] == "tkk6_edit") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$doc_id = intval($_GET['id'] ?? 0);
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+
+		$res_cu = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='" . $_SESSION['user_user'] . "' ");
+		$current_user = $res_cu ? $db->fetch($res_cu) : false;
+
+		$res_yl = $db->select_query("SELECT * FROM " . TB_YEARLA_CAT . " ORDER BY id ");
+		$arr_yearla = $res_yl ? $db->fetch($res_yl) : false;
+		$yearla_val = trim((string)($arr_yearla['name'] ?? ''));
+
+		$res_t = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='" . $doc_id . "' ");
+		$arr_tkk6 = $res_t ? $db->fetch($res_t) : false;
+
+		if (!$arr_tkk6 || empty($arr_tkk6['id'])) {
+			$db->closedb();
+			echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\"><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
+		} else {
+			mysql_query("UPDATE " . TB_TKK6 . " SET pageview = pageview+1 WHERE id = '" . $doc_id . "' ") or sql_error("db-query", mysql_error());
+
+			$applicant_id = intval($arr_tkk6['cat'] ?? 0);
+			$res_app = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $applicant_id . "' ");
+			$applicant_user = $res_app ? $db->fetch($res_app) : false;
+
+			if ($yearla_val === '') {
+				$yearla_val = trim((string)($arr_tkk6['yearla'] ?? ''));
+			}
+			$uid_sql = intval($applicant_user['id'] ?? $applicant_id);
+			$yl_esc  = mysql_real_escape_string($yearla_val);
+			$la_type = trim((string)($arr_tkk6['la'] ?? ''));
+			$la_word = preg_replace('/^ลา/u', '', $la_type);
+
+			$last_leave = false;
+			if ($uid_sql > 0 && $la_type !== '') {
+				$la1 = mysql_real_escape_string($la_type);
+				$la2 = mysql_real_escape_string($la_word);
+				$la3 = mysql_real_escape_string('ลา' . $la_word);
+				$res_last = $db->select_query(
+					"SELECT date1, date2, numpoi FROM " . TB_TKK6 .
+					" WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la IN ('{$la1}','{$la2}','{$la3}') AND id<'{$doc_id}' ORDER BY id DESC LIMIT 1"
+				);
+				$last_leave = $res_last ? $db->fetch($res_last) : false;
+			}
+
+			$sum_leave = function ($name, $op_cmp) use ($uid_sql, $yl_esc, $doc_id) {
+				$n1 = mysql_real_escape_string($name);
+				$n2 = mysql_real_escape_string('ลา' . $name);
+				$sql = "SELECT COALESCE(SUM(numpoi),0) AS tt FROM web_tkk6 WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la IN ('{$n1}','{$n2}') AND id{$op_cmp}'{$doc_id}'";
+				$q = mysql_query($sql);
+				$r = $q ? mysql_fetch_array($q) : false;
+				return (float)($r['tt'] ?? 0);
+			};
+
+			$review_stats = array(
+				'poi'   => $sum_leave('ป่วย', '<'),
+				'poi1'  => $sum_leave('ป่วย', '='),
+				'kit'   => $sum_leave('กิจส่วนตัว', '<'),
+				'kit1'  => $sum_leave('กิจส่วนตัว', '='),
+				'klod'  => $sum_leave('คลอดบุตร', '<'),
+				'klod1' => $sum_leave('คลอดบุตร', '='),
+			);
+
+			$checker_id = intval($arr_tkk6['laysen2'] ?? 0);
+			$res_chk = $checker_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $checker_id . "' ") : false;
+			$checker_user = $res_chk ? $db->fetch($res_chk) : false;
+
+			$review_comments = array();
+			if (!empty($arr_tkk6['enable_comment'])) {
+				$res_c = $db->select_query("SELECT * FROM " . TB_TKK6_COMMENT . " WHERE tkk6_id='" . intval($arr_tkk6['id']) . "' ORDER BY id ");
+				while ($res_c && ($cmt_row = $db->fetch($res_c))) {
+					$c_uid = intval($cmt_row['laysen1'] ?? 0);
+					$c_user = false;
+					if ($c_uid > 0) {
+						$res_cu2 = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $c_uid . "' ");
+						$c_user = $res_cu2 ? $db->fetch($res_cu2) : false;
+					}
+					$cmt_row['_actor'] = mo_comment_actor_info('web_tkk6_comment', $cmt_row, $c_user);
+					$review_comments[] = $cmt_row;
+				}
+			}
+
+			$g1_list = array();
+			$res_g1 = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE workshop='3' AND status='1' ");
+			while ($res_g1 && ($r1 = $db->fetch($res_g1))) $g1_list[] = $r1;
+
+			$db->closedb();
+
+			ob_start();
+			?>
+			<form name="myform" method="post" action="?name=tkk6&file=readtree&op=tkk6_edit&action=edit&id=<?= $doc_id; ?>" enctype="multipart/form-data" onsubmit="return checkregis()">
+				<div class="tkk6-action-card">
+					<div class="tkk6-action-title">การดำเนินการ / ส่งต่อ</div>
+					<div class="tkk6-pick-group">
+						<label class="tkk6-pick-item">
+							<input type="checkbox" name="COMMENT1" id="chk1" value="เจ้าหน้าที่วันลา" onclick="myoffice(this.checked, '1')">
+							<span>นำส่งเจ้าหน้าที่วันลา</span>
+						</label>
+						<label class="tkk6-pick-item">
+							<input type="checkbox" name="COMMENT1" id="chk2" value="2" onclick="myoffice(this.checked, '2')">
+							<span>แก้ไข</span>
+						</label>
+					</div>
+
+					<div id="group1" class="tkk6-recipient-box" style="display:none;">
+						<div class="fw-semibold mb-1 small text-secondary">เลือกเจ้าหน้าที่วันลา</div>
+						<?php foreach ($g1_list as $r1): ?>
+							<label class="tkk6-recipient-row" style="cursor:pointer;">
+								<input type="radio" name="CATEGORY" value="<?= intval($r1['id']); ?>">
+								<span><?= htmlspecialchars((string)$r1['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+
+					<div id="group2" class="tkk6-recipient-box" style="display:none;">
+						<label class="tkk6-recipient-row" style="cursor:pointer;">
+							<input type="radio" name="CATEGORY" value="<?= intval($arr_tkk6['cat'] ?? 0); ?>">
+							<span>เจ้าของเรื่อง</span>
+						</label>
+					</div>
+
+					<div class="mb-2">
+						<div class="fw-semibold mb-1">ความเห็นผู้บังคับบัญชา</div>
+						<?php
+						include("includes/ckeditor5.php");
+						$oFCKeditor = new FCKeditor('detail');
+						$oFCKeditor->BasePath = 'FCKeditor/';
+						$oFCKeditor->Width = '100%';
+						$oFCKeditor->Height = '100';
+						$oFCKeditor->Create();
+						?>
+					</div>
+
+					<input type="hidden" name="LAYSEN1" value="<?= intval($current_user['id'] ?? 0); ?>.jpg">
+					<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($current_user['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+					<input type="hidden" name="CATEGORY_NAME" value="<?= htmlspecialchars((string)($current_user['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+
+					<div class="text-center mt-3">
+						<button type="submit" name="submit" class="btn btn-primary btn-sm px-4 fw-semibold">บันทึกความเห็น</button>
+					</div>
+				</div>
+			</form>
+			<?php
+			$review_action_html = ob_get_clean();
+
+			$review_mode       = 'general';
+			$review_doc_id     = $doc_id;
+			$review_tkk6       = $arr_tkk6;
+			$review_applicant  = $applicant_user;
+			$review_yearla     = $yearla_val;
+			$review_category   = false;
+			$review_last_leave = $last_leave;
+			$review_checker    = $checker_user;
+			$review_delegate   = false;
+			$review_attach_url = !empty($arr_tkk6['full_text']) ? ('data/tkk6/' . $arr_tkk6['full_text']) : '';
+
+			include __DIR__ . '/_leave_review_doc.tpl.php';
+		}
+	} else {
+		$ProcessOutput = $PermissionFalse;
+		echo $ProcessOutput;
+	}
+} else if ($_GET['op'] == "tkk6_del" && $_GET['action'] == "multidel") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		foreach ((array)($_POST['list'] ?? []) as $key => $value) {
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='" . $value . "' ");
+			$arr['tkk6'] = $db->fetch($res['tkk6']);
+			$db->del(TB_TKK6, " id='" . $value . "' ");
+			@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
+			@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
+			@unlink("tkk6/" . $arr['tkk6']['full_text']);
+			$db->closedb();
+		}
+		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<A HREF=\"?name=user&file=tkk6\"><B>กลับหน้า จัดการ</B></A></CENTER><BR><BR>";
+	} else {
+		$ProcessOutput = $PermissionFalse;
+	}
+	echo $ProcessOutput;
+} else if ($_GET['op'] == "tkk6_del") {
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='" . $_GET['id'] . "' ");
+		$arr['tkk6'] = $db->fetch($res['tkk6']);
+		$db->del(TB_TKK6, " id='" . $_GET['id'] . "' ");
+		@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
+		@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
+		@unlink("tkk6/" . $arr['tkk6']['full_text']);
+		$db->closedb();
+		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<A HREF=\"?name=admin&file=tkk6\"><B>กลับหน้า จัดการขุมความรู้</B></A></CENTER><BR><BR>";
+	} else {
+		$ProcessOutput = $PermissionFalse;
+	}
+	echo $ProcessOutput;
 }
 ?>
-					</TD>
-				</TR>
-			</TABLE>
-			<!-- Admin -->
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>

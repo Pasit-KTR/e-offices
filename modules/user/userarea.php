@@ -86,41 +86,63 @@ return false ;
 
  if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 	//////////////////////////////////////////// กรณีแก้ไขข้อมูลส่วนตัว
+	$ProcessOutput = '';
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 		//ดึงค่าของผู้ดูแลระบบออกมา
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".intval($_GET['id'])."' ");		
-		$arr['user'] = $db->fetch($res['user']);
-		//ดึงค่าของผู้ดูแลระบบออกมา	
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-//		$res[user] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$_GET[id]."' ");
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".mysql_real_escape_string((string)$_SESSION['user_user'])."' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
 		$db->closedb ();
-		}		
- if($update == '1' ){
 
-//======================================================== BEGIN ===== UPLOAD 1 ============
-	if (is_uploaded_file($_FILES['filesw']['tmp_name'])) { 
-	$filesw_name = substr ($filesw, -4);			
-	//SEC-019: name the avatar after the logged-in user's own id, never a request value
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['me'] = $db->select_query("SELECT id FROM ".TB_user." WHERE username='".mysql_real_escape_string($_SESSION['user_user'])."' ");
-	$arr['me'] = $db->fetch($res['me']);
-	$filesw_name = intval($arr['me']['id']);
-	#ตรวจสอบชนิดและขนาดของไฟล์
-	$sizefile = $_FILES["filesw"]["size"]; 
-	if($sizefile>102400) {echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้รูปภาพ 30  kb ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-}			
-			copy($_FILES['filesw']['tmp_name'],"usericon/". $filesw_name.".jpg" );	
-	}
+		$my_uid = intval($arr['user']['id'] ?? 0);
+		$post_update = (string)($_POST['update'] ?? ($update ?? ''));
 
-//======================================================== END ======= UPLOAD 1 ============
-	
+		if($post_update === '1' && $my_uid > 0){
+			//======================================================== BEGIN ===== UPLOAD 1 ============
+			$up_file = $_FILES['filesw'] ?? null;
+			if (is_array($up_file) && !empty($up_file['error']) && intval($up_file['error']) !== UPLOAD_ERR_NO_FILE) {
+				echo "<script language='javascript'>alert('อัปโหลดไฟล์ไม่สำเร็จ (รหัสข้อผิดพลาด " . intval($up_file['error']) . ")');javascript:history.back();</script>";
+				exit();
+			}
+			if (is_array($up_file) && !empty($up_file['tmp_name']) && is_uploaded_file($up_file['tmp_name'])) {
+				if (function_exists('mo_sec_validate_image_upload')) {
+					$__vimg = mo_sec_validate_image_upload($up_file, (string)($_SESSION['user_user'] ?? 'user'));
+					if (empty($__vimg['ok'])) {
+						echo "<script language='javascript'>alert(" . json_encode((string)($__vimg['error'] ?? 'ไฟล์ภาพไม่ถูกต้อง'), JSON_UNESCAPED_UNICODE) . ");javascript:history.back();</script>";
+						exit();
+					}
+				}
+				$dir = 'usericon';
+				if (!is_dir($dir)) @mkdir($dir, 0755, true);
+				$dest = $dir . '/' . $my_uid . '.jpg';
+				$ok_save = false;
+				$raw_img = @file_get_contents($up_file['tmp_name']);
+				$im = ($raw_img !== false && function_exists('imagecreatefromstring')) ? @imagecreatefromstring($raw_img) : false;
+				if ($im) {
+					$w = imagesx($im); $h = imagesy($im);
+					$max_w = 400; $max_h = 480;
+					$ratio = min(1, $max_w / max(1, $w), $max_h / max(1, $h));
+					$nw = max(1, (int)round($w * $ratio));
+					$nh = max(1, (int)round($h * $ratio));
+					$canvas = imagecreatetruecolor($nw, $nh);
+					$white = imagecolorallocate($canvas, 255, 255, 255);
+					imagefill($canvas, 0, 0, $white);
+					imagecopyresampled($canvas, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+					$ok_save = @imagejpeg($canvas, $dest, 88);
+					imagedestroy($canvas);
+					imagedestroy($im);
+				} else {
+					$ok_save = @move_uploaded_file($up_file['tmp_name'], $dest);
+				}
+				if (!$ok_save) {
+					echo "<script language='javascript'>alert('ไม่สามารถบันทึกรูปประจำตัวลงเซิร์ฟเวอร์ได้');javascript:history.back();</script>";
+					exit();
+				}
+				clearstatcache(true, $dest);
+			}
+			//======================================================== END ======= UPLOAD 1 ============
+		}
+
 			if(!$_POST['CATEGORY_NAME'] OR !$_POST['TEL'] ){
 				$ProcessOutput .= "<BR><BR>";
 				$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\"><BR><BR>";
@@ -152,7 +174,7 @@ return false ;
 					"category_name"=>"$_POST[CATEGORY_NAME]",
 					//SEC-020: working, posit, school are set by an administrator
 					"tel"=>"".((preg_match('/^[123]$/', trim($arr['user']['tel'])) || preg_match('/^\s*[123]\s*$/', $_POST['TEL'])) ? $arr['user']['tel'] : $_POST['TEL'])."", //SEC-039					
-					"pic"=>"$_POST[PIC]",
+					"pic"=>($my_uid > 0 ? (string)$my_uid : (string)($_POST['PIC'] ?? '')),
 					"update_date"=>"".TIMESTAMP.""
 				);
 				if (function_exists('mo_user_is_group_head_role') && mo_user_is_group_head_role($arr['user'])) {
@@ -211,21 +233,34 @@ else if($_GET['op'] == "minepass_edit"){
 					<div class="border rounded-3 p-3 bg-light text-center h-100 d-flex flex-column align-items-center justify-content-center">
 						<div class="small text-muted fw-semibold mb-2">รูปประจำตัว</div>
 <?php 
+		  $__uid_self = intval($arr['user']['id'] ?? 0);
 		  $__pic_cand = !empty($arr['user']['pic']) ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg') : '';
-		  $__pic_src = ($__pic_cand !== '' && is_file($__pic_cand)) ? $__pic_cand : 'usericon/user.jpg';
-		  $__sign_src = 'laysen/' . intval($arr['user']['id']) . '.jpg';
+		  $__pic_fallback = $__uid_self > 0 ? ('usericon/' . $__uid_self . '.jpg') : '';
+		  if ($__pic_cand !== '') clearstatcache(true, $__pic_cand);
+		  if ($__pic_fallback !== '') clearstatcache(true, $__pic_fallback);
+		  if ($__pic_cand !== '' && is_file($__pic_cand)) {
+			  $__pic_src = $__pic_cand . '?v=' . @filemtime($__pic_cand);
+		  } elseif ($__pic_fallback !== '' && is_file($__pic_fallback)) {
+			  $__pic_src = $__pic_fallback . '?v=' . @filemtime($__pic_fallback);
+		  } else {
+			  $__pic_src = 'usericon/user.jpg';
+		  }
+		  $__sign_file = 'laysen/' . $__uid_self . '.jpg';
+		  clearstatcache(true, $__sign_file);
+		  $__has_sign = ($__uid_self > 0 && is_file($__sign_file));
+		  $__sign_src = $__has_sign ? ($__sign_file . '?v=' . @filemtime($__sign_file)) : '';
 ?>
 						<img id="mo-avatar-preview" src="<?= htmlspecialchars($__pic_src, ENT_QUOTES, 'UTF-8'); ?>" alt="ภาพสมาชิก" class="rounded border shadow-sm" style="width:100px;height:120px;object-fit:cover;">
 						<div class="small fw-bold mt-2"><?= htmlspecialchars((string)($arr['user']['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
 						<label for="filesw" class="btn btn-sm btn-outline-primary mt-2" style="cursor:pointer;">📷 เปลี่ยนรูปประจำตัว</label>
-						<input name="filesw" type="file" id="filesw" class="d-none" accept="image/*" onchange="moPreviewAvatar(this)" />
-						<div id="mo-avatar-fname" class="form-text text-muted mt-1" style="font-size:.75rem;">ไฟล์ภาพไม่เกิน 100KB (แนะนำ 120×160)</div>
+						<input name="filesw" type="file" id="filesw" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp" onchange="moPreviewAvatar(this)" />
+						<div id="mo-avatar-fname" class="form-text text-muted mt-1" style="font-size:.75rem;">รองรับ JPG / PNG / GIF / WEBP ไม่เกิน 5 MB (ระบบย่อขนาดให้อัตโนมัติ)</div>
 					</div>
 				</div>
 				<div class="col-12 col-md-6">
 					<div class="border rounded-3 p-3 bg-light text-center h-100 d-flex flex-column align-items-center justify-content-center">
 						<div class="small text-muted fw-semibold mb-2">ลายเซ็น</div>
-<?php if (is_file($__sign_src)) { ?>
+<?php if ($__has_sign) { ?>
 						<img src="<?= htmlspecialchars($__sign_src, ENT_QUOTES, 'UTF-8'); ?>" alt="ลายเซ็น" class="img-fluid border rounded bg-white p-1" style="max-height:90px;">
 <?php } else { ?>
 						<div class="small text-muted border rounded bg-white py-3 px-4">ยังไม่มีรูปลายเซ็น</div>
@@ -352,7 +387,7 @@ function moPreviewAvatar(input) {
 	if (fn) {
 		var kb = Math.round(f.size / 1024);
 		fn.textContent = f.name + ' (' + kb + ' KB) — กดบันทึกข้อมูลเพื่ออัปเดต';
-		fn.className = kb > 100 ? 'form-text text-danger fw-semibold mt-1' : 'form-text text-success fw-semibold mt-1';
+		fn.className = kb > 5120 ? 'form-text text-danger fw-semibold mt-1' : 'form-text text-success fw-semibold mt-1';
 	}
 }
 </script>
