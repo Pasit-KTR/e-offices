@@ -539,46 +539,32 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 ?>
 
 <div align="center"><font face="'thaisans_neuelight'" size=5px>ยินดีต้อนรับ</font> <br>
-<?php 
- if(($arr['user']['status']==4) OR ($arr['user']['status']==5)){ 	  
+<?php
+$__sb_uid  = intval($arr['user']['id'] ?? 0);
+$__sb_pic  = !empty($arr['user']['pic']) ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg') : '';
+$__sb_fb   = $__sb_uid > 0 ? ('usericon/' . $__sb_uid . '.jpg') : '';
+if ($__sb_pic !== '') clearstatcache(true, __DIR__ . '/' . $__sb_pic);
+if ($__sb_fb !== '') clearstatcache(true, __DIR__ . '/' . $__sb_fb);
+if ($__sb_pic !== '' && is_file(__DIR__ . '/' . $__sb_pic)) {
+	$__sb_src = $__sb_pic . '?v=' . @filemtime(__DIR__ . '/' . $__sb_pic);
+} elseif ($__sb_fb !== '' && is_file(__DIR__ . '/' . $__sb_fb)) {
+	$__sb_src = $__sb_fb . '?v=' . @filemtime(__DIR__ . '/' . $__sb_fb);
+} else {
+	$__sb_src = 'usericon/user.jpg';
+}
 ?>
-<?php  
-	if ($arr['user']['update_date']<>""){
-?>	
-<?php 
-		  if($arr['user']['pic']){ 	  
-?>
-
-<img src="usericon/<?=$arr['user']['pic'];?>.jpg" alt="ภาพสมาชิก" border="0" WIDTH="100"  HEIGHT="120"> <b>
+<?php if(($arr['user']['status']==4) OR ($arr['user']['status']==5)){ ?>
+<img src="<?=mo_e($__sb_src);?>" alt="ภาพสมาชิก" border="0" WIDTH="100" HEIGHT="120" style="object-fit:cover;border-radius:6px;">
 <BR>
-
-<FONT COLOR=BLUE><?=$arr['user']['category_name'];?><BR><?=$arr['user']['school'];?></FONT></b></div></font>
-		  <?php  } else {
-		 echo "<center><img src=usericon/user.jpg WIDTH=100  HEIGHT=120><BR>".$arr['user']['category_name']."<br>".$arr['user']['school']."<b></center>";
-	 }?>
-<?php  } ?>
-<a href="?name=user&amp;file=user&amp;op=minepass_edit&showedit=<?=$arr['user']['id'];?>"><font face="'thaisans_neuelight'" size=5px><b> แก้ไขข้อมูลส่วนตัว </b><font></a>
-<?php  } ?>
-<?php 
- if($arr['user']['status']==1){ 	  
-?>
-<?php  
-	if ($arr['user']['update_date']<>""){
-?>	
-<?php 
-		  if($arr['user']['pic']){ 	  
-?>
-
-<img src="usericon/<?=$arr['user']['pic'];?>.jpg" alt="ภาพสมาชิก" border="0" WIDTH="100"  HEIGHT="120"> <b>
+<b><FONT COLOR=BLUE><?=mo_e($arr['user']['category_name'] ?? '');?><BR><?=mo_e($arr['user']['school'] ?? '');?></FONT></b></div></font>
+<a href="?name=user&amp;file=user&amp;op=minepass_edit&showedit=<?=$__sb_uid;?>"><font face="'thaisans_neuelight'" size=5px><b> แก้ไขข้อมูลส่วนตัว </b><font></a>
+<?php } ?>
+<?php if($arr['user']['status']==1){ ?>
+<img src="<?=mo_e($__sb_src);?>" alt="ภาพสมาชิก" border="0" WIDTH="100" HEIGHT="120" style="object-fit:cover;border-radius:6px;">
 <BR>
-
-<FONT COLOR=BLUE><?=$arr['user']['category_name'];?><BR><?=$arr['user']['posit'];?></FONT></b></div></font>
-		  <?php  } else {
-		 echo "<center><img src=usericon/user.jpg WIDTH=100  HEIGHT=120><BR>".$arr['user']['category_name']."<br>".$arr['user']['posit']."<b></center>";
-	 }?>
-<?php  } ?>
-<a href="?name=user&amp;file=userarea&amp;op=minepass_edit&id=<?=$arr['user']['id'];?>"><font face="'thaisans_neuelight'" size=5px><b> แก้ไขข้อมูลส่วนตัว </b><font></a>
-<?php  } ?>
+<b><FONT COLOR=BLUE><?=mo_e($arr['user']['category_name'] ?? '');?><BR><?=mo_e($arr['user']['posit'] ?? '');?></FONT></b></div></font>
+<a href="?name=user&amp;file=userarea&amp;op=minepass_edit&id=<?=$__sb_uid;?>"><font face="'thaisans_neuelight'" size=5px><b> แก้ไขข้อมูลส่วนตัว </b><font></a>
+<?php } ?>
  <br> <br>
 <div class="d-grid px-2 mt-2">
 	<a href="index.php?name=user&amp;file=logout" class="btn btn-outline-danger btn-sm fw-semibold w-100">🚪 ออกจากระบบ</a>
@@ -712,10 +698,19 @@ foreach ($__dir_rows as $__dir) {
 	$__dir_pos  = trim((string)($__dir['posit'] ?? ''));
 	$__dir_name = trim((string)($__dir['category_name'] ?? ''));
 	$__dir_tel  = trim((string)($__dir['tel'] ?? ''));
+	$__dir_uid  = intval($__dir['id'] ?? 0);
 	$__pic_raw  = basename(trim((string)($__dir['pic'] ?? '')));
-	$__pic_rel  = ($__pic_raw !== '' && is_file(__DIR__ . '/usericon/' . $__pic_raw . '.jpg'))
-		? ('usericon/' . $__pic_raw . '.jpg')
-		: 'usericon/user.jpg';
+	$__pic_cand = $__pic_raw !== '' ? ('usericon/' . $__pic_raw . '.jpg') : '';
+	$__pic_fb   = $__dir_uid > 0 ? ('usericon/' . $__dir_uid . '.jpg') : '';
+	if ($__pic_cand !== '') clearstatcache(true, __DIR__ . '/' . $__pic_cand);
+	if ($__pic_fb !== '') clearstatcache(true, __DIR__ . '/' . $__pic_fb);
+	if ($__pic_cand !== '' && is_file(__DIR__ . '/' . $__pic_cand)) {
+		$__pic_rel = $__pic_cand . '?v=' . @filemtime(__DIR__ . '/' . $__pic_cand);
+	} elseif ($__pic_fb !== '' && is_file(__DIR__ . '/' . $__pic_fb)) {
+		$__pic_rel = $__pic_fb . '?v=' . @filemtime(__DIR__ . '/' . $__pic_fb);
+	} else {
+		$__pic_rel = 'usericon/user.jpg';
+	}
 	$__web_href = '';
 	if ($__sch_web !== '' && $__sch_web !== '-') {
 		$__web_href = preg_match('#^https?://#i', $__sch_web) ? $__sch_web : ('http://' . $__sch_web);

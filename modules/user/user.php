@@ -207,15 +207,27 @@ else if($_GET['op'] == "minepass_edit"){
         <div class="row g-3 align-items-center mb-4 p-3 rounded bg-light border">
           <div class="col-12 col-sm-4 text-center">
 <?php 
-		  $__u_pic = (!empty($arr['user']['pic']) && is_file('usericon/' . basename((string)$arr['user']['pic']) . '.jpg'))
-		      ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg')
-		      : 'usericon/user.jpg';
-		  $__u_sign = 'laysen/' . intval($arr['user']['id']) . '.jpg';
+		  $__u_uid  = intval($arr['user']['id'] ?? 0);
+		  $__u_cand = !empty($arr['user']['pic']) ? ('usericon/' . basename((string)$arr['user']['pic']) . '.jpg') : '';
+		  $__u_fb   = $__u_uid > 0 ? ('usericon/' . $__u_uid . '.jpg') : '';
+		  if ($__u_cand !== '') clearstatcache(true, $__u_cand);
+		  if ($__u_fb !== '') clearstatcache(true, $__u_fb);
+		  if ($__u_cand !== '' && is_file($__u_cand)) {
+			  $__u_pic = $__u_cand . '?v=' . @filemtime($__u_cand);
+		  } elseif ($__u_fb !== '' && is_file($__u_fb)) {
+			  $__u_pic = $__u_fb . '?v=' . @filemtime($__u_fb);
+		  } else {
+			  $__u_pic = 'usericon/user.jpg';
+		  }
+		  $__u_sign_file = 'laysen/' . $__u_uid . '.jpg';
+		  clearstatcache(true, $__u_sign_file);
+		  $__u_has_sign = ($__u_uid > 0 && is_file($__u_sign_file));
+		  $__u_sign = $__u_has_sign ? ($__u_sign_file . '?v=' . @filemtime($__u_sign_file)) : '';
 ?>
-            <img src="<?= htmlspecialchars($__u_pic, ENT_QUOTES, 'UTF-8'); ?>" alt="ภาพสมาชิก" class="img-thumbnail" width="100" height="120">
+            <img src="<?= htmlspecialchars($__u_pic, ENT_QUOTES, 'UTF-8'); ?>" alt="ภาพสมาชิก" class="img-thumbnail" width="100" height="120" style="object-fit:cover;">
           </div>
           <div class="col-12 col-sm-8 text-center">
-<?php if (is_file($__u_sign)) { ?>
+<?php if ($__u_has_sign) { ?>
             <img src="<?= htmlspecialchars($__u_sign, ENT_QUOTES, 'UTF-8'); ?>" alt="ลายเซ็น" class="img-fluid mb-2" style="max-height: 90px;">
 <?php } else { ?>
             <div class="small text-muted border rounded bg-white py-3 px-4 mb-2">ยังไม่มีรูปลายเซ็น</div>
