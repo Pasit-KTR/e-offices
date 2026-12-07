@@ -134,7 +134,7 @@ if ($idtabain !== '' && substr($full_no, -strlen($idtabain)) !== $idtabain) {
 		<div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
 			<div class="card-header bg-light border-bottom py-3 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
 				<div class="d-flex align-items-center gap-2">
-					<img src="images/crut.png" height="36" alt="">
+					<img src="images/crut.png" height="36" alt="ตราครุฑ" style="height:36px;width:auto;">
 					<div>
 						<h5 class="mb-0 fw-bold text-dark">📤 รายละเอียดหนังสือส่งราชการ</h5>
 						<div class="text-muted small">เลขทะเบียนส่งที่ <strong><?= htmlspecialchars($idtabain !== '' ? $idtabain : '-', ENT_QUOTES, 'UTF-8') ?></strong> / พ.ศ. <?= htmlspecialchars((string)($doc['year'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>

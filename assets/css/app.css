@@ -108,6 +108,15 @@ font[face] { font-family: var(--mo-font); }
 p, div { font-family: inherit; }
 img { border: 0; max-width: 100%; height: auto; }
 img[width], img[height] { height: auto; }
+/* ล็อกขนาดตราครุฑ (images/crut.png) ให้คงที่เหมือนบันทึกข้อความ แม้จะอัปโหลดรูปความละเอียดสูง */
+img[src*="images/crut.png" i]:not([width]):not([height]):not(.tkk1-crut-img):not([id^="mo-preview-"]):not(#mo-sch-logo-preview) {
+	height: 1.5cm;
+	width: auto;
+}
+img[src*="images/crut.png" i][height="36"] {
+	height: 36px;
+	width: auto;
+}
 a, a:link, a:visited { color: var(--mo-primary); text-decoration: none; }
 a:hover { color: var(--mo-primary-dark); text-decoration: underline; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {

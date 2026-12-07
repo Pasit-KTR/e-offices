@@ -45,7 +45,7 @@ if(!$arr['tkk2']['id']){
 		  </TD>
 		  </TR>
 <tr>
-    <td colspan="5"> <IMG SRC="images/crut.png"></td>
+    <td colspan="5"> <img src="images/crut.png" alt="ตราครุฑ" style="height:1.5cm;width:auto;"></td>
 </tr>
  <tr>
     <td colspan="5"> <B><FONT COLOR="#003300" >เลขทะเบียน :  <?php echo $arr['tkk2']['tabain'];?> </B></td>
