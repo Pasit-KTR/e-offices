@@ -2,6 +2,7 @@
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/social_login.in.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/telegram_notify.in.php');
 
 $mo_msg = '';
 $mo_err = '';
@@ -22,6 +23,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				$mo_msg = 'บันทึกการตั้งค่า Telegram Login เรียบร้อยแล้ว';
 			} else {
 				$mo_err = 'บันทึกการตั้งค่า Telegram ไม่สำเร็จ: ' . (!empty($res_tg['error']) ? $res_tg['error'] : 'ไม่สามารถบันทึกข้อมูลได้');
+			}
+		} else {
+			$mo_err = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
+		}
+	} elseif (isset($_POST['save_telegram_format'])) {
+		$active_tab = 'telegram';
+		if (mo_form_token_ok('save_telegram_format', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
+			$res_fmt = mo_tg_format_save($_POST);
+			if (!empty($res_fmt['ok'])) {
+				if (function_exists('mo_sec_audit_log')) {
+					mo_sec_audit_log('telegram_format_save', (string)($_SESSION['admin_user'] ?? 'admin'), 'บันทึกรูปแบบข้อความแจ้งเตือน Telegram', 'admin');
+				}
+				$mo_msg = 'บันทึกรูปแบบข้อความแจ้งเตือน Telegram เรียบร้อยแล้ว';
+			} else {
+				$mo_err = 'บันทึกรูปแบบข้อความไม่สำเร็จ: ' . (!empty($res_fmt['error']) ? $res_fmt['error'] : 'ไม่สามารถบันทึกข้อมูลได้');
+			}
+		} else {
+			$mo_err = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
+		}
+	} elseif (isset($_POST['reset_telegram_format'])) {
+		$active_tab = 'telegram';
+		if (mo_form_token_ok('reset_telegram_format', isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '')) {
+			$res_rst = mo_tg_format_reset();
+			if (!empty($res_rst['ok'])) {
+				if (function_exists('mo_sec_audit_log')) {
+					mo_sec_audit_log('telegram_format_reset', (string)($_SESSION['admin_user'] ?? 'admin'), 'รีเซ็ตรูปแบบข้อความแจ้งเตือน Telegram เป็นค่าเริ่มต้น', 'admin');
+				}
+				$mo_msg = 'รีเซ็ตรูปแบบข้อความแจ้งเตือน Telegram เป็นค่าเริ่มต้นเรียบร้อยแล้ว';
+			} else {
+				$mo_err = 'รีเซ็ตรูปแบบข้อความไม่สำเร็จ: ' . (!empty($res_rst['error']) ? $res_rst['error'] : 'ไม่สามารถลบไฟล์ตั้งค่าได้');
 			}
 		} else {
 			$mo_err = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
@@ -68,6 +99,10 @@ $tg_csrf         = mo_form_token_new('save_telegram_config');
 $tg_ajax_csrf    = mo_csrf_token();
 $tg_masked_token = mo_telegram_mask_token($tg_cfg['bot_token']);
 $tg_is_active    = !empty($tg_cfg['schema_ready']) && $tg_cfg['enabled'] === 1 && $tg_cfg['bot_token'] !== '' && $tg_cfg['bot_username'] !== '';
+$tg_fmt          = mo_tg_format_load(true);
+$tg_fmt_cats     = mo_tg_format_category_list();
+$tg_fmt_csrf     = mo_form_token_new('save_telegram_format');
+$tg_rst_csrf     = mo_form_token_new('reset_telegram_format');
 
 $social_cfg      = mo_social_load_config();
 $social_stats    = mo_social_stats();
@@ -82,7 +117,7 @@ $ln_is_active    = mo_social_is_ready('line');
 $gg_callback_url = mo_social_callback_url('google');
 $ln_callback_url = mo_social_callback_url('line');
 ?>
-<div class="container-lg py-3 px-2 px-md-3" style="max-width:880px;">
+<div class="container-lg py-3 px-2 px-md-3" style="max-width:1120px;">
 <?php
 mo_ui_page_header(
 	'ตั้งค่า Login ด้วย Social',
@@ -167,6 +202,150 @@ mo_ui_alert($mo_err, 'danger');
 			<button type="button" id="mo_tg_btn_del_webhook" class="btn btn-danger fw-semibold" style="display:none;">ล้าง Webhook เพื่อใช้แบบ Polling</button>
 		</div>
 		<div id="mo_tg_admin_msg" class="mt-3 p-2 px-3 rounded small" style="display:none;"></div>
+	</form>
+<?php mo_ui_card_end(); ?>
+
+<?php mo_ui_card_start('ตั้งค่ารูปแบบข้อความแจ้งเตือน Telegram (ทั้งหมด)'); ?>
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
+		<div class="text-muted">ปรับแต่งโครงสร้างข้อความ หัว-ท้ายข้อความ ชื่อปุ่มกด และเทมเพลตแยกตามหมวดหมู่ (ใช้ได้กับทุกโมดูลในระบบ)</div>
+		<?php if (!empty($tg_fmt['updated_at'])) { ?>
+			<span class="badge text-bg-light border text-secondary">อัปเดตล่าสุด: <?=mo_e($tg_fmt['updated_at']);?></span>
+		<?php } ?>
+	</div>
+
+	<form id="mo_tg_fmt_form" method="post" action="index.php?name=admin&amp;file=telegram_settings&amp;tab=telegram" autocomplete="off">
+		<input type="hidden" name="save_telegram_format" value="1">
+		<input type="hidden" name="csrf_token" value="<?=mo_e($tg_fmt_csrf);?>">
+
+		<div class="row g-3">
+			<!-- คอลัมน์ซ้าย: ตัวเลือกการตั้งค่า -->
+			<div class="col-12 col-lg-7">
+				<div class="row g-2 mb-3">
+					<div class="col-12 col-md-6">
+						<label for="tg_fmt_header" class="form-label small fw-semibold mb-1">ข้อความส่วนหัว (Header)</label>
+						<input type="text" id="tg_fmt_header" name="header_text" value="<?=mo_e($tg_fmt['header_text']);?>" class="form-control form-control-sm" placeholder="เช่น 📢 ระบบสารบรรณอิเล็กทรอนิกส์">
+					</div>
+					<div class="col-12 col-md-6">
+						<label for="tg_fmt_footer" class="form-label small fw-semibold mb-1">ข้อความส่วนท้าย (Footer)</label>
+						<input type="text" id="tg_fmt_footer" name="footer_text" value="<?=mo_e($tg_fmt['footer_text']);?>" class="form-control form-control-sm" placeholder="เช่น สพม.กาญจนบุรี">
+					</div>
+				</div>
+
+				<div class="border rounded-3 p-3 bg-light mb-3">
+					<div class="row g-2 align-items-center mb-2">
+						<div class="col-12 col-sm-6">
+							<div class="form-check form-switch m-0">
+								<input class="form-check-input" type="checkbox" role="switch" id="tg_fmt_show_actor" name="show_actor" value="1"<?=!empty($tg_fmt['show_actor']) ? ' checked' : '';?>>
+								<label class="form-check-label small fw-semibold" for="tg_fmt_show_actor">แสดงชื่อผู้ดำเนินการ</label>
+							</div>
+						</div>
+						<div class="col-12 col-sm-6">
+							<input type="text" id="tg_fmt_actor_prefix" name="actor_prefix" value="<?=mo_e($tg_fmt['actor_prefix']);?>" class="form-control form-control-sm" placeholder="คำนำหน้า เช่น โดย: ">
+						</div>
+					</div>
+
+					<div class="row g-2 align-items-center mb-2">
+						<div class="col-12 col-sm-6">
+							<div class="form-check form-switch m-0">
+								<input class="form-check-input" type="checkbox" role="switch" id="tg_fmt_show_link_text" name="show_link_text" value="1"<?=!empty($tg_fmt['show_link_text']) ? ' checked' : '';?>>
+								<label class="form-check-label small fw-semibold" for="tg_fmt_show_link_text">แสดงข้อความลิงก์ในแชท</label>
+							</div>
+						</div>
+						<div class="col-12 col-sm-6">
+							<input type="text" id="tg_fmt_link_label" name="link_label" value="<?=mo_e($tg_fmt['link_label']);?>" class="form-control form-control-sm" placeholder="ข้อความลิงก์">
+						</div>
+					</div>
+
+					<div class="row g-2 align-items-center mb-2">
+						<div class="col-12 col-sm-6">
+							<div class="form-check form-switch m-0">
+								<input class="form-check-input" type="checkbox" role="switch" id="tg_fmt_show_btn" name="show_inline_button" value="1"<?=!empty($tg_fmt['show_inline_button']) ? ' checked' : '';?>>
+								<label class="form-check-label small fw-semibold" for="tg_fmt_show_btn">แสดงปุ่มกดเปิดเอกสาร (Inline Button)</label>
+							</div>
+						</div>
+						<div class="col-12 col-sm-6">
+							<input type="text" id="tg_fmt_btn_label" name="button_label" value="<?=mo_e($tg_fmt['button_label']);?>" class="form-control form-control-sm" placeholder="ข้อความบนปุ่มกด">
+						</div>
+					</div>
+
+					<div class="row g-2 align-items-center">
+						<div class="col-12 col-sm-6">
+							<label for="tg_fmt_maxlen" class="form-label small fw-semibold m-0">จำกัดความยาวรายละเอียด (ตัวอักษร)</label>
+						</div>
+						<div class="col-12 col-sm-6">
+							<input type="number" id="tg_fmt_maxlen" name="max_detail_len" value="<?=intval($tg_fmt['max_detail_len']);?>" min="40" max="600" class="form-control form-control-sm">
+						</div>
+					</div>
+				</div>
+
+				<div class="mb-3">
+					<div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+						<label for="tg_fmt_default_tpl" class="form-label small fw-semibold mb-0">เทมเพลตข้อความหลัก (ใช้ทุกหมวดหมู่)</label>
+						<span class="small text-muted">รองรับ HTML: <code>&lt;b&gt;</code> <code>&lt;i&gt;</code> <code>&lt;u&gt;</code> <code>&lt;code&gt;</code></span>
+					</div>
+					<textarea id="tg_fmt_default_tpl" name="default_template" rows="6" class="form-control form-control-sm font-monospace"><?=mo_e($tg_fmt['default_template']);?></textarea>
+					<div class="d-flex flex-wrap gap-1 mt-2">
+						<span class="small text-muted me-1 align-self-center">แทรกตัวแปร:</span>
+						<?php
+						$tg_vars_help = array('{header}', '{title}', '{details}', '{actor}', '{actor_name}', '{link}', '{url}', '{category}', '{org}', '{datetime}', '{footer}');
+						foreach ($tg_vars_help as $vh) {
+						?>
+							<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-monospace mo-tg-ins-var" data-var="<?=mo_e($vh);?>"><?=mo_e($vh);?></button>
+						<?php } ?>
+					</div>
+				</div>
+
+				<!-- เทมเพลตเฉพาะรายหมวดหมู่ (เรียงชิดซ้ายในคอลัมน์ซ้าย) -->
+				<details class="border rounded-3 p-3 bg-light text-start">
+					<summary class="fw-semibold small text-primary" style="cursor: pointer;">
+						กำหนดเทมเพลตเฉพาะรายหมวดหมู่ (<?=count($tg_fmt_cats);?> หมวดหมู่ — เว้นว่างเพื่อใช้เทมเพลตหลัก)
+					</summary>
+					<div class="row g-3 mt-2 text-start">
+						<?php foreach ($tg_fmt_cats as $ck => $cinfo) {
+							$cval = isset($tg_fmt['category_templates'][$ck]) ? $tg_fmt['category_templates'][$ck] : '';
+						?>
+							<div class="col-12 col-md-6 text-start">
+								<label for="tg_cat_tpl_<?=mo_e($ck);?>" class="form-label small fw-semibold mb-1 d-block text-start">
+									<?=$cinfo['icon'];?> <?=mo_e($cinfo['label']);?> <code class="text-muted fw-normal"><?=mo_e($ck);?></code>
+								</label>
+								<textarea id="tg_cat_tpl_<?=mo_e($ck);?>" name="category_templates[<?=mo_e($ck);?>]" rows="3" class="form-control form-control-sm font-monospace mo-tg-cat-tpl" data-cat-key="<?=mo_e($ck);?>" data-cat-label="<?=mo_e($cinfo['icon'] . ' ' . $cinfo['label']);?>" placeholder="เว้นว่างเพื่อใช้เทมเพลตหลัก"><?=mo_e($cval);?></textarea>
+							</div>
+						<?php } ?>
+					</div>
+				</details>
+			</div>
+
+			<!-- คอลัมน์ขวา: ตัวอย่างข้อความสด (Live Preview) -->
+			<div class="col-12 col-lg-5">
+				<div class="border rounded-3 p-3 d-flex flex-column" style="position: sticky; top: 1rem; background: linear-gradient(135deg, #d7e8f7 0%, #e7f0dc 100%);">
+					<div class="small fw-bold text-dark mb-2 d-flex flex-wrap align-items-center justify-content-between gap-1">
+						<span class="d-inline-flex align-items-center gap-1">
+							<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8c0 3.866-3.582 7-8 7a9 9 0 0 1-2.347-.306c-.584.296-1.925.864-4.181 1.234-.2.032-.352-.176-.273-.362.354-.836.674-1.95.77-2.966C.744 11.37 0 9.76 0 8c0-3.866 3.582-7 8-7s8 3.134 8 7"/></svg>
+							<span>ตัวอย่างข้อความแจ้งเตือน (Live Preview)</span>
+						</span>
+						<span id="mo_tg_preview_target" class="badge text-bg-light border text-secondary">เทมเพลตหลัก</span>
+					</div>
+					<div class="bg-white rounded-3 p-3 shadow-sm small" style="line-height: 1.5; white-space: pre-wrap; word-break: break-word;">
+						<div id="mo_tg_preview_body"></div>
+					</div>
+					<div id="mo_tg_preview_btn_wrap" class="mt-2">
+						<div id="mo_tg_preview_btn" class="text-center text-white fw-semibold small py-2 px-3 rounded-3 shadow-sm" style="background: rgba(34, 158, 217, 0.9);"></div>
+					</div>
+					<div class="small text-muted pt-2" style="font-size: 0.75rem;">
+						* คลิกที่ช่องเทมเพลตหมวดหมู่ด้านซ้ายเพื่อดูตัวอย่างและแทรกตัวแปรได้ทันที
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="d-flex flex-wrap gap-2 mt-3">
+			<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกรูปแบบข้อความ</button>
+			<button type="submit" form="mo_tg_fmt_reset_form" class="btn btn-outline-danger fw-semibold">รีเซ็ตเป็นค่าเริ่มต้น</button>
+		</div>
+	</form>
+	<form id="mo_tg_fmt_reset_form" method="post" action="index.php?name=admin&amp;file=telegram_settings&amp;tab=telegram" onsubmit="return confirm('ยืนยันรีเซ็ตรูปแบบข้อความแจ้งเตือน Telegram ทั้งหมดเป็นค่าเริ่มต้น?');">
+		<input type="hidden" name="reset_telegram_format" value="1">
+		<input type="hidden" name="csrf_token" value="<?=mo_e($tg_rst_csrf);?>">
 	</form>
 <?php mo_ui_card_end(); ?>
 
@@ -358,5 +537,140 @@ mo_ui_alert($mo_err, 'danger');
 			}).catch(function(){ showMsg('ไม่สามารถติดต่อเซิร์ฟเวอร์ได้', false); });
 		});
 	}
+})();
+
+(function(){
+	var tplInput  = document.getElementById('tg_fmt_default_tpl');
+	var pvBody    = document.getElementById('mo_tg_preview_body');
+	var pvTarget  = document.getElementById('mo_tg_preview_target');
+	var pvBtnWrap = document.getElementById('mo_tg_preview_btn_wrap');
+	var pvBtn     = document.getElementById('mo_tg_preview_btn');
+	if (!tplInput || !pvBody) return;
+
+	var elHeader  = document.getElementById('tg_fmt_header');
+	var elFooter  = document.getElementById('tg_fmt_footer');
+	var elShowAct = document.getElementById('tg_fmt_show_actor');
+	var elActPre  = document.getElementById('tg_fmt_actor_prefix');
+	var elShowLnk = document.getElementById('tg_fmt_show_link_text');
+	var elLnkLbl  = document.getElementById('tg_fmt_link_label');
+	var elShowBtn = document.getElementById('tg_fmt_show_btn');
+	var elBtnLbl  = document.getElementById('tg_fmt_btn_label');
+	var elMaxLen  = document.getElementById('tg_fmt_maxlen');
+	var activeEditor = tplInput;
+
+	function escHtml(s) {
+		return String(s || '')
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;');
+	}
+	function allowTgTags(raw) {
+		var tags = [];
+		var out = String(raw || '').replace(/<\/?(b|i|u|s|code)\s*>/gi, function(m, t){
+			var idx = tags.length;
+			var close = m.indexOf('</') === 0;
+			tags.push(close ? ('</' + t.toLowerCase() + '>') : ('<' + t.toLowerCase() + '>'));
+			return '__TG_TAG_' + idx + '__';
+		});
+		out = escHtml(out);
+		for (var i = 0; i < tags.length; i++) {
+			out = out.split('__TG_TAG_' + i + '__').join(tags[i]);
+		}
+		return out;
+	}
+	function renderPreview() {
+		var maxLen = Math.max(40, Math.min(600, parseInt(elMaxLen ? elMaxLen.value : 160, 10) || 160));
+		var isCat = activeEditor && activeEditor.classList && activeEditor.classList.contains('mo-tg-cat-tpl');
+		var catLabel = isCat ? (activeEditor.getAttribute('data-cat-label') || 'เฉพาะหมวดหมู่') : 'หนังสือรับราชการเข้า';
+		var catKey = isCat ? (activeEditor.getAttribute('data-cat-key') || 'tkk2') : 'tkk2';
+
+		if (pvTarget) {
+			if (isCat) {
+				var usingFallback = activeEditor.value.trim() === '';
+				pvTarget.textContent = catLabel + (usingFallback ? ' (ใช้เทมเพลตหลัก)' : '');
+			} else {
+				pvTarget.textContent = 'เทมเพลตหลัก';
+			}
+		}
+
+		var rawTpl = (isCat && activeEditor.value.trim() !== '') ? activeEditor.value : (tplInput.value || '');
+		var sampleTitle = isCat ? (catLabel + ' (ตัวอย่างแจ้งเตือน)') : '📥 มีหนังสือรับราชการใหม่ส่งถึงคุณ';
+		var sampleDetail = 'เรื่อง: ขอเชิญประชุมผู้บริหารสถานศึกษา ประจำเดือนธันวาคม ๒๕๖๙ ณ ห้องประชุมสำนักงานเขตพื้นที่การศึกษา';
+		if (sampleDetail.length > maxLen) {
+			sampleDetail = sampleDetail.slice(0, maxLen) + '…';
+		}
+		var actorLine = (elShowAct && elShowAct.checked)
+			? (escHtml(elActPre ? elActPre.value : 'โดย: ') + 'นายสมชาย ใจดี')
+			: '';
+		var lnkText = (elLnkLbl && elLnkLbl.value.trim()) ? elLnkLbl.value.trim() : '🔗 เปิดดูเอกสารในระบบ';
+		var linkLine = (elShowLnk && elShowLnk.checked)
+			? ('<a href="#preview" onclick="return false;">' + escHtml(lnkText) + '</a>')
+			: '';
+		var orgName = <?=json_encode(defined('WEB_TITLE') ? trim(strip_tags((string)WEB_TITLE)) : 'E-Office', JSON_UNESCAPED_UNICODE);?>;
+
+		var html = allowTgTags(rawTpl);
+		var map = {
+			'{header}': escHtml(elHeader ? elHeader.value.trim() : ''),
+			'{footer}': escHtml(elFooter ? elFooter.value.trim() : ''),
+			'{title}': escHtml(sampleTitle),
+			'{details}': escHtml(sampleDetail),
+			'{actor}': actorLine,
+			'{actor_name}': 'นายสมชาย ใจดี',
+			'{link}': linkLine,
+			'{url}': 'https://e-office.sesaok.go.th/index.php?name=' + escHtml(catKey) + '&amp;id=123',
+			'{category}': escHtml(catLabel),
+			'{org}': escHtml(orgName),
+			'{datetime}': '7 ธ.ค. 2569 19:20'
+		};
+		Object.keys(map).forEach(function(k){
+			html = html.split(k).join(map[k]);
+		});
+		html = html.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+		pvBody.innerHTML = html;
+
+		if (pvBtnWrap && pvBtn) {
+			if (elShowBtn && elShowBtn.checked) {
+				pvBtnWrap.style.display = '';
+				pvBtn.textContent = (elBtnLbl && elBtnLbl.value.trim()) ? elBtnLbl.value.trim() : '🔗 เปิดดูเอกสารในระบบ';
+			} else {
+				pvBtnWrap.style.display = 'none';
+			}
+		}
+	}
+
+	[tplInput, elHeader, elFooter, elShowAct, elActPre, elShowLnk, elLnkLbl, elShowBtn, elBtnLbl, elMaxLen].forEach(function(el){
+		if (!el) return;
+		el.addEventListener('input', renderPreview);
+		el.addEventListener('change', renderPreview);
+	});
+	tplInput.addEventListener('focus', function(){
+		activeEditor = tplInput;
+		renderPreview();
+	});
+	document.querySelectorAll('.mo-tg-cat-tpl').forEach(function(ta){
+		ta.addEventListener('focus', function(){
+			activeEditor = ta;
+			renderPreview();
+		});
+		ta.addEventListener('input', function(){
+			activeEditor = ta;
+			renderPreview();
+		});
+	});
+	document.querySelectorAll('.mo-tg-ins-var').forEach(function(btn){
+		btn.addEventListener('click', function(){
+			var target = activeEditor || tplInput;
+			var v = btn.getAttribute('data-var') || '';
+			var start = target.selectionStart || 0;
+			var end = target.selectionEnd || 0;
+			var val = target.value;
+			target.value = val.slice(0, start) + v + val.slice(end);
+			target.focus();
+			target.selectionStart = target.selectionEnd = start + v.length;
+			renderPreview();
+		});
+	});
+	renderPreview();
 })();
 </script>

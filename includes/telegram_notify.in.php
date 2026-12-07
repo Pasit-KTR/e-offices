@@ -105,6 +105,267 @@ function mo_tg_notify_make_url($query = '') {
 	return $q === '' ? ($base . '/index.php') : ($base . '/index.php?' . $q);
 }
 
+function mo_tg_format_file() {
+	return dirname(__FILE__) . '/telegram_format.json';
+}
+
+function mo_tg_format_category_list() {
+	return array(
+		'tkk2'               => array('icon' => '📥', 'label' => 'หนังสือรับราชการเข้า'),
+		'tkk1'               => array('icon' => '📝', 'label' => 'บันทึกข้อความเสนอแฟ้ม'),
+		'tkk6'               => array('icon' => '🗓️', 'label' => 'การขออนุญาตลา / ยกเลิกวันลา'),
+		'approval'           => array('icon' => '✈️', 'label' => 'การขออนุญาตไปราชการ'),
+		'car'                => array('icon' => '🚗', 'label' => 'การขอใช้รถยนต์ราชการ'),
+		'tkk3'               => array('icon' => '📢', 'label' => 'หนังสือเวียนภายใน'),
+		'tkk9'               => array('icon' => '📄', 'label' => 'เอกสารทั่วไป'),
+		'tkk4_8'             => array('icon' => '🏫', 'label' => 'หนังสือส่ง / หนังสือเวียนโรงเรียน'),
+		'kamsang_supper'     => array('icon' => '📌', 'label' => 'ทะเบียนคำสั่ง / รายงานการนิเทศ'),
+		'school_from_area'   => array('icon' => '🏛️', 'label' => 'หนังสือราชการจากเขตพื้นที่ฯ ถึงโรงเรียน'),
+		'school_from_school' => array('icon' => '🏫', 'label' => 'หนังสือราชการระหว่างโรงเรียน'),
+	);
+}
+
+function mo_tg_format_defaults() {
+	$cat_tpls = array();
+	foreach (mo_tg_format_category_list() as $ck => $_) {
+		$cat_tpls[$ck] = '';
+	}
+	return array(
+		'header_text'        => '',
+		'footer_text'        => '',
+		'show_actor'         => true,
+		'actor_prefix'       => 'โดย: ',
+		'show_link_text'     => true,
+		'link_label'         => '🔗 เปิดดูเอกสารในระบบ',
+		'show_inline_button' => true,
+		'button_label'       => '🔗 เปิดดูเอกสารในระบบ',
+		'max_detail_len'     => 160,
+		'default_template'   => "{header}\n<b>{title}</b>\n{details}\n{actor}\n{link}\n{footer}",
+		'category_templates' => $cat_tpls,
+		'updated_at'         => '',
+	);
+}
+
+function mo_tg_format_sanitize_template($tpl) {
+	$tpl = str_replace(array("\r\n", "\r"), "\n", (string)$tpl);
+	$allowed = array('b', 'i', 'u', 's', 'code');
+	$placeholders = array();
+	foreach ($allowed as $tag) {
+		$tpl = preg_replace_callback('/<\/?' . $tag . '\s*>/i', function ($m) use (&$placeholders, $tag) {
+			$key = '__MO_TG_TAG_' . count($placeholders) . '__';
+			$is_close = (strpos($m[0], '</') === 0);
+			$placeholders[$key] = $is_close ? ('</' . $tag . '>') : ('<' . $tag . '>');
+			return $key;
+		}, $tpl);
+	}
+	$tpl = htmlspecialchars($tpl, ENT_QUOTES, 'UTF-8');
+	if (!empty($placeholders)) {
+		$tpl = strtr($tpl, $placeholders);
+	}
+	return trim($tpl);
+}
+
+function &mo_tg_format_cache_ref() {
+	static $cache = null;
+	return $cache;
+}
+
+function mo_tg_format_load($force = false) {
+	$cache =& mo_tg_format_cache_ref();
+	if (!$force && is_array($cache)) {
+		return $cache;
+	}
+	$def = mo_tg_format_defaults();
+	$file = mo_tg_format_file();
+	if (is_file($file)) {
+		$raw = @file_get_contents($file);
+		$data = is_string($raw) ? @json_decode($raw, true) : null;
+		if (is_array($data)) {
+			$def['header_text']        = trim((string)($data['header_text'] ?? $def['header_text']));
+			$def['footer_text']        = trim((string)($data['footer_text'] ?? $def['footer_text']));
+			$def['show_actor']         = isset($data['show_actor']) ? !empty($data['show_actor']) : $def['show_actor'];
+			$def['actor_prefix']       = (string)($data['actor_prefix'] ?? $def['actor_prefix']);
+			$def['show_link_text']     = isset($data['show_link_text']) ? !empty($data['show_link_text']) : $def['show_link_text'];
+			$def['link_label']         = trim((string)($data['link_label'] ?? $def['link_label']));
+			if ($def['link_label'] === '') $def['link_label'] = '🔗 เปิดดูเอกสารในระบบ';
+			$def['show_inline_button'] = isset($data['show_inline_button']) ? !empty($data['show_inline_button']) : $def['show_inline_button'];
+			$def['button_label']       = trim((string)($data['button_label'] ?? $def['button_label']));
+			if ($def['button_label'] === '') $def['button_label'] = '🔗 เปิดดูเอกสารในระบบ';
+			$maxlen = intval($data['max_detail_len'] ?? $def['max_detail_len']);
+			$def['max_detail_len']     = max(40, min(600, $maxlen));
+			$dtpl = trim((string)($data['default_template'] ?? ''));
+			if ($dtpl !== '') {
+				$def['default_template'] = $dtpl;
+			}
+			if (isset($data['category_templates']) && is_array($data['category_templates'])) {
+				foreach ($def['category_templates'] as $ck => $_) {
+					if (isset($data['category_templates'][$ck])) {
+						$def['category_templates'][$ck] = trim((string)$data['category_templates'][$ck]);
+					}
+				}
+			}
+			$def['updated_at'] = trim((string)($data['updated_at'] ?? ''));
+		}
+	}
+	$cache = $def;
+	return $cache;
+}
+
+function mo_tg_format_save($input) {
+	$def = mo_tg_format_defaults();
+	$maxlen = intval($input['max_detail_len'] ?? $def['max_detail_len']);
+	$maxlen = max(40, min(600, $maxlen));
+
+	$link_label = trim((string)($input['link_label'] ?? ''));
+	if ($link_label === '') $link_label = $def['link_label'];
+
+	$button_label = trim((string)($input['button_label'] ?? ''));
+	if ($button_label === '') $button_label = $def['button_label'];
+
+	$default_tpl = mo_tg_format_sanitize_template($input['default_template'] ?? '');
+	if ($default_tpl === '') {
+		$default_tpl = $def['default_template'];
+	}
+
+	$cat_tpls = $def['category_templates'];
+	$in_cats = isset($input['category_templates']) && is_array($input['category_templates']) ? $input['category_templates'] : array();
+	foreach ($cat_tpls as $ck => $_) {
+		$cat_tpls[$ck] = isset($in_cats[$ck]) ? mo_tg_format_sanitize_template($in_cats[$ck]) : '';
+	}
+
+	$save = array(
+		'header_text'        => trim((string)($input['header_text'] ?? '')),
+		'footer_text'        => trim((string)($input['footer_text'] ?? '')),
+		'show_actor'         => !empty($input['show_actor']),
+		'actor_prefix'       => (string)($input['actor_prefix'] ?? $def['actor_prefix']),
+		'show_link_text'     => !empty($input['show_link_text']),
+		'link_label'         => $link_label,
+		'show_inline_button' => !empty($input['show_inline_button']),
+		'button_label'       => $button_label,
+		'max_detail_len'     => $maxlen,
+		'default_template'   => $default_tpl,
+		'category_templates' => $cat_tpls,
+		'updated_at'         => date('Y-m-d H:i:s'),
+	);
+
+	$json = json_encode($save, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+	if (@file_put_contents(mo_tg_format_file(), $json, LOCK_EX) === false) {
+		return array('ok' => false, 'error' => 'ไม่สามารถเขียนไฟล์ includes/telegram_format.json ได้');
+	}
+	$cache =& mo_tg_format_cache_ref();
+	$cache = null;
+	mo_tg_format_load(true);
+	return array('ok' => true);
+}
+
+function mo_tg_format_reset() {
+	$file = mo_tg_format_file();
+	if (is_file($file) && !@unlink($file)) {
+		return array('ok' => false, 'error' => 'ไม่สามารถลบไฟล์ตั้งค่าเดิมได้');
+	}
+	$cache =& mo_tg_format_cache_ref();
+	$cache = null;
+	mo_tg_format_load(true);
+	return array('ok' => true);
+}
+
+function mo_tg_format_render_message($category_key, $title, $detail_lines, $actor_name, $open_url, $is_local, $fmt_override = null) {
+	$fmt = is_array($fmt_override) ? $fmt_override : mo_tg_format_load();
+	$esc = function ($s) {
+		return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+	};
+
+	$maxlen = max(40, min(600, intval($fmt['max_detail_len'] ?? 160)));
+	$clean_details = array();
+	if (is_array($detail_lines)) {
+		foreach ($detail_lines as $ln) {
+			$ln = trim((string)$ln);
+			if ($ln === '') continue;
+			if (function_exists('mb_strlen') && mb_strlen($ln, 'UTF-8') > $maxlen) {
+				$ln = mb_substr($ln, 0, $maxlen, 'UTF-8') . '…';
+			} elseif (!function_exists('mb_strlen') && strlen($ln) > $maxlen) {
+				$ln = substr($ln, 0, $maxlen) . '...';
+			}
+			$clean_details[] = $esc($ln);
+		}
+	}
+
+	$actor_clean = trim((string)$actor_name);
+	$actor_short = $actor_clean !== '' ? mo_tg_notify_clean_text($actor_clean, 80) : '';
+	$actor_line = '';
+	if (!empty($fmt['show_actor']) && $actor_short !== '') {
+		$actor_line = $esc((string)($fmt['actor_prefix'] ?? 'โดย: ')) . $esc($actor_short);
+	}
+
+	$link_line = '';
+	$reply_markup = null;
+	if ($open_url !== '') {
+		if (!empty($fmt['show_link_text'])) {
+			if ($is_local) {
+				$link_line = '🔗 ลิงก์: <code>' . $esc($open_url) . '</code>';
+			} else {
+				$lbl = trim((string)($fmt['link_label'] ?? '🔗 เปิดดูเอกสารในระบบ'));
+				if ($lbl === '') $lbl = '🔗 เปิดดูเอกสารในระบบ';
+				$link_line = '<a href="' . $esc($open_url) . '">' . $esc($lbl) . '</a>';
+			}
+		}
+		if (!$is_local && !empty($fmt['show_inline_button'])) {
+			$btn_lbl = trim((string)($fmt['button_label'] ?? '🔗 เปิดดูเอกสารในระบบ'));
+			if ($btn_lbl === '') $btn_lbl = '🔗 เปิดดูเอกสารในระบบ';
+			$reply_markup = array(
+				'inline_keyboard' => array(
+					array(
+						array('text' => $btn_lbl, 'url' => $open_url),
+					),
+				),
+			);
+		}
+	}
+
+	$cats = mo_tg_format_category_list();
+	$cat_label = isset($cats[$category_key]) ? $cats[$category_key]['label'] : (string)$category_key;
+	$org_name = defined('WEB_TITLE') ? trim(strip_tags((string)WEB_TITLE)) : 'E-Office';
+	$dt_str = function_exists('ThaiTimeConvert')
+		? trim((string)ThaiTimeConvert(time(), '1', ''))
+		: date('d/m/Y H:i');
+
+	$tpl = '';
+	if (isset($fmt['category_templates'][$category_key])) {
+		$tpl = trim((string)$fmt['category_templates'][$category_key]);
+	}
+	if ($tpl === '') {
+		$tpl = trim((string)($fmt['default_template'] ?? ''));
+	}
+	if ($tpl === '') {
+		$def = mo_tg_format_defaults();
+		$tpl = $def['default_template'];
+	}
+
+	$vars = array(
+		'{header}'     => trim((string)($fmt['header_text'] ?? '')) !== '' ? $esc($fmt['header_text']) : '',
+		'{footer}'     => trim((string)($fmt['footer_text'] ?? '')) !== '' ? $esc($fmt['footer_text']) : '',
+		'{title}'      => $esc($title),
+		'{details}'    => implode("\n", $clean_details),
+		'{actor}'      => $actor_line,
+		'{actor_name}' => $esc($actor_short),
+		'{link}'       => $link_line,
+		'{url}'        => $esc($open_url),
+		'{category}'   => $esc($cat_label),
+		'{org}'        => $esc($org_name),
+		'{datetime}'   => $esc($dt_str),
+	);
+
+	$text = strtr($tpl, $vars);
+	$text = preg_replace('/[ \t]+\n/', "\n", $text);
+	$text = preg_replace("/\n{3,}/", "\n\n", $text);
+	$text = trim($text);
+
+	return array(
+		'text'         => $text,
+		'reply_markup' => $reply_markup,
+	);
+}
+
 /**
  * ส่งแจ้งเตือนไปยังผู้รับหลายคนแบบขนาน (กรองตาม notify_enabled + notify_prefs ของแต่ละคน)
  * $recipients = [ ['account_type' => 'user'|'usersch', 'user_id' => 19], ... ]
@@ -132,37 +393,11 @@ function mo_tg_notify_send_to($category_key, $recipients, $title, $detail_lines 
 	}
 	if (empty($targets)) return;
 
-	$esc = function ($s) {
-		return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-	};
-	$lines = array('<b>' . $esc($title) . '</b>');
-	foreach ($detail_lines as $ln) {
-		$ln = trim((string)$ln);
-		if ($ln !== '') $lines[] = $esc($ln);
-	}
-	if ($actor['name'] !== '') {
-		$lines[] = 'โดย: ' . $esc(mo_tg_notify_clean_text($actor['name'], 80));
-	}
 	$open_url = mo_tg_notify_make_url($link_query);
-	$reply_markup = null;
-	if ($open_url !== '') {
-		// Telegram ไม่อนุญาตให้กดลิงก์หรือใส่ปุ่ม URL ที่เป็น localhost/127.0.0.1
-		// แต่เมื่อใช้โดเมนจริง (เช่น https://...) หรือ IP (เช่น http://192.168.x.x/...) จะกดปุ่มเปิดได้ทันที
-		$is_local = (bool)preg_match('#^https?://(localhost|127\.0\.0\.1)(:|/|$)#i', $open_url);
-		if ($is_local) {
-			$lines[] = '🔗 ลิงก์: <code>' . $esc($open_url) . '</code>';
-		} else {
-			$lines[] = '🔗 <a href="' . $esc($open_url) . '">เปิดดูเอกสารในระบบ</a>';
-			$reply_markup = array(
-				'inline_keyboard' => array(
-					array(
-						array('text' => '🔗 เปิดดูเอกสารในระบบ', 'url' => $open_url),
-					),
-				),
-			);
-		}
-	}
-	$msg = implode("\n", $lines);
+	$is_local = ($open_url !== '') ? (bool)preg_match('#^https?://(localhost|127\.0\.0\.1)(:|/|$)#i', $open_url) : false;
+	$rendered = mo_tg_format_render_message($category_key, $title, $detail_lines, $actor['name'], $open_url, $is_local);
+	$msg = $rendered['text'];
+	$reply_markup = $rendered['reply_markup'];
 
 	$batch = array();
 	foreach ($targets as $t) {
