@@ -2,6 +2,11 @@
 mo_require_any_login();
 $doc_id = intval($_GET['id'] ?? 0);
 
+$__tkk6_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__tkk6_memo_font = trim((string)($__tkk6_font_cfg['default_font'] ?? ''));
+$__tkk6_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk6_memo_font);
+$__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
 // ดึงข้อมูลใบลา
@@ -36,25 +41,29 @@ if ($yearla === '') {
 $uid_sql = intval($arr_applicant['id'] ?? $cat_uid);
 $yl_esc  = mysql_real_escape_string($yearla);
 $la_type = trim((string)($arr_tkk6['la'] ?? ''));
+$la_word = preg_replace('/^ลา/u', '', $la_type);
 $la_esc  = mysql_real_escape_string($la_type);
 
 // ประวัติการลาประเภทเดียวกันครั้งสุดท้ายก่อนหน้าใบนี้
 $last_leave = false;
 if ($uid_sql > 0 && $la_esc !== '') {
+	$la_alt = mysql_real_escape_string($la_word !== '' ? $la_word : $la_type);
+	$la_with_prefix = mysql_real_escape_string('ลา' . $la_word);
 	$res_last = $db->select_query(
 		"SELECT date1, date2, numpoi FROM " . TB_TKK6 .
-		" WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la='{$la_esc}' AND id<'{$doc_id}' ORDER BY id DESC LIMIT 1"
+		" WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la IN ('{$la_esc}', '{$la_alt}', '{$la_with_prefix}') AND id<'{$doc_id}' ORDER BY id DESC LIMIT 1"
 	);
 	$last_leave = $res_last ? $db->fetch($res_last) : false;
 }
 
-// สถิติการลาในปีงบประมาณนี้ (ลามาแล้วก่อนหน้าใบนี้ vs ลาครั้งนี้)
+// สถิติการลาในปีงบประมาณนี้ (รองรับทั้งค่าที่มีและไม่มีคำว่า "ลา" นำหน้าในฐานข้อมูล)
 $sum_before = function ($leave_name) use ($db, $uid_sql, $yl_esc, $doc_id) {
 	if ($uid_sql <= 0) return 0.0;
-	$ln = mysql_real_escape_string($leave_name);
+	$ln1 = mysql_real_escape_string($leave_name);
+	$ln2 = mysql_real_escape_string('ลา' . $leave_name);
 	$r = $db->select_query(
 		"SELECT COALESCE(SUM(numpoi), 0) AS tt FROM " . TB_TKK6 .
-		" WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la='{$ln}' AND id<'{$doc_id}'"
+		" WHERE cat='{$uid_sql}' AND yearla='{$yl_esc}' AND la IN ('{$ln1}', '{$ln2}') AND id<'{$doc_id}'"
 	);
 	$row = $r ? $db->fetch($r) : false;
 	return round((float)($row['tt'] ?? 0), 1);
@@ -62,11 +71,11 @@ $sum_before = function ($leave_name) use ($db, $uid_sql, $yl_esc, $doc_id) {
 
 $cur_days = round((float)($arr_tkk6['numpoi'] ?? 0), 1);
 $poi   = $sum_before('ป่วย');
-$lapoi = ($la_type === 'ป่วย') ? $cur_days : 0.0;
+$lapoi = ($la_word === 'ป่วย') ? $cur_days : 0.0;
 $kit   = $sum_before('กิจส่วนตัว');
-$lakit = ($la_type === 'กิจส่วนตัว') ? $cur_days : 0.0;
+$lakit = ($la_word === 'กิจส่วนตัว') ? $cur_days : 0.0;
 $klod  = $sum_before('คลอดบุตร');
-$laklod = ($la_type === 'คลอดบุตร') ? $cur_days : 0.0;
+$laklod = ($la_word === 'คลอดบุตร') ? $cur_days : 0.0;
 
 // ข้อมูลผู้ตรวจสอบ (laysen2)
 $verifier_id = intval($arr_tkk6['laysen2'] ?? 0);
@@ -117,226 +126,436 @@ if ($la_type === '') {
 	$leave_title = 'แบบใบลา' . $la_type;
 }
 ?>
-<style>
-@media print {
-	body { background: #fff !important; }
-	.mo-no-print { display: none !important; }
-	.mo-leave-paper { box-shadow: none !important; border: none !important; padding: 0 !important; }
-	.mo-leave-cols { display: flex !important; flex-wrap: nowrap !important; }
-	.mo-leave-col { width: 50% !important; max-width: 50% !important; flex: 0 0 50% !important; }
+<link href="style_web.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.tkk1-print-footer, .tkk6-print-head, .tkk6-print-foot { display: none; }
+.tkk6-toolbar {
+	width: 92%;
+	max-width: 21cm;
+	margin: 12px auto 10px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
 }
-.mo-leave-paper {
-	background: #fff;
-	font-size: 15px;
-	line-height: 1.75;
-	color: #111827;
+.tkk6-print-shell {
+	width: 92%;
+	max-width: 21cm;
+	margin: 0 auto 24px;
+	background: #ffffff;
+	table-layout: fixed;
+	border-collapse: collapse;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	color: #000000;
+	text-align: left !important;
 }
-.mo-leave-sig {
-	max-height: 64px;
+.tkk6-print-shell td,
+.tkk6-print-shell th,
+.tkk6-print-shell div,
+.tkk6-print-shell p,
+.tkk6-print-shell span {
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.tkk6-print-shell > tbody > tr > td {
+	padding: 0 2cm;
+	text-align: left;
+}
+.tkk6-print-shell > tbody > tr.tkk6-first-row > td {
+	padding-top: 1.6cm;
+}
+.tkk6-print-shell > tbody > tr.tkk6-last-row > td {
+	padding-bottom: 1.6cm;
+}
+.tkk6-doc-title {
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+	text-align: center;
+	line-height: 1.15;
+	margin-bottom: 4mm;
+}
+.tkk6-body-text {
+	font-size: 16pt !important;
+	font-weight: 400;
+	line-height: 1.25 !important;
+	color: #000000;
+	text-align: left;
+}
+.tkk6-label {
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.tkk6-indent {
+	text-indent: 2.5cm;
+	text-align: justify;
+	margin: 2mm 0;
+}
+.tkk6-sign-img {
+	max-height: 60px;
+	max-width: 160px;
 	width: auto;
 	object-fit: contain;
+	display: inline-block;
+}
+.tkk6-stats-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 4mm;
+	font-size: 14pt !important;
+	line-height: 1.15 !important;
+}
+.tkk6-stats-table th,
+.tkk6-stats-table td {
+	border: 1px solid #000000;
+	padding: 3px 6px;
+	color: #000000;
+	vertical-align: middle;
+}
+.tkk6-stats-table th {
+	font-weight: 700 !important;
+	text-align: center;
+	background: #f8f9fa;
+}
+.tkk6-cols-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.tkk6-cols-table > tbody > tr > td {
+	vertical-align: top;
+	padding-top: 4mm;
+	text-align: left;
+}
+.tkk6-comment-item {
+	padding-bottom: 3mm;
+	margin-bottom: 3mm;
+	border-bottom: 1px dotted #999999;
+}
+.tkk6-comment-item:last-child {
+	border-bottom: none;
+	margin-bottom: 0;
+}
+.tkk6-no-break {
+	page-break-inside: avoid;
+	break-inside: avoid;
+}
+@media print {
+	@page {
+		size: A4;
+		margin: 2cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
+	}
+	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+	.noprint, .mo-footer { display: none !important; }
+	.tkk6-print-shell {
+		width: 100% !important;
+		max-width: none !important;
+		height: auto !important;
+		box-shadow: none !important;
+		margin: 0 !important;
+	}
+	.tkk6-print-head { display: table-header-group; }
+	.tkk6-print-foot { display: table-footer-group; }
+	.tkk6-print-spacer-top { padding: 0 !important; border: 0 !important; }
+	.tkk6-print-spacer-top > div { height: 0; }
+	.tkk6-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
+	.tkk6-print-spacer-bottom > div { height: 2cm; }
+	.tkk6-print-shell > tbody > tr > td {
+		padding-left: 3cm !important;
+		padding-right: 2cm !important;
+	}
+	.tkk6-print-shell > tbody > tr.tkk6-first-row > td {
+		padding-top: 0 !important;
+	}
+	.tkk6-print-shell > tbody > tr.tkk6-last-row > td {
+		padding-bottom: 0 !important;
+	}
+	.tkk1-print-footer {
+		display: block;
+		position: fixed;
+		bottom: 5mm;
+		left: 3cm;
+		right: 2cm;
+		font-family: Tahoma, sans-serif;
+		font-size: 9pt;
+		line-height: 1.35;
+		color: #000000;
+		text-align: left;
+		background: #ffffff;
+		overflow: hidden;
+	}
+	.tkk1-print-footer__line {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 </style>
 
-<div class="container py-3 px-2 px-md-3" style="max-width:920px;">
-	<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 mo-no-print">
-		<div class="small text-muted">
-			เลขที่ใบลา #<?= intval($arr_tkk6['id']); ?>
-			<?= $yearla !== '' ? (' · ปีงบประมาณ ' . mo_e($yearla)) : ''; ?>
-		</div>
-		<div class="d-flex gap-2">
-			<button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" onclick="window.print();">🖨️ พิมพ์ใบลา</button>
-			<button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="window.close();">ปิดหน้าต่าง</button>
-		</div>
+<script type="text/javascript">
+function updatePrintFooter() {
+	var now = new Date();
+	var d = String(now.getDate()).padStart(2, '0');
+	var m = String(now.getMonth() + 1).padStart(2, '0');
+	var y = now.getFullYear() + 543;
+	var hh = String(now.getHours()).padStart(2, '0');
+	var mm = String(now.getMinutes()).padStart(2, '0');
+	var tEl = document.getElementById('tkk1-print-time');
+	var uEl = document.getElementById('tkk1-print-url');
+	if (tEl) tEl.textContent = d + '/' + m + '/' + y + ' ' + hh + ':' + mm;
+	if (uEl) uEl.textContent = window.location.href;
+}
+window.addEventListener('beforeprint', updatePrintFooter);
+function printPage() {
+	updatePrintFooter();
+	if (window.print) {
+		window.print();
+	} else {
+		alert("Sorry, your browser doesn't support this feature.");
+	}
+}
+</script>
+
+<div class="tkk6-toolbar noprint">
+	<div class="small text-muted">
+		เลขที่ใบลา #<?= intval($arr_tkk6['id']); ?>
+		<?= $yearla !== '' ? (' · ปีงบประมาณ ' . mo_e($yearla)) : ''; ?>
 	</div>
-
-	<div class="card shadow-sm border mo-leave-paper p-3 p-md-5">
-		<div class="text-center fw-bold fs-5 mb-2"><?= mo_e($leave_title); ?></div>
-
-		<div class="text-end fw-semibold mb-3">
-			ที่ <?= mo_e(thainumDigit((string)($arr_tkk6['address'] ?? '-'))); ?>
-		</div>
-
-		<div class="row mb-2">
-			<div class="col-6 offset-6">
-				<strong>วันที่</strong> <?= $fmt_thai_date($arr_tkk6['date'] ?? ''); ?>
-			</div>
-		</div>
-
-		<div class="mb-1"><strong>เรื่อง</strong> <?= mo_e((string)($arr_tkk6['topic'] ?? '-')); ?></div>
-		<div class="mb-3"><strong>เรียน</strong> ผู้อำนวยการ<?= mo_e(WEB_TITLE); ?></div>
-
-		<p class="mb-2" style="text-indent: 3rem;">
-			<strong>ข้าพเจ้า</strong> <?= mo_e((string)($arr_tkk6['name'] ?? '-')); ?>
-			<strong>ตำแหน่ง</strong> <?= mo_e(trim((string)($arr_tkk6['position'] ?? '') . ' ' . (string)($arr_tkk6['kom'] ?? ''))); ?>
-			<strong>สังกัด</strong> <?= mo_e(WEB_TITLE); ?>
-			<strong>ขอลา</strong> <?= mo_e($la_type !== '' ? $la_type : '-'); ?>
-			<strong>เนื่องจาก</strong> <?= mo_e((string)($arr_tkk6['reason'] ?? '-')); ?>
-			<strong>ตั้งแต่วันที่</strong> <?= $fmt_thai_date($arr_tkk6['date1'] ?? ''); ?>
-			<strong>ถึงวันที่</strong> <?= $fmt_thai_date($arr_tkk6['date2'] ?? ''); ?>
-			<strong>มีกำหนด</strong> <?= $fmt_num($cur_days); ?> <strong>วัน</strong>
-		</p>
-
-		<p class="mb-2" style="text-indent: 3rem;">
-			<strong>ข้าพเจ้าลา</strong> <?= mo_e($la_type !== '' ? $la_type : '-'); ?>
-			<?php if (!empty($last_leave) && !empty($last_leave['numpoi'])): ?>
-				<strong>ครั้งสุดท้ายตั้งแต่วันที่</strong> <?= $fmt_thai_date($last_leave['date1'] ?? ''); ?>
-				<strong>ถึงวันที่</strong> <?= $fmt_thai_date($last_leave['date2'] ?? ''); ?>
-				<strong>มีกำหนด</strong> <?= $fmt_num($last_leave['numpoi']); ?> <strong>วัน</strong>
-			<?php else: ?>
-				<strong>ครั้งสุดท้ายตั้งแต่วันที่</strong> - <strong>เดือน</strong> - <strong>พ.ศ.</strong> -
-				<strong>ถึงวันที่</strong> - <strong>เดือน</strong> - <strong>พ.ศ.</strong> -
-				<strong>จำนวน</strong> - <strong>วัน</strong>
-			<?php endif; ?>
-		</p>
-
-		<p class="mb-4" style="text-indent: 3rem;">
-			<strong>ในระหว่างลาติดต่อข้าพเจ้าได้ที่</strong> <?= mo_e(thainumDigit((string)($arr_tkk6['satanti'] ?? '-'))); ?>
-			<strong>โทรศัพท์</strong> <?= mo_e(thainumDigit((string)($arr_tkk6['tel'] ?? '-'))); ?>
-		</p>
-
-		<div class="row mb-4">
-			<div class="col-6 offset-6 text-center">
-				<div class="fw-semibold mb-2">ขอแสดงความนับถือ</div>
-				<?php if ($cat_uid > 0 && is_file('laysen/' . $cat_uid . '.jpg')): ?>
-					<div class="mb-1"><img src="laysen/<?= $cat_uid; ?>.jpg" alt="" class="mo-leave-sig"></div>
-				<?php endif; ?>
-				<div>(<?= mo_e((string)($arr_tkk6['name'] ?? '-')); ?>)</div>
-				<?php if (!empty($arr_applicant['posit'])): ?>
-					<div><?= mo_e((string)$arr_applicant['posit']); ?><?php
-						if ($arr_applicant && ((string)($arr_applicant['level'] ?? '') === '3' || (string)($arr_applicant['work'] ?? '') === '3') && !empty($arr_applicant['school'])) {
-							echo ' ' . mo_e((string)$arr_applicant['school']);
-						}
-					?></div>
-				<?php endif; ?>
-			</div>
-		</div>
-
-		<?php if (!empty($arr_tkk6['full_text'])): ?>
-			<div class="mb-4 mo-no-print">
-				<span class="fw-bold text-danger">เอกสารแนบ:</span>
-				<a href="data/tkk6/<?= mo_e((string)$arr_tkk6['full_text']); ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm ms-1">📎 ไฟล์ที่ 1</a>
-			</div>
-		<?php endif; ?>
-
-		<div class="row g-3 pt-3 border-top mo-leave-cols">
-			<!-- คอลัมน์ซ้าย: สถิติการลา + ผู้ตรวจสอบ -->
-			<div class="col-6 mo-leave-col">
-				<div class="fw-bold text-start mb-2">สถิติการลาในปีงบประมาณนี้</div>
-				<div class="table-responsive mb-3">
-					<table class="table table-bordered table-sm align-middle text-center mb-0 w-100" style="border-color:#333; font-size:13px;">
-						<thead class="table-light">
-							<tr>
-								<th class="text-start">ประเภทการลา</th>
-								<th>ลามาแล้ว<br><small class="fw-normal">(วันทำการ)</small></th>
-								<th>ลาครั้งนี้<br><small class="fw-normal">(วันทำการ)</small></th>
-								<th>รวมเป็น<br><small class="fw-normal">(วันทำการ)</small></th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr style="background:#ffffcc;">
-								<td class="text-start fw-semibold">ลาป่วย</td>
-								<td class="fw-semibold"><?= $fmt_num($poi); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($lapoi); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($poi + $lapoi); ?></td>
-							</tr>
-							<tr style="background:#ccffcc;">
-								<td class="text-start fw-semibold">ลากิจส่วนตัว</td>
-								<td class="fw-semibold"><?= $fmt_num($kit); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($lakit); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($kit + $lakit); ?></td>
-							</tr>
-							<tr style="background:#ccff99;">
-								<td class="text-start fw-semibold">ลาคลอดบุตร</td>
-								<td class="fw-semibold"><?= $fmt_num($klod); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($laklod); ?></td>
-								<td class="fw-semibold"><?= $fmt_num($klod + $laklod); ?></td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-
-				<div class="mt-3 text-center">
-					<div class="d-inline-block text-center">
-						<?php if ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg')): ?>
-							<div class="mb-1"><img src="laysen/<?= $verifier_id; ?>.jpg" alt="" class="mo-leave-sig"></div>
-						<?php endif; ?>
-						<div class="text-nowrap">ลงชื่อ .......................... ผู้ตรวจสอบ</div>
-						<?php if ($arr_verifier): ?>
-							<div>(<?= mo_e((string)($arr_verifier['category_name'] ?? '')); ?>)</div>
-							<?php if (!empty($arr_verifier['posit'])): ?>
-								<div><?= mo_e((string)$arr_verifier['posit']); ?></div>
-							<?php endif; ?>
-						<?php endif; ?>
-					</div>
-				</div>
-			</div>
-
-			<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->
-			<div class="col-6 mo-leave-col">
-				<div class="fw-bold mb-2">ความเห็นผู้บังคับบัญชา</div>
-				<?php if (empty($comments)): ?>
-					<div class="text-muted small fst-italic">ยังไม่มีความเห็นผู้บังคับบัญชา</div>
-				<?php else: ?>
-					<div class="d-flex flex-column gap-3">
-					<?php foreach ($comments as $cmt):
-						$c_status = trim((string)($cmt['comment1'] ?? ''));
-						$actor    = $cmt['_actor'];
-						$c_work   = trim((string)($cmt['work'] ?? ''));
-						$a_wg     = trim((string)($actor['working'] ?? ''));
-					?>
-						<div class="border-bottom pb-3 text-center">
-							<?php if ($c_status === 'อนุญาต'): ?>
-								<div class="text-start fw-bold mb-1">คำสั่ง</div>
-							<?php endif; ?>
-
-							<?php if (!empty($cmt['detail'])): ?>
-								<div class="fw-semibold mb-1"><?= mo_e((string)$cmt['detail']); ?></div>
-							<?php endif; ?>
-
-							<?php if ($c_status === 'อนุญาต'): ?>
-								<div class="text-start fw-bold mb-2">
-									<img src="images/tick.png" alt="" style="vertical-align:middle;"> <?= mo_e($c_status); ?>
-								</div>
-							<?php elseif ($c_status === 'ส่งคืน'): ?>
-								<div class="fw-bold text-danger mb-1"><?= mo_e($c_status); ?></div>
-							<?php endif; ?>
-
-							<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
-								<div class="mb-1"><img src="laysen/<?= mo_e($actor['laysen']); ?>" alt="" class="mo-leave-sig"></div>
-							<?php endif; ?>
-
-							<?php if ($c_status !== 'ส่งคืน'): ?>
-								<?php if (!empty($actor['name'])): ?>
-									<div>(<?= mo_e($actor['name']); ?>)</div>
-								<?php endif; ?>
-								<?php
-								if ($c_status === 'อนุญาต') {
-									if ($c_work === '1') {
-										echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
-									} elseif ($c_work === '2' && $a_wg === '2') {
-										echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
-									} elseif ($c_work === '2' && $a_wg === '4') {
-										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
-									} elseif ($c_work === '2' && $a_wg === '12') {
-										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
-									} elseif ($c_work === '3') {
-										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
-									}
-								} else {
-									if ($c_work === '3') {
-										echo '<div>' . mo_e(($actor['posit'] ?? '') . ($actor['school'] ?? '')) . '</div>';
-									} elseif (!empty($actor['posit'])) {
-										echo '<div>' . mo_e($actor['posit']) . '</div>';
-									}
-								}
-								?>
-							<?php endif; ?>
-						</div>
-					<?php endforeach; ?>
-					</div>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="d-flex gap-2">
+		<button type="button" class="btn btn-primary btn-sm px-3 d-inline-flex align-items-center gap-1" onclick="printPage();">
+			<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+				<path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1"/>
+				<path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1"/>
+			</svg>
+			<span>พิมพ์เอกสาร</span>
+		</button>
+		<button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="window.open('','_self');window.close();">ปิดหน้าต่าง</button>
 	</div>
 </div>
+
+<div class="tkk1-print-footer">
+	<div class="tkk1-print-footer__line">พิมพ์เมื่อ <span id="tkk1-print-time"></span></div>
+	<div class="tkk1-print-footer__line"><span id="tkk1-print-url"></span></div>
+</div>
+
+<table class="tkk6-print-shell" align="center" bgcolor="#ffffff" cellspacing="0" cellpadding="0" border="0">
+	<thead class="tkk6-print-head"><tr><td class="tkk6-print-spacer-top"><div></div></td></tr></thead>
+	<tfoot class="tkk6-print-foot"><tr><td class="tkk6-print-spacer-bottom"><div></div></td></tr></tfoot>
+	<tbody>
+		<tr class="tkk6-first-row tkk6-no-break">
+			<td>
+				<div class="tkk6-doc-title"><?= mo_e($leave_title); ?></div>
+				<div class="tkk6-body-text" style="text-align: right; margin-bottom: 1mm;">
+					<span class="tkk6-label">ที่</span>&nbsp;&nbsp;<?= mo_e(thainumDigit((string)($arr_tkk6['address'] ?? '-'))); ?>
+				</div>
+				<div class="tkk6-body-text" style="display: flex; width: 100%; margin-bottom: 2mm;">
+					<div style="width: 50%;"></div>
+					<div style="width: 50%; text-align: left;"><span class="tkk6-label">วันที่</span>&nbsp;&nbsp;<?= $fmt_thai_date($arr_tkk6['date'] ?? ''); ?></div>
+				</div>
+				<div class="tkk6-body-text" style="text-align: left; margin-bottom: 1mm;">
+					<span class="tkk6-label">เรื่อง</span>&nbsp;&nbsp;<?= mo_e(thainumDigit((string)($arr_tkk6['topic'] ?? '-'))); ?>
+				</div>
+				<div class="tkk6-body-text" style="text-align: left; margin-bottom: 2mm;">
+					<span class="tkk6-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= mo_e(WEB_TITLE); ?>
+				</div>
+			</td>
+		</tr>
+
+		<tr>
+			<td class="tkk6-body-text">
+				<p class="tkk6-indent">
+					<span class="tkk6-label">ข้าพเจ้า</span>&nbsp;<?= mo_e((string)($arr_tkk6['name'] ?? '-')); ?>
+					&nbsp;<span class="tkk6-label">ตำแหน่ง</span>&nbsp;<?= mo_e(trim((string)($arr_tkk6['position'] ?? '') . ' ' . (string)($arr_tkk6['kom'] ?? ''))); ?>
+					&nbsp;สังกัด&nbsp;<?= mo_e(WEB_TITLE); ?>
+					&nbsp;ขอลา<?= mo_e($la_word !== '' ? $la_word : '-'); ?>
+					&nbsp;เนื่องจาก&nbsp;<?= mo_e((string)($arr_tkk6['reason'] ?? '-')); ?>
+					&nbsp;ตั้งแต่วันที่&nbsp;<?= $fmt_thai_date($arr_tkk6['date1'] ?? ''); ?>
+					&nbsp;ถึงวันที่&nbsp;<?= $fmt_thai_date($arr_tkk6['date2'] ?? ''); ?>
+					&nbsp;มีกำหนด&nbsp;<?= $fmt_num($cur_days); ?>&nbsp;วัน
+				</p>
+
+				<p class="tkk6-indent">
+					ข้าพเจ้าได้ลา<?= mo_e($la_word !== '' ? $la_word : '-'); ?>
+					<?php if (!empty($last_leave) && !empty($last_leave['numpoi'])): ?>
+						&nbsp;ครั้งสุดท้ายตั้งแต่วันที่&nbsp;<?= $fmt_thai_date($last_leave['date1'] ?? ''); ?>
+						&nbsp;ถึงวันที่&nbsp;<?= $fmt_thai_date($last_leave['date2'] ?? ''); ?>
+						&nbsp;มีกำหนด&nbsp;<?= $fmt_num($last_leave['numpoi']); ?>&nbsp;วัน
+					<?php else: ?>
+						&nbsp;ครั้งสุดท้ายตั้งแต่วันที่&nbsp;-&nbsp;เดือน&nbsp;-&nbsp;พ.ศ.&nbsp;-
+						&nbsp;ถึงวันที่&nbsp;-&nbsp;เดือน&nbsp;-&nbsp;พ.ศ.&nbsp;-
+						&nbsp;จำนวน&nbsp;-&nbsp;วัน
+					<?php endif; ?>
+				</p>
+
+				<p class="tkk6-indent">
+					ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;<?= mo_e(thainumDigit((string)($arr_tkk6['satanti'] ?? '-'))); ?>
+					&nbsp;โทรศัพท์&nbsp;<?= mo_e(thainumDigit((string)($arr_tkk6['tel'] ?? '-'))); ?>
+				</p>
+			</td>
+		</tr>
+
+		<tr class="tkk6-no-break">
+			<td class="tkk6-body-text" style="padding-top: 3mm; padding-bottom: 4mm;">
+				<div style="display: flex; width: 100%;">
+					<div style="width: 45%;"></div>
+					<div style="width: 55%; text-align: center;">
+						<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
+						<?php if ($cat_uid > 0 && is_file('laysen/' . $cat_uid . '.jpg')): ?>
+							<div><img src="laysen/<?= $cat_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php endif; ?>
+						<div>(<?= mo_e((string)($arr_tkk6['name'] ?? '-')); ?>)</div>
+						<?php if (!empty($arr_applicant['posit'])): ?>
+							<div><?= mo_e((string)$arr_applicant['posit']); ?><?php
+								if ($arr_applicant && ((string)($arr_applicant['level'] ?? '') === '3' || (string)($arr_applicant['work'] ?? '') === '3') && !empty($arr_applicant['school'])) {
+									echo ' ' . mo_e((string)$arr_applicant['school']);
+								}
+							?></div>
+						<?php endif; ?>
+					</div>
+				</div>
+				<?php if (!empty($arr_tkk6['full_text'])): ?>
+					<div class="noprint" style="margin-top: 3mm; text-align: left;">
+						<span class="tkk6-label" style="color: #990000;">เอกสารแนบ</span>
+						[<a href="data/tkk6/<?= mo_e((string)$arr_tkk6['full_text']); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+					</div>
+				<?php endif; ?>
+			</td>
+		</tr>
+
+		<tr class="tkk6-last-row">
+			<td class="tkk6-body-text">
+				<table class="tkk6-cols-table" cellspacing="0" cellpadding="0" border="0">
+					<tr>
+						<!-- คอลัมน์ซ้าย: สถิติการลา + ผู้ตรวจสอบ -->
+						<td style="width: 48%; padding-right: 4mm;">
+							<div class="tkk6-no-break">
+								<div class="tkk6-label" style="text-align: left; margin-bottom: 2mm;">สถิติการลาในปีงบประมาณนี้</div>
+								<table class="tkk6-stats-table" cellspacing="0" cellpadding="0">
+									<thead>
+										<tr>
+											<th>ประเภทการลา</th>
+											<th>ลามาแล้ว<br>วันทำการ</th>
+											<th>ลาครั้งนี้<br>วันทำการ</th>
+											<th>รวมเป็น<br>วันทำการ</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td style="text-align: left; font-weight: 700;">ลาป่วย</td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($poi); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($lapoi); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($poi + $lapoi); ?></td>
+										</tr>
+										<tr>
+											<td style="text-align: left; font-weight: 700;">ลากิจส่วนตัว</td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($kit); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($lakit); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($kit + $lakit); ?></td>
+										</tr>
+										<tr>
+											<td style="text-align: left; font-weight: 700;">ลาคลอดบุตร</td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($klod); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($laklod); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($klod + $laklod); ?></td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+
+							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
+								<?php if ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg')): ?>
+									<div><img src="laysen/<?= $verifier_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php endif; ?>
+								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
+								<?php if ($arr_verifier): ?>
+									<div>(<?= mo_e((string)($arr_verifier['category_name'] ?? '')); ?>)</div>
+									<?php if (!empty($arr_verifier['posit'])): ?>
+										<div><?= mo_e((string)$arr_verifier['posit']); ?></div>
+									<?php endif; ?>
+								<?php endif; ?>
+							</div>
+						</td>
+
+						<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->
+						<td style="width: 52%; padding-left: 4mm;">
+							<div class="tkk6-label" style="text-align: left; margin-bottom: 2mm;">ความเห็นผู้บังคับบัญชา</div>
+							<?php if (empty($comments)): ?>
+								<div style="text-align: left; color: #666666;">ยังไม่มีความเห็นผู้บังคับบัญชา</div>
+							<?php else: ?>
+								<?php foreach ($comments as $cmt):
+									$c_status = trim((string)($cmt['comment1'] ?? ''));
+									$actor    = $cmt['_actor'];
+									$c_work   = trim((string)($cmt['work'] ?? ''));
+									$a_wg     = trim((string)($actor['working'] ?? ''));
+								?>
+									<div class="tkk6-comment-item tkk6-no-break" style="text-align: center;">
+										<?php if ($c_status === 'อนุญาต'): ?>
+											<div style="text-align: left;"><span class="tkk6-label">คำสั่ง</span></div>
+										<?php endif; ?>
+
+										<?php if (!empty($cmt['detail'])): ?>
+											<div class="tkk6-label"><?= mo_e(thainumDigit((string)$cmt['detail'])); ?></div>
+										<?php endif; ?>
+
+										<?php if ($c_status === 'อนุญาต'): ?>
+											<div style="text-align: left; margin-bottom: 1mm;">
+												<span class="tkk6-label"><img src="images/tick.png" alt="" style="vertical-align: middle;"> <?= mo_e($c_status); ?></span>
+											</div>
+										<?php elseif ($c_status === 'ส่งคืน'): ?>
+											<div class="tkk6-label" style="color: #cc0000;"><?= mo_e($c_status); ?></div>
+										<?php endif; ?>
+
+										<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
+											<div><img src="laysen/<?= mo_e($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+										<?php endif; ?>
+
+										<?php if ($c_status !== 'ส่งคืน'): ?>
+											<?php if (!empty($actor['name'])): ?>
+												<div>(<?= mo_e($actor['name']); ?>)</div>
+											<?php endif; ?>
+											<?php
+											if ($c_status === 'อนุญาต') {
+												if ($c_work === '1') {
+													echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
+												} elseif ($c_work === '2' && $a_wg === '2') {
+													echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+												} elseif ($c_work === '2' && $a_wg === '4') {
+													echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+												} elseif ($c_work === '2' && $a_wg === '12') {
+													echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+												} elseif ($c_work === '3') {
+													echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
+												}
+											} else {
+												if ($c_work === '3') {
+													echo '<div>' . mo_e(($actor['posit'] ?? '') . ($actor['school'] ?? '')) . '</div>';
+												} elseif (!empty($actor['posit'])) {
+													echo '<div>' . mo_e($actor['posit']) . '</div>';
+												}
+											}
+											?>
+										<?php endif; ?>
+									</div>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</tbody>
+</table>

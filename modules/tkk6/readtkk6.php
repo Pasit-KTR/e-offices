@@ -30,6 +30,7 @@ $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "")
 	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 	font-family: <?=$__tkk6_font_stack;?> !important;
 	color: #000000;
+	text-align: left !important;
 }
 .tkk6-print-shell td,
 .tkk6-print-shell th,
