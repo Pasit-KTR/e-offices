@@ -923,6 +923,26 @@ img[src$="myoffice/4.png"] { background: #FF0000; }
 	}
 }
 
+/* มือถือ: ปุ่มอนุมัติ/รายการรอดำเนินการกดง่ายด้วยนิ้ว + ตารางเลื่อนลื่น */
+@media (max-width: 767px) {
+	.mo-waitlist a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		margin-bottom: 4px;
+	}
+	.mo-content {
+		-webkit-overflow-scrolling: touch;
+	}
+	.mo-content .btn,
+	.mo-content button[type="submit"],
+	.mo-content input[type="submit"] {
+		min-height: 40px;
+	}
+}
+
 @media print {
 	.mo-header, .mo-duty, .mo-footer, .mo-menu > summary { display: none !important; }
 	body { background: #fff; }

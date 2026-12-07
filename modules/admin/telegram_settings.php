@@ -340,8 +340,10 @@ mo_ui_alert($mo_err, 'danger');
 
 		<div class="d-flex flex-wrap gap-2 mt-3">
 			<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกรูปแบบข้อความ</button>
+			<button type="button" id="mo_tg_btn_test_fmt" class="btn btn-outline-primary fw-semibold">ทดสอบส่งเข้า Telegram ของฉัน</button>
 			<button type="submit" form="mo_tg_fmt_reset_form" class="btn btn-outline-danger fw-semibold">รีเซ็ตเป็นค่าเริ่มต้น</button>
 		</div>
+		<div id="mo_tg_fmt_test_msg" class="mt-3 p-2 px-3 rounded small" style="display:none;"></div>
 	</form>
 	<form id="mo_tg_fmt_reset_form" method="post" action="index.php?name=admin&amp;file=telegram_settings&amp;tab=telegram" onsubmit="return confirm('ยืนยันรีเซ็ตรูปแบบข้อความแจ้งเตือน Telegram ทั้งหมดเป็นค่าเริ่มต้น?');">
 		<input type="hidden" name="reset_telegram_format" value="1">
@@ -672,5 +674,43 @@ mo_ui_alert($mo_err, 'danger');
 		});
 	});
 	renderPreview();
+
+	var btnTestFmt = document.getElementById('mo_tg_btn_test_fmt');
+	var fmtMsgBox  = document.getElementById('mo_tg_fmt_test_msg');
+	var fmtForm    = document.getElementById('mo_tg_fmt_form');
+	if (btnTestFmt && fmtMsgBox && fmtForm) {
+		btnTestFmt.addEventListener('click', function(){
+			fmtMsgBox.style.display = 'block';
+			fmtMsgBox.style.background = '#e0f2fe';
+			fmtMsgBox.style.color = '#075985';
+			fmtMsgBox.textContent = 'กำลังส่งข้อความทดสอบไปยัง Telegram ของคุณ...';
+
+			var fd = new FormData(fmtForm);
+			fd.set('tg_action', 'admin_test_format');
+			fd.set('csrf_token', <?=json_encode($tg_ajax_csrf);?>);
+			var tokEl = document.getElementById('mo_tg_bot_token');
+			if (tokEl && tokEl.value.trim() !== '') {
+				fd.set('bot_token', tokEl.value.trim());
+			}
+			fetch('telegram_auth.php', { method: 'POST', credentials: 'same-origin', body: fd })
+				.then(function(r){ return r.json(); })
+				.then(function(res){
+					if (res && res.ok) {
+						fmtMsgBox.style.background = '#dcfce7';
+						fmtMsgBox.style.color = '#166534';
+						fmtMsgBox.textContent = res.message || 'ส่งข้อความทดสอบเรียบร้อยแล้ว';
+					} else {
+						fmtMsgBox.style.background = '#fee2e2';
+						fmtMsgBox.style.color = '#991b1b';
+						fmtMsgBox.textContent = (res && res.error) ? res.error : 'ส่งข้อความทดสอบไม่สำเร็จ';
+					}
+				})
+				.catch(function(){
+					fmtMsgBox.style.background = '#fee2e2';
+					fmtMsgBox.style.color = '#991b1b';
+					fmtMsgBox.textContent = 'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้';
+				});
+		});
+	}
 })();
 </script>

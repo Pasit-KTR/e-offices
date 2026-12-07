@@ -188,6 +188,25 @@ return false ;
 					$__upd_data['group_head_mode'] = $__ghm;
 				}
 				$db->update_db(TB_user, $__upd_data, " username='$User_User' ");
+				$__auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+				if ($__auth_db !== '' && $__auth_db !== DB_NAME) {
+					$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+					$__cols = array();
+					$__cq = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
+					while ($__cq && ($__cr = $db->fetch($__cq))) {
+						if (!empty($__cr['Field'])) $__cols[$__cr['Field']] = true;
+					}
+					$__sync_data = $__upd_data;
+					if (!empty($__cols)) {
+						foreach (array_keys($__sync_data) as $__sk) {
+							if (!isset($__cols[$__sk])) unset($__sync_data[$__sk]);
+						}
+					}
+					if (!empty($__sync_data)) {
+						$db->update_db(TB_user, $__sync_data, " username='" . mysql_real_escape_string((string)$User_User) . "' ");
+					}
+					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+				}
 				$db->closedb ();
 				$ProcessOutput .= "<BR><BR>";
 				$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

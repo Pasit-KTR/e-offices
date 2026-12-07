@@ -516,6 +516,36 @@ elseif ($op === "minepass_edit" && $action === "edit") {
 
 			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 			$db->update_db(TB_user, $upd_data, " id='{$edit_id}' ");
+			$__auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+			if ($__auth_db !== '' && $__auth_db !== DB_NAME) {
+				$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+				$__cols = array();
+				$__cq = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
+				while ($__cq && ($__cr = $db->fetch($__cq))) {
+					if (!empty($__cr['Field'])) $__cols[$__cr['Field']] = true;
+				}
+				$__sync_data = $upd_data;
+				if (!empty($__cols)) {
+					foreach (array_keys($__sync_data) as $__sk) {
+						if (!isset($__cols[$__sk])) unset($__sync_data[$__sk]);
+					}
+				}
+				$__un_esc = mysql_real_escape_string((string)($upd_data['username'] ?? ''));
+				$__where = " id='{$edit_id}' ";
+				if ($__un_esc !== '') {
+					$__chk_id = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE id='{$edit_id}' AND username='{$__un_esc}' LIMIT 1");
+					if (!$__chk_id || !$db->fetch($__chk_id)) {
+						$__by_un = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE username='{$__un_esc}' LIMIT 1");
+						if ($__by_un && ($__r_un = $db->fetch($__by_un))) {
+							$__where = " id='" . intval($__r_un['id']) . "' ";
+						}
+					}
+				}
+				if (!empty($__sync_data)) {
+					$db->update_db(TB_user, $__sync_data, $__where);
+				}
+				$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			}
 			$db->closedb();
 			?>
 			<div class="container py-5" style="max-width:520px;">

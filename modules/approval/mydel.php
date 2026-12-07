@@ -17,25 +17,44 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	//////////////////////////////////////////// กรณีลบ Multi
 //	CheckUser($_SESSION['user_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
+		$cur_uid = intval($arr['user']['id'] ?? 0);
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+		$deleted_cnt = 0;
+		$blocked_cnt = 0;
 		foreach ((array)($_POST['list'] ?? []) as $key => $value){
+			$del_id = intval($value);
+			if ($del_id <= 0) continue;
 			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='".$value."' ");
+			$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='{$del_id}' LIMIT 1");
 			$arr['approval'] = $db->fetch($res['approval']);
-			$db->del(TB_APPROVAL," id='".$value."' "); 
+			if (!$arr['approval']) { $db->closedb(); continue; }
+			$st_comment = trim((string)($arr['approval']['comment'] ?? ''));
+			if (intval($arr['approval']['cat'] ?? 0) !== $cur_uid || in_array($st_comment, array('อนุมัติ', 'ไม่อนุมัติ'), true)) {
+				$blocked_cnt++;
+				$db->closedb();
+				continue;
+			}
+			$db->del(TB_APPROVAL," id='{$del_id}' "); 
 
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_text']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_texts']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_textu']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_texto']);
+			$deleted_cnt++;
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id==".$arr['user']['id']." \"><B>กลับหน้า จัดการ</B></A>";
+		if ($deleted_cnt > 0) {
+			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว ({$deleted_cnt} รายการ)</B></FONT><BR><BR>";
+		}
+		if ($blocked_cnt > 0) {
+			$ProcessOutput .= "<FONT COLOR=\"#CC0000\"><B>ไม่สามารถลบรายการที่อนุมัติหรือไม่อนุมัติแล้ว ({$blocked_cnt} รายการ)</B></FONT><BR><BR>";
+		}
+		$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id=".$cur_uid."\"><B>กลับหน้า จัดการ</B></A>";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -48,22 +67,33 @@ else if($_GET['op'] == "approval_del"){
 	//////////////////////////////////////////// กรณีลบ Form
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-//		$db->del(TB_TKK3," id='".$_GET[id]."' ");
-			$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='".$_GET['id']."' ");
-			$arr['approval'] = $db->fetch($res['approval']);
-			$db->del(TB_APPROVAL," id='".$_GET['id']."' "); 
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
+		$arr['user'] = $db->fetch($res['user']);
+		$cur_uid = intval($arr['user']['id'] ?? 0);
+		$del_id = intval($_GET['id'] ?? 0);
+		$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='{$del_id}' LIMIT 1");
+		$arr['approval'] = $db->fetch($res['approval']);
+		$st_comment = trim((string)($arr['approval']['comment'] ?? ''));
+		if (!$arr['approval'] || intval($arr['approval']['cat'] ?? 0) !== $cur_uid || in_array($st_comment, array('อนุมัติ', 'ไม่อนุมัติ'), true)) {
+			$db->closedb();
+			$ProcessOutput .= "<BR><BR><CENTER><FONT COLOR=\"#CC0000\"><B>ไม่สามารถลบเอกสารที่อนุมัติหรือไม่อนุมัติแล้วได้</B></FONT><BR><BR>";
+			$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id=".$cur_uid."\"><B>กลับหน้า จัดการ</B></A></CENTER><BR><BR>";
+		} else {
+			$db->del(TB_APPROVAL," id='{$del_id}' "); 
 
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_text']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_texts']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_textu']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_texto']);
-		$db->closedb ();
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id==".$arr['user']['id']." \"><B>กลับหน้า จัดการ</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
+			$db->closedb ();
+			$ProcessOutput .= "<BR><BR>";
+			$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+			$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id=".$cur_uid."\"><B>กลับหน้า จัดการ</B></A>";
+			$ProcessOutput .= "</CENTER>";
+			$ProcessOutput .= "<BR><BR>";
+		}
 	}else{
 		//กรณีไม่ผ่าน
 		$ProcessOutput = $PermissionFalse ;

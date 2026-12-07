@@ -119,8 +119,8 @@ if (in_array($act, array('start_bot_login', 'poll_bot_login', 'request_otp', 've
 	}
 }
 
-// คำสั่งสำหรับผู้ดูแลระบบ (ทดสอบ Bot Token / ล้าง Webhook)
-if (in_array($act, array('admin_test_bot', 'admin_delete_webhook'), true)) {
+// คำสั่งสำหรับผู้ดูแลระบบ (ทดสอบ Bot Token / ล้าง Webhook / ทดสอบส่งรูปแบบข้อความ)
+if (in_array($act, array('admin_test_bot', 'admin_delete_webhook', 'admin_test_format'), true)) {
 	if (!mo_telegram_is_current_admin()) {
 		mo_tg_json_exit(array('ok' => false, 'error' => 'ไม่มีสิทธิ์ผู้ดูแลระบบหรือ Admin PIN หมดอายุ กรุณารีเฟรชหน้าผู้ดูแลระบบ'), 403);
 	}
@@ -132,6 +132,78 @@ if (in_array($act, array('admin_test_bot', 'admin_delete_webhook'), true)) {
 	}
 	if ($act === 'admin_delete_webhook') {
 		mo_tg_json_exit(mo_telegram_delete_webhook($override));
+	}
+	if ($act === 'admin_test_format') {
+		require_once __DIR__ . '/includes/telegram_notify.in.php';
+		$link_row = null;
+		$actor_name = trim((string)($_SESSION['admin_user'] ?? 'ผู้ดูแลระบบ'));
+
+		$cur_acct = function_exists('mo_telegram_current_logged_in_account') ? mo_telegram_current_logged_in_account() : null;
+		if (is_array($cur_acct) && !empty($cur_acct['account_type']) && !empty($cur_acct['user_id'])) {
+			$cand = mo_telegram_get_link($cur_acct['account_type'], intval($cur_acct['user_id']));
+			if (is_array($cand) && !empty($cand['telegram_id'])) {
+				$link_row = $cand;
+				if (!empty($cur_acct['display_name'])) $actor_name = (string)$cur_acct['display_name'];
+			}
+		}
+		if (!$link_row && !empty($_SESSION['user_user']) && function_exists('mo_current_staff_user')) {
+			$su = mo_current_staff_user($_SESSION['user_user']);
+			if (is_array($su) && !empty($su['id'])) {
+				$cand = mo_telegram_get_link('user', intval($su['id']));
+				if (is_array($cand) && !empty($cand['telegram_id'])) {
+					$link_row = $cand;
+					if (!empty($su['category_name'])) $actor_name = (string)$su['category_name'];
+				}
+			}
+		}
+		if (!$link_row || empty($link_row['telegram_id'])) {
+			mo_tg_json_exit(array('ok' => false, 'error' => 'บัญชีของคุณยังไม่ได้เชื่อมต่อ Telegram — กรุณาผูกบัญชี Telegram ในหน้าข้อมูลส่วนตัวก่อนทดสอบ'));
+		}
+
+		$def = mo_tg_format_defaults();
+		$maxlen = max(40, min(600, intval($_POST['max_detail_len'] ?? $def['max_detail_len'])));
+		$link_lbl = trim((string)($_POST['link_label'] ?? ''));
+		if ($link_lbl === '') $link_lbl = $def['link_label'];
+		$btn_lbl = trim((string)($_POST['button_label'] ?? ''));
+		if ($btn_lbl === '') $btn_lbl = $def['button_label'];
+		$tpl = mo_tg_format_sanitize_template($_POST['default_template'] ?? '');
+		if ($tpl === '') $tpl = $def['default_template'];
+
+		$fmt_override = array(
+			'header_text'        => trim((string)($_POST['header_text'] ?? '')),
+			'footer_text'        => trim((string)($_POST['footer_text'] ?? '')),
+			'show_actor'         => !empty($_POST['show_actor']),
+			'actor_prefix'       => (string)($_POST['actor_prefix'] ?? $def['actor_prefix']),
+			'show_link_text'     => !empty($_POST['show_link_text']),
+			'link_label'         => $link_lbl,
+			'show_inline_button' => !empty($_POST['show_inline_button']),
+			'button_label'       => $btn_lbl,
+			'max_detail_len'     => $maxlen,
+			'default_template'   => $tpl,
+			'category_templates' => array(),
+		);
+
+		$open_url = mo_tg_notify_make_url('name=admin&file=telegram_settings&tab=telegram');
+		$is_local = ($open_url !== '') ? (bool)preg_match('#^https?://(localhost|127\.0\.0\.1)(:|/|$)#i', $open_url) : false;
+		$rendered = mo_tg_format_render_message(
+			'tkk2',
+			'📥 ทดสอบรูปแบบข้อความแจ้งเตือน Telegram',
+			array('เรื่อง: ทดสอบการแสดงผลข้อความจากหน้าตั้งค่าระบบ', 'สถานะ: การเชื่อมต่อและรูปแบบข้อความทำงานปกติ'),
+			$actor_name,
+			$open_url,
+			$is_local,
+			$fmt_override
+		);
+
+		$extra = array('parse_mode' => 'HTML');
+		if (!empty($rendered['reply_markup'])) {
+			$extra['reply_markup'] = $rendered['reply_markup'];
+		}
+		$send_res = mo_telegram_send_message($link_row['telegram_id'], $rendered['text'], $override, $extra);
+		if (!empty($send_res['ok'])) {
+			mo_tg_json_exit(array('ok' => true, 'message' => 'ส่งข้อความทดสอบไปยัง Telegram ของคุณเรียบร้อยแล้ว'));
+		}
+		mo_tg_json_exit(array('ok' => false, 'error' => !empty($send_res['description']) ? $send_res['description'] : 'ส่งข้อความทดสอบไม่สำเร็จ'));
 	}
 }
 

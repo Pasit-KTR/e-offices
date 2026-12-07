@@ -943,6 +943,13 @@ if (!function_exists('mo_render_saraban_tiles')) {
 			if ($can_show) $visible[] = $t;
 		}
 		if (empty($visible)) return;
+		echo '<form method="get" action="index.php" class="my-2">';
+		echo '<input type="hidden" name="name" value="search"><input type="hidden" name="file" value="unified">';
+		echo '<div class="input-group input-group-sm shadow-sm">';
+		echo '<span class="input-group-text bg-white border-end-0 text-primary"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></svg></span>';
+		echo '<input type="text" name="q" class="form-control border-start-0" placeholder="ค้นหาเอกสารด่วนทุกหมวดหมู่ (เลขที่ / เรื่อง / ชื่อผู้เสนอ)...">';
+		echo '<button type="submit" class="btn btn-primary fw-semibold px-3">ค้นหา</button>';
+		echo '</div></form>';
 		echo '<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3 my-2 text-center">';
 		foreach ($visible as $t) {
 			$__tc = function_exists('mo_module_color') ? mo_module_color($t['group'] ?? '') : '';

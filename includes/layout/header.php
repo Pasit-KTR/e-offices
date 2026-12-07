@@ -37,6 +37,7 @@ if (!function_exists('mo_nav_cur')) {
 <link rel="icon" href="favicon.ico?v=<?=$__fav_v;?>" type="image/x-icon">
 <link rel="shortcut icon" href="favicon.ico?v=<?=$__fav_v;?>" type="image/x-icon">
 <link rel="manifest" href="site.webmanifest?v=<?=$__fav_v;?>">
+<meta name="theme-color" content="<?=$mo_theme['primary'];?>">
 <link rel="preload" href="assets/fonts/sarabun-5.3.0/sarabun-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link href="assets/vendor/bootstrap-5.3.9/css/bootstrap.min.css?v=<?=filemtime('assets/vendor/bootstrap-5.3.9/css/bootstrap.min.css');?>" rel="stylesheet">
 <link href="assets/css/app.css?v=<?=filemtime('assets/css/app.css');?>" rel="stylesheet">

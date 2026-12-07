@@ -90,14 +90,16 @@ $is_ro = mo_is_readonly_year();
 							</tr>
 						</thead>
 						<tbody>
-						<?php foreach ($rows as $r):
+						<?php $has_deletable = false; foreach ($rows as $r):
 							$rid = intval($r['id']);
 							$d1 = !empty($r['date']) ? thai_date_short(strtotime($r['date'])) : '-';
 							$d2 = !empty($r['date1']) ? thai_date_short(strtotime($r['date1'])) : '-';
 							$st = trim((string)($r['comment'] ?? ''));
 							$st_cls = ($st === 'อนุมัติ') ? 'text-bg-success' : (($st === 'ไม่อนุมัติ') ? 'text-bg-danger' : 'text-bg-info text-dark');
 							$is_archived = ((string)($r['category'] ?? '') === 'o');
-							$can_del = (!$is_ro && intval($r['cat'] ?? 0) === $uid);
+							$is_decided = in_array($st, array('อนุมัติ', 'ไม่อนุมัติ'), true);
+							$can_del = (!$is_ro && intval($r['cat'] ?? 0) === $uid && !$is_decided);
+							if ($can_del) $has_deletable = true;
 						?>
 							<tr>
 								<td class="text-center small text-muted"><?= $rid ?></td>
@@ -127,6 +129,8 @@ $is_ro = mo_is_readonly_year();
 									<td class="text-center">
 										<?php if ($can_del): ?>
 											<input type="checkbox" class="form-check-input m-0" name="list[]" value="<?= $rid ?>" aria-label="เลือกลบ">
+										<?php elseif ($is_decided): ?>
+											<span class="text-muted small" title="พิจารณาแล้ว ไม่สามารถลบได้">🔒</span>
 										<?php else: ?>
 											<span class="text-muted small">-</span>
 										<?php endif; ?>
@@ -137,7 +141,7 @@ $is_ro = mo_is_readonly_year();
 						</tbody>
 					</table>
 				</div>
-				<?php if (!$is_ro): ?>
+				<?php if (!$is_ro && $has_deletable): ?>
 					<div class="card-footer bg-white border-top d-flex justify-content-end py-2 px-3">
 						<button type="submit" class="btn btn-outline-danger btn-sm px-3 fw-semibold" onclick="return confirm('ยืนยันการลบรายการที่เลือก?');">
 							ลบเอกสารที่เลือก
