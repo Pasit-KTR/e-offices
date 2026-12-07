@@ -10,12 +10,14 @@ includes/staff_admins.json
 includes/google_calendar_config.json
 includes/social_login_config.json
 includes/tkk1_format_config.json
+includes/system_images.json
 
 # Runtime logs & backups
 audit_log/*.log
 backups/*.sql
 backups/*.sql.gz
 backups/*.zip
+backups/system_images_defaults/
 
 # Yearly attachment folders (stored per server / symlink / NAS)
 /data/

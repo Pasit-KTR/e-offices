@@ -103,7 +103,7 @@ html:root {
 	<nav class="navbar navbar-expand-lg mo-navbar" aria-label="เมนูหลัก">
 		<div class="container-fluid px-0">
 			<a class="navbar-brand" href="index.php">
-				<img src="images/icon/logohead.png" alt="My office ระบบสำนักงานอิเล็กทรอนิกส์ หน้าแรก">
+				<img src="images/icon/logohead.png?v=<?= @filemtime('images/icon/logohead.png') ?: 1; ?>" alt="My office ระบบสำนักงานอิเล็กทรอนิกส์ หน้าแรก">
 				<div class="d-none d-sm-block">
 					<h1 class="mo-navbar__title">ระบบสำนักงานอิเล็กทรอนิกส์ พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></h1>
 					<?php if (defined('WEB_TITLE') && WEB_TITLE !== '') { ?>

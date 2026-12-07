@@ -456,7 +456,7 @@ function checkregis() {
 
 		fetchInfo
 			.then(function (info) {
-				return window.moStampPdfFile(file, 'laysen/Received%20stamp.png', info);
+				return window.moStampPdfFile(file, 'laysen/Received%20stamp.png?v=<?= @filemtime('laysen/Received stamp.png') ?: 1; ?>', info);
 			})
 			.then(function (stampedFile) {
 				if (stampedFile && typeof DataTransfer !== 'undefined') {

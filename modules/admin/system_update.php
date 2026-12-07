@@ -32,8 +32,26 @@ function mo_upd_is_protected($rel) {
 		'includes/time_config.json',
 		'includes/custom_fonts.json',
 		'includes/tkk1_format_config.json',
+		'includes/system_images.json',
 	);
 	if (in_array($rel, $exact, true)) return true;
+	// ป้องกันรูปภาพหลักของระบบที่ผู้ดูแลระบบปรับแต่งไว้แล้วไม่ให้ถูกเขียนทับตอนอัปเดต (หากยังไม่มีไฟล์บนดิสก์จะคัดลอกให้ตามปกติ)
+	$sys_imgs = array(
+		'images/icon/logohead.png',
+		'images/icon/my1.png',
+		'images/crut.png',
+		'images/krut.png',
+		'laysen/Received stamp.png',
+		'favicon.ico',
+		'favicon-16x16.png',
+		'favicon-32x32.png',
+		'apple-touch-icon.png',
+		'android-chrome-192x192.png',
+		'android-chrome-512x512.png',
+	);
+	if (in_array($rel, $sys_imgs, true) && is_file(dirname(dirname(dirname(__FILE__))) . '/' . $rel)) {
+		return true;
+	}
 	if (preg_match('#^laysen/#i', $rel) && !in_array($rel, array('laysen/Received stamp.png', 'laysen/index.php'), true)) {
 		return true;
 	}

@@ -39,7 +39,7 @@ if ($res_duty) {
 			<div class="col-12 col-lg-6 order-2 order-lg-1 d-flex">
 				<div class="mo-guest-panel w-100 h-100 d-flex flex-column">
 					<div class="d-flex align-items-center gap-3<?php echo !empty($__duties) ? ' mb-3' : ''; ?>">
-						<img src="images/icon/my1.png" alt="E-Office" class="mo-guest-emblem d-none d-sm-block">
+						<img src="images/icon/my1.png?v=<?= @filemtime('images/icon/my1.png') ?: 1; ?>" alt="E-Office" class="mo-guest-emblem d-none d-sm-block">
 						<div>
 							<span class="mo-guest-pill">Paperless Office · พ.ศ. <?=mo_e(MO_ACTIVE_YEAR);?></span>
 							<h2 class="mo-guest-title mt-2 mb-1">ระบบสำนักงานอิเล็กทรอนิกส์</h2>

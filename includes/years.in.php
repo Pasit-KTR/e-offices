@@ -595,6 +595,36 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 $buf = $__rewritten;
             }
         }
+        // เติม ?v=<filemtime> ให้รูปภาพหลักของระบบ (crut/krut/logohead/my1) ในหน้า legacy เพื่อให้เห็นรูปใหม่ทันทีโดยไม่ต้องล้างแคช
+        if (stripos($buf, 'images/') !== false) {
+            $__sys_imgs = array(
+                'images/crut.png',
+                'images/krut.png',
+                'images/icon/logohead.png',
+                'images/icon/my1.png',
+            );
+            $__sys_v = array();
+            $__root_dir = dirname(__DIR__);
+            foreach ($__sys_imgs as $__p) {
+                if (stripos($buf, $__p) !== false) {
+                    $__sys_v[strtolower($__p)] = (int)(@filemtime($__root_dir . '/' . $__p) ?: 1);
+                }
+            }
+            if (!empty($__sys_v)) {
+                $__rewritten = preg_replace_callback(
+                    '#(\bsrc\s*=\s*["\'](?:\./|/)?)(images/(?:crut|krut|icon/logohead|icon/my1)\.png)(["\'])#i',
+                    function ($m) use ($__sys_v) {
+                        $k = strtolower($m[2]);
+                        if (!isset($__sys_v[$k])) return $m[0];
+                        return $m[1] . $m[2] . '?v=' . $__sys_v[$k] . $m[3];
+                    },
+                    $buf
+                );
+                if (is_string($__rewritten)) {
+                    $buf = $__rewritten;
+                }
+            }
+        }
         return $buf;
     });
 }
