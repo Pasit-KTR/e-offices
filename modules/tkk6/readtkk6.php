@@ -1,342 +1,542 @@
-<?php  mo_require_any_login();
-$_GET['id'] = intval($_GET['id']); ?>
-<link href="style_web.css" rel="stylesheet" type="text/css" />
-	<TABLE cellSpacing=0 cellPadding=0 width=1005 height=500 border=0 align="center">
-      <TBODY>
-        <TR>
-          <TD  align="center" vAlign=top>
-<TABLE cellSpacing=0 cellPadding=0 width=880 height="345"border=0 bgcolor=FFFFFF>
-        <TR>
-          <TD  vAlign=top>
-<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-$_GET['id'] = intval($_GET['id']);
-
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);		
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='$_GET[id]'  ");
-$arr['tkk6'] = $db->fetch($res['tkk6']);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk6']['cat']."'  ");
-$arr['user'] = $db->fetch($res['user']);
-$res['category'] = $db->select_query("SELECT * FROM ".TB_TKK6_CAT." WHERE cat='".$arr['tkk6']['cat']."' and yearla='".$arr['yearla']['name']."'  ");
-	$arr['category'] = $db->fetch($res['category']);
-$db->closedb ();
-{
-?>   
-<table width="900" align="center"border="0" cellspacing="0" cellpadding="0" bgcolor=ffffff>
- <tr> 
-   <td width="900"align="center">
-   <BR><B>แบบใบลาพักผ่อน</B>
-   </td>
-   </tr>
-  <tr> 
-   <td width="850"align="right">
-   <BR><B>ที่ &nbsp;&nbsp;<?php echo thainumDigit($arr['tkk6']['address']);?></B>
-   </td>
-   </tr>
-   <tr>
-   <td>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>วันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkk6']['date']))."" );?>
-	<BR>
- <B>เรื่อง&nbsp;&nbsp;<?=$arr['tkk6']['topic'];?></B>
-	<BR>
- <B>เรียน&nbsp;&nbsp;ผู้อำนวยการ<?=WEB_TITLE;?></B>
-<BR>
- &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>ข้าพเจ้า&nbsp;&nbsp;<?=$arr['tkk6']['name'];?></B>  <B>ตำแหน่ง&nbsp;&nbsp;<?=$arr['tkk6']['position'];?> <?=$arr['tkk6']['kom'];?> สังกัด <?=WEB_TITLE;?>&nbsp;&nbsp;มีวันลาพักผ่อนสะสม&nbsp;&nbsp;<?php echo thainumDigit($arr['category']['cumulative']);?>&nbsp;&nbsp;วันทำการ&nbsp;&nbsp;มีสิทธิลาพักผ่อนประจำปีนี้&nbsp;&nbsp;<?php echo thainumDigit($arr['category']['claim']);?>&nbsp;&nbsp;วันทำการ&nbsp;&nbsp;รวมเป็น&nbsp;&nbsp;<?php echo (((float)$arr['category']['cumulative']+(float)$arr['category']['claim']));?>&nbsp;&nbsp;วันทำการ&nbsp;&nbsp;ขอลา<?=$arr['tkk6']['la'];?> &nbsp;&nbsp;ตั้งแต่วันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkk6']['date1']))."" );?>ถึงวันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkk6']['date2']))."" );?>  มีกำหนด&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk6']['numpoi']);?>&nbsp;&nbsp; วัน
-ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;&nbsp;<?php echo thainumDigit($arr['tkk6']['satanti']);?></B>&nbsp;&nbsp;โทรศัพท์&nbsp;&nbsp;<?php echo thainumDigit("".$arr['tkk6']['tel']."");?></B>    
-<tr><td align="center"><BR><B>ขอแสดงความนับถือ</B>
-</td>
-  </tr>
-<tr>
-<td align="center">
-<IMG SRC="laysen/<?=($arr['tkk6']['cat']);?>.jpg">
-	<BR>
-	(<?=$arr['tkk6']['name'];?>)
-	<BR>
-	<?=$arr['user']['posit'];?>
-<?php 
-		if  (($arr['user']['work']=='2') OR ($arr['user']['work']=='3')){  
-?>
-&nbsp;&nbsp;<?=WEB_AREA;?>
-<?php }?>
-</td>
-  </tr>
-<tr>
-<td>
-<?php 
-					 if($arr['tkk6']['full_text']){ 	  
-?>
-<br><FONT COLOR="#990000">เอกสารแนบ</FONT></B>[<a href="tkk6/<?=$arr['tkk6']['post_date'];?><?=$arr['tkk6']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>]  
-<BR>
-		  <?php  } else {echo "";}?>
-</td>
-  </tr>
-<tr>
-<td align="center">
-	<BR>
-<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk6']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-?>
 <?php
-$_GET['id'] = intval($_GET['id']);
+mo_require_any_login();
+$_GET['id'] = intval($_GET['id'] ?? 0);
+$doc_id = $_GET['id'];
 
-// Make a MySQL Connection
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  "; 
-$sql7="select sum(numpoi) as tt7 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."'  and la='".$arr['tkk6']['la']."' and id<'$_GET[id]' ";
-			$dbquery7= mysql_query($sql7);
-			$result7 = mysql_fetch_array($dbquery7);
-			$rest=$result7['tt7'];
-
-$sql8="select numpoi as tt8 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and la='".$arr['tkk6']['la']."' and id='$_GET[id]'   ";
-			$dbquery8 = mysql_query($sql8);
-			$num_rows8 = mysql_num_rows($dbquery8);
-			$result8 = mysql_fetch_array($dbquery8);
-			$rest1=$result8['tt8'];
+$__tkk6_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__tkk6_memo_font = trim((string)($__tkk6_font_cfg['default_font'] ?? ''));
+$__tkk6_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk6_memo_font);
+$__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
 ?>
-<table width="900" border="0" bordercolor="#000000">
-  <tr>
-    <td width="400"valign="top">
-	<table cellspacing="2" cellpadding="2" align="center"width="400" border="1"bordercolor="#000000">
-  <tbody>		สถิติการลาในปีงบประมาณนี้
-<BR>
-    <tr> 
-      <td align="center"><B>ประเภทการลา</B></td>
-      <td align="center"><B>ลามาแล้ว<BR>วันทำการ</B></td>
-      <td align="center"><B>ลาครั้งนี้ <BR>วันทำการ</B></td>
-      <td height="25"><B>รวมเป็น<BR>วันทำการ</B></td>
-    </tr>
-    <tr>
-      <td align="left"><B>ลาพักผ่อน</B></td>
-   <td align="center"><b><?php $a=$rest; echo thainumDigit("" .round((float)$a,1));?></b></td>
-      <td align="center"><B><?php $a=$rest1; echo thainumDigit("" .round((float)$a,1));?></B>
-	  </td><td align="center"> <B><?php $a=(float)$rest+(float)$rest1;echo thainumDigit("" .round((float)$a,1))?></B></td>
-    </tr>
-</table>
-<?php 
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk6']['laysen2']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<table width="400" border="0" bordercolor="#000000">
-  <tr> 
-    <td height="5"></td>
-    <td width="271" rowspan="2"align="center">
-	<IMG SRC="laysen/<?=($arr['tkk6']['laysen2']);?>.jpg">
-			<BR>
-	(<?=$arr['user']['category_name'];?>)
-	<BR>
-	<?=$arr['user']['posit'];?>
-	</td>
-    <td height="5"></td>
-  </tr>
-  <tr> 
-    <td width="100" align="right" valign="top">ลงชื่อ</td>
-    <td width="100" height="25" align="left" valign="top">ผู้ตรวจสอบ</td>
-  </tr>
-</table>
-<table width="420" border="0" bordercolor="#000000">
-<tr> 
-      <td colspan="4" valign="top" align="left">
-	  <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-
-
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk6']['reason']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-?>
-	  <u>หมายเหตุ</u> ในการลาพักผ่อนครั้งนี้ข้าพเจ้าได้มอบหมายงาน<BR>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ในหน้าที่ให้&nbsp;&nbsp;&nbsp;<?php  echo $arr['user']['category_name'];?>&nbsp;&nbsp;&nbsp;ปฏิบัติ<BR>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; หน้าที่แทน
-	  <div align=center>
-	  <BR>
-	  ลงชื่อ&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<IMG SRC="laysen/<?=($arr['tkk6']['cat']);?>.jpg">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ผู้มอบ
-	  	<BR>
-	(<?=$arr['tkk6']['name'];?>)
-	<BR>
- <?=$arr['tkk6']['position'];?>
-		<?php 
-			if  (($arr['user']['work']=='2')OR($arr['user']['work']=='3')){  
-		?>
-&nbsp;&nbsp;<?=WEB_AREA;?>
-		<?php }?>
-	  <BR>
-	  </div>
-	  </td>
-	  </tr>
-	  </table>
-<table width="420" border="0" bordercolor="#000000">
-  <tr> 
-    <td  align="center" valign="top">ลงชื่อ&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <IMG SRC="laysen/<?=($arr['tkk6']['reason']);?>.jpg">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ผู้รับมอบ
-   	  	<BR>
-		(<?=$arr['user']['category_name'];?>)
-		<BR>
-		<?=$arr['user']['posit'];?>
-		<?php 
-			if  (($arr['user']['work']<4)){  
-		?>
-&nbsp;&nbsp;<?=WEB_AREA;?>
-		<?php }?>
-</td>
-  </tr>
-</table>
-</td>
-    <td width="500" height="39" valign="top"><TABLE cellSpacing=0 cellPadding=0 width=500 border=0 align="center" >
-&nbsp;<B>ความเห็นผู้บังคับบัญชา</B>
-<?php 
-if($arr['tkk6']['enable_comment']){
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-	//Check Comment
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK6_COMMENT." WHERE tkk6_id='".$arr['tkk6']['id']."' ORDER BY id ");
-	$count=0;
-	while($arr['comment'] = $db->fetch($res['comment'])){
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-	$__cmt_actor = mo_comment_actor_info('web_tkk6_comment', $arr['comment'], $arr['user']);
-		$count  ++;	
-?>	
-<?php 
-					 if($arr['comment']['comment1']==''){ 	  
-?>
-<TR>
-<TD><div align="center"><B></FONT></B></div>
-</TD>
-</TR>
-<TR>
-<TD align="center">
-<?php 
-					 if($arr['comment']['detail']){ 	  
-?>
-<?=($arr['comment']['detail']);?>
-<BR>
-<?php  } ?>
-<?php 
-					 if($arr['comment']['comment1']){ 	  
-?>
-<?=($arr['comment']['comment1']);?>
-<BR>
-<?php  } ?>
-<IMG SRC="laysen/<?=htmlspecialchars($__cmt_actor['laysen'], ENT_QUOTES, 'UTF-8');?>">
-<?php 
-					 if($arr['comment']['work']==''){ 	  
-?>
-<BR>
-(<?=($__cmt_actor['name']);?>)
-<BR>
-<?=($__cmt_actor['posit']);?>
-<?php  } ?>
-<?php 
-					 if($arr['comment']['work']=='3'){ 	  
-?>
-<BR>
-(<?=($__cmt_actor['name']);?>)
-<BR>
-<?=($__cmt_actor['posit']);?><?=($__cmt_actor['school']);?>
-<?php  } ?>
-			</div></TD>
-			</TR>
-			<TR>
-				<TD height="1" class="dotline"></TD>
-			</TR>
-<?php  } ?>	
-<?php 
-					 if($arr['comment']['comment1']=='ส่งคืน'){ 	  
-?>
-			<TR>
-				<TD><div align="center"><B><?=($arr['comment']['detail']);?></FONT></B></div></TD>
-				</TR>
-			<TR><TD align="center"><B>
-			<div align="center"><B><IMG SRC="laysen/<?=htmlspecialchars($__cmt_actor['laysen'], ENT_QUOTES, 'UTF-8');?>">
-			</div></TD>
-			</TR>
-			<TR>
-				<TD height="1" class="dotline"></TD>
-			</TR>
-<?php  } ?>	
-<?php 
-					 if($arr['comment']['comment1']=='อนุญาต'){ 	  
-?>
-			<TR>
-				<TD>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>คำสั่ง</B><div align="center"><B><?=($arr['comment']['detail']);?></FONT></B></div>
-				</TD>
-				</TR>
-			<TR>
-			<TD align="left">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B><IMG SRC="images/tick.png"> <?=($arr['comment']['comment1']);?></B>
-			<BR>
-			<div align="center">
-			<IMG SRC="laysen/<?=htmlspecialchars($__cmt_actor['laysen'], ENT_QUOTES, 'UTF-8');?>">
-		<BR>
-						(<?=($__cmt_actor['name']);?>)
-		<BR>
-<?php 
-					 if($arr['comment']['work']=='1'){ 	  
-?>
-
-<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?>
-<?php  } ?>
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__cmt_actor['working']=='2')){ 	  
-?>
-<?=WEB_D_DIRECTOR;?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__cmt_actor['working']=='4')){ 	  
-?>
-<?=($__cmt_actor['posit']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-
-<?php 
-					 if(($arr['comment']['work']=='2')AND($__cmt_actor['working']=='12')){ 	  
-?>
-<?=($__cmt_actor['posit']);?><?=($__cmt_actor['school']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?>
-<BR>
-<?php  }?>
-<?php 
-					 if($arr['comment']['work']=='3'){ 	  
-?>
-
-<?=($__cmt_actor['posit']);?><?=WEB_TITLE;?>
-<?php  } ?>
-</div></TD>
-				</TR>
-			
-			<TR>
-				<TD height="1" class="dotline"></TD>
-			</TR>
-			<?php  } ?>
-<?php }?>
-			</TABLE>
-<?php 
+<link href="style_web.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.tkk1-print-footer, .tkk6-print-head, .tkk6-print-foot { display: none; }
+.tkk6-toolbar {
+	width: 92%;
+	max-width: 21cm;
+	margin: 12px auto 10px;
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 8px;
+}
+.tkk6-print-shell {
+	width: 92%;
+	max-width: 21cm;
+	margin: 0 auto 24px;
+	background: #ffffff;
+	table-layout: fixed;
+	border-collapse: collapse;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	color: #000000;
+}
+.tkk6-print-shell td,
+.tkk6-print-shell th,
+.tkk6-print-shell div,
+.tkk6-print-shell p,
+.tkk6-print-shell span {
+	font-family: <?=$__tkk6_font_stack;?> !important;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.tkk6-print-shell > tbody > tr > td {
+	padding: 0 2cm;
+}
+.tkk6-print-shell > tbody > tr.tkk6-first-row > td {
+	padding-top: 1.6cm;
+}
+.tkk6-print-shell > tbody > tr.tkk6-last-row > td {
+	padding-bottom: 1.6cm;
+}
+.tkk6-doc-title {
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+	text-align: center;
+	line-height: 1.15;
+	margin-bottom: 4mm;
+}
+.tkk6-body-text {
+	font-size: 16pt !important;
+	font-weight: 400;
+	line-height: 1.25 !important;
+	color: #000000;
+}
+.tkk6-label {
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.tkk6-indent {
+	text-indent: 2.5cm;
+	text-align: justify;
+	margin: 2mm 0;
+}
+.tkk6-sign-img {
+	max-height: 60px;
+	max-width: 160px;
+	width: auto;
+	object-fit: contain;
+	display: inline-block;
+}
+.tkk6-stats-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 4mm;
+	font-size: 14pt !important;
+	line-height: 1.15 !important;
+}
+.tkk6-stats-table th,
+.tkk6-stats-table td {
+	border: 1px solid #000000;
+	padding: 3px 6px;
+	color: #000000;
+	vertical-align: middle;
+}
+.tkk6-stats-table th {
+	font-weight: 700 !important;
+	text-align: center;
+	background: #f8f9fa;
+}
+.tkk6-cols-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.tkk6-cols-table > tbody > tr > td {
+	vertical-align: top;
+	padding-top: 4mm;
+}
+.tkk6-comment-item {
+	padding-bottom: 3mm;
+	margin-bottom: 3mm;
+	border-bottom: 1px dotted #999999;
+}
+.tkk6-comment-item:last-child {
+	border-bottom: none;
+	margin-bottom: 0;
+}
+.tkk6-no-break {
+	page-break-inside: avoid;
+	break-inside: avoid;
+}
+@media print {
+	@page {
+		size: A4;
+		margin: 2cm 0 0 0;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 2cm;
+			padding-bottom: 4mm;
+		}
 	}
-	$db->closedb ();
+	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+	.noprint, .mo-footer { display: none !important; }
+	.tkk6-print-shell {
+		width: 100% !important;
+		max-width: none !important;
+		height: auto !important;
+		box-shadow: none !important;
+		margin: 0 !important;
+	}
+	.tkk6-print-head { display: table-header-group; }
+	.tkk6-print-foot { display: table-footer-group; }
+	.tkk6-print-spacer-top { padding: 0 !important; border: 0 !important; }
+	.tkk6-print-spacer-top > div { height: 0; }
+	.tkk6-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
+	.tkk6-print-spacer-bottom > div { height: 2cm; }
+	.tkk6-print-shell > tbody > tr > td {
+		padding-left: 3cm !important;
+		padding-right: 2cm !important;
+	}
+	.tkk6-print-shell > tbody > tr.tkk6-first-row > td {
+		padding-top: 0 !important;
+	}
+	.tkk6-print-shell > tbody > tr.tkk6-last-row > td {
+		padding-bottom: 0 !important;
+	}
+	.tkk1-print-footer {
+		display: block;
+		position: fixed;
+		bottom: 5mm;
+		left: 3cm;
+		right: 2cm;
+		font-family: Tahoma, sans-serif;
+		font-size: 9pt;
+		line-height: 1.35;
+		color: #000000;
+		text-align: left;
+		background: #ffffff;
+		overflow: hidden;
+	}
+	.tkk1-print-footer__line {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+</style>
+
+<script type="text/javascript">
+function updatePrintFooter() {
+	var now = new Date();
+	var d = String(now.getDate()).padStart(2, '0');
+	var m = String(now.getMonth() + 1).padStart(2, '0');
+	var y = now.getFullYear() + 543;
+	var hh = String(now.getHours()).padStart(2, '0');
+	var mm = String(now.getMinutes()).padStart(2, '0');
+	var tEl = document.getElementById('tkk1-print-time');
+	var uEl = document.getElementById('tkk1-print-url');
+	if (tEl) tEl.textContent = d + '/' + m + '/' + y + ' ' + hh + ':' + mm;
+	if (uEl) uEl.textContent = window.location.href;
+}
+window.addEventListener('beforeprint', updatePrintFooter);
+function printPage() {
+	updatePrintFooter();
+	if (window.print) {
+		window.print();
+	} else {
+		alert("Sorry, your browser doesn't support this feature.");
+	}
+}
+</script>
+
+<div class="tkk6-toolbar noprint">
+	<button type="button" class="btn btn-primary btn-sm px-3 d-inline-flex align-items-center gap-1" onclick="printPage();">
+		<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+			<path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1"/>
+			<path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1"/>
+		</svg>
+		<span>พิมพ์เอกสาร</span>
+	</button>
+	<button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="window.open('','_self');window.close();">ปิดหน้าต่าง</button>
+</div>
+
+<div class="tkk1-print-footer">
+	<div class="tkk1-print-footer__line">พิมพ์เมื่อ <span id="tkk1-print-time"></span></div>
+	<div class="tkk1-print-footer__line"><span id="tkk1-print-url"></span></div>
+</div>
+
+<?php
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+
+$res['yearla'] = $db->select_query("SELECT * FROM " . TB_YEARLA_CAT . " ORDER BY id ");
+$arr['yearla'] = $res['yearla'] ? $db->fetch($res['yearla']) : false;
+
+$res['tkk6'] = $doc_id > 0 ? $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='" . $doc_id . "' ") : false;
+$arr['tkk6'] = $res['tkk6'] ? $db->fetch($res['tkk6']) : false;
+
+if (!$arr['tkk6'] || empty($arr['tkk6']['id'])) {
+	$db->closedb();
+	echo '<div class="container py-5" style="max-width:640px;"><div class="alert alert-warning text-center shadow-sm">ไม่พบข้อมูลใบลาพักผ่อน</div></div>';
+	return;
+}
+
+$applicant_id = intval($arr['tkk6']['cat'] ?? 0);
+$res_applicant = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $applicant_id . "' ");
+$applicant_user = $res_applicant ? $db->fetch($res_applicant) : false;
+
+$yearla_val = trim((string)($arr['yearla']['name'] ?? ($arr['tkk6']['yearla'] ?? '')));
+$res['category'] = $db->select_query(
+	"SELECT * FROM " . TB_TKK6_CAT . " WHERE cat='" . $applicant_id . "' AND yearla='" . mysql_real_escape_string($yearla_val) . "' "
+);
+$arr['category'] = $res['category'] ? $db->fetch($res['category']) : false;
+
+// สถิติการลาในปีงบประมาณนี้
+$uid_sql = intval($applicant_user['id'] ?? $applicant_id);
+$yl_esc  = mysql_real_escape_string($yearla_val);
+$la_esc  = mysql_real_escape_string((string)($arr['tkk6']['la'] ?? ''));
+
+$sql7 = "SELECT SUM(numpoi) AS tt7 FROM web_tkk6 WHERE cat='" . $uid_sql . "' AND yearla='" . $yl_esc . "' AND la='" . $la_esc . "' AND id<'" . $doc_id . "' ";
+$dbquery7 = mysql_query($sql7);
+$result7 = $dbquery7 ? mysql_fetch_array($dbquery7) : false;
+$rest = (float)($result7['tt7'] ?? 0);
+
+$sql8 = "SELECT numpoi AS tt8 FROM web_tkk6 WHERE cat='" . $uid_sql . "' AND yearla='" . $yl_esc . "' AND la='" . $la_esc . "' AND id='" . $doc_id . "' ";
+$dbquery8 = mysql_query($sql8);
+$result8 = $dbquery8 ? mysql_fetch_array($dbquery8) : false;
+$rest1 = (float)($result8['tt8'] ?? 0);
+
+// ผู้ตรวจสอบ (laysen2)
+$checker_id = intval($arr['tkk6']['laysen2'] ?? 0);
+$res_checker = $checker_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $checker_id . "' ") : false;
+$checker_user = $res_checker ? $db->fetch($res_checker) : false;
+
+// ผู้รับมอบหมายงาน (reason)
+$delegate_id = intval($arr['tkk6']['reason'] ?? 0);
+$res_delegate = $delegate_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $delegate_id . "' ") : false;
+$delegate_user = $res_delegate ? $db->fetch($res_delegate) : false;
+
+// ความเห็นผู้บังคับบัญชา
+$comments = array();
+if (!empty($arr['tkk6']['enable_comment'])) {
+	$res['comment'] = $db->select_query("SELECT * FROM " . TB_TKK6_COMMENT . " WHERE tkk6_id='" . intval($arr['tkk6']['id']) . "' ORDER BY id ");
+	while ($res['comment'] && ($cmt_row = $db->fetch($res['comment']))) {
+		$c_uid = intval($cmt_row['laysen1'] ?? 0);
+		$cmt_user = false;
+		if ($c_uid > 0) {
+			$res_cu = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $c_uid . "' ");
+			$cmt_user = $res_cu ? $db->fetch($res_cu) : false;
+		}
+		$cmt_row['_actor'] = mo_comment_actor_info('web_tkk6_comment', $cmt_row, $cmt_user);
+		$comments[] = $cmt_row;
+	}
+}
+$db->closedb();
+
+$esc = function ($v) {
+	return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+};
+$fmt_pos = function ($text) use ($esc) {
+	return preg_replace('/&lt;br\s*\/?&gt;/i', '<br>', $esc($text));
+};
+
+$la_raw = trim((string)($arr['tkk6']['la'] ?? ''));
+if ($la_raw === '') {
+	$doc_heading = 'แบบใบลาพักผ่อน';
+} elseif (preg_match('/^ลา/u', $la_raw)) {
+	$doc_heading = 'แบบใบ' . $la_raw;
+} else {
+	$doc_heading = 'แบบใบลา' . $la_raw;
+}
+
+$cum_days   = (float)($arr['category']['cumulative'] ?? 0);
+$claim_days = (float)($arr['category']['claim'] ?? 0);
+$total_days = $cum_days + $claim_days;
+
+$date_main = !empty($arr['tkk6']['date']) ? thainumDigit((string)thai_date_fullmonth(strtotime($arr['tkk6']['date']))) : '-';
+$date_from = !empty($arr['tkk6']['date1']) ? thainumDigit((string)thai_date_fullmonth(strtotime($arr['tkk6']['date1']))) : '-';
+$date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_fullmonth(strtotime($arr['tkk6']['date2']))) : '-';
 ?>
-		<!-- Enable Comment -->
-<?php  } ?>
-</td>
-  </tr>
+
+<table class="tkk6-print-shell" align="center" bgcolor="#ffffff" cellspacing="0" cellpadding="0" border="0">
+	<thead class="tkk6-print-head"><tr><td class="tkk6-print-spacer-top"><div></div></td></tr></thead>
+	<tfoot class="tkk6-print-foot"><tr><td class="tkk6-print-spacer-bottom"><div></div></td></tr></tfoot>
+	<tbody>
+		<tr class="tkk6-first-row tkk6-no-break">
+			<td>
+				<div class="tkk6-doc-title"><?= $esc($doc_heading); ?></div>
+				<div class="tkk6-body-text" style="text-align: right; margin-bottom: 1mm;">
+					<span class="tkk6-label">ที่</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($arr['tkk6']['address'] ?? ''))); ?>
+				</div>
+				<div class="tkk6-body-text" style="display: flex; width: 100%; margin-bottom: 2mm;">
+					<div style="width: 50%;"></div>
+					<div style="width: 50%;"><span class="tkk6-label">วันที่</span>&nbsp;&nbsp;<?= $esc($date_main); ?></div>
+				</div>
+				<div class="tkk6-body-text" style="margin-bottom: 1mm;">
+					<span class="tkk6-label">เรื่อง</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($arr['tkk6']['topic'] ?? ''))); ?>
+				</div>
+				<div class="tkk6-body-text" style="margin-bottom: 2mm;">
+					<span class="tkk6-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?>
+				</div>
+			</td>
+		</tr>
+
+		<tr>
+			<td class="tkk6-body-text">
+				<p class="tkk6-indent">
+					<span class="tkk6-label">ข้าพเจ้า</span>&nbsp;<?= $esc($arr['tkk6']['name'] ?? ''); ?>
+					&nbsp;<span class="tkk6-label">ตำแหน่ง</span>&nbsp;<?= $esc(trim((string)($arr['tkk6']['position'] ?? '') . ' ' . (string)($arr['tkk6']['kom'] ?? ''))); ?>
+					&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
+					&nbsp;มีวันลาพักผ่อนสะสม&nbsp;<?= $esc(thainumDigit((string)($arr['category']['cumulative'] ?? '0'))); ?>&nbsp;วันทำการ
+					&nbsp;มีสิทธิลาพักผ่อนประจำปีนี้&nbsp;<?= $esc(thainumDigit((string)($arr['category']['claim'] ?? '0'))); ?>&nbsp;วันทำการ
+					&nbsp;รวมเป็น&nbsp;<?= $esc(thainumDigit((string)$total_days)); ?>&nbsp;วันทำการ
+					&nbsp;ขอลา<?= $esc($la_raw); ?>
+					&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($date_from); ?>
+					&nbsp;ถึงวันที่&nbsp;<?= $esc($date_to); ?>
+					&nbsp;มีกำหนด&nbsp;<?= $esc(thainumDigit((string)($arr['tkk6']['numpoi'] ?? '0'))); ?>&nbsp;วัน
+					&nbsp;ในระหว่างลาติดต่อข้าพเจ้าได้ที่&nbsp;<?= $esc(thainumDigit((string)($arr['tkk6']['satanti'] ?? ''))); ?>
+					&nbsp;โทรศัพท์&nbsp;<?= $esc(thainumDigit((string)($arr['tkk6']['tel'] ?? ''))); ?>
+				</p>
+			</td>
+		</tr>
+
+		<tr class="tkk6-no-break">
+			<td class="tkk6-body-text" style="padding-top: 3mm; padding-bottom: 4mm;">
+				<div style="display: flex; width: 100%;">
+					<div style="width: 45%;"></div>
+					<div style="width: 55%; text-align: center;">
+						<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
+						<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
+							<div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php endif; ?>
+						<div>(<?= $esc($arr['tkk6']['name'] ?? ''); ?>)</div>
+						<div>
+							<?= $esc($applicant_user['posit'] ?? ''); ?>
+							<?php if (($applicant_user['work'] ?? '') == '2' || ($applicant_user['work'] ?? '') == '3'): ?>
+								&nbsp;<?= $esc(WEB_AREA); ?>
+							<?php endif; ?>
+						</div>
+					</div>
+				</div>
+				<?php if (!empty($arr['tkk6']['full_text'])): ?>
+					<div class="noprint" style="margin-top: 3mm;">
+						<span class="tkk6-label" style="color: #990000;">เอกสารแนบ</span>
+						[<a href="tkk6/<?= $esc(($arr['tkk6']['post_date'] ?? '') . ($arr['tkk6']['full_text'] ?? '')); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+					</div>
+				<?php endif; ?>
+			</td>
+		</tr>
+
+		<tr class="tkk6-last-row">
+			<td class="tkk6-body-text">
+				<table class="tkk6-cols-table" cellspacing="0" cellpadding="0" border="0">
+					<tr>
+						<!-- คอลัมน์ซ้าย: สถิติการลา + ผู้ตรวจสอบ + มอบหมายงาน -->
+						<td style="width: 48%; padding-right: 4mm;">
+							<div class="tkk6-no-break">
+								<div class="tkk6-label" style="margin-bottom: 2mm;">สถิติการลาในปีงบประมาณนี้</div>
+								<table class="tkk6-stats-table" cellspacing="0" cellpadding="0">
+									<thead>
+										<tr>
+											<th>ประเภทการลา</th>
+											<th>ลามาแล้ว<br>วันทำการ</th>
+											<th>ลาครั้งนี้<br>วันทำการ</th>
+											<th>รวมเป็น<br>วันทำการ</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td style="text-align: left; font-weight: 700;">ลาพักผ่อน</td>
+											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest, 1))); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest1, 1))); ?></td>
+											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest + $rest1, 1))); ?></td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+
+							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
+								<?php if ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg')): ?>
+									<div><img src="laysen/<?= $checker_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php endif; ?>
+								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
+								<?php if ($checker_user): ?>
+									<div>(<?= $esc($checker_user['category_name'] ?? ''); ?>)</div>
+									<?php if (!empty($checker_user['posit'])): ?>
+										<div><?= $esc($checker_user['posit']); ?></div>
+									<?php endif; ?>
+								<?php endif; ?>
+							</div>
+
+							<div class="tkk6-no-break" style="margin-top: 4mm;">
+								<div style="text-align: left;">
+									<u>หมายเหตุ</u> ในการลาพักผ่อนครั้งนี้ข้าพเจ้าได้มอบหมายงานในหน้าที่ให้
+									<?= $esc($delegate_user['category_name'] ?? ''); ?>
+									ปฏิบัติหน้าที่แทน
+								</div>
+								<div style="text-align: center; margin-top: 3mm;">
+									<div>
+										ลงชื่อ
+										<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
+											<img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+										<?php else: ?>
+											........................
+										<?php endif; ?>
+										ผู้มอบ
+									</div>
+									<div>(<?= $esc($arr['tkk6']['name'] ?? ''); ?>)</div>
+									<div>
+										<?= $esc($arr['tkk6']['position'] ?? ''); ?>
+										<?php if (($delegate_user['work'] ?? '') == '2' || ($delegate_user['work'] ?? '') == '3'): ?>
+											&nbsp;<?= $esc(WEB_AREA); ?>
+										<?php endif; ?>
+									</div>
+								</div>
+								<div style="text-align: center; margin-top: 3mm;">
+									<div>
+										ลงชื่อ
+										<?php if ($delegate_id > 0 && is_file('laysen/' . $delegate_id . '.jpg')): ?>
+											<img src="laysen/<?= $delegate_id; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+										<?php else: ?>
+											........................
+										<?php endif; ?>
+										ผู้รับมอบ
+									</div>
+									<div>(<?= $esc($delegate_user['category_name'] ?? ''); ?>)</div>
+									<div>
+										<?= $esc($delegate_user['posit'] ?? ''); ?>
+										<?php if ($delegate_user && intval($delegate_user['work'] ?? 99) < 4): ?>
+											&nbsp;<?= $esc(WEB_AREA); ?>
+										<?php endif; ?>
+									</div>
+								</div>
+							</div>
+						</td>
+
+						<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->
+						<td style="width: 52%; padding-left: 4mm;">
+							<div class="tkk6-label" style="margin-bottom: 2mm;">ความเห็นผู้บังคับบัญชา</div>
+							<?php if (!empty($comments)): ?>
+								<?php foreach ($comments as $cmt):
+									$c_status = trim((string)($cmt['comment1'] ?? ''));
+									$actor    = $cmt['_actor'];
+									$c_work   = trim((string)($cmt['work'] ?? ''));
+									$a_wg     = trim((string)($actor['working'] ?? ''));
+								?>
+									<div class="tkk6-comment-item tkk6-no-break" style="text-align: center;">
+										<?php if ($c_status === ''): ?>
+											<?php if (!empty($cmt['detail'])): ?>
+												<div><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div>
+											<?php endif; ?>
+											<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
+												<div><img src="laysen/<?= $esc($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+											<?php endif; ?>
+											<?php if ($c_work === ''): ?>
+												<div>(<?= $esc($actor['name'] ?? ''); ?>)</div>
+												<div><?= $esc($actor['posit'] ?? ''); ?></div>
+											<?php elseif ($c_work === '3'): ?>
+												<div>(<?= $esc($actor['name'] ?? ''); ?>)</div>
+												<div><?= $esc(($actor['posit'] ?? '') . ($actor['school'] ?? '')); ?></div>
+											<?php endif; ?>
+										<?php elseif ($c_status === 'ส่งคืน'): ?>
+											<?php if (!empty($cmt['detail'])): ?>
+												<div class="tkk6-label"><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div>
+											<?php endif; ?>
+											<div class="tkk6-label" style="color: #cc0000;"><?= $esc($c_status); ?></div>
+											<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
+												<div><img src="laysen/<?= $esc($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+											<?php endif; ?>
+										<?php elseif ($c_status === 'อนุญาต'): ?>
+											<div style="text-align: left;"><span class="tkk6-label">คำสั่ง</span></div>
+											<?php if (!empty($cmt['detail'])): ?>
+												<div class="tkk6-label"><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div>
+											<?php endif; ?>
+											<div style="text-align: left; margin-bottom: 1mm;">
+												<span class="tkk6-label"><img src="images/tick.png" alt="" style="vertical-align: middle;"> <?= $esc($c_status); ?></span>
+											</div>
+											<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
+												<div><img src="laysen/<?= $esc($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+											<?php endif; ?>
+											<div>(<?= $esc($actor['name'] ?? ''); ?>)</div>
+											<?php
+											if ($c_work === '1') {
+												echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
+											} elseif ($c_work === '2' && $a_wg === '2') {
+												echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+											} elseif ($c_work === '2' && $a_wg === '4') {
+												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+											} elseif ($c_work === '2' && $a_wg === '12') {
+												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+											} elseif ($c_work === '3') {
+												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
+											}
+											?>
+										<?php endif; ?>
+									</div>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</tbody>
 </table>
-	</td>
-	 </tr>
-			</TABLE>
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>

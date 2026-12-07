@@ -105,6 +105,17 @@ $fmt_num = function ($n) {
 	$str = ($v == floor($v)) ? (string)intval($v) : (string)$v;
 	return thainumDigit($str);
 };
+$fmt_pos = function ($text) {
+	return preg_replace('/&lt;br\s*\/?&gt;/i', '<br>', mo_e((string)$text));
+};
+
+if ($la_type === '') {
+	$leave_title = 'แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว';
+} elseif (preg_match('/^ลา/u', $la_type)) {
+	$leave_title = 'แบบใบ' . $la_type;
+} else {
+	$leave_title = 'แบบใบลา' . $la_type;
+}
 ?>
 <style>
 @media print {
@@ -140,7 +151,7 @@ $fmt_num = function ($n) {
 	</div>
 
 	<div class="card shadow-sm border mo-leave-paper p-3 p-md-5">
-		<div class="text-center fw-bold fs-5 mb-2">แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว</div>
+		<div class="text-center fw-bold fs-5 mb-2"><?= mo_e($leave_title); ?></div>
 
 		<div class="text-end fw-semibold mb-3">
 			ที่ <?= mo_e(thainumDigit((string)($arr_tkk6['address'] ?? '-'))); ?>
@@ -302,15 +313,15 @@ $fmt_num = function ($n) {
 								<?php
 								if ($c_status === 'อนุญาต') {
 									if ($c_work === '1') {
-										echo '<div>' . mo_e(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
+										echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
 									} elseif ($c_work === '2' && $a_wg === '2') {
-										echo '<div>' . mo_e(WEB_D_DIRECTOR . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+										echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
 									} elseif ($c_work === '2' && $a_wg === '4') {
-										echo '<div>' . mo_e(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
 									} elseif ($c_work === '2' && $a_wg === '12') {
-										echo '<div>' . mo_e(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
 									} elseif ($c_work === '3') {
-										echo '<div>' . mo_e(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
+										echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
 									}
 								} else {
 									if ($c_work === '3') {
