@@ -2,14 +2,17 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once __DIR__ . '/_calendar_helpers.php';
 
+$cur_u = function_exists('mo_current_staff_user') ? mo_current_staff_user($_SESSION['user_user']) : null;
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 mo_cal_ensure_schema();
 
-$__u_esc   = mysql_real_escape_string((string)$_SESSION['user_user']);
-$res_u     = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
-$cur_u     = $res_u ? $db->fetch($res_u) : null;
-$uid       = intval($cur_u['id'] ?? 0);
-$cur_uname = trim((string)($cur_u['category_name'] ?? $_SESSION['user_user']));
+if (!$cur_u) {
+	$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$res_u   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+	$cur_u   = $res_u ? $db->fetch($res_u) : null;
+}
+$uid         = intval($cur_u['id'] ?? 0);
+$cur_uname   = trim((string)($cur_u['category_name'] ?? $_SESSION['user_user']));
 $is_room_mgr = mo_cal_is_room_manager($cur_u);
 
 $mgr_flash = '';
@@ -74,21 +77,32 @@ if ($uid > 0) {
 	}
 }
 
-// โหลดรายการจองทั้งหมดสำหรับเจ้าหน้าที่จัดการห้องประชุม
+// โหลดรายการจองทั้งหมดสำหรับเจ้าหน้าที่จัดการห้องประชุม (แบ่งหน้าละ 10 รายการ)
 $mgr_rows = array();
 $mgr_pending_cnt = 0;
+$mgr_limit = 10;
+$mgr_page = 1;
+$mgr_total_rows = 0;
+$mgr_total_pages = 1;
 $user_name_map = array();
 if ($is_room_mgr) {
+	$q_cnt = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . " WHERE approve_status IS NULL OR approve_status='' OR approve_status='pending'");
+	$mgr_pending_cnt = ($q_cnt && ($r_cnt = @mysql_fetch_assoc($q_cnt))) ? intval($r_cnt['cnt']) : 0;
+
+	$q_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR);
+	$mgr_total_rows = ($q_tot && ($r_tot = @mysql_fetch_assoc($q_tot))) ? intval($r_tot['cnt']) : 0;
+	$mgr_total_pages = max(1, (int)ceil($mgr_total_rows / $mgr_limit));
+	$mgr_page = max(1, min($mgr_total_pages, intval($_GET['mgr_page'] ?? 1)));
+	$mgr_goto = ($mgr_page - 1) * $mgr_limit;
+
 	$q_all = $db->select_query(
 		"SELECT * FROM " . TB_CALENDAR . " "
 		. "ORDER BY (CASE WHEN approve_status IS NULL OR approve_status='' OR approve_status='pending' THEN 0 ELSE 1 END) ASC, "
-		. "date_event DESC, timein DESC, id DESC LIMIT 40"
+		. "date_event DESC, timein DESC, id DESC LIMIT {$mgr_goto}, {$mgr_limit}"
 	);
 	$person_ids = array();
 	if ($q_all) {
 		while ($r = $db->fetch($q_all)) {
-			$st = strtolower(trim((string)($r['approve_status'] ?? 'pending')));
-			if ($st === '' || $st === 'pending') $mgr_pending_cnt++;
 			$mgr_rows[] = $r;
 			$pid = intval($r['person'] ?? 0);
 			if ($pid > 0) $person_ids[$pid] = $pid;
@@ -135,20 +149,9 @@ mo_ui_page_header(
 		</a>
 	</div>
 
-	<!-- ปฏิทินการใช้ห้องประชุม -->
-	<div class="card shadow-sm border mb-4">
-		<div class="card-header bg-light fw-bold small">📅 ปฏิทินรายการจองห้องประชุม</div>
-		<div class="card-body p-2 p-md-3 table-responsive text-center mo-cal-center">
-			<?php
-			$cal = new MyCalendar;
-			echo $cal->getmonthView($cal_month, $cal_year);
-			?>
-		</div>
-	</div>
-
 	<?php if ($is_room_mgr): ?>
 	<!-- ส่วนจัดการคำขอจองห้องประชุม (เฉพาะเจ้าหน้าที่จัดการห้องประชุม / Admin) -->
-	<div class="card shadow-sm border border-primary border-opacity-25 mb-4">
+	<div id="room-mgr-queue" class="card shadow-sm border border-primary border-opacity-25 mb-4">
 		<div class="card-header bg-primary bg-opacity-10 py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
 			<div class="fw-bold text-primary">🏢 จัดการคำขอจองห้องประชุม (เจ้าหน้าที่จัดการห้องประชุม)</div>
 			<?php if ($mgr_pending_cnt > 0): ?>
@@ -203,7 +206,7 @@ mo_ui_page_header(
 								<td class="text-center text-nowrap">
 									<div class="d-inline-flex gap-1">
 										<?php if ($mst !== 'approved'): ?>
-											<form method="post" action="?name=calendar" class="d-inline" onsubmit="return confirm('ยืนยันอนุมัติการจองห้องประชุมนี้?');">
+											<form method="post" action="?name=calendar&amp;mgr_page=<?=$mgr_page;?>#room-mgr-queue" class="d-inline" onsubmit="return confirm('ยืนยันอนุมัติการจองห้องประชุมนี้?');">
 												<input type="hidden" name="cal_mgr_action" value="approve">
 												<input type="hidden" name="booking_id" value="<?=$mid;?>">
 												<button type="submit" class="btn btn-success btn-sm py-0 px-2 fw-semibold">✅ อนุมัติ</button>
@@ -219,10 +222,44 @@ mo_ui_page_header(
 						</tbody>
 					</table>
 				</div>
+				<?php if ($mgr_total_pages > 1):
+					$mgr_opt = '?name=calendar';
+					$mgr_start = (int)(floor(($mgr_page - 1) / 10) * 10 + 1);
+					$mgr_end = min($mgr_start + 9, $mgr_total_pages);
+					$mo_prev_svg = '<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+					$mo_next_svg = '<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+				?>
+				<div class="card-footer bg-white py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+					<span class="mo-pages__sum">ทั้งหมด <b><?=$mgr_total_rows;?></b> รายการ · จำนวน <b><?=$mgr_total_pages;?></b> หน้า</span>
+					<span class="mo-pages" role="navigation" aria-label="เลขหน้ารายการจองห้องประชุม">
+						<?php if ($mgr_start > 1): ?>
+							<a class="mo-pages__step" href="<?=$mgr_opt;?>&amp;mgr_page=<?=($mgr_start - 1);?>#room-mgr-queue" title="10 หน้าก่อนนี้" aria-label="10 หน้าก่อนนี้"><?=$mo_prev_svg;?></a>
+							<a href="<?=$mgr_opt;?>&amp;mgr_page=1#room-mgr-queue">1</a>
+							<?php if ($mgr_start > 2): ?><span class="mo-pages__gap" aria-hidden="true">…</span><?php endif; ?>
+						<?php else: ?>
+							<span class="mo-pages__step" aria-hidden="true"><?=$mo_prev_svg;?></span>
+						<?php endif; ?>
+						<?php for ($mi = $mgr_start; $mi <= $mgr_end; $mi++): ?>
+							<?php if ($mi === $mgr_page): ?>
+								<span class="mo-pages__cur" aria-current="page"><?=$mi;?></span>
+							<?php else: ?>
+								<a href="<?=$mgr_opt;?>&amp;mgr_page=<?=$mi;?>#room-mgr-queue"><?=$mi;?></a>
+							<?php endif; ?>
+						<?php endfor; ?>
+						<?php if ($mgr_end < $mgr_total_pages): ?>
+							<?php if ($mgr_end < $mgr_total_pages - 1): ?><span class="mo-pages__gap" aria-hidden="true">…</span><?php endif; ?>
+							<a href="<?=$mgr_opt;?>&amp;mgr_page=<?=$mgr_total_pages;?>#room-mgr-queue"><?=$mgr_total_pages;?></a>
+							<a class="mo-pages__step" href="<?=$mgr_opt;?>&amp;mgr_page=<?=($mgr_end + 1);?>#room-mgr-queue" title="10 หน้าถัดไป" aria-label="10 หน้าถัดไป"><?=$mo_next_svg;?></a>
+						<?php else: ?>
+							<span class="mo-pages__step" aria-hidden="true"><?=$mo_next_svg;?></span>
+						<?php endif; ?>
+					</span>
+				</div>
+				<?php endif; ?>
 			<?php endif; ?>
 		</div>
 	</div>
-	<form id="mo-cal-reject-form" method="post" action="?name=calendar" style="display:none;">
+	<form id="mo-cal-reject-form" method="post" action="?name=calendar&amp;mgr_page=<?=$mgr_page;?>#room-mgr-queue" style="display:none;">
 		<input type="hidden" name="cal_mgr_action" value="reject">
 		<input type="hidden" name="booking_id" id="mo-cal-reject-id" value="">
 		<input type="hidden" name="approve_note" id="mo-cal-reject-note" value="">
@@ -237,6 +274,17 @@ mo_ui_page_header(
 	}
 	</script>
 	<?php endif; ?>
+
+	<!-- ปฏิทินการใช้ห้องประชุม -->
+	<div class="card shadow-sm border mb-4">
+		<div class="card-header bg-light fw-bold small">📅 ปฏิทินรายการจองห้องประชุม</div>
+		<div class="card-body p-2 p-md-3 table-responsive text-center mo-cal-center">
+			<?php
+			$cal = new MyCalendar;
+			echo $cal->getmonthView($cal_month, $cal_year);
+			?>
+		</div>
+	</div>
 
 	<!-- รายการจองห้องประชุมของฉัน -->
 	<?php

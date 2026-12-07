@@ -471,7 +471,7 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 <A HREF="?name=tkk9&op=tkk9_read&category=<?=$arr['user']['id'];?> "><?=$tkk9_count_unread_txt ?></A>
 <A HREF="?name=car&op=car_read&category=<?=$arr['user']['id'];?> "><?=$car_count_unread_txt ?> </A>
 <?php if ($room_mgr_unread_txt !== ''): ?>
-<A HREF="?name=calendar"><?=$room_mgr_unread_txt ?></A>
+<A HREF="?name=calendar#room-mgr-queue"><?=$room_mgr_unread_txt ?></A>
 <?php endif; ?>
 </div>
  <?php 

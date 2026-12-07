@@ -581,16 +581,7 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			}
 			$URLre = "?name=admin&file=user_cp#wg-" . $new_working;
 
-			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			// ตรวจสอบคอลัมน์ lab / worktime / room_mgr / driver_mgr อัตโนมัติ
-			foreach (array('lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
-				$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__rc}'");
-				if (!$__chk || !$db->fetch($__chk)) {
-					@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
-				}
-			}
-
-			$update_fields = array(
+			$base_update_fields = array(
 				"username"      => $post_username,
 				"password"      => $NewPass,
 				"category_name" => $post_name,
@@ -616,18 +607,44 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				"update_date"   => (string)TIMESTAMP,
 				"status"        => (string)($_POST['STATUS'] ?? '1'),
 			);
-			// กรองเฉพาะคอลัมน์ที่มีอยู่จริงในตาราง web_user ของปีนั้น (ป้องกัน UPDATE ล้มเหลวบนฐานปีเก่า)
-			$__existing_cols = array();
-			$__col_q = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
-			while ($__col_q && ($__cr = $db->fetch($__col_q))) {
-				if (!empty($__cr['Field'])) $__existing_cols[$__cr['Field']] = true;
-			}
-			if (!empty($__existing_cols)) {
-				foreach (array_keys($update_fields) as $__uk) {
-					if (!isset($__existing_cols[$__uk])) unset($update_fields[$__uk]);
+
+			$auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+			$target_dbs = array_values(array_unique(array_filter(array(DB_NAME, $auth_db))));
+			$uname_esc = mysql_real_escape_string($post_username);
+			foreach ($target_dbs as $tdb) {
+				$db->connectdb($tdb, DB_USERNAME, DB_PASSWORD);
+				// ตรวจสอบคอลัมน์ lab / worktime / room_mgr / driver_mgr อัตโนมัติ
+				foreach (array('lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
+					$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__rc}'");
+					if (!$__chk || !$db->fetch($__chk)) {
+						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
+					}
 				}
+				$update_fields = $base_update_fields;
+				// กรองเฉพาะคอลัมน์ที่มีอยู่จริงในตาราง web_user ของปีนั้น (ป้องกัน UPDATE ล้มเหลวบนฐานปีเก่า)
+				$__existing_cols = array();
+				$__col_q = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
+				while ($__col_q && ($__cr = $db->fetch($__col_q))) {
+					if (!empty($__cr['Field'])) $__existing_cols[$__cr['Field']] = true;
+				}
+				if (!empty($__existing_cols)) {
+					foreach (array_keys($update_fields) as $__uk) {
+						if (!isset($__existing_cols[$__uk])) unset($update_fields[$__uk]);
+					}
+				}
+				$__where = " id='{$edit_id}' ";
+				if ($tdb !== DB_NAME) {
+					$__chk_id = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE id='{$edit_id}' AND username='{$uname_esc}' LIMIT 1");
+					if (!$__chk_id || !$db->fetch($__chk_id)) {
+						$__by_un = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE username='{$uname_esc}' LIMIT 1");
+						if ($__by_un && ($__r_un = $db->fetch($__by_un))) {
+							$__where = " id='" . intval($__r_un['id']) . "' ";
+						}
+					}
+				}
+				$db->update_db(TB_user, $update_fields, $__where);
 			}
-			$db->update_db(TB_user, $update_fields, " id='{$edit_id}' ");
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 			$db->closedb ();
 
 			if (function_exists('mo_ui_result_card')) {
@@ -653,6 +670,23 @@ else if($_GET['op'] == "minepass_edit"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='{$edit_id}' LIMIT 1");
 		$u = $res['user'] ? $db->fetch($res['user']) : null;
+		$auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+		if ($u && $auth_db !== '' && $auth_db !== DB_NAME) {
+			$db->connectdb($auth_db, DB_USERNAME, DB_PASSWORD);
+			$un_esc = mysql_real_escape_string((string)($u['username'] ?? ''));
+			$q_au = $un_esc !== ''
+				? $db->select_query("SELECT * FROM `" . TB_user . "` WHERE username='{$un_esc}' LIMIT 1")
+				: $db->select_query("SELECT * FROM `" . TB_user . "` WHERE id='{$edit_id}' LIMIT 1");
+			$au = $q_au ? $db->fetch($q_au) : null;
+			if ($au) {
+				foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
+					if (array_key_exists($rk, $au)) {
+						$u[$rk] = $au[$rk];
+					}
+				}
+			}
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		}
 
 		$pos_list = array();
 		$res_p = $db->select_query("SELECT * FROM ".TB_POSITION_CAT." WHERE area='2' ORDER BY category_name ASC, id ASC");
