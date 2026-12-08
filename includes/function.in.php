@@ -420,6 +420,73 @@ function mo_password_verify_and_upgrade($table, $row, $plain_password) {
 	return $stored;
 }
 
+if (!defined('MO_SESSION_IDLE_TIMEOUT')) {
+	define('MO_SESSION_IDLE_TIMEOUT', 30 * 60); // 30 นาที ไม่มีการใช้งานให้ออกจากระบบอัตโนมัติ
+}
+
+function mo_enforce_session_idle_timeout() {
+	if (session_status() !== PHP_SESSION_ACTIVE) return;
+	$logged_in = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
+	if (!$logged_in) return;
+	if (strtolower((string)($_GET['file'] ?? '')) === 'logout') return;
+
+	$now = time();
+	$last = isset($_SESSION['mo_last_activity']) ? intval($_SESSION['mo_last_activity']) : 0;
+	if ($last > 0 && ($now - $last) > MO_SESSION_IDLE_TIMEOUT) {
+		mo_clear_auth_session();
+		$is_ajax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+			|| !empty($_GET['mo_ping'])
+			|| (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false);
+		if ($is_ajax) {
+			if (!headers_sent()) {
+				http_response_code(401);
+				header('Content-Type: application/json; charset=UTF-8');
+			}
+			echo '{"ok":false,"expired":true}';
+			exit();
+		}
+		if (!headers_sent()) {
+			header('Location: index.php?expired=1');
+		} else {
+			echo "<script language='javascript'>window.top.location.replace('index.php?expired=1');</script>";
+		}
+		exit();
+	}
+	$_SESSION['mo_last_activity'] = $now;
+}
+
+function mo_render_idle_logout_script() {
+	if (session_status() !== PHP_SESSION_ACTIVE) return;
+	$logged_in = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
+	if (!$logged_in) return;
+	$js_path = dirname(__DIR__) . '/assets/js/idle-logout.js';
+	$v = is_file($js_path) ? @filemtime($js_path) : 1;
+	$timeout = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : 1800;
+	echo '<script src="assets/js/idle-logout.js?v=' . intval($v) . '" data-timeout-sec="' . $timeout . '" data-logout-url="index.php?name=user&amp;file=logout&amp;reason=idle" data-ping-url="index.php?mo_ping=1" defer></script>' . "\n";
+}
+
+function mo_clear_auth_session($username = '') {
+	global $db;
+	$u = trim((string)$username);
+	if ($u === '') {
+		if (!empty($_SESSION['user_user'])) $u = (string)$_SESSION['user_user'];
+		elseif (!empty($_SESSION['usersch_user'])) $u = (string)$_SESSION['usersch_user'];
+		elseif (!empty($_SESSION['admin_user'])) $u = (string)$_SESSION['admin_user'];
+	}
+	if ($u !== '' && isset($db) && is_object($db)) {
+		$online_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
+		$db->connectdb($online_db, DB_USERNAME, DB_PASSWORD);
+		$db->del(TB_useronline, " useronline='" . mysql_real_escape_string($u) . "' ");
+		if ($online_db !== DB_NAME) {
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		}
+	}
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_unset();
+		session_destroy();
+	}
+}
+
 //ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลปีหลัก Login)
 function CheckUser($user = "", $pwd =""){
 	global $db ;
@@ -432,10 +499,13 @@ function CheckUser($user = "", $pwd =""){
 	$arr['user'] = $db->fetch($res['user']);
 	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	if(!$arr['user'] || empty($arr['user']['id'])){
+		$had_session = ($user !== '' || !empty($_SESSION['user_user']));
+		mo_clear_auth_session($user !== '' ? $user : (string)($_SESSION['user_user'] ?? ''));
+		$msg = $had_session ? 'รหัสผ่านถูกเปลี่ยนแปลงหรือเซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : 'กรุณาเข้าสู่ระบบก่อนใช้งาน';
 		echo "<script language='javascript'>" ;
-		echo "alert('ท่านไม่ใช่สมาชิก')" ;
+		echo "alert('{$msg}');" ;
+		echo "window.top.location.replace('index.php');" ;
 		echo "</script>" ;
-		echo "<script language='javascript'>javascript:history.go(-1)</script>";
 		exit();
 	}
 }
@@ -452,10 +522,13 @@ function CheckUsersch($usersch = "", $pwd =""){
 	$arr['usersch'] = $db->fetch($res['usersch']);
 	if ($auth_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	if(!$arr['usersch'] || empty($arr['usersch']['id'])){
+		$had_session = ($usersch !== '' || !empty($_SESSION['usersch_user']));
+		mo_clear_auth_session($usersch !== '' ? $usersch : (string)($_SESSION['usersch_user'] ?? ''));
+		$msg = $had_session ? 'รหัสผ่านถูกเปลี่ยนแปลงหรือเซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : 'กรุณาเข้าสู่ระบบก่อนใช้งาน';
 		echo "<script language='javascript'>" ;
-		echo "alert('ท่านไม่ใช่สมาชิก')" ;
+		echo "alert('{$msg}');" ;
+		echo "window.top.location.replace('index.php');" ;
 		echo "</script>" ;
-		echo "<script language='javascript'>javascript:history.go(-1)</script>";
 		exit();
 	}
 }
@@ -1336,6 +1409,34 @@ function mo_user_is_group_head_role($user_row) {
 	if (!is_array($user_row)) return false;
 	$tier = function_exists('mo_get_user_tier') ? mo_get_user_tier($user_row) : '';
 	return ($tier === 'group_head' || intval($user_row['odgroup'] ?? 0) === 4);
+}
+
+function mo_user_ensure_home_view_mode_col($db_key_override = '') {
+	static $checked = array();
+	$db_key = $db_key_override !== '' ? (string)$db_key_override : (defined('DB_NAME') ? (string)DB_NAME : 'default');
+	if (!empty($checked[$db_key])) return true;
+	$user_tbl = defined('TB_user') ? TB_user : 'web_user';
+	$chk = @mysql_query("SHOW COLUMNS FROM `{$user_tbl}` LIKE 'home_view_mode'");
+	if ($chk && @mysql_num_rows($chk) > 0) {
+		$checked[$db_key] = true;
+		return true;
+	}
+	@mysql_query("ALTER TABLE `{$user_tbl}` ADD COLUMN `home_view_mode` VARCHAR(16) NOT NULL DEFAULT ''");
+	$checked[$db_key] = true;
+	return true;
+}
+
+function mo_user_is_exec_home_role($user_row) {
+	if (!is_array($user_row)) return false;
+	$w = (string)($user_row['work'] ?? '');
+	$st = (string)($user_row['status'] ?? '');
+	return ($st === '1' && ($w === '2' || $w === '3'));
+}
+
+function mo_user_effective_home_mode($user_row) {
+	if (!mo_user_is_exec_home_role($user_row)) return 'staff';
+	$m = trim((string)($user_row['home_view_mode'] ?? ''));
+	return ($m === 'staff') ? 'staff' : 'exec';
 }
 
 function mo_user_workgroup_name($working_id) {

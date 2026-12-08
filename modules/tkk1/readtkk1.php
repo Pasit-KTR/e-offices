@@ -390,6 +390,6 @@ if($arr['tkk1']['enable_comment']){
 ?>
 	</TBODY>
 </TABLE>
-<?php 
+<?php
 }
 ?>

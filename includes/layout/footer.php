@@ -9,6 +9,7 @@ if (preg_match("/footer\.php/i", $_SERVER['PHP_SELF'] ?? '')) {
 <script src="assets/vendor/bootstrap-5.3.9/js/bootstrap.bundle.min.js?v=<?=filemtime('assets/vendor/bootstrap-5.3.9/js/bootstrap.bundle.min.js');?>" defer></script>
 <script src="assets/js/bootstrap-icons-upgrade.js?v=<?=filemtime('assets/js/bootstrap-icons-upgrade.js');?>" defer></script>
 <script src="assets/js/thai-datepicker.js?v=<?=filemtime('assets/js/thai-datepicker.js');?>" defer></script>
+<?php if (function_exists('mo_render_idle_logout_script')) mo_render_idle_logout_script(); ?>
 <script>
 // มือถือ: เปิดเมนูซ้าย (เอกสารรอดำเนินการ) ไว้เสมอ แต่พับส่วนรายงาน (ระดับบุคคล/กลุ่ม/สำนักงาน) ไว้ก่อน
 (function(){

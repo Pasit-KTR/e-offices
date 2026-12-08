@@ -24,10 +24,16 @@ $thaimonth = array('มกราคม', 'กุมภาพันธ์', 'ม�
 $thai_today = $thaiweek[intval(date('w'))] . 'ที่ ' . intval(date('j')) . ' ' . $thaimonth[intval(date('n')) - 1] . ' พ.ศ. ' . (intval(date('Y')) + 543);
 
 $workgroups = array();
+$wg_rank = array();
+$__wg_idx = 0;
 if (defined('TB_WORKING_CAT')) {
-	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY id ASC");
+	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY " . mo_workgroup_order_sql());
 	if ($res_wk) {
-		while ($w = $db->fetch($res_wk)) $workgroups[intval($w['id'])] = trim((string)$w['category_name']);
+		while ($w = $db->fetch($res_wk)) {
+			$wid = intval($w['id']);
+			$workgroups[$wid] = trim((string)$w['category_name']);
+			$wg_rank[$wid] = $__wg_idx++;
+		}
 	}
 }
 
@@ -73,18 +79,26 @@ while ($res_ap_all && ($ap = $db->fetch($res_ap_all))) {
 	}
 }
 
-// 2) โหลดรายชื่อบุคลากรทั้งหมด (เรียงตามกลุ่มและ sort_order) แยกผู้ที่มีสถานะไปราชการ/ลาขึ้นตารางที่ 1 เหลือเฉพาะ "ยังไม่ลงเวลา" ไว้ตารางที่ 2
-$__col_s = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'sort_order'");
-$__order_u = ($__col_s && $db->fetch($__col_s))
-	? "working ASC, (CASE WHEN sort_order > 0 THEN 0 ELSE 1 END) ASC, sort_order ASC, level ASC, id ASC"
-	: "working ASC, level ASC, id ASC";
+// 2) โหลดรายชื่อบุคลากรทั้งหมด (เรียงกลุ่มและคนตามหน้า admin/user_cp) แยกผู้ที่มีสถานะไปราชการ/ลาขึ้นตารางที่ 1 เหลือเฉพาะ "ยังไม่ลงเวลา" ไว้ตารางที่ 2
+$wg_join = defined('TB_WORKING_CAT') ? ("LEFT JOIN " . TB_WORKING_CAT . " w ON w.id = u.working ") : '';
+$wg_ord  = defined('TB_WORKING_CAT') ? ("(CASE WHEN w.id IS NULL THEN 1 ELSE 0 END) ASC, " . mo_workgroup_order_sql('w') . ", ") : '';
 $all_users = array();
 $user_name_map = array();
-$res_u = $db->select_query("SELECT id, category_name, posit, working FROM " . TB_user . " WHERE level > 1 AND status = '1' ORDER BY {$__order_u}");
+$user_rank = array();
+$__u_idx = 0;
+$res_u = $db->select_query(
+	"SELECT u.id, u.category_name, u.posit, u.working "
+	. "FROM " . TB_user . " u "
+	. $wg_join
+	. "WHERE u.level > 1 AND u.status = '1' "
+	. "ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u')
+);
 if ($res_u) {
 	while ($u = $db->fetch($res_u)) {
 		$all_users[] = $u;
-		$user_name_map[intval($u['id'])] = trim((string)($u['category_name'] ?? ''));
+		$uid_k = intval($u['id']);
+		$user_name_map[$uid_k] = trim((string)($u['category_name'] ?? ''));
+		$user_rank[$uid_k] = $__u_idx++;
 	}
 }
 
@@ -111,12 +125,20 @@ foreach ($all_users as $u) {
 	}
 }
 
-// เรียงตารางที่ 1 ตามกลุ่มงานเพื่อใส่แถวคั่นกลุ่มได้ชัดเจน
-usort($logged_rows, function($a, $b) {
+// เรียงตารางที่ 1 ตามลำดับกลุ่มงานและลำดับบุคลากรเดียวกับหน้า admin/user_cp
+usort($logged_rows, function($a, $b) use ($wg_rank, $user_rank) {
 	$wa = intval($a['working'] ?? 0);
 	$wb = intval($b['working'] ?? 0);
+	$ra = isset($wg_rank[$wa]) ? $wg_rank[$wa] : (100000 + $wa);
+	$rb = isset($wg_rank[$wb]) ? $wg_rank[$wb] : (100000 + $wb);
+	if ($ra !== $rb) return $ra <=> $rb;
 	if ($wa !== $wb) return $wa <=> $wb;
-	return intval($a['person'] ?? 0) <=> intval($b['person'] ?? 0);
+	$pa = intval($a['person'] ?? 0);
+	$pb = intval($b['person'] ?? 0);
+	$ua = isset($user_rank[$pa]) ? $user_rank[$pa] : (100000 + $pa);
+	$ub = isset($user_rank[$pb]) ? $user_rank[$pb] : (100000 + $pb);
+	if ($ua !== $ub) return $ua <=> $ub;
+	return $pa <=> $pb;
 });
 $logged_wg_counts = array();
 foreach ($logged_rows as $__lr) {

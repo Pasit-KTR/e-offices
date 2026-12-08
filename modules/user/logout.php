@@ -12,6 +12,15 @@ if ($__logout_u !== '') {
 
 session_unset();
 session_destroy();
+
+if (($_GET['reason'] ?? '') === 'idle') {
+	if (!headers_sent()) {
+		header('Location: index.php?expired=1');
+	} else {
+		echo "<script language='javascript'>window.top.location.replace('index.php?expired=1');</script>";
+	}
+	exit();
+}
 ?>
 <div class="container py-5">
 	<div class="row justify-content-center">

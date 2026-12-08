@@ -1,4 +1,5 @@
 <?php
+ini_set('session.gc_maxlifetime', 1800);
 ini_set('session.cookie_httponly', 1); //SEC-028
 ini_set('session.cookie_samesite', 'Lax');
 if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
@@ -122,5 +123,6 @@ body { background: #f4f7fb; }
 })();
 </script>
 <script src="assets/js/thai-datepicker.js?v=<?=filemtime('assets/js/thai-datepicker.js');?>" defer></script>
+<?php if (function_exists('mo_render_idle_logout_script')) mo_render_idle_logout_script(); ?>
 </body>
 </html>

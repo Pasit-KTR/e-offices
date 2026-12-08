@@ -157,6 +157,11 @@ if (!defined('APP_VERSION')) define('APP_VERSION', trim(@file_get_contents(dirna
 
 $db = New DB();
 
+// ตรวจสอบ Idle Session Timeout ฝั่งเซิร์ฟเวอร์ (30 นาที)
+if (function_exists('mo_enforce_session_idle_timeout')) {
+	mo_enforce_session_idle_timeout();
+}
+
 // บันทึก Audit Log รายเดือนอัตโนมัติ (audit_log/YYMM.log รูปแบบ JSON Lines มาตรฐานสากล)
 if (function_exists('mo_sec_audit_log_request')) {
 	mo_sec_audit_log_request();

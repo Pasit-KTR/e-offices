@@ -3,9 +3,52 @@
 // ไม่บังคับ Admin PIN เพื่อให้เข้าจัดการการปฏิบัติราชการรายวันได้ทันที
 $MO_ADMIN_PIN_PAGE = true;
 $mo_actor_name = '';
+function mo_odpr_resolve_actor_name($raw) {
+	static $cache = array();
+	$val = trim((string)$raw);
+	if ($val === '') return '-';
+	if ($val === 'ระบบอัตโนมัติ') return $val;
+	if (isset($cache[$val])) return $cache[$val];
+
+	global $db;
+	$esc = mysql_real_escape_string($val);
+	$resolved = '';
+
+	// 1) ค้นหาชื่อ-สกุลจาก TB_user (ใน DB ปัจจุบัน และ DB ปีหลัก Login)
+	$user_dbs = array(DB_NAME);
+	if (function_exists('mo_user_auth_db')) {
+		$udb = (string)mo_user_auth_db();
+		if ($udb !== '' && !in_array($udb, $user_dbs, true)) $user_dbs[] = $udb;
+	}
+	foreach ($user_dbs as $dbn) {
+		$db->connectdb($dbn, DB_USERNAME, DB_PASSWORD);
+		$rq = $db->select_query("SELECT category_name FROM " . TB_user . " WHERE username='{$esc}' LIMIT 1");
+		$rr = $rq ? $db->fetch($rq) : false;
+		if ($rr && trim((string)($rr['category_name'] ?? '')) !== '') {
+			$resolved = trim((string)$rr['category_name']);
+			break;
+		}
+	}
+
+	// 2) หากไม่พบใน TB_user ให้ค้นหาชื่อจาก TB_ADMIN (ใน Core DB)
+	if ($resolved === '') {
+		$adm_db = function_exists('mo_admin_auth_db') ? (string)mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+		$db->connectdb($adm_db, DB_USERNAME, DB_PASSWORD);
+		$rq = $db->select_query("SELECT name FROM " . TB_ADMIN . " WHERE username='{$esc}' LIMIT 1");
+		$rr = $rq ? $db->fetch($rq) : false;
+		if ($rr && trim((string)($rr['name'] ?? '')) !== '') {
+			$resolved = trim((string)$rr['name']);
+		}
+	}
+
+	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	$cache[$val] = ($resolved !== '') ? $resolved : $val;
+	return $cache[$val];
+}
+
 if (!empty($_SESSION['admin_user'])) {
 	CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
-	$mo_actor_name = (string)$_SESSION['admin_user'];
+	$mo_actor_name = mo_odpr_resolve_actor_name((string)$_SESSION['admin_user']);
 } else {
 	CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
@@ -378,7 +421,7 @@ mo_ui_alert($mo_err, 'danger');
 				<td class="text-center text-nowrap text-secondary"><?=mo_e(mo_odpr_duration_text($hr['started_at'] ?? 0, $ended));?></td>
 				<td style="font-size:12px;">
 					<?php if (!empty($hr['note'])) { ?><div class="fw-semibold text-dark"><?=mo_e($hr['note']);?></div><?php } ?>
-					<div class="text-muted">โดย: <?=mo_e($hr['changed_by'] ?: '-');?></div>
+					<div class="text-muted">โดย: <?=mo_e(mo_odpr_resolve_actor_name($hr['changed_by'] ?? ''));?></div>
 				</td>
 			</tr>
 		<?php

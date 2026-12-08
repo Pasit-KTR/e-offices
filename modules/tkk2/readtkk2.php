@@ -24,16 +24,7 @@ $display_last_ts = 0;
 if (!empty($arr['tkk2'])) {
 	$wg_name = mo_tkk2_workgroup_name(intval($arr['tkk2']['group_ska'] ?? 0));
 	$holder_label = mo_tkk2_format_category_label($arr['tkk2']['category'] ?? '');
-	$nc = trim((string)($arr['tkk2']['namecom'] ?? ''));
-	if ($nc === 'o' || $nc === '') {
-		$receiver_name = 'ยังไม่รับ';
-	} elseif (preg_match('/^\d+$/', $nc)) {
-		$ru = $db->select_query("SELECT category_name FROM " . TB_user . " WHERE id='" . intval($nc) . "' LIMIT 1");
-		$ur = $ru ? $db->fetch($ru) : false;
-		$receiver_name = $ur ? trim((string)$ur['category_name']) : $nc;
-	} else {
-		$receiver_name = $nc;
-	}
+	$receiver_name = mo_tkk2_format_last_actor($arr['tkk2']);
 
 	$display_post_ts = intval($arr['tkk2']['post_date'] ?? 0);
 	$display_last_ts = intval($arr['tkk2']['last_date'] ?? 0);

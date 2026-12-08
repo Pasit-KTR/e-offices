@@ -27,6 +27,22 @@ if ($q_raw !== '') {
 	$like   = "'%{$q_esc}%'";
 	$is_id  = preg_match('/^\d+$/', $q_raw) ? intval($q_raw) : 0;
 
+	$wg_map = array();
+	$matched_wg_ids = array();
+	$tb_wg = defined('TB_WORKING_CAT') ? TB_WORKING_CAT : 'web_working_category';
+	$res_wg = @mysql_query("SELECT id, category_name FROM `{$tb_wg}`");
+	while ($res_wg && ($wgr = @mysql_fetch_assoc($res_wg))) {
+		$wid = intval($wgr['id'] ?? 0);
+		$wnm = trim((string)($wgr['category_name'] ?? ''));
+		if ($wid > 0 && $wnm !== '') {
+			$wg_map[$wid] = $wnm;
+			if (mb_stripos($wnm, $q_raw, 0, 'UTF-8') !== false) {
+				$matched_wg_ids[] = $wid;
+			}
+		}
+	}
+	$tkk2_wg_cond = !empty($matched_wg_ids) ? (" OR group_ska IN (" . implode(',', $matched_wg_ids) . ")") : '';
+
 	$search_specs = array(
 		'tkk1' => array(
 			'tbl'  => TB_TKK1,
@@ -34,7 +50,7 @@ if ($q_raw !== '') {
 		),
 		'tkk2' => array(
 			'tbl'  => TB_TKK2,
-			'cond' => "(topic LIKE {$like} OR tabain LIKE {$like} OR idtabain LIKE {$like} OR group_ska LIKE {$like} OR school LIKE {$like}" . ($is_id > 0 ? " OR id={$is_id}" : '') . ")",
+			'cond' => "(topic LIKE {$like} OR tabain LIKE {$like} OR idtabain LIKE {$like} OR group_ska LIKE {$like} OR school LIKE {$like}{$tkk2_wg_cond}" . ($is_id > 0 ? " OR id={$is_id}" : '') . ")",
 		),
 		'tkk6' => array(
 			'tbl'  => TB_TKK6,
@@ -79,7 +95,15 @@ if ($q_raw !== '') {
 			} elseif ($ck === 'tkk2') {
 				$title = (string)($row['topic'] ?? '-');
 				$ref   = trim((string)($row['idtabain'] ?? ($row['tabain'] ?? '')));
-				$owner = trim((string)($row['group_ska'] ?? ($row['school'] ?? '')));
+				$wg_raw = trim((string)($row['group_ska'] ?? ''));
+				$wg_id  = preg_match('/^\d+$/', $wg_raw) ? intval($wg_raw) : 0;
+				$wg_nm  = ($wg_id > 0 && isset($wg_map[$wg_id])) ? $wg_map[$wg_id] : ($wg_id > 0 ? '' : $wg_raw);
+				$sch_nm = trim((string)($row['school'] ?? ''));
+				if ($sch_nm !== '' && $wg_nm !== '' && $sch_nm !== $wg_nm) {
+					$owner = $sch_nm . ' · ' . $wg_nm;
+				} else {
+					$owner = $sch_nm !== '' ? $sch_nm : $wg_nm;
+				}
 				$url   = "popup2.php?name=tkk2&file=readtkk2&op=tkk2_read&id=" . $rid;
 			} elseif ($ck === 'tkk6') {
 				$la_val = trim((string)($row['la'] ?? ''));
@@ -214,7 +238,11 @@ mo_ui_page_header(
 					<tbody>
 						<?php foreach ($results as $r):
 							$cm = $cat_meta[$r['cat']] ?? array('label' => $r['cat'], 'badge' => 'text-bg-secondary');
-							$dt = $r['ts'] > 0 ? thainumDigit((string)ThaiTimeConvert($r['ts'], '1', '')) : '-';
+							$dt = '-';
+							if ($r['ts'] > 0) {
+								$dt_clean = trim(preg_replace('/\s+/u', ' ', str_replace('&nbsp;', ' ', (string)ThaiTimeConvert($r['ts'], '1', ''))));
+								$dt = thainumDigit($dt_clean);
+							}
 						?>
 							<tr>
 								<td><span class="badge <?= $cm['badge']; ?>"><?= htmlspecialchars($cm['label'], ENT_QUOTES, 'UTF-8'); ?></span></td>

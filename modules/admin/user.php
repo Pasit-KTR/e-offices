@@ -444,11 +444,10 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				$ProcessOutput .= "<BR><BR>";
 			}else{
 				$Admin_User = $_SESSION['admin_user'];
-				if($_POST['PASSWORD']){
+				$__pw_changed = ((string)($_POST['PASSWORD'] ?? '') !== '');
+				if($__pw_changed){
 					$NewPass = md5($_POST['PASSWORD']);
-					$URLre = "?name=admin";
-					session_unset();
-					session_destroy();
+					$URLre = "index.php";
 				}else{
 					$NewPass = $_POST['oldpass'];
 					$URLre = "?name=admin&file=main";
@@ -462,10 +461,19 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 					"email"=>"$_POST[EMAIL]"
 				)," username='$Admin_User' ");
 				$db->closedb ();
+				if ($__pw_changed) {
+					mo_clear_auth_session($Admin_User);
+				}
 				$ProcessOutput .= "<BR><BR>";
 				$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-				$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</B></FONT><BR><BR>";
-				$ProcessOutput .= "<A HREF=\"".$URLre."\"><B>กลับไปหน้าดูแลระบบ</B></A>";
+				if ($__pw_changed) {
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>เปลี่ยนรหัสผ่านเรียบร้อยแล้ว ระบบกำลังออกจากระบบอัตโนมัติ กรุณาเข้าสู่ระบบใหม่</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"index.php\"><B>เข้าสู่ระบบใหม่ทันที</B></A>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"2;url=index.php\">";
+				} else {
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"".$URLre."\"><B>กลับไปหน้าดูแลระบบ</B></A>";
+				}
 				$ProcessOutput .= "</CENTER>";
 				$ProcessOutput .= "<BR><BR>";
 		}

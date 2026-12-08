@@ -355,6 +355,6 @@ if($arr['approval']['enable_comment']){
 ?>
 	</TBODY>
 </TABLE>
-<?php 
+<?php
 }
 ?>

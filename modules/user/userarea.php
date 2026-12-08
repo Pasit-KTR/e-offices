@@ -152,11 +152,10 @@ return false ;
 				$ProcessOutput .= "<BR><BR>";
 			}else{
 				$User_User = $_SESSION['user_user'];
-				if($_POST['PASSWORD']){
+				$__pw_changed = ((string)($_POST['PASSWORD'] ?? '') !== '');
+				if($__pw_changed){
 					$NewPass = md5($_POST['PASSWORD']);
-					$URLre = "?name=user";
-					session_unset();
-					session_destroy();
+					$URLre = "index.php";
 				}else{
 					//SEC-003: keep the stored hash; never take one from the browser
 					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -187,10 +186,23 @@ return false ;
 					}
 					$__upd_data['group_head_mode'] = $__ghm;
 				}
+				if (function_exists('mo_user_is_exec_home_role') && mo_user_is_exec_home_role($arr['user'])) {
+					if (function_exists('mo_user_ensure_home_view_mode_col')) {
+						mo_user_ensure_home_view_mode_col(DB_NAME);
+					}
+					$__hvm = trim((string)($_POST['HOME_VIEW_MODE'] ?? 'exec'));
+					if (!in_array($__hvm, array('exec', 'staff'), true)) {
+						$__hvm = 'exec';
+					}
+					$__upd_data['home_view_mode'] = $__hvm;
+				}
 				$db->update_db(TB_user, $__upd_data, " username='$User_User' ");
 				$__auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
 				if ($__auth_db !== '' && $__auth_db !== DB_NAME) {
 					$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+					if (isset($__upd_data['home_view_mode']) && function_exists('mo_user_ensure_home_view_mode_col')) {
+						mo_user_ensure_home_view_mode_col($__auth_db);
+					}
 					$__cols = array();
 					$__cq = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
 					while ($__cq && ($__cr = $db->fetch($__cq))) {
@@ -208,12 +220,22 @@ return false ;
 					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 				}
 				$db->closedb ();
-				$ProcessOutput .= "<BR><BR>";
-				$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-				$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</B></FONT><BR><BR>";
-				$ProcessOutput .= "<A HREF=\"?name=user&amp;file=login\"><B>กรุณารอกลับหน้าหลักสมาชิก</B></A>";
-				$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=user&file=userarea&op=minepass_edit&showedit=".$arr['user']['id']."\">";
-				$ProcessOutput .= "</CENTER>";
+				if ($__pw_changed) {
+					mo_clear_auth_session($User_User);
+					$ProcessOutput .= "<BR><BR>";
+					$ProcessOutput .= "<CENTER><A HREF=\"index.php\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>เปลี่ยนรหัสผ่านเรียบร้อยแล้ว ระบบกำลังออกจากระบบอัตโนมัติ กรุณาเข้าสู่ระบบใหม่</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"index.php\"><B>เข้าสู่ระบบใหม่ทันที</B></A>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"2;url=index.php\">";
+					$ProcessOutput .= "</CENTER>";
+				} else {
+					$ProcessOutput .= "<BR><BR>";
+					$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"?name=user&amp;file=login\"><B>กรุณารอกลับหน้าหลักสมาชิก</B></A>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=user&file=userarea&op=minepass_edit&showedit=".$arr['user']['id']."\">";
+					$ProcessOutput .= "</CENTER>";
+				}
 		}
 	}else{
 		//กรณีไม่ผ่าน
@@ -386,6 +408,28 @@ else if($_GET['op'] == "minepass_edit"){
 				}
 				moUpdateGhPreview();
 				</script>
+<?php endif; ?>
+<?php
+		$__is_exec_home = function_exists('mo_user_is_exec_home_role') && mo_user_is_exec_home_role($arr['user']);
+		if ($__is_exec_home):
+			$__hvm_cur = (trim((string)($arr['user']['home_view_mode'] ?? '')) === 'staff') ? 'staff' : 'exec';
+?>
+				<div class="col-12">
+					<div class="border rounded-3 p-3 bg-light">
+						<div class="fw-bold text-primary mb-2">🖥️ รูปแบบการแสดงผลหน้าแรก (ผอ.เขต / รอง ผอ.เขต)</div>
+						<div class="d-flex flex-wrap gap-2">
+							<label class="d-inline-flex align-items-center gap-2 bg-white border rounded-2 py-2 px-3 flex-fill" style="cursor:pointer;">
+								<input type="radio" class="form-check-input m-0" name="HOME_VIEW_MODE" value="exec" <?= $__hvm_cur === 'exec' ? 'checked' : ''; ?>>
+								<span class="fw-semibold small">1. หน้าแสดงผลผู้บริหาร <span class="badge text-bg-primary ms-1">ค่าหลัก</span></span>
+							</label>
+							<label class="d-inline-flex align-items-center gap-2 bg-white border rounded-2 py-2 px-3 flex-fill" style="cursor:pointer;">
+								<input type="radio" class="form-check-input m-0" name="HOME_VIEW_MODE" value="staff" <?= $__hvm_cur === 'staff' ? 'checked' : ''; ?>>
+								<span class="fw-semibold small">2. หน้าแสดงผลเจ้าหน้าที่</span>
+							</label>
+						</div>
+						<div class="small text-muted mt-2">เปลี่ยนเฉพาะรูปแบบหน้าแรกเท่านั้น สิทธิ์การอนุมัติและลงนามเอกสารยังคงเดิม</div>
+					</div>
+				</div>
 <?php endif; ?>
 				<div class="col-12 pt-2 d-flex flex-wrap gap-2">
 					<button type="submit" class="btn btn-primary px-4">💾 บันทึกข้อมูล</button>

@@ -191,3 +191,238 @@ function mo_gcal_save_config($enabled, $title, $raw_url, $height = 420, $executi
 	}
 	return array('ok' => true, 'message' => 'บันทึกการตั้งค่า Google Calendar เรียบร้อยแล้ว');
 }
+
+/**
+ * ถอดรหัส Calendar ID จากพารามิเตอร์ src= ใน Google Calendar Embed URL
+ */
+function mo_gcal_extract_calendar_id($embed_url) {
+	$url = trim((string)$embed_url);
+	if ($url === '') return '';
+	$parts = @parse_url($url);
+	if (empty($parts['query'])) return '';
+	parse_str($parts['query'], $qs);
+	$src = trim((string)($qs['src'] ?? ''));
+	if ($src === '') return '';
+	if (strpos($src, '@') !== false) return $src;
+
+	// รองรับ base64 (รวมถึง URL-safe base64 ที่ไม่มี padding '=')
+	$b64 = strtr($src, '-_', '+/');
+	$pad = strlen($b64) % 4;
+	if ($pad > 0) $b64 .= str_repeat('=', 4 - $pad);
+	$dec = @base64_decode($b64, true);
+	if (is_string($dec) && strpos($dec, '@') !== false) {
+		return trim($dec);
+	}
+	return '';
+}
+
+/**
+ * ดึงไฟล์ Public iCal (.ics) ของ Google Calendar พร้อม Cache 10 นาที
+ */
+function mo_gcal_fetch_ics($calendar_id, $force_refresh = false, $ttl = 600) {
+	$cid = trim((string)$calendar_id);
+	if ($cid === '' || strpos($cid, '@') === false) return '';
+
+	$cache_file = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'mo_gcal_' . md5($cid) . '.ics';
+	if (!$force_refresh && is_file($cache_file) && (time() - @filemtime($cache_file)) < $ttl) {
+		$cached = @file_get_contents($cache_file);
+		if (is_string($cached) && strpos($cached, 'BEGIN:VCALENDAR') !== false) {
+			return $cached;
+		}
+	}
+
+	$ics_url = 'https://calendar.google.com/calendar/ical/' . rawurlencode($cid) . '/public/basic.ics';
+	$body = '';
+	if (function_exists('curl_init')) {
+		$ch = curl_init($ics_url);
+		curl_setopt_array($ch, array(
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_FOLLOWLOCATION => true,
+			CURLOPT_CONNECTTIMEOUT => 5,
+			CURLOPT_TIMEOUT        => 8,
+			CURLOPT_USERAGENT      => 'E-Office-Calendar/1.0',
+		));
+		$res = @curl_exec($ch);
+		$code = intval(@curl_getinfo($ch, CURLINFO_HTTP_CODE));
+		curl_close($ch);
+		if (is_string($res) && $code >= 200 && $code < 300) {
+			$body = $res;
+		}
+	} elseif (ini_get('allow_url_fopen')) {
+		$ctx = stream_context_create(array('http' => array('timeout' => 8, 'user_agent' => 'E-Office-Calendar/1.0')));
+		$res = @file_get_contents($ics_url, false, $ctx);
+		if (is_string($res)) $body = $res;
+	}
+
+	if ($body !== '' && strpos($body, 'BEGIN:VCALENDAR') !== false) {
+		@file_put_contents($cache_file, $body, LOCK_EX);
+		return $body;
+	}
+
+	// หากดึงใหม่ไม่สำเร็จ ให้ใช้ไฟล์แคชเดิม (ถ้ามี)
+	if (is_file($cache_file)) {
+		$stale = @file_get_contents($cache_file);
+		if (is_string($stale) && strpos($stale, 'BEGIN:VCALENDAR') !== false) {
+			return $stale;
+		}
+	}
+	return '';
+}
+
+function mo_gcal_unescape_ics($s) {
+	$s = str_replace(array('\\n', '\\N'), "\n", (string)$s);
+	$s = str_replace(array('\\,', '\\;', '\\\\'), array(',', ';', '\\'), $s);
+	return trim($s);
+}
+
+function mo_gcal_parse_dt($raw_val, $params_str, DateTimeZone $bkk_tz) {
+	$val = trim((string)$raw_val);
+	if ($val === '') return null;
+	$is_all_day = (stripos($params_str, 'VALUE=DATE') !== false && stripos($params_str, 'VALUE=DATE-TIME') === false)
+		|| preg_match('/^\d{8}$/', $val);
+
+	if ($is_all_day && preg_match('/^(\d{4})(\d{2})(\d{2})/', $val, $m)) {
+		$dt = DateTime::createFromFormat('!Y-m-d', "{$m[1]}-{$m[2]}-{$m[3]}", $bkk_tz);
+		return $dt ? array('dt' => $dt, 'all_day' => true) : null;
+	}
+
+	if (preg_match('/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/', $val, $m)) {
+		$tz = $bkk_tz;
+		if ($m[7] === 'Z') {
+			$tz = new DateTimeZone('UTC');
+		} elseif (preg_match('/TZID=([^;:]+)/i', $params_str, $tm)) {
+			try {
+				$tz = new DateTimeZone(trim($tm[1], "\"' "));
+			} catch (Exception $e) {
+				$tz = $bkk_tz;
+			}
+		}
+		$dt = DateTime::createFromFormat('!Y-m-d H:i:s', "{$m[1]}-{$m[2]}-{$m[3]} {$m[4]}:{$m[5]}:{$m[6]}", $tz);
+		if (!$dt) return null;
+		$dt->setTimezone($bkk_tz);
+		return array('dt' => $dt, 'all_day' => false);
+	}
+	return null;
+}
+
+function mo_gcal_thai_date_short($ymd) {
+	static $months = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
+	$ts = @strtotime($ymd);
+	if (!$ts) return $ymd;
+	return intval(date('j', $ts)) . ' ' . $months[intval(date('n', $ts))] . ' ' . (intval(date('Y', $ts)) + 543);
+}
+
+/**
+ * แปลงไฟล์ .ics เป็นรายการกิจกรรมเฉพาะเดือนที่ระบุ (เรียงตามวันและเวลา)
+ */
+function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
+	if (!is_string($ics_text) || $ics_text === '') return array();
+	$bkk_tz = new DateTimeZone('Asia/Bangkok');
+	$yr = intval($year);
+	$mo = intval($month);
+	$month_start = sprintf('%04d-%02d-01', $yr, $mo);
+	$month_end   = date('Y-m-t', strtotime($month_start));
+
+	// Unfold RFC 5545 folded lines
+	$unfolded = preg_replace("/\r\n[ \t]|\n[ \t]/", '', $ics_text);
+	$blocks = explode('BEGIN:VEVENT', $unfolded);
+	array_shift($blocks);
+
+	$events = array();
+	foreach ($blocks as $blk) {
+		$end_pos = strpos($blk, 'END:VEVENT');
+		if ($end_pos !== false) $blk = substr($blk, 0, $end_pos);
+		$lines = preg_split("/\r\n|\n|\r/", $blk);
+
+		$dtstart = null;
+		$dtend = null;
+		$summary = '';
+		$location = '';
+		$description = '';
+		$status = '';
+
+		foreach ($lines as $line) {
+			if ($line === '' || strpos($line, ':') === false) continue;
+			list($left, $val) = explode(':', $line, 2);
+			$semi = strpos($left, ';');
+			$prop = strtoupper($semi !== false ? substr($left, 0, $semi) : $left);
+			$params = $semi !== false ? substr($left, $semi + 1) : '';
+
+			if ($prop === 'DTSTART') {
+				$dtstart = mo_gcal_parse_dt($val, $params, $bkk_tz);
+			} elseif ($prop === 'DTEND') {
+				$dtend = mo_gcal_parse_dt($val, $params, $bkk_tz);
+			} elseif ($prop === 'SUMMARY') {
+				$summary = mo_gcal_unescape_ics($val);
+			} elseif ($prop === 'LOCATION') {
+				$location = mo_gcal_unescape_ics($val);
+			} elseif ($prop === 'DESCRIPTION') {
+				$description = mo_gcal_unescape_ics($val);
+			} elseif ($prop === 'STATUS') {
+				$status = strtoupper(trim($val));
+			}
+		}
+
+		if ($status === 'CANCELLED' || !$dtstart) continue;
+
+		$start_dt = $dtstart['dt'];
+		$is_all_day = $dtstart['all_day'];
+		$start_ymd = $start_dt->format('Y-m-d');
+
+		if ($dtend) {
+			$end_dt = clone $dtend['dt'];
+			if ($is_all_day) {
+				$end_dt->modify('-1 day');
+				if ($end_dt < $start_dt) $end_dt = clone $start_dt;
+			}
+			$end_ymd = $end_dt->format('Y-m-d');
+		} else {
+			$end_dt = clone $start_dt;
+			$end_ymd = $start_ymd;
+		}
+
+		// เฉพาะกิจกรรมที่คาบเกี่ยวกับเดือนปัจจุบัน
+		if ($end_ymd < $month_start || $start_ymd > $month_end) continue;
+
+		$date_label = ($start_ymd === $end_ymd)
+			? mo_gcal_thai_date_short($start_ymd)
+			: (mo_gcal_thai_date_short($start_ymd) . ' – ' . mo_gcal_thai_date_short($end_ymd));
+
+		if ($is_all_day) {
+			$time_label = 'ตลอดวัน';
+		} else {
+			$t1 = $start_dt->format('H:i');
+			$t2 = $dtend ? $dtend['dt']->format('H:i') : '';
+			$time_label = ($t2 !== '' && $t2 !== $t1) ? ($t1 . ' – ' . $t2 . ' น.') : ($t1 . ' น.');
+		}
+
+		$events[] = array(
+			'date_ymd'    => $start_ymd,
+			'start_ts'    => $start_dt->getTimestamp(),
+			'date_label'  => $date_label,
+			'time_label'  => $time_label,
+			'summary'     => $summary !== '' ? $summary : '(ไม่มีชื่อเรื่อง)',
+			'location'    => $location,
+			'description' => $description,
+		);
+	}
+
+	usort($events, function ($a, $b) {
+		if ($a['date_ymd'] !== $b['date_ymd']) return strcmp($a['date_ymd'], $b['date_ymd']);
+		return $a['start_ts'] <=> $b['start_ts'];
+	});
+	return $events;
+}
+
+/**
+ * ดึงกิจกรรมประจำเดือนจาก Google Calendar Embed URL
+ */
+function mo_gcal_get_month_events($embed_url, $year = null, $month = null, $force_refresh = false) {
+	$cid = mo_gcal_extract_calendar_id($embed_url);
+	if ($cid === '') return array();
+	$ics = mo_gcal_fetch_ics($cid, $force_refresh);
+	if ($ics === '') return array();
+	$yr = $year !== null ? intval($year) : intval(date('Y'));
+	$mo = $month !== null ? intval($month) : intval(date('n'));
+	return mo_gcal_parse_ics_month_events($ics, $yr, $mo);
+}

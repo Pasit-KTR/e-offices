@@ -150,11 +150,10 @@ if($sizefile>102400) {echo "<script language='javascript'>" ;
 				$ProcessOutput .= "</div>";
 			}else{
 				$User_User = $_SESSION['user_user'];
-				if($_POST['PASSWORD']){
+				$__pw_changed = ((string)($_POST['PASSWORD'] ?? '') !== '');
+				if($__pw_changed){
 					$NewPass = md5($_POST['PASSWORD']);
-					$URLre = "?name=user";
-					session_unset();
-					session_destroy();
+					$URLre = "index.php";
 				}else{
 					//SEC-003: keep the stored hash; never take one from the browser
 					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -202,11 +201,20 @@ if($sizefile>102400) {echo "<script language='javascript'>" ;
 					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 				}
 				$db->closedb ();
-				$ProcessOutput .= "<div class=\"text-center py-4\">";
-				$ProcessOutput .= "<div class=\"alert alert-success d-inline-block\">✅ <b>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</b></div><br>";
-				$ProcessOutput .= "<a href=\"?name=user&amp;file=login\" class=\"btn btn-primary btn-sm\">กรุณารอกลับหน้าหลักสมาชิก</a>";
-				$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=user&file=user&op=minepass_edit&showedit=".$arr['user']['id']."\">";
-				$ProcessOutput .= "</div>";
+				if ($__pw_changed) {
+					mo_clear_auth_session($User_User);
+					$ProcessOutput .= "<div class=\"text-center py-4\">";
+					$ProcessOutput .= "<div class=\"alert alert-success d-inline-block\">✅ <b>เปลี่ยนรหัสผ่านเรียบร้อยแล้ว</b><br><span class=\"small\">ระบบกำลังออกจากระบบอัตโนมัติ กรุณาเข้าสู่ระบบใหม่</span></div><br>";
+					$ProcessOutput .= "<a href=\"index.php\" class=\"btn btn-primary btn-sm\">เข้าสู่ระบบใหม่ทันที</a>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"2;url=index.php\">";
+					$ProcessOutput .= "</div>";
+				} else {
+					$ProcessOutput .= "<div class=\"text-center py-4\">";
+					$ProcessOutput .= "<div class=\"alert alert-success d-inline-block\">✅ <b>ได้ทำการแก้ไขข้อมูลเรียบร้อยแล้ว</b></div><br>";
+					$ProcessOutput .= "<a href=\"?name=user&amp;file=login\" class=\"btn btn-primary btn-sm\">กรุณารอกลับหน้าหลักสมาชิก</a>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=user&file=user&op=minepass_edit&showedit=".$arr['user']['id']."\">";
+					$ProcessOutput .= "</div>";
+				}
 		}
 	}else{
 		//กรณีไม่ผ่าน

@@ -286,3 +286,48 @@ if (!function_exists('mo_tkk2_upload_file')) {
 		return '';
 	}
 }
+
+if (!function_exists('mo_tkk2_format_last_actor')) {
+	/**
+	 * Resolve the display label for the last actor (`web_tkk2.namecom`),
+	 * guarding against legacy direct-to-group school submissions where `namecom` stored `cateschool`.
+	 *
+	 * @param array $doc Row from web_tkk2
+	 * @return string
+	 */
+	function mo_tkk2_format_last_actor($doc) {
+		$nc = trim((string)($doc['namecom'] ?? ''));
+		if ($nc === '' || $nc === 'o' || stripos($nc, 'SCH:') === 0) {
+			return 'ยังไม่รับ';
+		}
+
+		if (preg_match('/^\d+$/', $nc)) {
+			$nc_id = intval($nc);
+			$cateschool = intval($doc['cateschool'] ?? 0);
+			if ($cateschool > 0 && $nc_id === $cateschool) {
+				$doc_id = intval($doc['id'] ?? 0);
+				if ($doc_id > 0) {
+					$hr = @mysql_query("SELECT step_type FROM `web_tkk2_history` WHERE tkk2_id='{$doc_id}' ORDER BY history_id DESC LIMIT 1");
+					$hrow = $hr ? @mysql_fetch_assoc($hr) : false;
+					if ($hrow) {
+						if (trim((string)($hrow['step_type'] ?? '')) === 'school_send') {
+							return 'ยังไม่รับ';
+						}
+					} elseif (
+						preg_match('/(?:^|,)G\d+(?:,|$)/', (string)($doc['category'] ?? ''))
+						&& intval($doc['post_date'] ?? 0) === intval($doc['update_date'] ?? 0)
+					) {
+						return 'ยังไม่รับ';
+					}
+				}
+			}
+
+			$tbUser = defined('TB_user') ? TB_user : 'web_user';
+			$ru = @mysql_query("SELECT category_name FROM `{$tbUser}` WHERE id='{$nc_id}' LIMIT 1");
+			$ur = $ru ? @mysql_fetch_assoc($ru) : false;
+			return $ur ? trim((string)$ur['category_name']) : $nc;
+		}
+
+		return $nc;
+	}
+}

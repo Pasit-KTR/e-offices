@@ -59,13 +59,15 @@ $sel_working = intval($_GET['working'] ?? 0);
 
 $workgroups = array();
 if (defined('TB_WORKING_CAT')) {
-	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY id ASC");
+	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY " . mo_workgroup_order_sql());
 	if ($res_wk) {
 		while ($w = $db->fetch($res_wk)) {
 			$workgroups[intval($w['id'])] = trim((string)$w['category_name']);
 		}
 	}
 }
+$wg_join = defined('TB_WORKING_CAT') ? ("LEFT JOIN " . TB_WORKING_CAT . " w ON w.id = u.working ") : '';
+$wg_ord  = defined('TB_WORKING_CAT') ? ("(CASE WHEN w.id IS NULL THEN 1 ELSE 0 END) ASC, " . mo_workgroup_order_sql('w') . ", ") : '';
 
 $csv_safe = function ($v) {
 	$s = trim((string)$v);
@@ -94,8 +96,9 @@ if ($mode === 'month') {
 		"SELECT c.*, u.category_name AS full_name, u.posit, u.working "
 		. "FROM " . TB_CALENDARSWORK . " c "
 		. "LEFT JOIN " . TB_user . " u ON u.id = c.person "
+		. $wg_join
 		. "WHERE TRIM(c.date_event) LIKE '{$ym_esc}-%'{$where_wg} "
-		. "ORDER BY TRIM(c.date_event) ASC, u.working ASC, u.id ASC"
+		. "ORDER BY TRIM(c.date_event) ASC, {$wg_ord}u.working ASC, " . mo_user_order_sql('u')
 	);
 	if ($res) {
 		while ($r = $db->fetch($res)) {
@@ -131,7 +134,7 @@ $where_u = "u.level > 1 AND u.status = '1'";
 if ($sel_working > 0) $where_u .= " AND u.working='{$sel_working}'";
 
 $users = array();
-$res_u = $db->select_query("SELECT u.id, u.category_name, u.posit, u.working FROM " . TB_user . " u WHERE {$where_u} ORDER BY u.working ASC, u.id ASC");
+$res_u = $db->select_query("SELECT u.id, u.category_name, u.posit, u.working FROM " . TB_user . " u {$wg_join}WHERE {$where_u} ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u'));
 if ($res_u) {
 	while ($u = $db->fetch($res_u)) $users[intval($u['id'])] = $u;
 }

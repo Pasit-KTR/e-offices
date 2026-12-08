@@ -76,7 +76,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$wgInfo      = mo_tkk2_workgroup_category_value($group_ska);
 			$target_cat  = $wgInfo['category'];
 			$edit_val    = 'จัดเก็บ';
-			$namecom_val = (string)$sch_id;
+			$namecom_val = 'o';
 			$to_label    = 'กลุ่มงาน' . $wgInfo['wg_name'];
 			$hist_rid    = 'G' . $group_ska;
 			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → กลุ่มงาน{$wgInfo['wg_name']} (ส่งตรง)";

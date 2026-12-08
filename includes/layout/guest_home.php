@@ -15,6 +15,14 @@ if ($res_duty) {
 ?>
 <section class="mo-guest-hero">
 	<div class="container-xl py-4 py-lg-5">
+		<?php if (($_GET['expired'] ?? '') === '1'): ?>
+			<div class="alert alert-warning border-warning-subtle shadow-sm d-flex align-items-center gap-2 mb-4" role="alert">
+				<span style="font-size:1.15rem;">⏰</span>
+				<div>
+					<strong>ออกจากระบบอัตโนมัติ</strong> — ไม่มีการใช้งานเกิน 30 นาที เพื่อความปลอดภัยของข้อมูล กรุณาเข้าสู่ระบบใหม่อีกครั้ง
+				</div>
+			</div>
+		<?php endif; ?>
 		<div class="row g-4 align-items-stretch justify-content-center">
 
 			<!-- คอลัมน์ขวา (บนมือถือแสดงก่อน): การ์ดเข้าสู่ระบบ -->

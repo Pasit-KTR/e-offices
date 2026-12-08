@@ -3,6 +3,7 @@ if (!file_exists(__DIR__ . '/includes/installed.lock') || !file_exists(__DIR__ .
 	header('Location: install.php');
 	exit();
 }
+ini_set('session.gc_maxlifetime', 1800);
 ini_set('session.cookie_httponly', 1); //SEC-028
 ini_set('session.cookie_samesite', 'Lax');
 if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
@@ -10,6 +11,11 @@ session_name('MO2570'); //own session cookie: /2569 and /2570 share the domain
 session_start();
 
 require_once("mainfile.php");
+if (!empty($_GET['mo_ping'])) {
+	$__logged = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
+	http_response_code($__logged ? 204 : 401);
+	exit();
+}
 $PHP_SELF = "index.php";
 GETMODULE($_GET['name'],$_GET['file']);
 
@@ -913,7 +919,7 @@ while ($arr['usersch'] = $db->fetch($res['usersch'])) {
 
 <?php
 if (!function_exists('mo_render_saraban_tiles')) {
-	function mo_render_saraban_tiles($user) {
+	function mo_render_saraban_tiles($user, $tier_override = '', $md_cols = 5) {
 		$all_tiles = array(
 			array('key' => 'tile_tkk1',      'group' => 'tkk1',      'href' => '?name=tkk1&amp;file=add&amp;op=tkk1_add',           'label' => 'เขียนบันทึกเสนอ',              'svg' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'),
 			array('key' => 'tile_tkk2_in',   'group' => 'tkk2',      'href' => '?name=tkk2&amp;file=addgroup&amp;op=tkk2_add',      'label' => 'ลงทะเบียนรับ<br>หนังสือนอกระบบ', 'svg' => '<path d="M4 13V5a2 2 0 012-2h12a2 2 0 012 2v8"/><path d="M3 13h5l2 3h4l2-3h5v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 6v6m0 0l-2.5-2.5M12 12l2.5-2.5"/>'),
@@ -932,9 +938,10 @@ if (!function_exists('mo_render_saraban_tiles')) {
 			array('key' => 'tile_tkk6',      'group' => 'tkk6',      'href' => '?name=tkk6&amp;file=from&amp;op=tkk6_add',          'label' => 'ระบบขออนุญาตลา',                'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 13.5l5 4M14.5 13.5l-5 4"/>'),
 		);
 		$visible = array();
+		$perm_subject = ($tier_override !== '') ? $tier_override : $user;
 		foreach ($all_tiles as $t) {
-			$can_show = mo_role_can($user, $t['key']);
-			if (!$can_show && $t['key'] === 'tile_tkk2_in' && is_array($user)) {
+			$can_show = mo_role_can($perm_subject, $t['key']);
+			if (!$can_show && $tier_override === '' && $t['key'] === 'tile_tkk2_in' && is_array($user)) {
 				$can_show = ((string)($user['saraban'] ?? '') === '8'
 					|| (string)($user['turakan'] ?? '') === '7'
 					|| (string)($user['work'] ?? '') === '8'
@@ -950,7 +957,8 @@ if (!function_exists('mo_render_saraban_tiles')) {
 		echo '<input type="text" name="q" class="form-control border-start-0" placeholder="ค้นหาเอกสารด่วนทุกหมวดหมู่ (เลขที่ / เรื่อง / ชื่อผู้เสนอ)...">';
 		echo '<button type="submit" class="btn btn-primary fw-semibold px-3">ค้นหา</button>';
 		echo '</div></form>';
-		echo '<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3 my-2 text-center">';
+		$cols_md = ($md_cols === 4) ? 'row-cols-md-4' : 'row-cols-md-5';
+		echo '<div class="row row-cols-2 row-cols-sm-3 ' . $cols_md . ' g-3 my-2 text-center">';
 		foreach ($visible as $t) {
 			$__tc = function_exists('mo_module_color') ? mo_module_color($t['group'] ?? '') : '';
 			$__ts = $__tc !== '' ? ' style="color:' . $__tc . ' !important;"' : '';
@@ -964,10 +972,11 @@ if (!function_exists('mo_render_saraban_tiles')) {
 }
 ?>
 <?php 
-if  (($arr['user']['work']=='2')AND($arr['user']['status']==1)){  // ผู้อำนวยการเขต ============================================ 
+$__mo_home_mode = function_exists('mo_user_effective_home_mode') ? mo_user_effective_home_mode($arr['user']) : ((($arr['user']['work']=='2') AND ($arr['user']['status']==1)) ? 'exec' : 'staff');
+if ($__mo_home_mode === 'exec') {  // หน้าแสดงผลผู้บริหาร (ผอ.เขต / รอง ผอ.เขต ที่เลือกโหมดผู้บริหาร) ============================================ 
 ?>
 &nbsp;&nbsp;<img src="images/textedit.gif">&nbsp;<font face="'thaisans_neuelight'"color="blue"size=5px>ระบบงานสารบรรณอิเล็กทรอนิกส์</FONT>
-<?php if (mo_is_saraban_open()) { mo_render_saraban_tiles($arr['user']); } else { ?>
+<?php if (mo_is_saraban_open()) { mo_render_saraban_tiles($arr['user'], 'director', 5); } else { ?>
 <div style="margin:8px 12px 14px; padding:10px 14px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; color:#b71c1c; font-size:15px; font-weight:bold; text-align:center;">ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)</div>
 <?php } ?>
 <?php 
@@ -980,16 +989,64 @@ if(!$_GET['year']) $_GET['year'] = date("Y");
 require_once("includes/google_calendar.in.php");
 $__dir_gcals = mo_gcal_get_executives('director');
 if (!empty($__dir_gcals)):
+	$__dir_yr = intval(date('Y'));
+	$__dir_mo = intval(date('n'));
+	$__dir_months = array(1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม');
+	$__dir_mlbl = $__dir_months[$__dir_mo] . ' ' . ($__dir_yr + 543);
+	$__dir_refresh = !empty($_GET['refresh_gcal']);
 	foreach ($__dir_gcals as $__dg):
+		$__dg_events = mo_gcal_get_month_events($__dg['embed_url'], $__dir_yr, $__dir_mo, $__dir_refresh);
 ?>
 <div class="card shadow-sm border mb-3 text-start">
 	<div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
 		<h3 class="h6 fw-bold mb-0 text-primary">📅 <?=mo_e($__dg['title']);?></h3>
-		<a class="btn btn-outline-primary btn-sm" href="?name=calendars">ปฏิทินผู้บริหารทั้งหมด</a>
+		<div class="d-flex flex-wrap gap-1">
+			<a class="btn btn-outline-secondary btn-sm" href="index.php?refresh_gcal=1">🔄 รีเฟรช</a>
+			<a class="btn btn-outline-primary btn-sm" href="?name=calendars">ปฏิทินผู้บริหารทั้งหมด</a>
+		</div>
 	</div>
 	<div class="card-body p-2 p-md-3">
-		<div class="border rounded overflow-hidden bg-white">
+		<div class="border rounded overflow-hidden bg-white mb-3">
 			<iframe src="<?=mo_e($__dg['embed_url']);?>" style="border:0;width:100%;height:<?=intval($__dg['height']);?>px;display:block;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="<?=mo_e($__dg['title']);?>"></iframe>
+		</div>
+		<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+			<div class="fw-bold small" style="color:#990099;">🗓️ กิจกรรมประจำเดือน<?=mo_e($__dir_mlbl);?></div>
+			<span class="badge rounded-pill text-bg-light border text-secondary"><?=number_format(count($__dg_events));?> รายการ</span>
+		</div>
+		<div class="table-responsive">
+			<table class="table table-bordered table-hover table-sm align-middle mb-0 small">
+				<thead class="table-info text-center">
+					<tr>
+						<th style="width:46px;">ที่</th>
+						<th style="width:135px;">วัน เดือน ปี</th>
+						<th style="width:115px;">เวลา</th>
+						<th>กิจกรรม</th>
+						<th style="width:22%;">สถานที่</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if (empty($__dg_events)): ?>
+						<tr>
+							<td colspan="5" class="text-center text-muted py-3">ไม่มีกิจกรรมในเดือนนี้</td>
+						</tr>
+					<?php else: ?>
+						<?php foreach ($__dg_events as $__idx => $__ev): ?>
+							<tr>
+								<td class="text-center text-muted fw-semibold"><?=$__idx + 1;?></td>
+								<td class="text-center text-nowrap"><?=mo_e($__ev['date_label']);?></td>
+								<td class="text-center text-nowrap"><?=mo_e($__ev['time_label']);?></td>
+								<td>
+									<div class="fw-semibold text-primary">📌 <?=mo_e($__ev['summary']);?></div>
+									<?php if ($__ev['description'] !== ''): ?>
+										<div class="text-muted mt-1" style="font-size:0.78rem;white-space:pre-line;"><?=mo_e($__ev['description']);?></div>
+									<?php endif; ?>
+								</td>
+								<td><?=$__ev['location'] !== '' ? mo_e($__ev['location']) : '<span class="text-muted">-</span>';?></td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
 		</div>
 	</div>
 </div>
@@ -1067,7 +1124,8 @@ if (!function_exists('mo_render_inspection_reports_fold')) {
 <?php  } ?>	
 <?php 
 $arr['user'] = mo_current_staff_user($_SESSION['user_user']);
-if  (($arr['user']['level']=='5')AND($arr['user']['status']==1) OR ($arr['user']['work']=='3')AND($arr['user']['status']==1) OR ($arr['user']['work']=='4')AND($arr['user']['status']==1)){  // ตรวจสิทธิ์ เจ้าหน้าที่ / รอง  ผอ.กลุ่ม
+$__mo_home_mode = function_exists('mo_user_effective_home_mode') ? mo_user_effective_home_mode($arr['user']) : ((($arr['user']['work']=='2') AND ($arr['user']['status']==1)) ? 'exec' : 'staff');
+if ($__mo_home_mode === 'staff' && ((($arr['user']['level']=='5') || ($arr['user']['work']=='2') || ($arr['user']['work']=='3') || ($arr['user']['work']=='4')) && ($arr['user']['status']==1))) {  // หน้าแสดงผลเจ้าหน้าที่ / รองฯ / ผอ.กลุ่ม
 ?>
 <?php
 if (!function_exists('mo_render_person_reports_fold')) {
@@ -1154,7 +1212,7 @@ if (!function_exists('mo_render_person_reports_fold')) {
 }
 ?>
 &nbsp;&nbsp;<img src="images/textedit.gif">&nbsp;<font face="'thaisans_neuelight'" COLOR="blue"size=5px>ระบบสารบรรณอิเล็กทรอนิกส์</FONT>
-<?php if (mo_is_saraban_open()) { mo_render_saraban_tiles($arr['user']); } else { ?>
+<?php if (mo_is_saraban_open()) { mo_render_saraban_tiles($arr['user'], (function_exists('mo_user_is_exec_home_role') && mo_user_is_exec_home_role($arr['user'])) ? 'deputy' : ''); } else { ?>
 <div style="margin:8px 12px 14px; padding:10px 14px; background:#fff8e1; border:1px solid #ffe082; border-radius:6px; color:#b71c1c; font-size:15px; font-weight:bold; text-align:center;">ระบบปิดการบันทึกข้อมูลแล้ว (เปิดให้ดูข้อมูลและรายงานอย่างเดียว)</div>
 <?php } ?>
 <?php
@@ -1420,7 +1478,8 @@ while($arr['user'] = $db->fetch($res['user'])){
 //แสดงรายการเมื่อ บุคลากรโรงเรียนเข้าระบบ
 ?>
 <?php 
-if  (($arr['user']['work']=='2')AND($arr['user']['status']==1)){  // ตรวจสิทธิ์ ผอ ============================================ 
+$__mo_home_mode_side = function_exists('mo_user_effective_home_mode') ? mo_user_effective_home_mode($arr['user']) : ((($arr['user']['work']=='2') AND ($arr['user']['status']==1)) ? 'exec' : 'staff');
+if ($__mo_home_mode_side === 'exec') {  // ตรวจสิทธิ์ หน้าแสดงผลผู้บริหาร ============================================ 
 ?>
 <details class="mo-report-fold" open>
 <summary class="mo-report-fold__head">รายงานระดับบุคคล</summary>
@@ -1437,7 +1496,7 @@ if  (($arr['user']['work']=='2')AND($arr['user']['status']==1)){  // ตรว�
 <?php  } ?>	
 
 <?php 
-if  (($arr['user']['level']=='5')AND($arr['user']['status']==1)OR($arr['user']['work']=='3')AND($arr['user']['status']==1)OR($arr['user']['work']=='4')AND($arr['user']['status']==1)OR($arr['user']['odgroup']=='4')AND($arr['user']['status']==1)){  // ตรวจสิทธิ์ เจ้าหน้าที่ / หัวหน้างาน============================ 
+if ($__mo_home_mode_side === 'staff' && ((($arr['user']['level']=='5') || ($arr['user']['work']=='2') || ($arr['user']['work']=='3') || ($arr['user']['work']=='4') || ($arr['user']['odgroup']=='4')) && ($arr['user']['status']==1))) {  // ตรวจสิทธิ์ หน้าแสดงผลเจ้าหน้าที่ / หัวหน้างาน============================ 
 ?>
 <?php 
 if  ((($arr['user']['work']=='9') || ($arr['user']['raekha']=='9')) AND ($arr['user']['status']==1)){  // ตรวจสิทธิ์ เลขาหน้าห้อง (ยึดตาม user_cp)

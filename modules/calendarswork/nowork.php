@@ -13,7 +13,7 @@ $thai_today = $thaiweek[intval(date('w'))] . 'ที่ ' . intval(date('j')) . 
 
 $workgroups = array();
 if (defined('TB_WORKING_CAT')) {
-	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY id ASC");
+	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY " . mo_workgroup_order_sql());
 	if ($res_wk) {
 		while ($w = $db->fetch($res_wk)) $workgroups[intval($w['id'])] = trim((string)$w['category_name']);
 	}
@@ -25,11 +25,13 @@ if ($res_c) {
 	while ($c = $db->fetch($res_c)) $logged_ids[intval($c['person'] ?? 0)] = true;
 }
 
-$where_u = "level > 1 AND status = '1'";
-if ($sel_working > 0) $where_u .= " AND working='{$sel_working}'";
+$where_u = "u.level > 1 AND u.status = '1'";
+if ($sel_working > 0) $where_u .= " AND u.working='{$sel_working}'";
 
 $missing = array();
-$res_u = $db->select_query("SELECT id, category_name, posit, working FROM " . TB_user . " WHERE {$where_u} ORDER BY working ASC, id ASC");
+$wg_join = defined('TB_WORKING_CAT') ? ("LEFT JOIN " . TB_WORKING_CAT . " w ON w.id = u.working ") : '';
+$wg_ord  = defined('TB_WORKING_CAT') ? ("(CASE WHEN w.id IS NULL THEN 1 ELSE 0 END) ASC, " . mo_workgroup_order_sql('w') . ", ") : '';
+$res_u = $db->select_query("SELECT u.id, u.category_name, u.posit, u.working FROM " . TB_user . " u {$wg_join}WHERE {$where_u} ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u'));
 if ($res_u) {
 	while ($u = $db->fetch($res_u)) {
 		if (!isset($logged_ids[intval($u['id'])])) $missing[] = $u;

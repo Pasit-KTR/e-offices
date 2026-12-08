@@ -25,11 +25,10 @@ CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
 				$ProcessOutput .= "<BR><BR>";
 			}else{
 				$User_User = $_SESSION['usersch_user'];
-				if($_POST['PASSWORD']){
+				$__pw_changed = ((string)($_POST['PASSWORD'] ?? '') !== '');
+				if($__pw_changed){
 					$NewPass = md5($_POST['PASSWORD']);
-					$URLre = "?name=user";
-					session_unset();
-					session_destroy();
+					$URLre = "index.php";
 				}else{
 					//SEC-003: keep the stored hash; never take one from the browser
 					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -41,16 +40,33 @@ CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
 				
 				//ทำการแก้ไขข้อมูลลงดาต้าเบส
 				$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-				$db->update_db(TB_usersch,array(
+				$__upd_sch = array(
 					//SEC-003: the username is read-only; never rename the account from POST
 					"password"=>"$NewPass",
 					"update_date"=>"".TIMESTAMP.""
-				)," username='$User_User' ");
+				);
+				$db->update_db(TB_usersch, $__upd_sch, " username='$User_User' ");
+				$__auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+				if ($__auth_db !== '' && $__auth_db !== DB_NAME) {
+					$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+					$db->update_db(TB_usersch, $__upd_sch, " username='" . mysql_real_escape_string((string)$User_User) . "' ");
+					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+				}
 				$db->closedb ();
+				if ($__pw_changed) {
+					mo_clear_auth_session($User_User);
+				}
 				$ProcessOutput .= "<BR><BR>";
 				$ProcessOutput .= "<CENTER><A HREF=\"".$URLre."\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-				$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเปลี่ยนรหัสเรียบร้อยแล้ว</B></FONT><BR><BR>";
-				$ProcessOutput .= "<A HREF=\"index.php\"><B>กรุณารอคลิกเข้าสู่ระบบ</B></A>";
+				if ($__pw_changed) {
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเปลี่ยนรหัสเรียบร้อยแล้ว ระบบกำลังออกจากระบบอัตโนมัติ กรุณาเข้าสู่ระบบใหม่</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"index.php\"><B>เข้าสู่ระบบใหม่ทันที</B></A>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"2;url=index.php\">";
+				} else {
+					$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกข้อมูลเรียบร้อยแล้ว</B></FONT><BR><BR>";
+					$ProcessOutput .= "<A HREF=\"".$URLre."\"><B>กลับหน้าหลัก</B></A>";
+					$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url=".$URLre."\">";
+				}
 				$ProcessOutput .= "</CENTER>";
 		}
 	}else{

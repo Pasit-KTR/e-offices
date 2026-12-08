@@ -30,7 +30,7 @@ $thai_date = $thaiweek[intval(date('w', $ts))] . 'ที่ ' . intval(date('j',
 
 $workgroups = array();
 if (defined('TB_WORKING_CAT')) {
-	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY id ASC");
+	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY " . mo_workgroup_order_sql());
 	if ($res_wk) {
 		while ($w = $db->fetch($res_wk)) {
 			$workgroups[intval($w['id'])] = trim((string)$w['category_name']);
@@ -40,13 +40,16 @@ if (defined('TB_WORKING_CAT')) {
 
 $date_esc = mysql_real_escape_string($sel_date);
 $where_wg = $sel_working > 0 ? " AND u.working='{$sel_working}'" : '';
+$wg_join = defined('TB_WORKING_CAT') ? ("LEFT JOIN " . TB_WORKING_CAT . " w ON w.id = u.working ") : '';
+$wg_ord  = defined('TB_WORKING_CAT') ? ("(CASE WHEN w.id IS NULL THEN 1 ELSE 0 END) ASC, " . mo_workgroup_order_sql('w') . ", ") : '';
 $rows = array();
 $res_c = $db->select_query(
 	"SELECT c.*, u.category_name AS full_name, u.posit, u.working "
 	. "FROM " . TB_CALENDARSWORK . " c "
 	. "LEFT JOIN " . TB_user . " u ON u.id = c.person "
+	. $wg_join
 	. "WHERE TRIM(c.date_event)='{$date_esc}'{$where_wg} "
-	. "ORDER BY c.p_work ASC, c.timeout ASC, c.id ASC"
+	. "ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u') . ", c.id ASC"
 );
 if ($res_c) {
 	while ($r = $db->fetch($res_c)) $rows[] = $r;

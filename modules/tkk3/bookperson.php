@@ -93,7 +93,7 @@ $clear_url = '?name=tkk3&file=bookperson&category=' . $cat_param;
 							<tr>
 								<td class="text-center text-muted fw-semibold"><?= htmlspecialchars((string)($r['year'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
 								<td>
-									<a href="?name=tkk3&amp;file=readtkk3&amp;id=<?= $rid ?>" class="text-decoration-none fw-medium text-dark">
+									<a href="popup.php?name=tkk3&amp;file=readtkk3&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark">
 										<?= $r['topic'] ?>
 									</a>
 								</td>
