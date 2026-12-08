@@ -509,6 +509,13 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 		<span>ลงเวลาเลิกงาน</span>
 	</a>
 </div>
+<?php  } elseif(!empty($arr['calendarswork']['timeout']) && !empty($arr['calendarswork']['timeout2'])){ ?>
+<div class="d-grid my-2 px-1" style="max-width:100%;">
+	<a href="?name=calendarswork&amp;file=person&amp;person=<?=intval($arr['user']['id']);?>" class="btn btn-success btn-sm fw-semibold w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="max-width:100%;white-space:normal;word-break:break-word;">
+		<svg class="mo-icon flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+		<span>ลงเวลาปฏิบัติงาน (ครบแล้ว)</span>
+	</a>
+</div>
 <?php  }?>
 <?php  }?>
  <?php 
