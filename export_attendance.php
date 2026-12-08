@@ -77,6 +77,19 @@ $csv_safe = function ($v) {
 	return $s;
 };
 
+$format_status_note = function ($pw, $wd) {
+	$pw = trim((string)$pw);
+	$wd = trim((string)$wd);
+	if ($wd === 'ปฏิบัติงานในสำนักงาน') $wd = '';
+	$is_office = ($pw !== '' && mb_strpos($pw, 'มาปฏิบัติราชการ') !== false);
+	$is_wfh    = ($pw !== '' && (stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false));
+	if ($pw !== '' && !$is_office && !$is_wfh) {
+		$note = ($wd === '') ? $pw : ((mb_strpos($wd, $pw) !== false) ? $wd : ($pw . ' (' . $wd . ')'));
+		return array('-', $note);
+	}
+	return array($pw !== '' ? $pw : 'ยังไม่ลงเวลา', $wd);
+};
+
 if ($mode === 'month') {
 	$ym = trim((string)($_GET['ym'] ?? date('Y-m')));
 	if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym)) $ym = date('Y-m');
@@ -101,21 +114,28 @@ if ($mode === 'month') {
 		. "ORDER BY TRIM(c.date_event) ASC, {$wg_ord}u.working ASC, " . mo_user_order_sql('u')
 	);
 	if ($res) {
+		$cur_day_wg = null;
 		while ($r = $db->fetch($res)) {
-			$wg_n = isset($workgroups[intval($r['working'] ?? 0)]) ? $workgroups[intval($r['working'] ?? 0)] : '';
-			$wd   = trim((string)($r['work_detail'] ?? ''));
-			if ($wd === 'ปฏิบัติงานในสำนักงาน') $wd = '';
+			$d_ev = trim((string)($r['date_event'] ?? ''));
+			$wid_r = intval($r['working'] ?? 0);
+			$wg_n = isset($workgroups[$wid_r]) ? $workgroups[$wid_r] : 'ไม่ระบุกลุ่มงาน';
+			$day_wg_key = $d_ev . '|' . $wid_r;
+			if ($cur_day_wg !== $day_wg_key) {
+				$cur_day_wg = $day_wg_key;
+				fputcsv($out, array($d_ev, 'กลุ่มงาน: ' . $wg_n, '', '', '', '', '', '', '', ''));
+			}
+			list($st_disp, $nt_disp) = $format_status_note($r['p_work'] ?? '', $r['work_detail'] ?? '');
 			fputcsv($out, array(
-				$csv_safe($r['date_event'] ?? ''),
+				$csv_safe($d_ev),
 				$csv_safe($r['full_name'] ?? ''),
 				$csv_safe($r['posit'] ?? ''),
 				$csv_safe($wg_n),
-				$csv_safe($r['p_work'] ?? ''),
+				$st_disp === '-' ? '-' : $csv_safe($st_disp),
 				$csv_safe($r['timeout'] ?? ''),
 				$csv_safe($r['timeout2'] ?? ''),
 				$csv_safe($r['gps_in'] ?? ''),
 				$csv_safe($r['gps_out'] ?? ''),
-				$csv_safe($wd),
+				$csv_safe($nt_disp),
 			));
 		}
 	}
@@ -134,9 +154,14 @@ $where_u = "u.level > 1 AND u.status = '1'";
 if ($sel_working > 0) $where_u .= " AND u.working='{$sel_working}'";
 
 $users = array();
+$wg_counts = array();
 $res_u = $db->select_query("SELECT u.id, u.category_name, u.posit, u.working FROM " . TB_user . " u {$wg_join}WHERE {$where_u} ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u'));
 if ($res_u) {
-	while ($u = $db->fetch($res_u)) $users[intval($u['id'])] = $u;
+	while ($u = $db->fetch($res_u)) {
+		$users[intval($u['id'])] = $u;
+		$wid_u = intval($u['working'] ?? 0);
+		$wg_counts[$wid_u] = ($wg_counts[$wid_u] ?? 0) + 1;
+	}
 }
 
 $att_map = array();
@@ -145,6 +170,34 @@ if ($res_c) {
 	while ($c = $db->fetch($res_c)) {
 		$pid = intval($c['person'] ?? 0);
 		if ($pid > 0 && !isset($att_map[$pid])) $att_map[$pid] = $c;
+	}
+}
+
+// โหลดข้อมูลการลาและคำขอไปราชการของวันที่เลือก
+$yearla_name = '';
+if (defined('TB_YEARLA_CAT')) {
+	$res_yl = $db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
+	if ($res_yl && ($yl = $db->fetch($res_yl))) $yearla_name = trim((string)($yl['name'] ?? ''));
+}
+$cw_leave_map = array();
+if (defined('TB_TKK6') && $yearla_name !== '') {
+	$yl_esc = mysql_real_escape_string($yearla_name);
+	$res_la_all = $db->select_query("SELECT id, cat, la FROM " . TB_TKK6 . " WHERE yearla='{$yl_esc}' AND '{$date_esc}' BETWEEN date1 AND date2 ORDER BY id DESC");
+	while ($res_la_all && ($lr = $db->fetch($res_la_all))) {
+		$cid = intval($lr['cat'] ?? 0);
+		if ($cid > 0 && !isset($cw_leave_map[$cid])) $cw_leave_map[$cid] = $lr;
+	}
+}
+$cw_travel_map = array();
+if (defined('TB_APPROVAL')) {
+	$res_ap_all = $db->select_query("SELECT id, cat, person FROM " . TB_APPROVAL . " WHERE '{$date_esc}' BETWEEN date AND date1 ORDER BY id DESC");
+	while ($res_ap_all && ($ap = $db->fetch($res_ap_all))) {
+		$cid = intval($ap['cat'] ?? 0);
+		if ($cid > 0 && !isset($cw_travel_map[$cid])) $cw_travel_map[$cid] = $ap;
+		foreach (explode(',', (string)($ap['person'] ?? '')) as $raw_pid) {
+			$pid = intval(trim($raw_pid));
+			if ($pid > 0 && !isset($cw_travel_map[$pid])) $cw_travel_map[$pid] = $ap;
+		}
 	}
 }
 
@@ -158,24 +211,38 @@ fwrite($out, "\xEF\xBB\xBF");
 fputcsv($out, array('ลำดับ', 'วันที่', 'ชื่อ-สกุล', 'ตำแหน่ง', 'กลุ่มงาน', 'สถานะ', 'เวลาเข้างาน', 'เวลาเลิกงาน', 'พิกัดเข้า', 'พิกัดออก', 'หมายเหตุ / งาน WFH'));
 
 $i = 1;
+$cur_wg = null;
 foreach ($users as $uid => $u) {
+	$wid_u = intval($u['working'] ?? 0);
+	$wg_n  = isset($workgroups[$wid_u]) ? $workgroups[$wid_u] : 'ไม่ระบุกลุ่มงาน';
+	if ($cur_wg !== $wid_u) {
+		$cur_wg = $wid_u;
+		fputcsv($out, array('', '', 'กลุ่มงาน: ' . $wg_n . ' (' . ($wg_counts[$wid_u] ?? 0) . ' คน)', '', '', '', '', '', '', '', ''));
+	}
 	$c    = isset($att_map[$uid]) ? $att_map[$uid] : null;
 	$pw   = $c ? trim((string)($c['p_work'] ?? '')) : '';
-	$wg_n = isset($workgroups[intval($u['working'] ?? 0)]) ? $workgroups[intval($u['working'] ?? 0)] : '';
-	$wd   = $c ? trim((string)($c['work_detail'] ?? '')) : '';
-	if ($wd === 'ปฏิบัติงานในสำนักงาน') $wd = '';
+	if ($pw === '') {
+		if (isset($cw_travel_map[$uid])) {
+			$pw = 'ไปราชการ';
+		} elseif (isset($cw_leave_map[$uid])) {
+			$la_txt = trim((string)($cw_leave_map[$uid]['la'] ?? ''));
+			$pw = ($la_txt !== '' && mb_strpos($la_txt, 'ลา') === 0) ? $la_txt : ('ลา' . $la_txt);
+		}
+	}
+	$wd = $c ? trim((string)($c['work_detail'] ?? '')) : '';
+	list($st_disp, $nt_disp) = $format_status_note($pw, $wd);
 	fputcsv($out, array(
 		$i++,
 		$sel_date,
 		$csv_safe($u['category_name'] ?? ''),
 		$csv_safe($u['posit'] ?? ''),
 		$csv_safe($wg_n),
-		$csv_safe($pw !== '' ? $pw : 'ยังไม่ลงเวลา'),
+		$st_disp === '-' ? '-' : $csv_safe($st_disp),
 		$csv_safe($c ? ($c['timeout'] ?? '') : ''),
 		$csv_safe($c ? ($c['timeout2'] ?? '') : ''),
 		$csv_safe($c ? ($c['gps_in'] ?? '') : ''),
 		$csv_safe($c ? ($c['gps_out'] ?? '') : ''),
-		$csv_safe($wd),
+		$csv_safe($nt_disp),
 	));
 }
 fclose($out);

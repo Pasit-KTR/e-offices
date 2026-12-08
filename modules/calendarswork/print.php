@@ -63,17 +63,56 @@ if ($res_c) {
 	}
 }
 
-// สรุปสถิติ
+// โหลดข้อมูลการลา (TB_TKK6) และคำขอไปราชการ (TB_APPROVAL) ของวันที่เลือก
+$yearla_name = '';
+if (defined('TB_YEARLA_CAT')) {
+	$res_yl = $db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
+	if ($res_yl && ($yl = $db->fetch($res_yl))) $yearla_name = trim((string)($yl['name'] ?? ''));
+}
+$cw_leave_map = array();
+if (defined('TB_TKK6') && $yearla_name !== '') {
+	$yl_esc = mysql_real_escape_string($yearla_name);
+	$res_la_all = $db->select_query("SELECT id, cat, la, comment1 FROM " . TB_TKK6 . " WHERE yearla='{$yl_esc}' AND '{$date_esc}' BETWEEN date1 AND date2 ORDER BY id DESC");
+	while ($res_la_all && ($lr = $db->fetch($res_la_all))) {
+		$cid = intval($lr['cat'] ?? 0);
+		if ($cid > 0 && !isset($cw_leave_map[$cid])) $cw_leave_map[$cid] = $lr;
+	}
+}
+$cw_travel_map = array();
+if (defined('TB_APPROVAL')) {
+	$res_ap_all = $db->select_query("SELECT id, cat, person, comment FROM " . TB_APPROVAL . " WHERE '{$date_esc}' BETWEEN date AND date1 ORDER BY id DESC");
+	while ($res_ap_all && ($ap = $db->fetch($res_ap_all))) {
+		$cid = intval($ap['cat'] ?? 0);
+		if ($cid > 0 && !isset($cw_travel_map[$cid])) $cw_travel_map[$cid] = $ap;
+		foreach (explode(',', (string)($ap['person'] ?? '')) as $raw_pid) {
+			$pid = intval(trim($raw_pid));
+			if ($pid > 0 && !isset($cw_travel_map[$pid])) $cw_travel_map[$pid] = $ap;
+		}
+	}
+}
+
+// สรุปสถิติและนับจำนวนบุคลากรต่อกลุ่มงาน
 $cnt_total = count($users);
 $cnt_office = 0;
 $cnt_wfh = 0;
 $cnt_travel = 0;
 $cnt_leave = 0;
 $cnt_none = 0;
+$wg_counts = array();
 
 foreach ($users as $uid => $u) {
+	$wid_u = intval($u['working'] ?? 0);
+	$wg_counts[$wid_u] = ($wg_counts[$wid_u] ?? 0) + 1;
 	$c = isset($att_map[$uid]) ? $att_map[$uid] : null;
 	$pw = $c ? trim((string)($c['p_work'] ?? '')) : '';
+	if ($pw === '') {
+		if (isset($cw_travel_map[$uid])) {
+			$pw = 'ไปราชการ';
+		} elseif (isset($cw_leave_map[$uid])) {
+			$la_txt = trim((string)($cw_leave_map[$uid]['la'] ?? ''));
+			$pw = ($la_txt !== '' && mb_strpos($la_txt, 'ลา') === 0) ? $la_txt : ('ลา' . $la_txt);
+		}
+	}
 	if ($pw === '') {
 		$cnt_none++;
 	} elseif (stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false) {
@@ -132,6 +171,16 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 	background: #f1f5f9;
 	font-weight: 700;
 	text-align: center;
+}
+.mo-print-table tr.cw-wg-row td {
+	background: #e2e8f0 !important;
+	font-weight: 700;
+	color: #0f172a;
+	padding: 6px 10px;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+	page-break-after: avoid;
+	break-after: avoid;
 }
 .cw-print-footer {
 	margin-top: 2rem;
@@ -275,7 +324,7 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 									<tr>
 										<th style="width:44px;">ที่</th>
 										<th>ชื่อ - สกุล</th>
-										<th style="width:20%;">ตำแหน่ง / กลุ่มงาน</th>
+										<th style="width:20%;">ตำแหน่ง</th>
 										<th style="width:16%;">สถานะ</th>
 										<th style="width:10%;">เวลาเข้า</th>
 										<th style="width:10%;">เวลาออก</th>
@@ -288,28 +337,59 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 									echo '<tr><td colspan="7" class="text-center py-3 text-muted">ไม่พบข้อมูลบุคลากร</td></tr>';
 								} else {
 									$i = 1;
+									$cur_wg = null;
 									foreach ($users as $uid => $u) {
+										$wid_u = intval($u['working'] ?? 0);
+										$wg_n  = isset($workgroups[$wid_u]) ? $workgroups[$wid_u] : 'ไม่ระบุกลุ่มงาน';
+										if ($cur_wg !== $wid_u) {
+											$cur_wg = $wid_u;
+								?>
+									<tr class="cw-wg-row">
+										<td colspan="7"><?=mo_e($wg_n);?> (<?=number_format($wg_counts[$wid_u] ?? 0);?> คน)</td>
+									</tr>
+								<?php
+										}
 										$c = isset($att_map[$uid]) ? $att_map[$uid] : null;
 										$pw = $c ? trim((string)($c['p_work'] ?? '')) : '';
+										if ($pw === '') {
+											if (isset($cw_travel_map[$uid])) {
+												$pw = 'ไปราชการ';
+											} elseif (isset($cw_leave_map[$uid])) {
+												$la_txt = trim((string)($cw_leave_map[$uid]['la'] ?? ''));
+												$pw = ($la_txt !== '' && mb_strpos($la_txt, 'ลา') === 0) ? $la_txt : ('ลา' . $la_txt);
+											}
+										}
 										$t_in  = $c ? trim((string)($c['timeout'] ?? '')) : '';
 										$t_out = $c ? trim((string)($c['timeout2'] ?? '')) : '';
 										$wd    = $c ? trim((string)($c['work_detail'] ?? '')) : '';
 										if ($wd === 'ปฏิบัติงานในสำนักงาน') $wd = '';
-										$wg_n  = isset($workgroups[intval($u['working'] ?? 0)]) ? $workgroups[intval($u['working'] ?? 0)] : '';
+
+										$is_office = ($pw !== '' && mb_strpos($pw, 'มาปฏิบัติราชการ') !== false);
+										$is_wfh    = ($pw !== '' && (stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false));
+										if ($pw !== '' && !$is_office && !$is_wfh) {
+											$status_display = '-';
+											if ($wd === '') {
+												$note_display = $pw;
+											} elseif (mb_strpos($wd, $pw) !== false) {
+												$note_display = $wd;
+											} else {
+												$note_display = $pw . ' (' . $wd . ')';
+											}
+										} else {
+											$status_display = ($pw !== '' ? $pw : 'ยังไม่ลงเวลา');
+											$note_display   = $wd;
+										}
 								?>
 									<tr>
 										<td class="text-center"><?=$i++;?></td>
 										<td><?=mo_e($u['category_name'] ?? '-');?></td>
 										<td style="font-size:12px;">
 											<div><?=mo_e($u['posit'] ?? '');?></div>
-											<?php if ($wg_n !== '' && $sel_working === 0) { ?>
-												<div class="text-muted"><?=mo_e($wg_n);?></div>
-											<?php } ?>
 										</td>
-										<td class="text-center"><?=mo_e($pw !== '' ? $pw : 'ยังไม่ลงเวลา');?></td>
+										<td class="text-center"><?=mo_e($status_display);?></td>
 										<td class="text-center"><?=mo_e($t_in !== '' ? $t_in : '-');?></td>
 										<td class="text-center"><?=mo_e($t_out !== '' ? $t_out : '-');?></td>
-										<td style="font-size:12px;"><?=mo_e($wd);?></td>
+										<td style="font-size:12px;"><?=mo_e($note_display);?></td>
 									</tr>
 								<?php
 									}
