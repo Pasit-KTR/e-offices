@@ -109,12 +109,21 @@ mo_ui_page_header(
 						$m_tel  = trim((string)($m['tel'] ?? ''));
 						$m_href = preg_replace('/[^0-9+]/', '', $m_tel);
 						$m_pic_val = trim((string)($m['pic'] ?? ''));
-						$m_photo = 'usericon/user.jpg';
-						if ($m_pic_val !== '' && is_file('usericon/' . basename($m_pic_val) . '.jpg')) {
-							$m_photo = 'usericon/' . basename($m_pic_val) . '.jpg';
-						} elseif ($m_id > 0 && is_file('usericon/' . $m_id . '.jpg')) {
-							$m_photo = 'usericon/' . $m_id . '.jpg';
+						$m_cand_id  = $m_id > 0 ? ('usericon/' . $m_id . '.jpg') : '';
+						$m_cand_pic = $m_pic_val !== '' ? ('usericon/' . basename($m_pic_val) . '.jpg') : '';
+						$m_file = '';
+						$m_mtime = 0;
+						foreach (array_unique(array_filter(array($m_cand_id, $m_cand_pic))) as $__cand) {
+							clearstatcache(true, $__cand);
+							if (is_file($__cand)) {
+								$__mt = (int)@filemtime($__cand);
+								if ($m_file === '' || $__mt > $m_mtime) {
+									$m_file = $__cand;
+									$m_mtime = $__mt;
+								}
+							}
 						}
+						$m_photo = $m_file !== '' ? ($m_file . '?v=' . $m_mtime) : 'usericon/user.jpg';
 						$search_blob = mb_strtolower($m_name . ' ' . $m_pos . ' ' . $m_tel . ' ' . $g['name'], 'UTF-8');
 					?>
 						<div class="col mo-dir-item" data-search="<?= mo_e($search_blob) ?>">

@@ -76,9 +76,23 @@ if ($total_rows === 0) {
 		$od_tel = trim((string)($r['tel'] ?? ''));
 		$od_tel_href = preg_replace('/[^0-9+]/', '', $od_tel);
 		$web = trim((string)($r['school_web'] ?? ''));
-		$has_pic = (!empty($r['update_date']) && !empty($r['pic']));
-		$pic_cand = $has_pic ? ('usericon/' . basename((string)$r['pic']) . '.jpg') : '';
-		$pic_src = ($pic_cand !== '' && is_file($pic_cand)) ? $pic_cand : 'usericon/user.jpg';
+		$r_id = intval($r['id'] ?? 0);
+		$r_pic_val = trim((string)($r['pic'] ?? ''));
+		$pic_cand_id  = $r_id > 0 ? ('usericon/' . $r_id . '.jpg') : '';
+		$pic_cand_pic = $r_pic_val !== '' ? ('usericon/' . basename($r_pic_val) . '.jpg') : '';
+		$pic_file = '';
+		$pic_mtime = 0;
+		foreach (array_unique(array_filter(array($pic_cand_id, $pic_cand_pic))) as $__cand) {
+			clearstatcache(true, $__cand);
+			if (is_file($__cand)) {
+				$__mt = (int)@filemtime($__cand);
+				if ($pic_file === '' || $__mt > $pic_mtime) {
+					$pic_file = $__cand;
+					$pic_mtime = $__mt;
+				}
+			}
+		}
+		$pic_src = $pic_file !== '' ? ($pic_file . '?v=' . $pic_mtime) : 'usericon/user.jpg';
 ?>
 	<tr>
 		<td class="text-center text-muted small text-nowrap"><?=mo_e($r['school_code'] ?? '-');?></td>
