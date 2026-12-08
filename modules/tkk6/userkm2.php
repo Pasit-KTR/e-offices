@@ -1,187 +1,206 @@
 <?php
 mo_require_any_login();
+
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+
+// ปีงบประมาณล่าสุด
+$yearla_name = '';
+$res_yl = $db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
+if ($res_yl && ($yl = $db->fetch($res_yl))) {
+	$yearla_name = trim((string)($yl['name'] ?? ''));
+}
+if ($yearla_name === '' && !empty($arr['year']['name'])) {
+	$yearla_name = trim((string)$arr['year']['name']);
+}
+$yl_esc = mysql_real_escape_string($yearla_name);
+
+// โหลดกลุ่มงานตามลำดับมาตรฐาน
+$workgroups = array();
+if (defined('TB_WORKING_CAT')) {
+	$res_wk = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " ORDER BY " . mo_workgroup_order_sql());
+	if ($res_wk) {
+		while ($w = $db->fetch($res_wk)) {
+			$workgroups[intval($w['id'])] = trim((string)$w['category_name']);
+		}
+	}
+}
+
+// โหลดบุคลากรทั้งหมดเรียงตามกลุ่มงานและลำดับบุคลากร
+$wg_join = defined('TB_WORKING_CAT') ? ("LEFT JOIN " . TB_WORKING_CAT . " w ON w.id = u.working ") : '';
+$wg_ord  = defined('TB_WORKING_CAT') ? ("(CASE WHEN w.id IS NULL THEN 1 ELSE 0 END) ASC, " . mo_workgroup_order_sql('w') . ", ") : '';
+$users = array();
+$wg_counts = array();
+$res_u = $db->select_query(
+	"SELECT u.id, u.category_name, u.posit, u.working "
+	. "FROM " . TB_user . " u "
+	. $wg_join
+	. "WHERE u.level > 1 AND u.status = '1' "
+	. "ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u')
+);
+if ($res_u) {
+	while ($u = $db->fetch($res_u)) {
+		$users[] = $u;
+		$wid = intval($u['working'] ?? 0);
+		$wg_counts[$wid] = ($wg_counts[$wid] ?? 0) + 1;
+	}
+}
+
+// โหลดสถิติการลาครั้งที่ 2 (1 เม.ย. - 30 ก.ย.) และวันลาพักผ่อนสะสมรอบที่ 1 (1 ต.ค. - 31 มี.ค.) แบบรวมครั้งเดียว
+$stats_map = array();
+$p1_rest_map = array();
+if ($yearla_name !== '') {
+	$period2_cond = "(date1 LIKE '____-04-__' OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__')";
+	$res_st = $db->select_query(
+		"SELECT cat, "
+		. "SUM(la = 'ป่วย') AS poi_cnt, "
+		. "SUM(CASE WHEN la = 'ป่วย' THEN numpoi ELSE 0 END) AS poi_days, "
+		. "SUM(CASE WHEN la = 'กิจส่วนตัว' AND numpoi > 0 THEN 1 ELSE 0 END) AS kit_cnt, "
+		. "SUM(CASE WHEN la = 'กิจส่วนตัว' THEN numpoi ELSE 0 END) AS kit_days, "
+		. "SUM(la = 'คลอดบุตร') AS klod_cnt, "
+		. "SUM(CASE WHEN la = 'คลอดบุตร' THEN numpoi ELSE 0 END) AS klod_days, "
+		. "SUM(CASE WHEN la = 'พักผ่อน' AND numpoi > 0 THEN 1 ELSE 0 END) AS rest_cnt, "
+		. "SUM(CASE WHEN la = 'พักผ่อน' THEN numpoi ELSE 0 END) AS rest_days "
+		. "FROM " . TB_TKK6 . " "
+		. "WHERE yearla = '{$yl_esc}' AND comment1 = 'อนุญาต' AND {$period2_cond} "
+		. "GROUP BY cat"
+	);
+	if ($res_st) {
+		while ($st = $db->fetch($res_st)) {
+			$stats_map[intval($st['cat'])] = $st;
+		}
+	}
+
+	$period1_cond = "(date1 LIKE '____-10-__' OR date1 LIKE '____-11-__' OR date1 LIKE '____-12-__' OR date1 LIKE '____-01-__' OR date1 LIKE '____-02-__' OR date1 LIKE '____-03-__')";
+	$res_p1 = $db->select_query(
+		"SELECT cat, SUM(numpoi) AS rest_days "
+		. "FROM " . TB_TKK6 . " "
+		. "WHERE yearla = '{$yl_esc}' AND la = 'พักผ่อน' AND comment1 = 'อนุญาต' AND {$period1_cond} "
+		. "GROUP BY cat"
+	);
+	if ($res_p1) {
+		while ($p1 = $db->fetch($res_p1)) {
+			$p1_rest_map[intval($p1['cat'])] = (float)($p1['rest_days'] ?? 0);
+		}
+	}
+}
+
+// โหลดสิทธิวันลาพักผ่อน (วันลาสะสม + สิทธิปีนี้)
+$ent_map = array();
+if ($yearla_name !== '') {
+	$res_ent = $db->select_query("SELECT cat, cumulative, claim FROM " . TB_TKK6_CAT . " WHERE yearla = '{$yl_esc}' ORDER BY id ASC");
+	if ($res_ent) {
+		while ($er = $db->fetch($res_ent)) {
+			$cid = intval($er['cat']);
+			if (!isset($ent_map[$cid])) {
+				$ent_map[$cid] = $er;
+			}
+		}
+	}
+}
 ?>
 <script src="assets/vendor/sheetjs-0.20.3/xlsx.full.min.js"></script>
 <script src="assets/vendor/file-saver-2.0.5/FileSaver.min.js"></script>
-
 <script>
-function ExcelReport()//function สำหรับสร้าง ไฟล์ excel จากตาราง
-{
-    var sheet_name="excel_sheet";/* กำหหนดชื่อ sheet ให้กับ excel โดยต้องไม่เกิน 31 ตัวอักษร */
-    var elt = document.getElementById('myTable');/*กำหนดสร้างไฟล์ excel จาก table element ที่มี id ชื่อว่า myTable*/
-
-    /*------สร้างไฟล์ excel------*/
-    var wb = XLSX.utils.table_to_book(elt, {sheet: sheet_name});
-    XLSX.writeFile(wb,'สถิติการลาครั้งที่ 2.xlsx');//Download ไฟล์ excel จากตาราง html โดยใช้ชื่อว่า report.xlsx
+function ExcelReport() {
+	var elt = document.getElementById('myTable');
+	if (!elt) return;
+	var wb = XLSX.utils.table_to_book(elt, {sheet: 'สถิติการลาครั้งที่ 2'});
+	XLSX.writeFile(wb, 'สถิติการลาครั้งที่ 2.xlsx');
 }
 </script>
-	  <table cellspacing="0" cellpadding="0" width="100%" height=345 border="0">
-        <tbody>
-          <tr>
-            <td valign="top" width="100%" ><div align="center">
-			<table width="100%">
-                          <tr>
-                            <td align="left"width="30%"><img src="images/back.png" align="absmiddle"width=25>&nbsp;<a href="?name=tkk6&file=userschool2"><font  size=4px>กลับหน้าสถิติผู้บริหารโรงเรียน</A></font></td>
-							<td width="40%"align="center"><b><u><font  size=4px>สถิติการลาของบุคลากรเขตพื้นที่การศึกษา </u></b></font></td>
-							<td align="right""width="30%"><img src="images/iconfile/excel.png" width="20"/>&nbsp;<a href='#' id='download_link' onClick='javascript:ExcelReport();''><font  size=4px>ดาวน์โหลดเอกสาร Excel</font></a></td>
-							</tr>
-							</table>
-                                      <!-- แสดงผลรายการสมาชิกเว็บ -->
-                                      <?php 
-//////////////////////////////////////////// แสดงรายชื่อสมาชิกเว็บ
-if($_GET['op'] == ""){
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 1000 ;
-$SUMPAGE = $db->num_rows(TB_user,"id","");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
-}
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
-?>
-											<table id='myTable' width="100%" cellspacing="1" cellpadding="1" bgcolor=green>
-											<tr>
-											<td align="center"colspan="13"><font color=ffffff><u><font  size=4px>สถิติการลาของบุคลากรครั้งที่ 2  วันที่  1  เมษายน -  30  กันยายน ปีงบประมาณ <?=$arr['year']['name'];?></u></font></td>
-											</tr>
-											<tr bgcolor="#99ccff" height="25">
-                                                <td rowspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-												<div align="center"><font color="#000000"><b>ที่</b></font></div></td>
-                                                <td rowspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-                                            <div align="center"><font color="#000000"><b>ชื่อ - นามสกุล</b></font></div></td>
-                                                <td rowspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-                                            <div align="center"><font color="#000000"><b>ตำแหน่ง</b></font></div></td>
-											 <td colspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-												<div align="center"><font color="#000000"><b>ลาป่วย</b></font></div></td>
-											 <td colspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-												<div align="center"><font color="#000000"><b>ลากิจ</b></font></div></td>
-												<td colspan="2"><div align="center"><font color="#000000"><b></b></font></div>
-												<div align="center"><font color="#000000"><b>ลาคลอด</b></font></div></td>
-												<td colspan="3"><div align="center"><font color="#000000"><b></b></font></div>
-												<div align="center"><font color="#000000"><b>ลาพักผ่อน</b></font></div></td>
-                                          </tr>
-                                          <tr bgcolor="#99ccff" height="25">
 
-											 <td><div align="center"><font color="#000000"><b>ครั้ง</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>วัน</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>ครั้ง</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>วัน</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>ครั้ง</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>วัน</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>ครั้ง</b></font></div></td>
-											 <td><div align="center"><font color="#000000"><b>วัน</b></font></div></td>
-											<td><div align="center"><font color="#000000"><b>คงเหลือ</b></font></div></td>
-
- 
- <?php 
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE level>1 and status='1' ORDER BY working ASC LIMIT $goto, $limit ");
-$i=1;
-while($arr['user'] = $db->fetch($res['user'])){
-	$res['groups'] = $db->select_query("SELECT * FROM ".TB_ADMIN_GROUP." WHERE id='".$arr['user']['level']."' ");
-	$arr['groups'] = $db->fetch($res['groups']);
-
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-?>
+<div class="container-xl py-3 px-2 px-md-3">
 <?php
-// Make สถิติลาป่วย
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT la SUM(la) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql1="select sum(la='ป่วย') as tt1 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."'  and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery1 = mysql_query($sql1);
-			$result1 = mysql_fetch_array($dbquery1);
-			$poi=$result1['tt1'];
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql2="select sum(numpoi) as tt2 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and la='ป่วย' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' )  ";
-			$dbquery2 = mysql_query($sql2);
-			$result2 = mysql_fetch_array($dbquery2);
-			$sumpoi=$result2['tt2'];
-?>
-<?php
-// Make สถิติลากิจ
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT la SUM(la) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql3="select sum(la='กิจส่วนตัว') as tt3 from web_tkk6 where   cat='".$arr['user']['id']."' and numpoi>0 and yearla='".$arr['yearla']['name']."' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery3 = mysql_query($sql3);
-			$result3 = mysql_fetch_array($dbquery3);
-			$kit=$result3['tt3'];
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql4="select sum(numpoi) as tt4 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and comment1='อนุญาต' and la='กิจส่วนตัว' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery4 = mysql_query($sql4);
-			$result4= mysql_fetch_array($dbquery4);
-			$sumkit=$result4['tt4'];
-?>
+mo_ui_page_header(
+	'สถิติการลาของบุคลากรเขตพื้นที่การศึกษา (ครั้งที่ 2)',
+	'วันที่ 1 เมษายน - 30 กันยายน ปีงบประมาณ ' . $yearla_name,
+	array(
+		array('label' => '👤 สถิติผู้บริหารโรงเรียน (ครั้งที่ 2)', 'href' => '?name=tkk6&file=userschool2', 'class' => 'btn-outline-secondary'),
+		array('label' => '📊 ดาวน์โหลดเอกสาร Excel', 'href' => 'javascript:ExcelReport();', 'class' => 'btn-success'),
+	)
+);
 
+mo_ui_card_start('รายชื่อบุคลากรและสถิติการลาครั้งที่ 2 (' . count($users) . ' คน)');
+if (empty($users)) {
+	mo_ui_empty('ไม่พบข้อมูลบุคลากร');
+} else {
+?>
+	<div class="table-responsive">
+		<table id="myTable" class="table table-hover table-striped table-bordered align-middle mb-0 small">
+			<thead class="table-light text-center align-middle">
+				<tr>
+					<th rowspan="2" style="width:48px;">ที่</th>
+					<th rowspan="2">ชื่อ - นามสกุล</th>
+					<th rowspan="2">ตำแหน่ง</th>
+					<th colspan="2">ลาป่วย</th>
+					<th colspan="2">ลากิจ</th>
+					<th colspan="2">ลาคลอด</th>
+					<th colspan="3">ลาพักผ่อน</th>
+				</tr>
+				<tr>
+					<th style="width:56px;">ครั้ง</th>
+					<th style="width:56px;">วัน</th>
+					<th style="width:56px;">ครั้ง</th>
+					<th style="width:56px;">วัน</th>
+					<th style="width:56px;">ครั้ง</th>
+					<th style="width:56px;">วัน</th>
+					<th style="width:56px;">ครั้ง</th>
+					<th style="width:56px;">วัน</th>
+					<th style="width:68px;">คงเหลือ</th>
+				</tr>
+			</thead>
+			<tbody>
 <?php
-// Make สถิติลาคลอด
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT la SUM(la) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' GROUP BY id"; 
-$sql5="select sum(la='คลอดบุตร') as tt5 from web_tkk6 where  cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery5 = mysql_query($sql5);
-			$result5 = mysql_fetch_array($dbquery5);
-			$klod=$result5['tt5'];
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql6="select sum(numpoi) as tt6 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and la='คลอดบุตร' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery6 = mysql_query($sql6);
-			$result6= mysql_fetch_array($dbquery6);
-			$sumklod=$result6['tt6'];
-?>
-<?php
-// Make สถิติลาคลอด
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = "SELECT la SUM(la) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' GROUP BY id"; 
-$sql7="select sum(la='พักผ่อน') as tt7 from web_tkk6 where  cat='".$arr['user']['id']."' and numpoi>0 and yearla='".$arr['yearla']['name']."' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery7 = mysql_query($sql7);
-			$result7 = mysql_fetch_array($dbquery7);
-			$rest=$result7['tt7'];
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql8="select sum(numpoi) as tt8 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and la='พักผ่อน' and (date1 LIKE '____-10-__'  OR date1 LIKE '____-11-__' OR date1 LIKE '____-12-__' OR date1 LIKE '____-01-__' OR date1 LIKE '____-02-__' OR date1 LIKE '____-03-__' )";
-			$dbquery8 = mysql_query($sql8);
-			$result8= mysql_fetch_array($dbquery8);
-			$sumrest=$result8['tt8'];
-$query = "SELECT numpoi SUM(numpoi) FROM web_tkk6  WHERE  cat='".$arr['user']['id']."'and yearla='".$arr['yearla']['name']."'  GROUP BY id"; 
-$sql9="select sum(numpoi) as tt9 from web_tkk6 where   cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' and la='พักผ่อน' and comment1='อนุญาต' and (date1 LIKE '____-04-__'  OR date1 LIKE '____-05-__' OR date1 LIKE '____-06-__' OR date1 LIKE '____-07-__' OR date1 LIKE '____-08-__' OR date1 LIKE '____-09-__' ) ";
-			$dbquery9 = mysql_query($sql9);
-			$result9= mysql_fetch_array($dbquery9);
-			$sumrest1=$result9['tt9'];
-?>
- 										<tr bgcolor="#ffffff" height="25">
-                                            <td width="20" align="center"><?php  echo"".$i?></td>
-                                            <td width="250" >  <A HREF="?name=tkk6&file=checkperson&op=tkk6_read&cat=<?=$arr['user']['id'];?> "><?php  echo $arr['user']['category_name'];?></a></td>
-											<td width="270" ><?=$arr['user']['posit'];?></td>
-<?php 
-$res['category'] = $db->select_query("SELECT * FROM ".TB_TKK6_CAT." WHERE cat='".$arr['user']['id']."' and yearla='".$arr['yearla']['name']."' ");
-$arr['category'] = $db->fetch($res['category']);
-?>
-										<td width="50" align="center"><font color=red><?php  echo number_format((float)$poi),''; ?></font></td>
-											<td width="50" align="center"><font color=blue><?php $a=$sumpoi; echo "" .round((float)$a,1);?></font></td>
-											<td width="50" align="center"><font color=red><?php  echo number_format((float)$kit),''; ?></font></td>
-											<td width="50" align="center"><font color=blue><?php $a=$sumkit; echo "" .round((float)$a,1);?></font></td>
-											<td width="50" align="center"><font color=red><?php  echo number_format((float)$klod),''; ?></font></td>
-											<td width="50" align="center"><font color=blue><?php $a=$sumklod; echo "" .round((float)$a,1);?></font></td>
-											<td width="50" align="center"><font color=red><?php  echo number_format((float)$rest),''; ?></font></td>
-											<td width="50" align="center"><font color=blue><?php $a=$sumrest1; echo "" .round((float)$a,1);?></font></td>
-											<td width="50" align="center"><font color=red><?php $a=((((float)$arr['category']['cumulative']+(float)$arr['category']['claim'])-((float)$sumrest+(float)$sumrest1)));echo "" .round((float)$a,1)?></td>
-                                          </tr>
-<?php 
-$i++;
- } 
-?>
-                                        </table>
-									  <BR>
-<div align="left">
-  <?php 
-	SplitPage($page,$totalpage,"?name=tkk6&file=userkm2");
-	echo $ShowSumPages ;
-	echo $ShowPages ;
+	$i = 1;
+	$last_wg = null;
+	foreach ($users as $u) {
+		$uid = intval($u['id']);
+		$wgid = intval($u['working'] ?? 0);
+		$wg_n = isset($workgroups[$wgid]) ? $workgroups[$wgid] : 'ไม่ระบุกลุ่มงาน';
+		if ($last_wg !== $wgid) {
+			$last_wg = $wgid;
+			$wcnt = $wg_counts[$wgid] ?? 0;
+			echo '<tr class="table-primary"><td colspan="12" class="fw-bold text-primary py-2 px-3">🏢 ' . mo_e($wg_n) . ' <span class="badge rounded-pill text-bg-light border text-secondary ms-1">' . number_format($wcnt) . ' คน</span></td></tr>';
+		}
 
-}
-?>
+		$st = $stats_map[$uid] ?? array();
+		$poi_cnt   = intval($st['poi_cnt'] ?? 0);
+		$poi_days  = round((float)($st['poi_days'] ?? 0), 1);
+		$kit_cnt   = intval($st['kit_cnt'] ?? 0);
+		$kit_days  = round((float)($st['kit_days'] ?? 0), 1);
+		$klod_cnt  = intval($st['klod_cnt'] ?? 0);
+		$klod_days = round((float)($st['klod_days'] ?? 0), 1);
+		$rest_cnt  = intval($st['rest_cnt'] ?? 0);
+		$rest_days = round((float)($st['rest_days'] ?? 0), 1);
 
+		$p1_rest = (float)($p1_rest_map[$uid] ?? 0);
+		$ent = $ent_map[$uid] ?? array();
+		$remain = round(((float)($ent['cumulative'] ?? 0) + (float)($ent['claim'] ?? 0)) - ($p1_rest + $rest_days), 1);
+?>
+				<tr>
+					<td class="text-center text-muted fw-semibold"><?=$i++;?></td>
+					<td>
+						<a href="?name=tkk6&amp;file=checkperson&amp;op=tkk6_read&amp;cat=<?=$uid;?>" class="fw-semibold text-decoration-none text-dark"><?=mo_e($u['category_name'] ?? '-');?></a>
 					</td>
-                    </tr>
-                  </tbody>
-                </table>
+					<td class="text-secondary"><?=mo_e($u['posit'] ?? '-');?></td>
+					<td class="text-center <?=$poi_cnt > 0 ? 'text-danger fw-semibold' : 'text-muted';?>"><?=number_format($poi_cnt);?></td>
+					<td class="text-center <?=$poi_days > 0 ? 'text-primary fw-semibold' : 'text-muted';?>"><?=$poi_days;?></td>
+					<td class="text-center <?=$kit_cnt > 0 ? 'text-danger fw-semibold' : 'text-muted';?>"><?=number_format($kit_cnt);?></td>
+					<td class="text-center <?=$kit_days > 0 ? 'text-primary fw-semibold' : 'text-muted';?>"><?=$kit_days;?></td>
+					<td class="text-center <?=$klod_cnt > 0 ? 'text-danger fw-semibold' : 'text-muted';?>"><?=number_format($klod_cnt);?></td>
+					<td class="text-center <?=$klod_days > 0 ? 'text-primary fw-semibold' : 'text-muted';?>"><?=$klod_days;?></td>
+					<td class="text-center <?=$rest_cnt > 0 ? 'text-danger fw-semibold' : 'text-muted';?>"><?=number_format($rest_cnt);?></td>
+					<td class="text-center <?=$rest_days > 0 ? 'text-primary fw-semibold' : 'text-muted';?>"><?=$rest_days;?></td>
+					<td class="text-center fw-bold <?=$remain < 0 ? 'text-danger' : 'text-success';?>"><?=$remain;?></td>
+				</tr>
+<?php
+	}
+?>
+			</tbody>
+		</table>
+	</div>
+<?php
+}
+mo_ui_card_end();
+?>
+</div>
