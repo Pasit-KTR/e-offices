@@ -81,7 +81,7 @@ $db->closedb();
 					<div class="col-12 col-md-6">
 						<div class="small text-muted">วันที่ส่ง / ลงรับ</div>
 						<div class="small text-dark">
-							ส่ง: <?= $display_post_ts > 0 ? ThaiTimeConvert($display_post_ts, '2') : '-' ?>
+							ส่ง: <?= $display_post_ts > 0 ? ThaiTimeConvert($display_post_ts, '', '2') : '-' ?>
 							<?php if ($display_last_ts > 0): ?>
 								<br>ลงรับ: <?= ThaiTimeConvert($display_last_ts, '', '2') ?>
 							<?php endif; ?>
