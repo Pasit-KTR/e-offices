@@ -407,7 +407,7 @@ mo_ui_alert($mo_err, 'danger');
 						</div>
 					</form>
 					<?php } elseif (!$has_out) { ?>
-					<form method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_out" class="mt-2 text-start" onsubmit="return confirm('ยืนยันการลงเวลาเลิกงานตอนนี้?');">
+					<form id="mo-checkout-form" method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_out" class="mt-2 text-start">
 						<input type="hidden" name="gps_coords" id="mo-gps-input" value="">
 						<?php if ($is_wfh_today) { ?>
 						<div class="mb-3">
@@ -416,7 +416,7 @@ mo_ui_alert($mo_err, 'danger');
 						</div>
 						<?php } ?>
 						<div class="d-grid mt-3">
-							<button type="submit" class="btn btn-primary btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2">
+							<button type="submit" id="mo-btn-checkout" class="btn btn-primary btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2">
 								<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
 								<span>บันทึกลงเวลาเลิกงาน</span>
 							</button>
@@ -524,11 +524,52 @@ mo_ui_alert($mo_err, 'danger');
 	?>
 	</div>
 </div>
+<?php if ($has_in && !$has_out) { ?>
+<div class="modal fade" id="mo-checkout-confirm-modal" tabindex="-1" aria-labelledby="mo-checkout-modal-title" aria-describedby="mo-checkout-modal-desc" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+		<div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+			<div class="modal-header border-0 pb-0 pt-3 px-4 justify-content-end">
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+			</div>
+			<div class="modal-body text-center px-4 pt-1 pb-3">
+				<div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle" style="width:64px;height:64px;background:var(--mo-primary-soft);color:var(--mo-primary);">
+					<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/>
+						<path d="M10 17l5-5-5-5"/>
+						<path d="M15 12H3"/>
+					</svg>
+				</div>
+				<h5 class="modal-title fw-bold text-dark mb-2" id="mo-checkout-modal-title">ยืนยันการลงเวลาเลิกงาน</h5>
+				<p class="text-secondary mb-3" id="mo-checkout-modal-desc">ยืนยันว่าต้องการบันทึกลงเวลาเลิกงานหรือไม่?</p>
+				<div class="rounded-3 bg-light border p-3 small text-start mb-2">
+					<div class="d-flex justify-content-between align-items-center mb-1">
+						<span class="text-muted">เวลาเข้างานวันนี้</span>
+						<span class="fw-semibold text-success"><?=mo_e(trim((string)($today_row['timeout'] ?? '')) ?: '-');?></span>
+					</div>
+					<div class="d-flex justify-content-between align-items-center">
+						<span class="text-muted">เวลาปัจจุบัน</span>
+						<span id="mo-checkout-modal-time" class="fw-bold text-primary" style="font-variant-numeric:tabular-nums;"><?=mo_e(date('H:i:s'));?> น.</span>
+					</div>
+				</div>
+				<div class="text-muted" style="font-size:12px;">เมื่อบันทึกแล้วจะไม่สามารถแก้ไขเวลาเลิกงานด้วยตนเองได้</div>
+			</div>
+			<div class="modal-footer border-0 px-4 pb-4 pt-1 d-flex gap-2">
+				<button type="button" id="mo-checkout-cancel" class="btn btn-outline-secondary fw-semibold flex-fill py-2" data-bs-dismiss="modal">ยกเลิก</button>
+				<button type="button" id="mo-checkout-confirm" class="btn btn-primary fw-semibold flex-fill py-2 d-inline-flex align-items-center justify-content-center gap-2">
+					<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+					<span id="mo-checkout-confirm-label">เลิกงาน</span>
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+<?php } ?>
 <script>
 (function(){
 	// 1) นาฬิกาเรียลไทม์เวลาไทย (Asia/Bangkok)
 	var el = document.getElementById('mo-live-clock');
-	if (el) {
+	var modalTimeEl = document.getElementById('mo-checkout-modal-time');
+	if (el || modalTimeEl) {
 		var serverMs = <?=intval(time()) * 1000;?>;
 		var offset = serverMs - Date.now();
 		var fmt = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
@@ -537,7 +578,9 @@ mo_ui_alert($mo_err, 'danger');
 		function pad(n){ return n < 10 ? '0' + n : '' + n; }
 		function tick(){
 			var d = new Date(Date.now() + offset);
-			el.textContent = fmt ? fmt.format(d) : (pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()));
+			var nowStr = fmt ? fmt.format(d) : (pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()));
+			if (el) el.textContent = nowStr;
+			if (modalTimeEl) modalTimeEl.textContent = nowStr + ' น.';
 		}
 		tick();
 		setInterval(tick, 1000);
@@ -652,5 +695,113 @@ mo_ui_alert($mo_err, 'danger');
 	if (gpsBtn) gpsBtn.addEventListener('click', fetchGps);
 	if (gpsInput) fetchGps();
 	updateCheckinState();
+
+	// 3) ป็อปอัพยืนยันการลงเวลาเลิกงาน
+	var checkoutForm = document.getElementById('mo-checkout-form');
+	var modalEl      = document.getElementById('mo-checkout-confirm-modal');
+	var btnConfirm   = document.getElementById('mo-checkout-confirm');
+	var btnCancel    = document.getElementById('mo-checkout-cancel');
+	var confirmLabel = document.getElementById('mo-checkout-confirm-label');
+	if (checkoutForm && modalEl && btnConfirm) {
+		if (modalEl.parentNode !== document.body) {
+			document.body.appendChild(modalEl);
+		}
+		var checkoutConfirmed = false;
+		var fallbackBackdrop = null;
+		var fallbackOpen = false;
+
+		function hasBootstrapModal() {
+			return !!(window.bootstrap && window.bootstrap.Modal);
+		}
+
+		function showFallbackModal() {
+			if (fallbackOpen) return;
+			fallbackOpen = true;
+			if (!fallbackBackdrop) {
+				fallbackBackdrop = document.createElement('div');
+				fallbackBackdrop.className = 'modal-backdrop fade show';
+				document.body.appendChild(fallbackBackdrop);
+			}
+			modalEl.style.display = 'block';
+			modalEl.classList.add('show');
+			modalEl.removeAttribute('aria-hidden');
+			modalEl.setAttribute('aria-modal', 'true');
+			document.body.classList.add('modal-open');
+			try { modalEl.focus(); } catch (err) {}
+		}
+
+		function hideFallbackModal() {
+			fallbackOpen = false;
+			modalEl.classList.remove('show');
+			modalEl.style.display = 'none';
+			modalEl.setAttribute('aria-hidden', 'true');
+			modalEl.removeAttribute('aria-modal');
+			document.body.classList.remove('modal-open');
+			if (fallbackBackdrop && fallbackBackdrop.parentNode) {
+				fallbackBackdrop.parentNode.removeChild(fallbackBackdrop);
+			}
+			fallbackBackdrop = null;
+		}
+
+		function openCheckoutModal() {
+			if (hasBootstrapModal()) {
+				window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+			} else {
+				showFallbackModal();
+			}
+		}
+
+		function closeCheckoutModal() {
+			if (hasBootstrapModal()) {
+				var inst = window.bootstrap.Modal.getInstance(modalEl);
+				if (inst) inst.hide();
+			}
+			hideFallbackModal();
+		}
+
+		function resetCheckoutState() {
+			checkoutConfirmed = false;
+			btnConfirm.disabled = false;
+			if (btnCancel) btnCancel.disabled = false;
+			if (confirmLabel) confirmLabel.textContent = 'เลิกงาน';
+		}
+
+		var dismissBtns = modalEl.querySelectorAll('[data-bs-dismiss="modal"]');
+		for (var j = 0; j < dismissBtns.length; j++) {
+			dismissBtns[j].addEventListener('click', function () {
+				if (fallbackOpen) hideFallbackModal();
+			});
+		}
+		modalEl.addEventListener('click', function (e) {
+			if (fallbackOpen && e.target === modalEl) {
+				hideFallbackModal();
+			}
+		});
+		document.addEventListener('keydown', function (e) {
+			if (fallbackOpen && e.key === 'Escape') {
+				hideFallbackModal();
+			}
+		});
+
+		checkoutForm.addEventListener('submit', function (e) {
+			if (checkoutConfirmed) return;
+			e.preventDefault();
+			openCheckoutModal();
+		});
+
+		btnConfirm.addEventListener('click', function () {
+			if (checkoutConfirmed) return;
+			checkoutConfirmed = true;
+			btnConfirm.disabled = true;
+			if (btnCancel) btnCancel.disabled = true;
+			if (confirmLabel) confirmLabel.textContent = 'กำลังบันทึก...';
+			checkoutForm.submit();
+		});
+
+		window.addEventListener('pageshow', function () {
+			resetCheckoutState();
+			closeCheckoutModal();
+		});
+	}
 })();
 </script>
