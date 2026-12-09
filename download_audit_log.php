@@ -1,6 +1,11 @@
 <?php
 // ดาวน์โหลดไฟล์ Audit Log รายเดือน (เฉพาะผู้ดูแลระบบเท่านั้น)
 if (session_status() === PHP_SESSION_NONE) {
+	ini_set('session.gc_maxlifetime', 1800);
+	ini_set('session.cookie_httponly', 1);
+	ini_set('session.cookie_samesite', 'Lax');
+	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
+	session_name('MO2570');
 	@session_start();
 }
 require_once __DIR__ . '/mainfile.php';
@@ -19,6 +24,11 @@ if (!is_file($path)) {
 }
 
 mo_sec_audit_log('audit_download', (string)($_SESSION['admin_user'] ?? 'admin'), "ดาวน์โหลดไฟล์ audit_log/{$ym}.log", 'admin', 'ACTION');
+
+clearstatcache(true, $path);
+while (ob_get_level() > 0) {
+	@ob_end_clean();
+}
 
 header('Content-Type: text/plain; charset=UTF-8');
 header('Content-Disposition: attachment; filename="' . $ym . '.log"');
