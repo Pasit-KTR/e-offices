@@ -1,135 +1,95 @@
-<?php 
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+<?php
+require_once __DIR__ . '/_auth.php';
+mo_del_require_auth();
+
+$year = trim((string)($_GET['year'] ?? $_POST['year'] ?? ''));
+$search = trim((string)($_REQUEST['search'] ?? ''));
+$year_qs = ($year !== '') ? ('&year=' . urlencode($year)) : '';
+$search_qs = ($search !== '') ? ('&search=' . urlencode($search)) : '';
+
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+list($where_no_kw, $where_sql) = mo_del_build_where($year, $search);
+$limit = 10;
+$SUMPAGE = intval($db->num_rows(TB_APPROVAL, "id", $where_no_kw));
+$page = intval($_GET['page'] ?? 1);
+if ($page < 1) $page = 1;
+$rt = $SUMPAGE % $limit;
+$totalpage = ($rt != 0) ? (int)floor($SUMPAGE / $limit) + 1 : (int)floor($SUMPAGE / $limit);
+if ($totalpage > 0 && $page > $totalpage) $page = $totalpage;
+$goto = ($page - 1) * $limit;
 ?>
- <TABLE width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
-    <TR>
-		<TD Valign="top" >
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-
-if($_GET['year']){
-	$SQLwhere = " year='".$_GET['year']."' ";
-	$SQLwhere2 = " WHERE year='".$_GET['year']."' ";
-}
-
-$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." $SQLwhere2  ");
-$arr['approval'] = $db->fetch($res['approval']);
-
-$res['category'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." WHERE name='".$arr['approval']['year']."' ");
-$arr['category'] = $db->fetch($res['category']);
+<TABLE width="100%" border="0" align="left" cellpadding="0" cellspacing="0">
+	<TR>
+		<TD Valign="top">
+			<form name="form3" method="post" action="?name=del&amp;file=approval&amp;op=approval_read<?= mo_del_esc($year_qs); ?>">
+				<table width="100%" border="0" align="left" cellpadding="0" cellspacing="0">
+					<tr class="unnamed1">
+						<td align="left" width="60%" class="unnamed2"><A HREF="?name=del&amp;file=from">&nbsp;&nbsp;<img alt="ย้อนกลับ" src="images/back.png" align="absmiddle"></A>&nbsp;&nbsp;<B>ทะเบียนไปราชการ <?= WEB_AREA; ?> ปี <?= mo_del_esc($year !== '' ? $year : 'ทั้งหมด'); ?></B></td>
+						<td width="20%" class="unnamed2"><div align="right"><B>ระบุชื่อหนังสือที่ต้องการค้นหา&nbsp;&nbsp;</B></div></td>
+						<td align="right" width="15%"><input name="search" type="text" id="search" value="<?= mo_del_esc($search); ?>"></td>
+						<td width="5%"><div align="right"><input type="submit" name="Submit2" value="ค้นหา">&nbsp;&nbsp;</div></td>
+					</tr>
+				</table>
+			</form>
+		</TD>
+	</TR>
+	<TR>
+		<TD Valign="top">
+			<form action="?name=del&amp;file=approvaldel&amp;op=approval_del&amp;action=multidel<?= mo_del_esc($year_qs); ?>" name="myform" method="post">
+				<input type="hidden" name="year" value="<?= mo_del_esc($year); ?>">
+				<table width="100%" border="0" align="center" cellpadding="0" cellspacing="1">
+					<tr height="25" bgcolor="#336633">
+						<td width="5%" align="center"><font color="#FFFFFF"><B>ลำดับ</B></font></td>
+						<td width="60%" align="center"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
+						<td width="35%" align="center"><font color="#FFFFFF"><B>ลบ</B></font></td>
+					</tr>
+<?php
+$res['approval'] = $db->select_query("SELECT * FROM " . TB_APPROVAL . " {$where_sql} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+if ($res['approval']) {
+	while ($arr['approval'] = $db->fetch($res['approval'])) {
 ?>
-
-<form name="form3" method="post" action="?name=del&file=approval&year=<?php  echo $arr['category']['name']; ?>">
-<table width=100%  border="0" align="left" cellpadding="0" cellspacing="0">
-    <tr class="unnamed1">
-	<td align="left" width="60%" class="unnamed2"><A HREF="?name=del&file=from">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>ทะเบียนรับหนังสือราชการ <?=WEB_AREA;?> ปี <?php  echo $arr['category']['name']; ?></B></td>
-	<td width="20%" class="unnamed2"><div align="right"><B>ระบุชื่อหนังสือที่ต้องการคันหา&nbsp;&nbsp;</B> </div></td>
-	<td align="right" width="15%"><input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($_REQUEST['search'] ?? ''), ENT_QUOTES, 'UTF-8');?>"></td>
-	<td width="5%"><div align="right"><input type="submit" name="Submit2" value="ค้นหา">&nbsp;&nbsp;</div></td>
-    </tr>
-  </table>
-  </form>
-</td>
-</tr>
-<tr>
-<td Valign="top" >
- <form action="?name=del&file=approvaldel&op=approval_del&action=multidel" name="myform" method="post">
-<table width=100%  height=500   border="0" align="left" cellpadding="0" cellspacing="0">
-    <tr >
-		<td Valign="top" >
-<table width="100%"   border="0" align="center" cellpadding="0" cellspacing="1" bordercolor="#999999" bordercolordark="#FFFFFF">
-	<tr height=25 bgcolor="#336633">
-		<td width="5%"align="center"><font color="#FFFFFF"><B>ลำดับ</B></font></td>
-		<td width="60%"align="center"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
-		<td width="35%"align="center"><font color="#FFFFFF"><B>ลบ</B></font></td>
-	</tr>
-<?php 
-if($_GET['year']){
-	$SQLwhere = " year='".$_GET['year']."' ";
-	$SQLwhere2 = " WHERE year='".$_GET['year']."' ";
+					<tr bgcolor="#FFFFFF">
+						<td align="left" valign="top">&nbsp;<?php echo thainumDigit($arr['approval']['id']); ?></td>
+						<td align="left" valign="top">
+							<?php if (!empty($arr['approval']['topic'])): ?>
+								&nbsp;<?php echo thainumDigit($arr['approval']['topic']); ?>
+							<?php else: echo "&nbsp;<font color=red>หนังสือค้างส่ง</font>"; endif; ?>
+						</td>
+						<td align="center" valign="top">
+							<input type="checkbox" name="list[]" value="<?php echo intval($arr['approval']['id']); ?>">
+							<?php
+							$res['comment'] = $db->select_query("SELECT id FROM " . TB_APPROVAL_COMMENT . " WHERE approval_id='" . intval($arr['approval']['id']) . "' ORDER BY id");
+							if ($res['comment']) {
+								while ($arr['comment'] = $db->fetch($res['comment'])) {
+							?>
+									<input type="checkbox" name="list[]" value="<?php echo intval($arr['comment']['id']); ?>">
+							<?php
+								}
+							}
+							?>
+						</td>
+					</tr>
+					<tr>
+						<td colspan="3" height="1" class="dotline"></td>
+					</tr>
+<?php
+	}
 }
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 10 ;
-$SUMPAGE = $db->num_rows(TB_APPROVAL,"id","$SQLwhere and  topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%'  ");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
-}
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
-
-$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." $SQLwhere2 and topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' ORDER BY id DESC LIMIT $goto, $limit ");
-$count=0;
-while($arr['approval'] = $db->fetch($res['approval'])){
-
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['category']."'  ");
-$arr['user'] = $db->fetch($res['user']);
- ?> 
- <tr bgcolor="#FFFFFF">
-	<td  align="left"valign="top">&nbsp;<?php echo thainumDigit($arr['approval']['id']); ?></td>
-	
-	<td  align="left"valign="top">
-	<?php 
-					 if($arr['approval']['topic']){ 	  
+$db->closedb();
 ?>
-	&nbsp;<?php echo thainumDigit($arr['approval']['topic']); ?>
-<?php  } else {echo "&nbsp;<font color=red>หนังสือค้างส่ง</font>";}?>		
-	</td>
-	<td align="center"valign="top"><input type="checkbox" name="list[]" value="<?php  echo $arr['approval']['id'];?>">
-
-
-<?php 
-
-
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-
-		$res['comment'] = $db->select_query("SELECT * FROM ".TB_APPROVAL_COMMENT." WHERE approval_id='".$arr['approval']['id']."' ORDER BY id ");
-		$count=0;
-		while($arr['comment'] = $db->fetch($res['comment'])){
-
-?>	
-<input type="checkbox" name="list[]" value="<?php  echo $arr['comment']['id'];?>">
-<?php 
-$count++;
-
-}
-
-//จบการแสดงข่าวสาร
-?>
-
-											</td>
-  </tr>
-                                          <tr>
-                                            <td colspan="7" height="1" class="dotline"></td>
-                                          </tr>
-
-<?php 
-}
-?>
-  
-</table>	
-<div align=right>
-				<?php 
-				SplitPage($page,$totalpage,"?name=del&file=approval&op=approval_read&year=".$arr['category']['name']."&search=$search");
-				echo $ShowSumPages ;
-				echo $ShowPages ;
-				?>
- <input type="button" name="CheckAll" value="Check All" onclick="checkAll(document.myform)" >
- <input type="button" name="UnCheckAll" value="Uncheck All" onclick="uncheckAll(document.myform)" >
- <input type="hidden" name="ACTION" value="approval_del">
- <input type="submit" value="Delete" onclick="return delConfirm(document.myform)">
- </form>
- </div>
-
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
+				</table>
+				<div align="right">
+					<?php
+					SplitPage($page, $totalpage, "?name=del&file=approval&op=approval_read" . $year_qs . $search_qs);
+					echo $ShowSumPages ?? '';
+					echo $ShowPages ?? '';
+					?>
+					<input type="button" name="CheckAll" value="Check All" onclick="checkAll(document.myform)">
+					<input type="button" name="UnCheckAll" value="Uncheck All" onclick="uncheckAll(document.myform)">
+					<input type="hidden" name="ACTION" value="approval_del">
+					<input type="submit" value="Delete" onclick="return delConfirm(document.myform)">
+				</div>
+			</form>
+		</TD>
+	</TR>
+</TABLE>

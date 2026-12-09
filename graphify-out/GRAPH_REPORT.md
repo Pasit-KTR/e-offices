@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 2337 nodes · 3153 edges · 663 communities (53 shown, 610 thin omitted)
-- Extraction: 85% EXTRACTED · 15% INFERRED · 0% AMBIGUOUS · INFERRED: 467 edges (avg confidence: 0.85)
+- 2343 nodes · 3163 edges · 664 communities (54 shown, 610 thin omitted)
+- Extraction: 85% EXTRACTED · 15% INFERRED · 0% AMBIGUOUS · INFERRED: 471 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `83d8e31f`
+- Built from commit: `2ff6bd4e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -33,7 +33,7 @@
 - readnews.php
 - Security
 - thai-datepicker.js
-- tkk1_format.in.php
+- _tkk2_helpers.php
 - class.mysql.php
 - fonts.in.php
 - system_images.in.php
@@ -51,7 +51,7 @@
 - time_config.in.php
 - Router
 - tkk4_addtabain.php
-- DB
+- mysql_fetch_array
 - approval/readtwo.php
 - addschoolska.php
 - car_add.php
@@ -110,7 +110,7 @@
 ## God Nodes (most connected - your core abstractions)
 1. `mysql_query()` - 87 edges
 2. `mysql_fetch_assoc()` - 50 edges
-3. `mysql_real_escape_string()` - 47 edges
+3. `mysql_real_escape_string()` - 48 edges
 4. `Security` - 45 edges
 5. `DocumentFormModel` - 33 edges
 6. `mysql_num_rows()` - 33 edges
@@ -134,7 +134,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (663 total, 610 thin omitted)
+## Communities (664 total, 610 thin omitted)
 
 ### Community 0 - ".fetchAll"
 Cohesion: 0.05
@@ -145,24 +145,24 @@ Cohesion: 0.07
 Nodes (86): mo_csrf_token(), mo_login_rate_check(), mo_login_rate_fail(), mo_login_rate_file(), mo_login_rate_reset(), ThaiTimeConvert(), mo_staff_is_admin_id(), mo_social_render_profile_widget() (+78 more)
 
 ### Community 2 - "mysql_query"
-Cohesion: 0.05
-Nodes (37): mysql_num_rows(), mysql_query(), mo_user_ensure_home_view_mode_col(), approval_count_unread(), mo_cw_ensure_columns(), car_count_unread(), tkk6_1_count_unread(), kamsang_count_unread() (+29 more)
+Cohesion: 0.04
+Nodes (25): mysql_num_rows(), mo_user_ensure_home_view_mode_col(), approval_count_unread(), mo_cw_ensure_columns(), car_count_unread(), tkk6_1_count_unread(), kamsang_count_unread(), tkk16_count_unread() (+17 more)
 
 ### Community 3 - "function.in.php"
 Cohesion: 0.05
 Nodes (20): dirsize(), mo_admin_pin_check(), mo_admin_pin_configured(), mo_admin_pin_hash(), mo_admin_pin_state(), mo_captcha_status_file(), mo_csrf_ok(), mo_enforce_session_idle_timeout() (+12 more)
 
 ### Community 4 - "mysql_fetch_assoc"
-Cohesion: 0.17
-Nodes (34): mysql_errno(), mysql_error(), mysql_fetch_assoc(), mo_approval_backfill_snapshots(), mo_approval_backfill_user_snapshots(), mo_approval_ensure_snapshot_schema(), mo_approval_resolve_person_names(), mo_approval_save_requester_snapshot() (+26 more)
+Cohesion: 0.19
+Nodes (37): mysql_errno(), mysql_error(), mysql_fetch_assoc(), mysql_query(), mo_approval_backfill_snapshots(), mo_approval_backfill_user_snapshots(), mo_approval_ensure_snapshot_schema(), mo_approval_resolve_person_names() (+29 more)
 
 ### Community 5 - "mysql_real_escape_string"
-Cohesion: 0.12
-Nodes (22): mysql_fetch_array(), mysql_real_escape_string(), CheckAdmin(), CheckLevel(), CheckLevelUser(), CheckLevelUsersch(), CheckSecretReader(), CheckUser() (+14 more)
+Cohesion: 0.19
+Nodes (23): mysql_real_escape_string(), CheckAdmin(), CheckLevel(), CheckLevelUser(), CheckLevelUsersch(), CheckSecretReader(), CheckUser(), CheckUsersch() (+15 more)
 
 ### Community 6 - "years.in.php"
-Cohesion: 0.10
-Nodes (23): mo_active_year(), mo_hex_mix(), mo_is_readonly_year(), mo_year_color_presets(), mo_year_default_color(), mo_year_sanitize_color(), mo_year_theme(), mo_years_config_path() (+15 more)
+Cohesion: 0.07
+Nodes (41): {closure#1}(), {closure#2}(), _mo_tkk1_fmt_clean_inline_tree(), _mo_tkk1_fmt_clean_style(), _mo_tkk1_fmt_consume_leading_ws(), _mo_tkk1_fmt_finalize_paragraph(), _mo_tkk1_fmt_get_style_prop(), _mo_tkk1_fmt_node_has_visible_content() (+33 more)
 
 ### Community 7 - "calendars"
 Cohesion: 0.10
@@ -204,13 +204,13 @@ Nodes (19): setBold(), setCenter(), setColor(), setEmail(), setFlash(), setglow(
 Cohesion: 0.23
 Nodes (20): bindDurationTarget(), recalc(), closePopup(), countWeekdaysInclusive(), enhanceDateInput(), ensurePopup(), injectStyles(), isoToThai() (+12 more)
 
-### Community 19 - "tkk1_format.in.php"
-Cohesion: 0.20
-Nodes (17): {closure#1}(), {closure#2}(), _mo_tkk1_fmt_clean_inline_tree(), _mo_tkk1_fmt_clean_style(), _mo_tkk1_fmt_consume_leading_ws(), _mo_tkk1_fmt_finalize_paragraph(), _mo_tkk1_fmt_get_style_prop(), _mo_tkk1_fmt_node_has_visible_content() (+9 more)
+### Community 19 - "_tkk2_helpers.php"
+Cohesion: 0.18
+Nodes (9): tkk2_history_user(), mo_tkk2_ensure_schema(), mo_tkk2_format_category_label(), mo_tkk2_format_last_actor(), mo_tkk2_get_received_map(), mo_tkk2_get_workgroups(), mo_tkk2_log_history(), mo_tkk2_workgroup_category_value() (+1 more)
 
 ### Community 20 - "class.mysql.php"
-Cohesion: 0.13
-Nodes (10): mysql_affected_rows(), mysql_connect(), __mysql_ensure_link(), mysql_escape_string(), mysql_insert_id(), mysql_pconnect(), mysql_select_db(), mo_approval_requester_info() (+2 more)
+Cohesion: 0.10
+Nodes (10): DB, mysql_affected_rows(), mysql_connect(), __mysql_ensure_link(), mysql_escape_string(), mysql_insert_id(), mysql_pconnect(), mysql_select_db() (+2 more)
 
 ### Community 21 - "fonts.in.php"
 Cohesion: 0.23
@@ -267,6 +267,10 @@ Nodes (7): mo_time_config_path(), mo_time_default_config(), mo_time_effective_re
 ### Community 36 - "tkk4_addtabain.php"
 Cohesion: 0.33
 Nodes (5): moTkk4SelectAllSchools(), moTkk4SelectGroup(), moTkk4ToggleDest(), moTkk4ToggleExtOther(), moTkk4UpdateCount()
+
+### Community 37 - "mysql_fetch_array"
+Cohesion: 0.20
+Nodes (4): mysql_fetch_array(), {closure#1}(), {closure#1}(), {closure#1}()
 
 ### Community 38 - "approval/readtwo.php"
 Cohesion: 0.28
@@ -354,17 +358,17 @@ Nodes (3): moGcalAddRow(), moGcalReindex(), moGcalRemoveRow()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `mysql_query()` connect `mysql_query` to `.fetchAll`, `telegram.in.php`, `mysql_fetch_assoc`, `DB`, `mysql_real_escape_string`, `_calendar_helpers.php`, `class.mysql.php`, `tkk1_refs.in.php`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Why does `mysql_query()` connect `mysql_fetch_assoc` to `.fetchAll`, `telegram.in.php`, `mysql_query`, `mysql_fetch_array`, `_calendar_helpers.php`, `_tkk2_helpers.php`, `class.mysql.php`, `tkk1_refs.in.php`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Are the 79 inferred relationships involving `mysql_query()` (e.g. with `mo_approval_backfill_snapshots()` and `mo_approval_backfill_user_snapshots()`) actually correct?**
   _`mysql_query()` has 79 INFERRED edges - model-reasoned connections that need verification._
 - **Should `.fetchAll` be split into smaller, more focused modules?**
   _Cohesion score 0.05098910398815191 - nodes in this community are weakly interconnected._
 - **Why does `Security` connect `Security` to `.fetchAll`, `tkk4_addtabain.php`, `car_add.php`, `circular_addbook.php`, `.e`, `approval_add.php`, `register_export_tools.php`, `kamsang_addtabain.php`, `tkk6_addsick.php`, `tkk6_leave.php`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Are the 47 inferred relationships involving `mysql_fetch_assoc()` (e.g. with `mo_approval_backfill_snapshots()` and `mo_approval_backfill_user_snapshots()`) actually correct?**
   _`mysql_fetch_assoc()` has 47 INFERRED edges - model-reasoned connections that need verification._
 - **Should `telegram.in.php` be split into smaller, more focused modules?**
   _Cohesion score 0.06661991584852735 - nodes in this community are weakly interconnected._
-- **Why does `mysql_real_escape_string()` connect `mysql_real_escape_string` to `.fetchAll`, `telegram.in.php`, `mysql_query`, `mysql_fetch_assoc`, `DB`, `thainumDigit`, `_calendar_helpers.php`, `class.mysql.php`, `tkk1_refs.in.php`?**
+- **Why does `mysql_real_escape_string()` connect `mysql_real_escape_string` to `.fetchAll`, `telegram.in.php`, `mysql_query`, `mysql_fetch_assoc`, `mysql_fetch_array`, `thainumDigit`, `_calendar_helpers.php`, `_tkk2_helpers.php`, `class.mysql.php`, `tkk1_refs.in.php`?**
   _High betweenness centrality (0.012) - this node is a cross-community bridge._
