@@ -29,3 +29,12 @@ backups/system_images_defaults/
 Thumbs.db
 *.tmp
 *.bak
+
+# Graphify local-only / heavy generated files (keep graph.json & GRAPH_REPORT.md shared in git)
+graphify-out/graph.html
+graphify-out/.graphify_root
+graphify-out/.graphify_cache/
+graphify-out/cache/
+graphify-out/.graphify_*.json
+graphify-out/manifest.json
+.graphify_cache/

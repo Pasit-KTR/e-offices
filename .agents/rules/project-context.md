@@ -8,8 +8,8 @@ trigger: always_on
 - **Project:** E-Offices (ระบบสำนักงานอิเล็กทรอนิกส์ — Modernized PHP MVC + Legacy Hybrid)
 - **GitHub Private Repo:** `Pasit-KTR/e-offices` (`https://github.com/Pasit-KTR/e-offices.git`, branch `main`)
 - **Production Server:** Ubuntu 26.04.1 LTS x86_64 with **aaPanel** (Nginx + PHP 8.x + MariaDB/MySQL)
-- **Local Dev Path (original machine):** `D:\xampp\htdocs\e-offices` (clean installer & GitHub repo); `D:\xampp\htdocs\new-myoffices-MVC` (original dev copy).
-- **Versioning:** Stored in `VERSION` (currently `1.0.5`). Releases are tagged (`v1.0`, `v1.0.1`, ...). Production updates/downgrades via 1-Click GitHub Updater (`?name=admin&file=system_update`).
+- **Development Workflow (Cloud / Anywhere):** พัฒนาและแก้ไขโค้ดผ่าน GitHub (`Pasit-KTR/e-offices`, branch `main`) ได้จากทุกเครื่อง (Antigravity Cloud / เครื่องใดก็ได้) โดยไม่ต้องรันเซิร์ฟเวอร์จำลองในเครื่อง ตรวจ syntax ด้วย `php -l` แล้ว deploy ขึ้น Production aaPanel (`e-office.sesaok.go.th`) ผ่าน 1-Click GitHub Updater (มี Local Rollback 5 รุ่นล่าสุด)
+- **Versioning:** Stored in `VERSION` (read current value from `VERSION`). Releases are tagged (`v1.0`, `v1.0.1`, ...). Production updates/downgrades via 1-Click GitHub Updater (`?name=admin&file=system_update`).
 
 ## 2. Database Architecture (Core DB vs Yearly Saraban DBs)
 - **Core System DB (`CORE_DB_NAME` / `AUTH_DB_NAME` in `includes/config.local.php`):**
@@ -32,6 +32,9 @@ trigger: always_on
 - **Automatic PDF Received Stamp:** `assets/vendor/pdf-lib/pdf-lib.min.js` + `assets/js/pdf-stamp.js` + `modules/tkk2/stamp_info.php` using `laysen/Received stamp.png` (offline/intranet-ready).
 - **Dynamic Executive Google Calendars:** `includes/google_calendar.in.php` + `modules/admin/google_calendar.php` (`director`, `deputy`, `other`).
 - **Zero-Image Priority/Status Badges:** `includes/years.in.php` output buffer automatically converts legacy `<img src="myoffice/(1|2|3|4|100).png">` into lightweight CSS badges (`ปกติ`, `ด่วน`, `ด่วนมาก`, `ด่วนที่สุด`, `✓ เสร็จสิ้น`).
+- **Shared Graphify Knowledge Graph (`graphify-out/`):** `graphify-out/GRAPH_REPORT.md`, `graphify-out/graph.json`, `.graphifyignore`, และ `.agents/skills/graphify/` ถูกเก็บไว้ใน private repo เพื่อให้ AI บนทุกเครื่องใช้บริบทโครงสร้างโค้ดร่วมกันได้ทันที (และถูกข้ามอัตโนมัติใน `modules/admin/system_update.php` ไม่หลุดขึ้น Production):
+  - เมื่อต้องสำรวจสถาปัตยกรรมหรือไล่ความสัมพันธ์ข้ามไฟล์ ให้อ่าน `graphify-out/GRAPH_REPORT.md` หรือคิวรี `graphify-out/graph.json` ผ่าน CLI (`graphify query`, `path`, `explain`, `def`, `callers`, `callees`, `outline`; ติดตั้งเร็วด้วย `uv tool install "graphifyy[sql]"`)
+  - เมื่อแก้โครงสร้างไฟล์/ฟังก์ชันสำคัญก่อน release ให้อัปเดตกราฟแบบไม่ใช้ LLM ด้วย `GRAPHIFY_BACKEND=none graphify update . && GRAPHIFY_BACKEND=none graphify cluster-only . --no-viz --no-label` และห้าม commit `graphify-out/graph.html`, `.graphify_root`, `manifest.json` หรือไฟล์แคชใน `graphify-out/` (ถูกกันไว้ใน `.gitignore` แล้ว)
 
 ## 4. Coding & Security Rules (MUST FOLLOW)
 - **Language:** Respond concisely in **Thai** unless asked otherwise.

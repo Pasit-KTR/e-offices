@@ -580,24 +580,27 @@ td.mo-col a font[size="5px" i] { font-size: var(--mo-fs-base); font-weight: 600;
 td.mo-col a font[color] { color: inherit; }
 td.mo-col a { line-height: 1.9; }
 td.mo-col hr { border-top-color: var(--mo-border); margin: var(--mo-space-3) 0; }
-td.mo-col .mo-card__title { font-size: var(--mo-fs-lg); }
+td.mo-col .mo-card__title { font-size: var(--mo-fs-lg); text-align: center; }
 
 /* เอกสารรอดำเนินการ */
-.mo-waitlist { margin-bottom: var(--mo-space-2); }
-.mo-waitlist > a { display: block; color: var(--mo-text); text-decoration: none; line-height: 1.5; }
+.mo-waitlist { margin-bottom: var(--mo-space-2); text-align: center; }
+.mo-waitlist > a {
+	display: flex; align-items: center; justify-content: center; width: 100%;
+	color: var(--mo-text); text-decoration: none; line-height: 1.5; text-align: center;
+}
 /* แฟ้มที่ไม่มีเรื่องรอ: ลิงก์ว่าง ไม่ต้องแสดงและไม่ต้องเป็นจุดหยุดของปุ่ม Tab */
 .mo-waitlist > a:not(:has(.mo-wait)) { display: none; }
 .mo-wait {
-	display: flex; flex-direction: column; align-items: center; gap: 4px;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; gap: 4px;
 	padding: var(--mo-space-2) var(--mo-space-1); border-bottom: 1px solid var(--mo-subtle);
 	font-size: var(--mo-fs-base); line-height: 1.4; text-align: center;
 }
 .mo-waitlist > a:hover .mo-wait { background: var(--mo-stripe); }
 .mo-waitlist > a:hover .mo-wait__label { color: var(--mo-primary-dark); text-decoration: underline; }
-.mo-wait__label { min-width: 0; }
+.mo-wait__label { min-width: 0; text-align: center; }
 .mo-waitlist:not(.mo-waitlist--extra):not(:has(.mo-wait))::before {
 	content: "ไม่มีเอกสารรอดำเนินการ"; display: block; padding: var(--mo-space-2) var(--mo-space-1);
-	color: var(--mo-muted); font-size: var(--mo-fs-sm);
+	color: var(--mo-muted); font-size: var(--mo-fs-sm); text-align: center;
 }
 
 /* กล่องเข้าสู่ระบบ */
@@ -928,6 +931,9 @@ img[src$="myoffice/4.png"] { background: #FF0000; }
 	.mo-waitlist a {
 		display: flex;
 		align-items: center;
+		justify-content: center;
+		width: 100%;
+		text-align: center;
 		min-height: 44px;
 		padding: 8px 12px;
 		border-radius: 8px;

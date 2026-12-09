@@ -1,0 +1,37 @@
+# 3rd-party / vendor libraries
+assets/vendor/
+assets/fonts/
+
+# Binary assets, icons, PDFs, uploads & runtime dirs
+images/
+laysen/
+manual/
+capcha/monofont.ttf
+adminicon/
+approvalicon/
+caricon/
+tkk1icon/
+tkk2icon/
+tkk5icon/
+tkk6icon/
+tkknolaicon/
+usericon/
+userschicon/
+audit_log/
+backups/
+data/
+data25*/
+graphify-out/
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.ico
+*.woff
+*.woff2
+*.ttf
+*.eot
+*.map
+*.min.js
+*.min.css

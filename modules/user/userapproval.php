@@ -24,18 +24,16 @@ if (defined('TB_WORKING_CAT')) {
 $filter_wg = intval($_GET['wg'] ?? 0);
 $filter_q  = trim((string)($_GET['q'] ?? ''));
 
-// 2) โหลดรายชื่อบุคลากรสำนักงานทั้งหมด + สร้าง map id => ชื่อ เพื่อใช้อ้างอิงผู้พิจารณา (เรียงตาม sort_order)
+// 2) โหลดรายชื่อบุคลากรสำนักงานทั้งหมด (เรียงตาม sort_order)
 $__col_s = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'sort_order'");
 $__order_u = ($__col_s && $db->fetch($__col_s))
 	? "working ASC, (CASE WHEN sort_order > 0 THEN 0 ELSE 1 END) ASC, sort_order ASC, level ASC, id ASC"
 	: "working ASC, level ASC, id ASC";
 $users = array();
-$user_name_map = array();
 $res_u = $db->select_query("SELECT id, category_name, posit, working FROM " . TB_user . " WHERE level > 1 AND status = '1' ORDER BY {$__order_u}");
 if ($res_u) {
 	while ($u = $db->fetch($res_u)) {
 		$users[] = $u;
-		$user_name_map[intval($u['id'])] = trim((string)($u['category_name'] ?? ''));
 	}
 }
 
@@ -60,7 +58,7 @@ if ($res_yl && ($yl = $db->fetch($res_yl))) {
 }
 if ($yearla_name !== '') {
 	$yl_esc = mysql_real_escape_string($yearla_name);
-	$res_la = $db->select_query("SELECT id, cat, category, la, date1, date2, comment1 FROM " . TB_TKK6 . " WHERE yearla='{$yl_esc}' AND '{$today_esc}' BETWEEN date1 AND date2 ORDER BY id DESC");
+	$res_la = $db->select_query("SELECT id, cat, la FROM " . TB_TKK6 . " WHERE yearla='{$yl_esc}' AND '{$today_esc}' BETWEEN date1 AND date2 ORDER BY id DESC");
 	if ($res_la) {
 		while ($lr = $db->fetch($res_la)) {
 			$cid = intval($lr['cat'] ?? 0);
@@ -73,7 +71,7 @@ if ($yearla_name !== '') {
 
 // 5) โหลดข้อมูลไปราชการวันนี้ทั้งหมด (รวมที่ยังไม่เสนอ / รอพิจารณา / อนุมัติแล้ว) (1 query)
 $travel_map = array();
-$res_ap = $db->select_query("SELECT id, cat, category, person, date, date1, comment FROM " . TB_APPROVAL . " WHERE '{$today_esc}' BETWEEN date AND date1 ORDER BY id DESC");
+$res_ap = $db->select_query("SELECT id, cat, person FROM " . TB_APPROVAL . " WHERE '{$today_esc}' BETWEEN date AND date1 ORDER BY id DESC");
 if ($res_ap) {
 	while ($ap = $db->fetch($res_ap)) {
 		$cid = intval($ap['cat'] ?? 0);
@@ -113,104 +111,15 @@ foreach ($users as $u) {
 	$tr  = isset($travel_map[$uid]) ? $travel_map[$uid] : null;
 
 	$t_in  = $att ? trim((string)($att['timeout'] ?? '')) : '';
-	$t_out = $att ? trim((string)($att['timeout2'] ?? '')) : '';
 	$pw    = $att ? trim((string)($att['p_work'] ?? '')) : '';
 
-	$notes = array();
-	$has_leave = false;
-	$has_travel = false;
-
-	if ($la) {
-		$has_leave = true;
-		$d1 = !empty($la['date1']) ? thai_date_short(strtotime($la['date1'])) : '';
-		$d2 = !empty($la['date2']) ? thai_date_short(strtotime($la['date2'])) : '';
-		$range = ($d1 !== '' && $d2 !== '' && $d1 !== $d2) ? ($d1 . ' - ' . $d2) : $d1;
-		$c1 = trim((string)($la['comment1'] ?? ''));
-		$holder_id = intval($la['category'] ?? 0);
-		$holder_nm = ($holder_id > 0 && $holder_id !== $uid && !empty($user_name_map[$holder_id])) ? $user_name_map[$holder_id] : '';
-
-		if ($c1 === 'อนุญาต') {
-			$la_st = 'อนุญาต';
-			$la_cls = 'text-bg-success';
-		} elseif ($c1 === 'ไม่อนุญาต') {
-			$la_st = 'ไม่อนุญาต';
-			$la_cls = 'text-bg-danger';
-		} elseif ($c1 === 'ส่งคืน') {
-			$la_st = 'ส่งคืนแก้ไข';
-			$la_cls = 'text-bg-danger';
-		} elseif ($c1 === '' || $c1 === '1' || $c1 === '2') {
-			$la_st = 'ยังไม่เสนอแฟ้ม';
-			$la_cls = 'text-bg-secondary';
-		} elseif ($holder_nm !== '') {
-			$la_st = 'รอ ' . $holder_nm . ' พิจารณา';
-			$la_cls = 'text-bg-warning text-dark';
-		} elseif ($c1 === '3' || $c1 === '4') {
-			$la_st = 'รอเจ้าหน้าที่วันลาพิจารณา';
-			$la_cls = 'text-bg-warning text-dark';
-		} elseif ($c1 === '5' || $c1 === '6') {
-			$la_st = 'รอผู้อำนวยการกลุ่มพิจารณา';
-			$la_cls = 'text-bg-warning text-dark';
-		} elseif ($c1 === '7' || $c1 === '8') {
-			$la_st = 'รอรองผู้อำนวยการพิจารณา';
-			$la_cls = 'text-bg-warning text-dark';
-		} elseif ($c1 === '9' || $c1 === '10') {
-			$la_st = 'รอผู้บริหารพิจารณา';
-			$la_cls = 'text-bg-warning text-dark';
-		} else {
-			$la_st = 'รอพิจารณา (' . $c1 . ')';
-			$la_cls = 'text-bg-warning text-dark';
-		}
-
-		$notes[] = array(
-			'text' => 'ลา' . trim((string)($la['la'] ?? '')) . ' · ' . $la_st,
-			'cls'  => $la_cls,
-			'href' => '',
-		);
-	}
-	if ($tr) {
-		$has_travel = true;
-		$d1 = !empty($tr['date']) ? thai_date_short(strtotime($tr['date'])) : '';
-		$d2 = !empty($tr['date1']) ? thai_date_short(strtotime($tr['date1'])) : '';
-		$range = ($d1 !== '' && $d2 !== '' && $d1 !== $d2) ? ($d1 . ' - ' . $d2) : $d1;
-		$ap_c = trim((string)($tr['comment'] ?? ''));
-		$holder_id = intval($tr['category'] ?? 0);
-		$owner_id  = intval($tr['cat'] ?? 0);
-		$holder_nm = ($holder_id > 0 && $holder_id !== $owner_id && !empty($user_name_map[$holder_id])) ? $user_name_map[$holder_id] : '';
-
-		if ($ap_c === 'อนุมัติ') {
-			$tr_st = 'อนุมัติแล้ว';
-			$tr_cls = 'text-bg-success';
-		} elseif ($ap_c === 'ไม่อนุมัติ') {
-			$tr_st = 'ไม่อนุมัติ';
-			$tr_cls = 'text-bg-danger';
-		} elseif ($ap_c === '' || $ap_c === 'รอเสนอแฟ้ม' || ($holder_id > 0 && $holder_id === $owner_id && $ap_c !== 'อนุมัติ')) {
-			$tr_st = 'ยังไม่เสนอแฟ้ม';
-			$tr_cls = 'text-bg-secondary';
-		} elseif ($holder_nm !== '') {
-			$tr_st = 'รอ ' . $holder_nm . ' พิจารณา';
-			$tr_cls = 'text-bg-info text-dark';
-		} else {
-			$tr_st = 'รอ' . $ap_c . 'พิจารณา';
-			$tr_cls = 'text-bg-info text-dark';
-		}
-
-		$notes[] = array(
-			'text' => 'ไปราชการ · ' . $tr_st,
-			'cls'  => $tr_cls,
-			'href' => "javascript:NewWindow('popup2.php?name=approval&file=readapproval&id=" . intval($tr['id'] ?? 0) . "','acepopup','1024','720','center','front');",
-		);
-	}
-	if ($pw !== '' && mb_strpos($pw, 'มาปฏิบัติราชการ') === false) {
-		if (stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false) {
-			$notes[] = array('text' => $pw, 'cls' => 'text-bg-primary', 'href' => '');
-		} elseif ($pw === 'ไปราชการ' && !$has_travel) {
+	$has_leave = (bool)$la;
+	$has_travel = (bool)$tr;
+	if ($pw !== '' && mb_strpos($pw, 'มาปฏิบัติราชการ') === false && stripos($pw, 'WFH') === false && mb_strpos($pw, 'นอกสถานที่') === false) {
+		if ($pw === 'ไปราชการ' && !$has_travel) {
 			$has_travel = true;
-			$notes[] = array('text' => 'ไปราชการ', 'cls' => 'text-bg-info text-dark', 'href' => '');
 		} elseif (mb_strpos($pw, 'ลา') === 0 && !$has_leave) {
 			$has_leave = true;
-			$notes[] = array('text' => $pw, 'cls' => 'text-bg-warning text-dark', 'href' => '');
-		} elseif ($pw === 'ขาดราชการ' || $pw === 'ไม่ทราบสาเหตุ') {
-			$notes[] = array('text' => $pw, 'cls' => 'text-bg-danger', 'href' => '');
 		}
 	}
 
@@ -245,7 +154,6 @@ foreach ($users as $u) {
 		'wg_id'         => $wgid,
 		'wg'            => $wg_n,
 		'status_badges' => $status_badges,
-		'notes'         => $notes,
 	);
 }
 
@@ -316,7 +224,6 @@ mo_ui_page_header(
 							<th>ชื่อ-สกุล</th>
 							<th style="width:230px;">กลุ่ม</th>
 							<th style="width:240px;">สถานะ / ข้อมูลอ้างอิง</th>
-							<th style="width:240px;">หมายเหตุ</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -329,7 +236,7 @@ mo_ui_page_header(
 							$g_cnt = $wg_counts[$r['wg_id']] ?? 0;
 					?>
 						<tr class="table-primary">
-							<td colspan="5" class="fw-bold text-primary py-2 px-3">
+							<td colspan="4" class="fw-bold text-primary py-2 px-3">
 								🏢 <?= mo_e($r['wg']) ?>
 								<span class="badge rounded-pill text-bg-light border text-secondary ms-1"><?= number_format($g_cnt) ?> คน</span>
 							</td>
@@ -350,21 +257,6 @@ mo_ui_page_header(
 									<span class="badge rounded-pill <?= mo_e($sb['cls']) ?>"><?= mo_e($sb['text']) ?></span>
 								<?php endforeach; ?>
 								</div>
-							</td>
-							<td class="text-center">
-								<?php if (!empty($r['notes'])): ?>
-									<div class="d-flex flex-wrap justify-content-center gap-1">
-									<?php foreach ($r['notes'] as $nt): ?>
-										<?php if ($nt['href'] !== ''): ?>
-											<a href="<?= mo_e($nt['href']) ?>" class="badge rounded-pill <?= mo_e($nt['cls']) ?> text-decoration-none"><?= mo_e($nt['text']) ?></a>
-										<?php else: ?>
-											<span class="badge rounded-pill <?= mo_e($nt['cls']) ?>"><?= mo_e($nt['text']) ?></span>
-										<?php endif; ?>
-									<?php endforeach; ?>
-									</div>
-								<?php else: ?>
-									<span class="text-muted">-</span>
-								<?php endif; ?>
 							</td>
 						</tr>
 					<?php endforeach; ?>
@@ -400,22 +292,11 @@ mo_ui_page_header(
 							</div>
 						</div>
 						<div class="small text-secondary mb-2">🏢 <?= mo_e($r['wg']) ?></div>
-						<div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+						<div class="d-flex flex-wrap align-items-center gap-1">
 							<?php foreach ($r['status_badges'] as $sb): ?>
 								<span class="badge rounded-pill <?= mo_e($sb['cls']) ?>"><?= mo_e($sb['text']) ?></span>
 							<?php endforeach; ?>
 						</div>
-						<?php if (!empty($r['notes'])): ?>
-							<div class="d-flex flex-wrap gap-1">
-								<?php foreach ($r['notes'] as $nt): ?>
-									<?php if ($nt['href'] !== ''): ?>
-										<a href="<?= mo_e($nt['href']) ?>" class="badge rounded-pill <?= mo_e($nt['cls']) ?> text-decoration-none"><?= mo_e($nt['text']) ?></a>
-									<?php else: ?>
-										<span class="badge rounded-pill <?= mo_e($nt['cls']) ?>"><?= mo_e($nt['text']) ?></span>
-									<?php endif; ?>
-								<?php endforeach; ?>
-							</div>
-						<?php endif; ?>
 					</div>
 				</div>
 			<?php endforeach; ?>

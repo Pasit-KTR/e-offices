@@ -145,9 +145,9 @@ while ($__duty = $db->fetch($res['duty'])){
 ?>
 <table width="100%"   border="0" cellpadding="0" cellspacing="0" valign="top">
 		<tr>		
-			<td width="15%"valign="top">
+			<td width="15%" valign="top">
 
-<h2 class="mo-card__title">หนังสือรอดำเนินการ</h2>
+<h2 class="mo-card__title text-center">หนังสือรอดำเนินการ</h2>
 <div class="mo-waitlist">
 <A HREF="?name=tkk4&category=<?=$arr['usersch']['id'];?>"><?=$tkk4_count_unread_txt ?></A>
 <A HREF="?name=tkk8&category=<?=$arr['usersch']['id'];?>"><?=$tkk8_count_unread_txt ?></A>
@@ -211,7 +211,7 @@ $sum5 = (int)($__r_car['g1']  ?? 0); $sum6 = (int)($__r_car['g2']  ?? 0); $sum7 
 $sum9 = (int)($__r_tkk6['g1'] ?? 0); $sum10 = (int)($__r_tkk6['g2'] ?? 0); $sum11 = (int)($__r_tkk6['g3'] ?? 0);
 $sum13 = (int)($__r_app['g1'] ?? 0); $sum14 = (int)($__r_app['g2'] ?? 0); $sum15 = (int)($__r_app['g3'] ?? 0);
 ?>
-<h2 class="mo-card__title">รายการเอกสารรอดำเนินการ</h2>
+<h2 class="mo-card__title text-center">รายการเอกสารรอดำเนินการ</h2>
 <div class="mo-waitlist">
 <span class="mo-wait"><span class="mo-wait__label">เสนอผู้อำนวยการกลุ่ม</span><span class="mo-pill"><?=$sum2+$sum5+$sum13+$sum9;?> ฉบับ</span></span>
 <span class="mo-wait"><span class="mo-wait__label">เสนอรองผู้อำนวยการ</span><span class="mo-pill"><?=$sum3+$sum6+$sum10+$sum14;?> ฉบับ</span></span>
@@ -455,9 +455,9 @@ $res['admin'] = $db->select_query("SELECT * FROM ".TB_ADMIN." WHERE level='1' LI
 if ($__adm_db !== DB_NAME) $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 while ($arr['admin'] = $db->fetch($res['admin'])){
 ?>
-<table width="100%"  align="center"border="0"  cellspacing="0" cellpadding="0" >
+<table width="100%"  align="center" border="0"  cellspacing="0" cellpadding="0" >
 <tr>
-<td align="left"><h2 class="mo-card__title">เอกสารรอดำเนินการ</h2>
+<td align="left"><h2 class="mo-card__title text-center">เอกสารรอดำเนินการ</h2>
 <div class="mo-waitlist">
 <?php 
 if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตรวจสิทธิ์ เจ้าหน้าที่ สารบรรรกลาง (ยึดตาม user_cp)

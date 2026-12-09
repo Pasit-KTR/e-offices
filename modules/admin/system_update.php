@@ -56,7 +56,7 @@ function mo_upd_is_protected($rel) {
 	if (preg_match('#^laysen/#i', $rel) && !in_array($rel, array('laysen/Received stamp.png', 'laysen/index.php'), true)) {
 		return true;
 	}
-	if (preg_match('#^(\.git|\.agents|audit_log|backups|data[^/]*|graphify-out|images/school_logo|adminicon|usericon|userschicon|รายงานทดสอบระบบ)(/|$)#i', $rel)) {
+	if (preg_match('#^(\.git|\.agents|\.graphify[^/]*|audit_log|backups|data[^/]*|graphify-out|images/school_logo|adminicon|usericon|userschicon|รายงานทดสอบระบบ)(/|$)#i', $rel)) {
 		return true;
 	}
 	return false;
