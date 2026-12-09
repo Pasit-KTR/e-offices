@@ -1,392 +1,449 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 ?>
-<SCRIPT LANGUAGE='JAVASCRIPT' TYPE='TEXT/JAVASCRIPT'>
- <!--
-var win=null;
-function NewWindow(mypage,myname,w,h,pos,infocus){
-if(pos=="random"){myleft=(screen.width)?Math.floor(Math.random()*(screen.width-w)):100;mytop=(screen.height)?Math.floor(Math.random()*((screen.height-h)-75)):100;}
-if(pos=="center"){myleft=(screen.width)?(screen.width-w)/2:100;mytop=(screen.height)?(screen.height-h)/2:100;}
-else if((pos!='center' && pos!="random") || pos==null){myleft=0;mytop=20}
-settings="width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=no";win=window.open(mypage,myname,settings);
-win.focus();}
-// -->
+<script type="text/javascript">
+var win = null;
+function NewWindow(mypage, myname, w, h, pos, infocus) {
+	var myleft = 0, mytop = 20;
+	if (pos === "random") {
+		myleft = screen.width ? Math.floor(Math.random() * (screen.width - w)) : 100;
+		mytop = screen.height ? Math.floor(Math.random() * ((screen.height - h) - 75)) : 100;
+	} else if (pos === "center") {
+		myleft = screen.width ? (screen.width - w) / 2 : 100;
+		mytop = screen.height ? (screen.height - h) / 2 : 100;
+	}
+	var settings = "width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=no";
+	win = window.open(mypage, myname, settings);
+	if (win && win.focus) win.focus();
+}
 </script>
-	<TABLE cellSpacing=0 cellPadding=0 width=100% height=500 border=0>
-      <TBODY>
-        <TR>
-          <TD vAlign=top>
-<?php 
-if($_GET['op'] == "tkk6_read"){
-	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(CheckLevelUser($_SESSION['user_user'], $_GET['op'])){
-{
-	//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);		
-?>
-		
-<TABLE width="100%" align=center cellSpacing=1 cellPadding=1 border=0 >
-  <tr bgcolor="#336633" height=25>
-   <td width="5%"  align=center ><font color="#FFFFFF"><B>ประเภท</B></font></td>
-   <td  align=center width="30%"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
-   <td width="20%"  align=center ><font color="#FFFFFF"><B>ผู้ส่งเรื่อง</B></font></td>
-   <td width="20%" align=center ><font color="#FFFFFF"><B>ผู้ผ่านเรื่อง</B></font></td>
-   <td width="15%" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
-	<td width="15%" align=center ><font color="#FFFFFF"><B>แฟ้มเสนอ</B></font></td>
-	<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-//แสดงบทความ
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6."  WHERE cat='".$arr['user']['id']."'  ORDER BY id DESC LIMIT 1 ");
-while($arr['tkk6'] = $db->fetch($res['tkk6']))
-	{ 
- ?>
-<?php 
-	 if(($arr['tkk6']['comment1']!='อนุญาต') OR ($arr['tkk6']['comment1']!='ไม่อนุญาต')){	  
-?>
-   <td width="80" align=center ><font color="#FFFFFF"><B>ยกเลิก</B></font></td>
+<?php
+$op = trim((string)($_GET['op'] ?? ''));
+$ProcessOutput = '';
 
- <?php  }}?>
-  </tr>  
-<?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$cat_param = trim((string)($_GET['category'] ?? ''));
-$is_la_officer = ((string)($arr['user']['la'] ?? '') === '10' || (string)($arr['user']['work'] ?? '') === '10');
-if($cat_param !== ''){
-	$cat_esc = mysql_real_escape_string($cat_param);
-	if ($is_la_officer) {
-		$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1='3' AND category IN ('LA_POOL','0',''))) ";
-	} else {
-		$SQLwhere = " category='{$cat_esc}' ";
-	}
-	$SQLwhere2 = " WHERE " . $SQLwhere;
-}
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 10 ;
-$SUMPAGE = $db->num_rows(TB_TKK6,"id","$SQLwhere");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
-}
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
+if ($op === 'tkk6_read') {
+	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
-$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6."  $SQLwhere2  ORDER BY id DESC LIMIT $goto, $limit ");
-$count=0;
-while($arr['tkk6'] = $db->fetch($res['tkk6'])){
-?>
-<tr bgcolor="#FFFFFF">
-     <td align="center" ><IMG SRC="myoffice/100.png"></td> 
-  <?php 
-					 if(($arr['tkk6']['la']=='ป่วย') OR ($arr['tkk6']['la']=='กิจส่วนตัว') OR ($arr['tkk6']['la']=='คลอดบุตร')){ 	  
-?>
-     <td ><A HREF="javascript:NewWindow('popup2.php?name=tkk6&file=readtkk6_1&id=<?php echo $arr['tkk6']['id'];?>','acepopup','1024','720','center','front');"><?php echo $arr['tkk6']['topic'];?></A> 
-	 </td>
-	  <?php   }?>
-<?php 
-					 if($arr['tkk6']['la']=='พักผ่อน'){ 	  
-?>
-     <td ><A HREF="javascript:NewWindow('popup2.php?name=tkk6&file=readtkk6&id=<?php echo $arr['tkk6']['id'];?> ','acepopup','1024','720','center','front');">ลา<?php echo $arr['tkk6']['la'];?></A> 
-	 </td>
-	  <?php   }?>
-     <td > <CENTER><?php  echo $arr['tkk6']['name'];?><br><?php echo ThaiTimeConvert($arr['tkk6']['post_date'],'','2');?></CENTER></td>
-	 <td align="center"  >
- <?=$arr['tkk6']['namecom'];?><br>
-	<?php 
-					 if($arr['tkk6']['update_date']){ 	  
-?>
-  <?php echo ThaiTimeConvert($arr['tkk6']['update_date'],'','2');?>
-		  <?php  } else {
-		 echo "-";
-	 }?>
-	 </td>
-<td align="center"  >
-<?php 
-					 if($arr['tkk6']['comment1']=='B'){ 	  
-?>
-ผู้รับงานแทน
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']=='A'){ 	  
-?>
-นำส่งผู้รับงานแทน
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']==2){ 	  
-?>
-รับมอบงาน
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']==1){ 	  
-?>
-เสนอแฟ้มลา
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==3)OR($arr['tkk6']['comment1']==4)){ 	  
-?>
-เจ้าหน้าที่วันลา
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==5)OR($arr['tkk6']['comment1']==6)){ 	  
-?>
-เสนอผู้อำนวยการกลุ่ม
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==7)OR($arr['tkk6']['comment1']==8)){ 	  
-?>
-เสนอรองผู้อำนวยการ
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==9)OR($arr['tkk6']['comment1']==10)){ 	  
-?>
-เสนอผู้บริหาร
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']=='อนุญาต'){ 	  
-?>
-อนุญาต
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']=='ไม่อนุญาต'){ 	  
-?>
-ไม่อนุญาต
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==11)OR($arr['tkk6']['comment1']==12)){ 	  
-?>
-ขอพบ
-<?php }?>
-<?php 
-					 if(($arr['tkk6']['comment1']==11)OR($arr['tkk6']['comment1']==13)){ 	  
-?>
-ขอพบ
-<?php }?>
-</td>
-<td  align="center"  >
-	
-<!--เสนอแฟ้มลาพักผ่อน-->
-<?php 
-					 if($arr['tkk6']['comment1']=='A'){ 	  
-?>
+		$safe_user = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='" . $safe_user . "' LIMIT 1");
+		$arr['user'] = $res_u ? ($db->fetch($res_u) ?: array()) : array();
+		$cur_uid = intval($arr['user']['id'] ?? 0);
+		$cur_ustatus = intval($arr['user']['status'] ?? 0);
 
-<A HREF="?name=tkk6&file=sentmom&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font></A>
-<?php  }?>
-<?php 
-					 if($arr['tkk6']['comment1']=='B'){ 	  
-?>
+		$yearla_name = '';
+		$res_yl = $db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
+		if ($res_yl && ($yl = $db->fetch($res_yl))) {
+			$yearla_name = trim((string)($yl['name'] ?? ''));
+		}
 
-<A HREF="?name=tkk6&file=sentmomla&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font></A>
-<?php  }?>
-<?php 
-					 if($arr['tkk6']['comment1']==2){ 	  
-?>
+		$cat_param = trim((string)($_GET['category'] ?? ''));
+		$is_la_officer = ((string)($arr['user']['la'] ?? '') === '10' || (string)($arr['user']['work'] ?? '') === '10');
+		$SQLwhere = '';
+		$SQLwhere2 = '';
+		if ($cat_param !== '') {
+			$cat_esc = mysql_real_escape_string($cat_param);
+			if ($is_la_officer) {
+				$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1='3' AND category IN ('LA_POOL','0',''))) ";
+			} else {
+				$SQLwhere = " category='{$cat_esc}' ";
+			}
+			$SQLwhere2 = " WHERE " . $SQLwhere;
+		}
 
-<A HREF="?name=tkk6&file=sent1&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>เสนอแฟ้ม</font></A>
-<?php  }?>
-<!--เสนอแฟ้มลาป่วย กิจ คลอด-->
-<?php 
-					 if(($arr['tkk6']['comment1']==1) AND ($arr['user']['status']==1)){ 	  
-?>
-<A HREF="?name=tkk6&file=sent&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>เสนอแฟ้ม</font></A>
-<?php }?>
+		$limit = 10;
+		$SUMPAGE = intval($db->num_rows(TB_TKK6, "id", $SQLwhere));
+		$page = intval($_GET['page'] ?? 1);
+		if ($page < 1) $page = 1;
+		$rt = $SUMPAGE % $limit;
+		$totalpage = ($rt != 0) ? (int)floor($SUMPAGE / $limit) + 1 : (int)floor($SUMPAGE / $limit);
+		if ($totalpage > 0 && $page > $totalpage) $page = $totalpage;
+		$goto = ($page - 1) * $limit;
 
-<?php 
-					 if(($arr['tkk6']['comment1']==1) AND ($arr['user']['status']==4)){ 	  
-?>
-<A HREF="?name=tkk6&file=sentkru&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
+		$items = array();
+		$has_any_cancel = false;
+		$res_rows = $db->select_query("SELECT * FROM " . TB_TKK6 . " {$SQLwhere2} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+		if ($res_rows) {
+			while ($row = $db->fetch($res_rows)) {
+				$id = intval($row['id'] ?? 0);
+				$la = trim((string)($row['la'] ?? ''));
+				$topic = trim((string)($row['topic'] ?? ''));
+				$c1 = trim((string)($row['comment1'] ?? ''));
+				$row_cat = trim((string)($row['category'] ?? ''));
+				$post_date = trim((string)($row['post_date'] ?? ''));
 
-<!--นำส่งเจ้าหน้าที่วันลาป่วย-->
-<?php 
-					 if($arr['tkk6']['comment1']==3){ 	  
-?>
-<A HREF="?name=tkk6&file=sentturagan&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php  } ?>
-<!--นำส่งเจ้าหน้าที่วันลาพักผ่อน-->
-<?php 
-					 if($arr['tkk6']['comment1']==4){ 	  
-?>
-<A HREF="?name=tkk6&file=sentrest&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
-<!--เสนอ ผอ.กลุ่ม ลาป่วย กิจ คลอด-->
-<?php 
-					 if(($arr['tkk6']['comment1']==5)){ 	  
-?>
-<A HREF="?name=tkk6&file=readtwo&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
-<!--เสนอ ผอลกลุ่ม ลาพักผ่แน-->
-<?php 
-					 if(($arr['tkk6']['comment1']==6)){ 	  
-?>
-<A HREF="?name=tkk6&file=readtworest&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
-<!--เสนอรอง ลาป่วย-->
-<?php 
-					 if(($arr['tkk6']['comment1']==7)){ 	  
-?>
-<A HREF="?name=tkk6&file=readtwo&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
-<!--เสนอรอง ลาพักผ่อน-->
-<?php 
-					 if(($arr['tkk6']['comment1']==8)){ 	  
-?>
-<A HREF="?name=tkk6&file=readtworest&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-<?php }?>
-
-<!--เสนอ ผอ  ลาป่วย-->
-<?php 
-					 if($arr['tkk6']['comment1']==9){ 	  
-?>
-<A HREF="?name=tkk6&file=readod&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-  <?php }?>
-<!--เสนอ ผอ  ลาผ่อน-->
-<?php 
-					 if($arr['tkk6']['comment1']==10){ 	  
-?>
-<A HREF="?name=tkk6&file=readodrest&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>ดำเนินการต่อ</font.</A>
-		  <?php }?>
-<!--อนุญาต-->
-<?php 
-					 if($arr['tkk6']['comment1']=='อนุญาต'){ 	  
-?>
-<FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=tabain2&op=tkk6_edit&action=edit&id=<?php  echo $arr['tkk6']['id'];?>" enctype="multipart/form-data">
-<input type="hidden" name="CATEGORY" value="o"  checked>
-<INPUT TYPE="submit" value="จัดเก็บ" name="submit"> 
-</FORM>
-<?php }?>
-<!--ไม่อนุยาต-->
-<?php 
-					 if($arr['tkk6']['comment1']=='ไม่อนุญาต'){ 	  
-?>
-<?php 
-
-if($_SESSION['user_user']){
-?>
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','กรณีไม่อนุญาตลบวันลาออกไป');"><IMG alt=ลบ SRC="images/delete.gif"></a>
-<?php 
-}
-?>
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']==11){ 	  
-?>
-
-<A HREF="?name=tkk6&file=sent&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>เสนอแฟ้ม</font></A>
-<?php  }?>
-<?php 
-					 if($arr['tkk6']['comment1']==12){ 	  
-?>
-
-<A HREF="?name=tkk6&file=sent1&op=tkk6_edit&id=<?php  echo $arr['tkk6']['id'];?>"><font color=red>เสนอแฟ้ม</font></A>
-<?php  }?>
-<?php 
-					 if($arr['tkk6']['comment1']==13){ 	  
-?>
-
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','คุณมั่นใจในการลบหัวข้อนี้ ?');"><IMG SRC="images/delete.gif"  border="0" alt="ลบ" ></a>
-<?php }?>
- <?php 
-					 if($arr['tkk6']['category']=='o'){ 	  
-?>
-<IMG SRC="images/tick.png">
-<?php }?>
-	 </td>
-
-	 <td align=center >
-<!--แก้ไข-->
-<?php 
-					 if(($arr['tkk6']['comment1']==11)OR($arr['tkk6']['comment1']==12)OR($arr['tkk6']['comment1']==1)){ 	  
-?>
-<?php 
-
-if($_SESSION['user_user']){
-	//Admin Login Show Icon
-?>
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','ยกเลิกวันลาครั้งนี้ทั้งหมด?');"><IMG alt=ลบ SRC="images/delete.gif"></a>
-<?php }?>
-<?php }?>
-<?php 
-					 if($arr['tkk6']['comment1']==13){ 	  
-?>
-<?php 
-
-if($_SESSION['user_user']){
-	//Admin Login Show Icon
-?>
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','คุณมั่นใจในการลบหัวข้อนี้ ?');"><IMG SRC="images/delete.gif"  border="0" alt="ลบ" ></a>
-<?php }?>
-<?php }?>
-
-
-<?php 
-					 if(($arr['tkk6']['comment1']==2)OR($arr['tkk6']['comment1']=='A')){ 	  
-?>
-<?php 
-
-if($_SESSION['user_user']){
-	//Admin Login Show Icon
-?>
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','คุณมั่นใจในการลบหัวข้อนี้ ?');"><IMG SRC="images/delete.gif" border="0" alt="ลบ" ></a>
-<?php }?>
-<?php }?>
-	 </td>
-	 
-	 </TR>
-	<?php 
-$count++;
-if (($count%1) == 0) { echo ""; $count=0; }
-}
-$db->closedb ();
-//จบการแสดงข่าวสาร
-?> 				
-			<!-- End tkk3 -->
-
-				</table>
-
- </form>		
- </TR>
- </TD>
- </TABLE>
-				<BR>
-				<table border="0" cellpadding="0" cellspacing="1" width="100%" align=center>
-					<tr>
-						<td>
-				<?php 
-				SplitPage($page,$totalpage,"?name=tkk6&op=tkk6_read&category=".$_GET['category']."");
-				echo $ShowSumPages ;	
-				echo $ShowPages ;
-				//	CheckUser($_SESSION['user_user']);
-				$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-				$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-				$arr['user'] = $db->fetch($res['user']);
-				?> 
-				<meta http-equiv="refresh" content="60 ;url=?name=tkk6&op=tkk6_read&category=<?=$arr['user']['id'];?>">			
-			<?php 
+				// ประเภทการลา (Zero-image badge)
+				$type_label = ($la !== '') ? ('ลา' . $la) : 'การลา';
+				$type_cls = 'text-bg-secondary-subtle text-secondary border';
+				if ($la === 'ป่วย') {
+					$type_cls = 'text-bg-danger-subtle text-danger border border-danger-subtle';
+				} elseif ($la === 'กิจส่วนตัว') {
+					$type_cls = 'text-bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+				} elseif ($la === 'คลอดบุตร') {
+					$type_cls = 'text-bg-info-subtle text-info-emphasis border border-info-subtle';
+				} elseif ($la === 'พักผ่อน') {
+					$type_cls = 'text-bg-success-subtle text-success border border-success-subtle';
 				}
-			?>	
 
-<?php 
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+				// ลิงก์ popup รายละเอียดใบลา
+				if ($la === 'พักผ่อน') {
+					$popup_url = "popup2.php?name=tkk6&file=readtkk6&id=" . $id;
+					$topic_text = 'ลา' . $la;
+				} else {
+					$popup_url = "popup2.php?name=tkk6&file=readtkk6_1&id=" . $id;
+					$topic_text = ($topic !== '') ? $topic : $type_label;
+				}
+
+				// ผู้ส่งเรื่อง & ผู้ผ่านเรื่อง
+				$sender_name = trim((string)($row['name'] ?? ''));
+				$sender_time = ($post_date !== '') ? trim((string)ThaiTimeConvert($post_date, '', '2')) : '';
+				$passer_name = trim((string)($row['namecom'] ?? ''));
+				$passer_time = !empty($row['update_date']) ? trim((string)ThaiTimeConvert($row['update_date'], '', '2')) : '';
+
+				// สถานะเอกสาร
+				$status_label = ($c1 !== '') ? $c1 : '-';
+				$status_cls = 'text-bg-secondary';
+				if ($c1 === 'B') {
+					$status_label = 'ผู้รับงานแทน';
+					$status_cls = 'text-bg-info text-dark';
+				} elseif ($c1 === 'A') {
+					$status_label = 'นำส่งผู้รับงานแทน';
+					$status_cls = 'text-bg-info text-dark';
+				} elseif ($c1 === '2') {
+					$status_label = 'รับมอบงาน';
+					$status_cls = 'text-bg-secondary';
+				} elseif ($c1 === '1') {
+					$status_label = 'เสนอแฟ้มลา';
+					$status_cls = 'text-bg-secondary';
+				} elseif ($c1 === '3' || $c1 === '4') {
+					$status_label = 'เจ้าหน้าที่วันลา';
+					$status_cls = 'text-bg-warning text-dark';
+				} elseif ($c1 === '5' || $c1 === '6') {
+					$status_label = 'เสนอผู้อำนวยการกลุ่ม';
+					$status_cls = 'text-bg-primary';
+				} elseif ($c1 === '7' || $c1 === '8') {
+					$status_label = 'เสนอรองผู้อำนวยการ';
+					$status_cls = 'text-bg-primary';
+				} elseif ($c1 === '9' || $c1 === '10') {
+					$status_label = 'เสนอผู้บริหาร';
+					$status_cls = 'text-bg-primary';
+				} elseif ($c1 === 'อนุญาต') {
+					$status_label = 'อนุญาต';
+					$status_cls = 'text-bg-success';
+				} elseif ($c1 === 'ไม่อนุญาต') {
+					$status_label = 'ไม่อนุญาต';
+					$status_cls = 'text-bg-danger';
+				} elseif ($c1 === '11' || $c1 === '12' || $c1 === '13') {
+					$status_label = 'ขอพบ';
+					$status_cls = 'text-bg-danger';
+				}
+
+				// ปุ่มดำเนินการ / แฟ้มเสนอ
+				$action_type = 'none'; // link | store_form | delete_btn
+				$action_label = '';
+				$action_href = '';
+				$action_confirm = '';
+
+				if ($c1 === 'A') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=sentmom&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === 'B') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=sentmomla&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '2') {
+					$action_type = 'link';
+					$action_label = 'เสนอแฟ้ม';
+					$action_href = '?name=tkk6&file=sent1&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '1' && $cur_ustatus === 1) {
+					$action_type = 'link';
+					$action_label = 'เสนอแฟ้ม';
+					$action_href = '?name=tkk6&file=sent&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '1' && $cur_ustatus === 4) {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=sentkru&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '3') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=sentturagan&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '4') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=sentrest&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '5') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readtwo&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '6') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readtworest&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '7') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readtwo&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '8') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readtworest&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '9') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readod&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '10') {
+					$action_type = 'link';
+					$action_label = 'ดำเนินการต่อ';
+					$action_href = '?name=tkk6&file=readodrest&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '11') {
+					$action_type = 'link';
+					$action_label = 'เสนอแฟ้ม';
+					$action_href = '?name=tkk6&file=sent&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === '12') {
+					$action_type = 'link';
+					$action_label = 'เสนอแฟ้ม';
+					$action_href = '?name=tkk6&file=sent1&op=tkk6_edit&id=' . $id;
+				} elseif ($c1 === 'อนุญาต') {
+					$action_type = 'store_form';
+				} elseif ($c1 === 'ไม่อนุญาต' && !empty($_SESSION['user_user'])) {
+					$action_type = 'delete_btn';
+					$action_label = 'ลบ';
+					$action_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
+					$action_confirm = 'กรณีไม่อนุญาตลบวันลาออกไป';
+				} elseif ($c1 === '13') {
+					$action_type = 'delete_btn';
+					$action_label = 'ลบ';
+					$action_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
+					$action_confirm = 'คุณมั่นใจในการลบหัวข้อนี้ ?';
+				}
+
+				$is_archived = ($row_cat === 'o');
+
+				// สิทธิ์ยกเลิก
+				$cancel_href = '';
+				$cancel_confirm = '';
+				if (!empty($_SESSION['user_user'])) {
+					if ($c1 === '11' || $c1 === '12' || $c1 === '1') {
+						$cancel_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
+						$cancel_confirm = 'ยกเลิกวันลาครั้งนี้ทั้งหมด?';
+					} elseif ($c1 === '13' || $c1 === '2' || $c1 === 'A') {
+						$cancel_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
+						$cancel_confirm = 'คุณมั่นใจในการลบหัวข้อนี้ ?';
+					}
+				}
+				if ($cancel_href !== '') {
+					$has_any_cancel = true;
+				}
+
+				$items[] = array(
+					'id'             => $id,
+					'type_label'     => $type_label,
+					'type_cls'       => $type_cls,
+					'popup_url'      => $popup_url,
+					'topic_text'     => $topic_text,
+					'sender_name'    => $sender_name,
+					'sender_time'    => $sender_time,
+					'passer_name'    => $passer_name,
+					'passer_time'    => $passer_time,
+					'status_label'   => $status_label,
+					'status_cls'     => $status_cls,
+					'action_type'    => $action_type,
+					'action_label'   => $action_label,
+					'action_href'    => $action_href,
+					'action_confirm' => $action_confirm,
+					'is_archived'    => $is_archived,
+					'cancel_href'    => $cancel_href,
+					'cancel_confirm' => $cancel_confirm,
+				);
+			}
+		}
+		$db->closedb();
+
+		$subtitle_parts = array();
+		if ($yearla_name !== '') $subtitle_parts[] = 'ปีงบประมาณ ' . $yearla_name;
+		$subtitle_parts[] = 'ทั้งหมด ' . number_format($SUMPAGE) . ' รายการ';
+?>
+<div class="container-xl py-3 px-2 px-md-3">
+<?php
+		mo_ui_page_header(
+			'ทะเบียนการลารอดำเนินการ',
+			implode(' · ', $subtitle_parts),
+			array(
+				array('label' => '← กลับหน้าหลัก', 'href' => 'index.php', 'class' => 'btn-outline-secondary'),
+			)
+		);
+?>
+
+	<?php if (empty($items)): ?>
+		<div class="card border-0 shadow-sm">
+			<div class="card-body text-center text-muted py-5">ไม่มีรายการเอกสารการลารอดำเนินการ</div>
+		</div>
+	<?php else: ?>
+		<!-- เดสก์ท็อป (PC) -->
+		<div class="card shadow-sm border d-none d-lg-block">
+			<div class="table-responsive">
+				<table class="table table-hover table-striped table-bordered align-middle mb-0 small">
+					<thead class="table-light">
+						<tr>
+							<th class="text-center" style="width:120px;">ประเภท</th>
+							<th>เรื่อง</th>
+							<th class="text-center" style="width:190px;">ผู้ส่งเรื่อง</th>
+							<th class="text-center" style="width:190px;">ผู้ผ่านเรื่อง</th>
+							<th class="text-center" style="width:160px;">สถานะ</th>
+							<th class="text-center" style="width:165px;">แฟ้มเสนอ</th>
+							<?php if ($has_any_cancel): ?>
+								<th class="text-center" style="width:95px;">ยกเลิก</th>
+							<?php endif; ?>
+						</tr>
+					</thead>
+					<tbody>
+					<?php foreach ($items as $it): ?>
+						<tr>
+							<td class="text-center text-nowrap">
+								<span class="badge rounded-pill <?= mo_e($it['type_cls']) ?>"><?= mo_e($it['type_label']) ?></span>
+							</td>
+							<td>
+								<a href="javascript:NewWindow('<?= mo_e($it['popup_url']) ?>','acepopup','1024','720','center','front');" class="fw-semibold text-decoration-none">
+									<?= mo_e($it['topic_text']) ?>
+								</a>
+							</td>
+							<td class="text-center">
+								<div class="fw-semibold text-dark"><?= mo_e($it['sender_name'] !== '' ? $it['sender_name'] : '-') ?></div>
+								<?php if ($it['sender_time'] !== ''): ?>
+									<div class="text-muted" style="font-size:11.5px;"><?= mo_e($it['sender_time']) ?></div>
+								<?php endif; ?>
+							</td>
+							<td class="text-center">
+								<?php if ($it['passer_name'] !== '' || $it['passer_time'] !== ''): ?>
+									<?php if ($it['passer_name'] !== ''): ?>
+										<div class="fw-semibold text-dark"><?= mo_e($it['passer_name']) ?></div>
+									<?php endif; ?>
+									<?php if ($it['passer_time'] !== ''): ?>
+										<div class="text-muted" style="font-size:11.5px;"><?= mo_e($it['passer_time']) ?></div>
+									<?php endif; ?>
+								<?php else: ?>
+									<span class="text-muted">-</span>
+								<?php endif; ?>
+							</td>
+							<td class="text-center text-nowrap">
+								<span class="badge rounded-pill <?= mo_e($it['status_cls']) ?>"><?= mo_e($it['status_label']) ?></span>
+							</td>
+							<td class="text-center text-nowrap">
+								<div class="d-inline-flex flex-wrap align-items-center justify-content-center gap-1">
+								<?php if ($it['action_type'] === 'link'): ?>
+									<a href="<?= mo_e($it['action_href']) ?>" class="btn btn-primary btn-sm fw-semibold px-3 text-nowrap"><?= mo_e($it['action_label']) ?></a>
+								<?php elseif ($it['action_type'] === 'store_form'): ?>
+									<form name="myform" method="post" action="?name=tkk6&amp;file=tabain2&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $it['id'] ?>" enctype="multipart/form-data" class="m-0 d-inline-block">
+										<input type="hidden" name="CATEGORY" value="o">
+										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-3 text-nowrap">จัดเก็บ</button>
+									</form>
+								<?php elseif ($it['action_type'] === 'delete_btn'): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['action_href']) ?>','<?= mo_e($it['action_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-3 text-nowrap"><?= mo_e($it['action_label']) ?></a>
+								<?php endif; ?>
+								<?php if ($it['is_archived']): ?>
+									<span class="badge rounded-pill text-bg-success">✓ จัดเก็บแล้ว</span>
+								<?php elseif ($it['action_type'] === 'none'): ?>
+									<span class="text-muted">-</span>
+								<?php endif; ?>
+								</div>
+							</td>
+							<?php if ($has_any_cancel): ?>
+							<td class="text-center text-nowrap">
+								<?php if ($it['cancel_href'] !== ''): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['cancel_href']) ?>','<?= mo_e($it['cancel_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-2 text-nowrap">ยกเลิก</a>
+								<?php else: ?>
+									<span class="text-muted">-</span>
+								<?php endif; ?>
+							</td>
+							<?php endif; ?>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- มือถือ & แท็บเล็ต -->
+		<div class="d-lg-none">
+			<?php foreach ($items as $it): ?>
+				<div class="card border shadow-sm mb-3">
+					<div class="card-body p-3">
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+							<span class="badge rounded-pill <?= mo_e($it['type_cls']) ?>"><?= mo_e($it['type_label']) ?></span>
+							<span class="badge rounded-pill <?= mo_e($it['status_cls']) ?>"><?= mo_e($it['status_label']) ?></span>
+						</div>
+
+						<div class="mb-2">
+							<a href="javascript:NewWindow('<?= mo_e($it['popup_url']) ?>','acepopup','1024','720','center','front');" class="fw-bold text-primary text-decoration-none d-inline-block" style="font-size:1.02rem;line-height:1.4;">
+								<?= mo_e($it['topic_text']) ?>
+							</a>
+						</div>
+
+						<div class="bg-light-subtle border rounded-2 px-3 py-2 small">
+							<div class="mb-1">
+								<span class="text-muted">ผู้ส่งเรื่อง:</span>
+								<span class="fw-semibold text-dark"><?= mo_e($it['sender_name'] !== '' ? $it['sender_name'] : '-') ?></span>
+								<?php if ($it['sender_time'] !== ''): ?>
+									<span class="text-muted ms-1">(<?= mo_e($it['sender_time']) ?>)</span>
+								<?php endif; ?>
+							</div>
+							<div>
+								<span class="text-muted">ผู้ผ่านเรื่อง:</span>
+								<?php if ($it['passer_name'] !== '' || $it['passer_time'] !== ''): ?>
+									<?php if ($it['passer_name'] !== ''): ?>
+										<span class="fw-semibold text-dark"><?= mo_e($it['passer_name']) ?></span>
+									<?php endif; ?>
+									<?php if ($it['passer_time'] !== ''): ?>
+										<span class="text-muted ms-1">(<?= mo_e($it['passer_time']) ?>)</span>
+									<?php endif; ?>
+								<?php else: ?>
+									<span class="text-muted">-</span>
+								<?php endif; ?>
+							</div>
+						</div>
+
+						<?php if ($it['action_type'] !== 'none' || $it['is_archived'] || $it['cancel_href'] !== ''): ?>
+							<div class="pt-3 mt-2 border-top d-flex flex-wrap justify-content-center align-items-center gap-2">
+								<?php if ($it['action_type'] === 'link'): ?>
+									<a href="<?= mo_e($it['action_href']) ?>" class="btn btn-primary btn-sm fw-semibold px-4"><?= mo_e($it['action_label']) ?></a>
+								<?php elseif ($it['action_type'] === 'store_form'): ?>
+									<form name="myform" method="post" action="?name=tkk6&amp;file=tabain2&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $it['id'] ?>" enctype="multipart/form-data" class="m-0 d-inline-block">
+										<input type="hidden" name="CATEGORY" value="o">
+										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-4">จัดเก็บ</button>
+									</form>
+								<?php elseif ($it['action_type'] === 'delete_btn'): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['action_href']) ?>','<?= mo_e($it['action_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-4"><?= mo_e($it['action_label']) ?></a>
+								<?php endif; ?>
+								<?php if ($it['is_archived']): ?>
+									<span class="badge rounded-pill text-bg-success px-3 py-2">✓ จัดเก็บแล้ว</span>
+								<?php endif; ?>
+								<?php if ($it['cancel_href'] !== ''): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['cancel_href']) ?>','<?= mo_e($it['cancel_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-3">ยกเลิก</a>
+								<?php endif; ?>
+							</div>
+						<?php endif; ?>
+					</div>
+				</div>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
+
+	<?php if ($totalpage > 1): ?>
+		<div class="text-center mt-3 small">
+			<?php
+			SplitPage($page, $totalpage, "?name=tkk6&op=tkk6_read&category=" . urlencode($cat_param));
+			echo $ShowSumPages ?? '';
+			echo $ShowPages ?? '';
+			?>
+		</div>
+	<?php endif; ?>
+</div>
+<meta http-equiv="refresh" content="60;url=?name=tkk6&amp;op=tkk6_read&amp;category=<?= $cur_uid ?>">
+<?php
+	} else {
+		$ProcessOutput = $PermissionFalse ?? '';
+		echo $ProcessOutput;
 	}
-	echo $ProcessOutput ;
 }
 ?>
-					</TD>
-				</TR>
-			</TABLE>
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
