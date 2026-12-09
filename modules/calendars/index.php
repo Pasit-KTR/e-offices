@@ -79,9 +79,6 @@ $__month_label = $__thai_months[$__cur_month] . ' ' . ($__cur_year + 543);
 												<td class="text-center text-nowrap"><?= htmlspecialchars($__ev['time_label'], ENT_QUOTES, 'UTF-8') ?></td>
 												<td>
 													<div class="fw-semibold text-primary">📌 <?= htmlspecialchars($__ev['summary'], ENT_QUOTES, 'UTF-8') ?></div>
-													<?php if ($__ev['description'] !== ''): ?>
-														<div class="text-muted mt-1" style="font-size: 0.78rem; white-space: pre-line;"><?= htmlspecialchars($__ev['description'], ENT_QUOTES, 'UTF-8') ?></div>
-													<?php endif; ?>
 												</td>
 												<td><?= $__ev['location'] !== '' ? htmlspecialchars($__ev['location'], ENT_QUOTES, 'UTF-8') : '<span class="text-muted">-</span>' ?></td>
 											</tr>

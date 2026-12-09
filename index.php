@@ -1044,9 +1044,6 @@ if (!empty($__dir_gcals)):
 								<td class="text-center text-nowrap"><?=mo_e($__ev['time_label']);?></td>
 								<td>
 									<div class="fw-semibold text-primary">📌 <?=mo_e($__ev['summary']);?></div>
-									<?php if ($__ev['description'] !== ''): ?>
-										<div class="text-muted mt-1" style="font-size:0.78rem;white-space:pre-line;"><?=mo_e($__ev['description']);?></div>
-									<?php endif; ?>
 								</td>
 								<td><?=$__ev['location'] !== '' ? mo_e($__ev['location']) : '<span class="text-muted">-</span>';?></td>
 							</tr>
