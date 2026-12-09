@@ -23,17 +23,28 @@ if (($_GET['op'] ?? '') == "tkk2_edit" && ($_GET['action'] ?? '') == "edit") {
 			exit();
 		}
 
+		$prev_cat = '';
+		$res_prev = $db->select_query("SELECT category FROM " . TB_TKK2 . " WHERE id='{$doc_id}' LIMIT 1");
+		if ($res_prev && ($row_prev = $db->fetch($res_prev))) {
+			$prev_cat = trim((string)($row_prev['category'] ?? ''));
+		}
+
 		$is_return = ($raw_cat === 'B1' || $edit_val === 'คืน');
 
 		if ($is_return) {
-			$db->update_db(TB_TKK2, array(
-				"category"       => "B1",
-				"edit"           => "คืน",
-				"namecom"        => (string)$actor_id,
-				"sentback"       => "",
-				"update_date"    => (string)TIMESTAMP,
-				"enable_comment" => "0",
-			), " id={$doc_id} ");
+			$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = true;
+			try {
+				$db->update_db(TB_TKK2, array(
+					"category"       => "B1",
+					"edit"           => "คืน",
+					"namecom"        => (string)$actor_id,
+					"sentback"       => "",
+					"update_date"    => (string)TIMESTAMP,
+					"enable_comment" => "0",
+				), " id={$doc_id} ");
+			} finally {
+				$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = false;
+			}
 			mo_tkk2_log_history(
 				$doc_id,
 				'return',
@@ -62,22 +73,32 @@ if (($_GET['op'] ?? '') == "tkk2_edit" && ($_GET['action'] ?? '') == "edit") {
 				$wgInfo     = mo_tkk2_workgroup_category_value($wg_id);
 				$target_cat = $wgInfo['category'];
 				$hist_rid   = 'G' . $wg_id;
-				$to_lbl     = 'กลุ่มงาน' . $wgInfo['wg_name'];
+				$to_lbl     = $wgInfo['wg_name'];
 				$update_fields['group_ska'] = (string)$wg_id;
 			} else {
 				$to_lbl = mo_tkk2_format_category_label($target_cat);
 			}
 			$update_fields['category'] = $target_cat;
 
-			$db->update_db(TB_TKK2, $update_fields, " id={$doc_id} ");
+			$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = true;
+			try {
+				$db->update_db(TB_TKK2, $update_fields, " id={$doc_id} ");
+			} finally {
+				$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = false;
+			}
+			$from_saraban = ($prev_cat === 'B1');
+			$from_lbl = $from_saraban ? 'สารบรรณกลาง' : $actor_name;
+			$hist_note = $from_saraban
+				? "สารบรรณกลาง โดย {$actor_name} ไปยัง {$to_lbl}"
+				: "ส่งต่อโดย {$actor_name} → {$to_lbl}";
 			mo_tkk2_log_history(
 				$doc_id,
 				'forward',
 				$actor_id,
 				$actor_name,
-				$actor_name,
+				$from_lbl,
 				$to_lbl,
-				"ส่งต่อโดย {$actor_name} → {$to_lbl}",
+				$hist_note,
 				(string)$actor_id,
 				$hist_rid
 			);

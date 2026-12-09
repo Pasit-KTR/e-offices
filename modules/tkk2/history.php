@@ -142,16 +142,35 @@ $stepMetaMap = array(
 $cleanHistText = function ($s) {
 	$s = preg_replace('/\s*\[รหัส\s*ร\.ร\.\s*#\d+\]/u', '', (string)$s);
 	$s = preg_replace('/\s*\(\d+\s*คน\)/u', '', $s);
+	$s = preg_replace('/กลุ่มงาน(?=กลุ่ม)/u', '', $s);
+	$s = preg_replace('/โรงเรียน(?=โรงเรียน)/u', '', $s);
 	return trim(preg_replace('/\s{2,}/u', ' ', $s));
 };
 
+$normalizeHistRid = function ($rid) {
+	$r = trim((string)$rid);
+	if (preg_match('/(?:^|,)G(\d+)(?:,|$)/', $r, $m) || preg_match('/^WG:(\d+)$/', $r, $m)) {
+		return 'G:' . intval($m[1]);
+	}
+	return $r;
+};
+
 $legacyDoneTimes = array();
+$richForwardReturns = array();
 foreach ($hists as $h) {
-	if (trim((string)($h['step_type'] ?? '')) === '' && (string)($h['receiver_id'] ?? '') === 'o') {
-		$legacyDoneTimes[] = intval(($h['created_at'] ?? 0) ?: ($h['send_date'] ?? 0));
+	$hst = trim((string)($h['step_type'] ?? ''));
+	$hts = intval(($h['created_at'] ?? 0) ?: ($h['send_date'] ?? 0));
+	if ($hst === '' && (string)($h['receiver_id'] ?? '') === 'o') {
+		$legacyDoneTimes[] = $hts;
+	} elseif ($hst === 'forward' || $hst === 'return') {
+		$richForwardReturns[] = array(
+			'ts'  => $hts,
+			'rid' => $normalizeHistRid($h['receiver_id'] ?? ''),
+		);
 	}
 }
 
+$prevAtSaraban = false;
 foreach ($hists as $h) {
 	$st = trim((string)($h['step_type'] ?? ''));
 	$ts = intval(($h['created_at'] ?? 0) ?: ($h['send_date'] ?? 0));
@@ -172,6 +191,15 @@ foreach ($hists as $h) {
 		$toLbl   = $cleanHistText($h['to_label'] ?? '');
 		$actor   = trim((string)($h['actor_name'] ?? ''));
 		$note    = $cleanHistText($h['note'] ?? '');
+
+		if ($st === 'forward' && $prevAtSaraban) {
+			if ($fromLbl === '' || $fromLbl === $actor) {
+				$fromLbl = 'สารบรรณกลาง';
+			}
+			if ($actor !== '' && $toLbl !== '' && ($note === '' || strpos($note, 'นำส่งโดย ') === 0 || strpos($note, 'ส่งต่อโดย ') === 0)) {
+				$note = 'สารบรรณกลาง โดย ' . $actor . ' ไปยัง ' . $toLbl;
+			}
+		}
 
 		if ($note !== '') {
 			$title = $note;
@@ -197,10 +225,28 @@ foreach ($hists as $h) {
 			'meta_extra' => ($st === 'register' && $toLbl !== '') ? ('ส่งไปยัง: ' . $toLbl) : '',
 			'time'       => $ts,
 		);
+
+		$hRidRaw = trim((string)($h['receiver_id'] ?? ''));
+		if ($hRidRaw === 'B1' || $toLbl === 'สารบรรณกลาง') {
+			$prevAtSaraban = true;
+		} elseif ($st !== 'receive') {
+			$prevAtSaraban = false;
+		}
 	} else {
 		// Legacy row (sender_id -> receiver_id)
-		$s = tkk2_history_user($h['sender_id'] ?? '');
 		$rid = (string)($h['receiver_id'] ?? '');
+		if ($rid !== 'o' && !empty($richForwardReturns)) {
+			$normRid = $normalizeHistRid($rid);
+			$isDupLegacy = false;
+			foreach ($richForwardReturns as $rf) {
+				if ($rf['rid'] === $normRid && abs($ts - $rf['ts']) <= 5) {
+					$isDupLegacy = true;
+					break;
+				}
+			}
+			if ($isDupLegacy) continue;
+		}
+		$s = tkk2_history_user($h['sender_id'] ?? '');
 		if ($rid === 'o') {
 			$timeline[] = array(
 				'icon'  => '🏁',
@@ -210,16 +256,21 @@ foreach ($hists as $h) {
 				'meta'  => '',
 				'time'  => $ts,
 			);
+			$prevAtSaraban = false;
 		} else {
 			$r = tkk2_history_user($rid);
+			$legacyTitle = $prevAtSaraban
+				? ('สารบรรณกลาง โดย ' . $s['name'] . ' ไปยัง ' . $r['name'])
+				: ('ส่งจาก ' . $s['name'] . ' ไปยัง ' . $r['name']);
 			$timeline[] = array(
 				'icon'  => '➡️',
 				'badge' => 'ส่งต่อเอกสาร',
 				'color' => 'secondary',
-				'title' => 'ส่งจาก ' . $s['name'] . ' ไปยัง ' . $r['name'],
+				'title' => $legacyTitle,
 				'meta'  => '',
 				'time'  => $ts,
 			);
+			$prevAtSaraban = (trim($rid) === 'B1');
 		}
 	}
 }

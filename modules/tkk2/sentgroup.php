@@ -98,7 +98,7 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 			$__wgInfo = mo_tkk2_workgroup_category_value($__wg_id);
 			$__target_cat = $__wgInfo['category'];
 			$__hist_rid = 'G' . $__wg_id;
-			$__to_lbl = 'กลุ่มงาน' . $__wgInfo['wg_name'];
+			$__to_lbl = $__wgInfo['wg_name'];
 		} else {
 			$__to_lbl = mo_tkk2_format_category_label($__target_cat);
 		}
@@ -115,10 +115,22 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 		if (isset($__wg_id) && $__wg_id > 0) {
 			$__upd_data["group_ska"] = (string)$__wg_id;
 		}
-		$db->update_db(TB_TKK2, $__upd_data, " id={$__doc_id} ");
+		$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = true;
+		try {
+			$db->update_db(TB_TKK2, $__upd_data, " id={$__doc_id} ");
+		} finally {
+			$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = false;
+		}
 		$__actor_id = intval($arr['user']['id'] ?? 0);
 		$__actor_name = trim((string)($arr['user']['category_name'] ?? $_SESSION['user_user']));
-		mo_tkk2_log_history($__doc_id, 'forward', $__actor_id, $__actor_name, $__actor_name, $__to_lbl, "นำส่งโดย {$__actor_name} → {$__to_lbl}", (string)$__actor_id, $__hist_rid);
+		$__prev_cat = trim((string)($arr['tkk2']['category'] ?? ''));
+		$__is_saraban = (($arr['user']['work'] ?? '') == '8' || ($arr['user']['saraban'] ?? '') == '8');
+		$__from_saraban = ($__prev_cat === 'B1' || $__is_saraban);
+		$__from_lbl = $__from_saraban ? 'สารบรรณกลาง' : $__actor_name;
+		$__hist_note = $__from_saraban
+			? "สารบรรณกลาง โดย {$__actor_name} ไปยัง {$__to_lbl}"
+			: "นำส่งโดย {$__actor_name} → {$__to_lbl}";
+		mo_tkk2_log_history($__doc_id, 'forward', $__actor_id, $__actor_name, $__from_lbl, $__to_lbl, $__hist_note, (string)$__actor_id, $__hist_rid);
 		$db->closedb ();
 
 } else {

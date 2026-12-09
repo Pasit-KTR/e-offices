@@ -155,7 +155,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$wg_id = intval($wm[1]);
 			$wgInfo = mo_tkk2_workgroup_category_value($wg_id);
 			$target_cat = $wgInfo['category'];
-			$to_label   = 'กลุ่มงาน' . $wgInfo['wg_name'];
+			$to_label   = $wgInfo['wg_name'];
 			$hist_rid   = 'G' . $wg_id;
 			$group_ska  = (string)$wg_id;
 		} else {

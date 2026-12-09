@@ -369,7 +369,7 @@ class DB {
             }
         }
         // ----- [ส่วนที่เพิ่มใหม่] ดักจับการส่งหนังสือเพื่อเก็บประวัติ -----
-        if ($table == "web_tkk2" || (defined('TB_TKK2') && $table == TB_TKK2)) {
+        if (empty($GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY']) && ($table == "web_tkk2" || (defined('TB_TKK2') && $table == TB_TKK2))) {
             if (isset($data['category']) && isset($data['namecom'])) {
                 if (preg_match('/id\s*=\s*[\'"]?(\d+)[\'"]?/i', $where, $matches)) {
                     $tkk2_id = $matches[1];

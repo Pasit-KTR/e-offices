@@ -34,14 +34,19 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 		$__doc_id = intval($_GET['id'] ?? 0);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		mo_tkk2_ensure_schema();
-		$db->update_db(TB_TKK2,array(
-			"category"=>"$_POST[CATEGORY]",
-			"edit"=>"$_POST[EDIT]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"sentback"=>"",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"0"
-		)," id={$__doc_id} ");
+		$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = true;
+		try {
+			$db->update_db(TB_TKK2,array(
+				"category"=>"$_POST[CATEGORY]",
+				"edit"=>"$_POST[EDIT]",
+				"namecom"=>"$_POST[NAMECOM]",
+				"sentback"=>"",
+				"update_date"=>"".TIMESTAMP."",
+				"enable_comment"=>"0"
+			)," id={$__doc_id} ");
+		} finally {
+			$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = false;
+		}
 		$__actor_id = intval($arr['user']['id'] ?? 0);
 		$__actor_name = trim((string)($arr['user']['category_name'] ?? $_SESSION['user_user']));
 		mo_tkk2_log_history($__doc_id, 'return', $__actor_id, $__actor_name, $__actor_name, 'สารบรรณกลาง', "ส่งคืนสารบรรณกลางโดย {$__actor_name}", (string)$__actor_id, 'B1');

@@ -77,9 +77,9 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$target_cat  = $wgInfo['category'];
 			$edit_val    = 'จัดเก็บ';
 			$namecom_val = 'o';
-			$to_label    = 'กลุ่มงาน' . $wgInfo['wg_name'];
+			$to_label    = $wgInfo['wg_name'];
 			$hist_rid    = 'G' . $group_ska;
-			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → กลุ่มงาน{$wgInfo['wg_name']} (ส่งตรง)";
+			$note_txt    = "ส่งจากโรงเรียน {$sch_name} → {$wgInfo['wg_name']} (ส่งตรง)";
 		} else {
 			$group_ska   = 0;
 			$target_cat  = 'B1';
@@ -130,7 +130,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$inserted_id = intval($ir['id'] ?? 0);
 		}
 
-		mo_tkk2_log_history($inserted_id, 'school_send', $sch_id, $sch_name, 'โรงเรียน' . $sch_name, $to_label, $note_txt, 'SCH:' . $sch_id, $hist_rid);
+		$from_sch_lbl = (mb_strpos($sch_name, 'โรงเรียน', 0, 'UTF-8') === 0) ? $sch_name : ('โรงเรียน' . $sch_name);
+		mo_tkk2_log_history($inserted_id, 'school_send', $sch_id, $sch_name, $from_sch_lbl, $to_label, $note_txt, 'SCH:' . $sch_id, $hist_rid);
 		$db->closedb();
 		?>
 		<div class="container py-5" style="max-width:520px;">
