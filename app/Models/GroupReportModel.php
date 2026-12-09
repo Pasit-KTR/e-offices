@@ -62,35 +62,72 @@ class GroupReportModel
 	/** 2) ทะเบียนรับของกลุ่ม (tkk2/tabaingroup) */
 	public function getTkk2Group(int $groupId, string $year, string $search, int $page, int $limit = 20): array
 	{
+		$fullTotal = (int)Database::fetchValue(
+			"SELECT COUNT(*) FROM `" . TB_TKK2 . "` WHERE group_ska = ? AND year = ?",
+			[$groupId, $year]
+		);
+
 		$where  = ['group_ska = ?', 'year = ?'];
 		$params = [$groupId, $year];
 		if ($search !== '') {
-			$where[]  = '(tabain LIKE ? OR topic LIKE ? OR school LIKE ?)';
+			$where[]  = '(idtabain LIKE ? OR tabain LIKE ? OR topic LIKE ? OR school LIKE ?)';
 			$like = '%' . $search . '%';
-			$params[] = $like; $params[] = $like; $params[] = $like;
+			$params[] = $like; $params[] = $like; $params[] = $like; $params[] = $like;
 		}
 		$whereSql = implode(' AND ', $where);
-		$total    = (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK2 . "` WHERE {$whereSql}", $params);
+		$total    = ($search === '') ? $fullTotal : (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK2 . "` WHERE {$whereSql}", $params);
 		$pages    = max(1, (int)ceil($total / $limit));
 		$page     = max(1, min($page, $pages));
 		$offset   = ($page - 1) * $limit;
 
 		$rows = Database::fetchAll("SELECT * FROM `" . TB_TKK2 . "` WHERE {$whereSql} ORDER BY id DESC LIMIT {$limit} OFFSET {$offset}", $params);
-		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+		if ($search === '') {
+			foreach ($rows as $idx => &$r) {
+				$r['_seq'] = max(1, $fullTotal - $offset - $idx);
+			}
+			unset($r);
+		} elseif (!empty($rows)) {
+			$allIds = Database::fetchAll("SELECT id FROM `" . TB_TKK2 . "` WHERE group_ska = ? AND year = ? ORDER BY id ASC", [$groupId, $year]);
+			$posMap = [];
+			$pos = 0;
+			foreach ($allIds as $ar) {
+				$pos++;
+				$posMap[(int)$ar['id']] = $pos;
+			}
+			foreach ($rows as &$r) {
+				$r['_seq'] = $posMap[(int)$r['id']] ?? 0;
+			}
+			unset($r);
+		}
+
+		return [
+			'rows'      => $rows,
+			'total'     => $total,
+			'page'      => $page,
+			'pages'     => $pages,
+			'fullTotal' => $fullTotal,
+			'minSeq'    => $fullTotal > 0 ? 1 : 0,
+			'maxSeq'    => $fullTotal,
+		];
 	}
 
 	/** 3) ทะเบียนส่งของกลุ่ม (tkk4/tabainsentgroup) */
 	public function getTkk4Group(int $groupId, string $year, string $search, int $page, int $limit = 20): array
 	{
+		$fullTotal = (int)Database::fetchValue(
+			"SELECT COUNT(*) FROM `" . TB_TKK4 . "` WHERE kom = ? AND year = ?",
+			[$groupId, $year]
+		);
+
 		$where  = ['kom = ?', 'year = ?'];
 		$params = [$groupId, $year];
 		if ($search !== '') {
-			$where[]  = '(tabain LIKE ? OR topic LIKE ?)';
+			$where[]  = '(idtabain LIKE ? OR tabain LIKE ? OR topic LIKE ? OR group_ska LIKE ?)';
 			$like = '%' . $search . '%';
-			$params[] = $like; $params[] = $like;
+			$params[] = $like; $params[] = $like; $params[] = $like; $params[] = $like;
 		}
 		$whereSql = implode(' AND ', $where);
-		$total    = (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK4 . "` WHERE {$whereSql}", $params);
+		$total    = ($search === '') ? $fullTotal : (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK4 . "` WHERE {$whereSql}", $params);
 		$pages    = max(1, (int)ceil($total / $limit));
 		$page     = max(1, min($page, $pages));
 		$offset   = ($page - 1) * $limit;
@@ -98,11 +135,32 @@ class GroupReportModel
 		$rows = Database::fetchAll("SELECT * FROM `" . TB_TKK4 . "` WHERE {$whereSql} ORDER BY id DESC LIMIT {$limit} OFFSET {$offset}", $params);
 		$uids = array_map(static fn($r) => $r['posted'] ?? 0, $rows);
 		$uMap = $this->fetchUsersByIds($uids);
-		foreach ($rows as &$r) {
+
+		$posMap = [];
+		if ($search !== '' && !empty($rows)) {
+			$allIds = Database::fetchAll("SELECT id FROM `" . TB_TKK4 . "` WHERE kom = ? AND year = ? ORDER BY id ASC", [$groupId, $year]);
+			$pos = 0;
+			foreach ($allIds as $ar) {
+				$pos++;
+				$posMap[(int)$ar['id']] = $pos;
+			}
+		}
+
+		foreach ($rows as $idx => &$r) {
 			$r['_sender_name'] = (string)($uMap[(int)($r['posted'] ?? 0)]['category_name'] ?? '-');
+			$r['_seq'] = ($search === '') ? max(1, $fullTotal - $offset - $idx) : ($posMap[(int)$r['id']] ?? 0);
 		}
 		unset($r);
-		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+
+		return [
+			'rows'      => $rows,
+			'total'     => $total,
+			'page'      => $page,
+			'pages'     => $pages,
+			'fullTotal' => $fullTotal,
+			'minSeq'    => $fullTotal > 0 ? 1 : 0,
+			'maxSeq'    => $fullTotal,
+		];
 	}
 
 	/** 4) หนังสือภายในของกลุ่ม (tkk3/tabaingroup) */

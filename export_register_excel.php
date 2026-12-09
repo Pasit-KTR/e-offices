@@ -44,12 +44,107 @@ $rYear = $qYear ? $db->fetch($qYear) : null;
 $year  = (string)($rYear['name'] ?? (defined('MO_ACTIVE_YEAR') ? MO_ACTIVE_YEAR : ''));
 $yearEsc = mysql_real_escape_string($year);
 
-$type   = strtolower(trim((string)($_GET['type'] ?? '')));
-$scope  = strtolower(trim((string)($_GET['scope'] ?? '')));
-$search = trim((string)($_GET['search'] ?? ''));
+$type   = strtolower(trim((string)($_REQUEST['type'] ?? '')));
+$scope  = strtolower(trim((string)($_REQUEST['scope'] ?? '')));
+$search = trim((string)($_REQUEST['search'] ?? ''));
 $searchEsc = mysql_real_escape_string($search);
 
 $webArea = defined('WEB_AREA') ? (string)WEB_AREA : '';
+
+if (!function_exists('mo_reg_parse_int')) {
+	function mo_reg_parse_int($val): int
+	{
+		$s = strtr(trim((string)$val), ['๐'=>'0','๑'=>'1','๒'=>'2','๓'=>'3','๔'=>'4','๕'=>'5','๖'=>'6','๗'=>'7','๘'=>'8','๙'=>'9']);
+		$s = preg_replace('/[^\d]/', '', $s);
+		return ($s !== '' && $s !== null) ? (int)$s : 0;
+	}
+}
+
+if (!function_exists('mo_reg_tkk4_seq_int')) {
+	function mo_reg_tkk4_seq_int($idtabain, $tabain, int $fallback): int
+	{
+		$n = mo_reg_parse_int($idtabain);
+		if ($n > 0) {
+			return $n;
+		}
+		$t = strtr(trim((string)$tabain), ['๐'=>'0','๑'=>'1','๒'=>'2','๓'=>'3','๔'=>'4','๕'=>'5','๖'=>'6','๗'=>'7','๘'=>'8','๙'=>'9']);
+		if (preg_match('/\/\D*(\d+)\s*$/', $t, $m)) {
+			$n = (int)$m[1];
+			if ($n > 0) return $n;
+		}
+		return $fallback;
+	}
+}
+
+if (!function_exists('mo_reg_match_search')) {
+	function mo_reg_match_search(array $fields, string $needle): bool
+	{
+		if ($needle === '') return true;
+		foreach ($fields as $f) {
+			$s = (string)$f;
+			if ($s !== '' && mb_stripos($s, $needle, 0, 'UTF-8') !== false) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+$expMode = strtolower(trim((string)($_REQUEST['mode'] ?? '')));
+if (!in_array($expMode, ['', 'all', 'range', 'selected'], true)) {
+	$expMode = '';
+}
+$expFrom = mo_reg_parse_int($_REQUEST['from'] ?? '');
+$expTo   = mo_reg_parse_int($_REQUEST['to'] ?? '');
+if ($expFrom > 0 && $expTo > 0 && $expFrom > $expTo) {
+	$tmp = $expFrom;
+	$expFrom = $expTo;
+	$expTo = $tmp;
+}
+
+$selectedIds = [];
+$rawIds = $_REQUEST['ids'] ?? '';
+if (is_array($rawIds)) {
+	foreach ($rawIds as $v) {
+		$iv = (int)$v;
+		if ($iv > 0) $selectedIds[$iv] = true;
+	}
+} elseif (is_string($rawIds) && trim($rawIds) !== '') {
+	foreach (explode(',', $rawIds) as $part) {
+		$iv = (int)trim($part);
+		if ($iv > 0) $selectedIds[$iv] = true;
+	}
+}
+
+$signRaw = $_REQUEST['sign'] ?? null;
+$includeSign = ($signRaw === null || $signRaw === '') ? true : !in_array(strtolower(trim((string)$signRaw)), ['0', 'false', 'no'], true);
+
+$useSelected = ($expMode === 'selected') || ($expMode === '' && !empty($selectedIds));
+$useRange    = !$useSelected && (($expMode === 'range') || ($expMode === '' && ($expFrom > 0 || $expTo > 0)));
+
+$buildRangeDesc = static function (string $seqWord, int $from, int $to, bool $sel, int $selCount): string {
+	if ($sel) {
+		return ' (ที่เลือก ' . $selCount . ' รายการ)';
+	}
+	if ($from > 0 && $to > 0) {
+		return $from === $to ? " ({$seqWord} {$from})" : " ({$seqWord} {$from} - {$to})";
+	}
+	if ($from > 0) {
+		return " ({$seqWord}ตั้งแต่ {$from})";
+	}
+	if ($to > 0) {
+		return " ({$seqWord}ถึง {$to})";
+	}
+	return '';
+};
+
+$buildFileSuffix = static function (int $from, int $to, bool $sel): string {
+	if ($sel) return '_ที่เลือก';
+	if ($from > 0 && $to > 0) return $from === $to ? "_{$from}" : "_{$from}-{$to}";
+	if ($from > 0) return "_ตั้งแต่{$from}";
+	if ($to > 0) return "_ถึง{$to}";
+	return '';
+};
 
 $deny403 = static function (string $msg): void {
 	http_response_code(403);
@@ -65,11 +160,12 @@ if (!in_array($type, ['tkk2', 'tkk4', 'lab', 'sent', 'kamsang', 'sang', 'tkk3', 
 	exit();
 }
 
-$headers   = [];
-$rowsOut   = [];
-$colWidths = [];
-$filename  = "register_{$year}.xlsx";
-$sheetName = "ทะเบียน {$year}";
+$headers     = [];
+$rowsOut     = [];
+$colWidths   = [];
+$xlsxOptions = [];
+$filename    = "register_{$year}.xlsx";
+$sheetName   = "ทะเบียน {$year}";
 
 if ($type === 'tkk2' || $type === 'tkk4') {
 	if ($scope === '' || $scope === 'all') {
@@ -92,37 +188,72 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 	}
 
 	if ($type === 'tkk2' && $scope === 'office') {
-		$where = "praphet != '0' AND year = '{$yearEsc}'";
-		if ($searchEsc !== '') {
-			$where .= " AND (tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%' OR school LIKE '%{$searchEsc}%' OR idtabain LIKE '%{$searchEsc}%')";
-		}
-		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, school FROM " . TB_TKK2 . " WHERE {$where} ORDER BY id ASC");
+		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, school FROM " . TB_TKK2 . " WHERE praphet != '0' AND year = '{$yearEsc}' ORDER BY id ASC");
 		$headers   = ['เลขรับ', 'เลขหนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'จาก', 'ถึง'];
-		$colWidths = [12, 22, 50, 18, 28, 22];
-		$filename  = "ทะเบียนรับ_{$year}.xlsx";
-		$sheetName = "ทะเบียนรับ {$year}";
+		$colWidths = [11, 20, 44, 17, 25, 20];
+		if ($includeSign) {
+			$headers[]   = 'ลงชื่อผู้รับ';
+			$headers[]   = 'หมายเหตุ';
+			$colWidths[] = 22;
+			$colWidths[] = 18;
+		}
+		$seq = 0;
 		while ($q && ($r = $db->fetch($q))) {
-			$dt = !empty($r['post_date']) ? @thainumDigit(thai_date_short($r['post_date'], '', '')) : '-';
-			$rowsOut[] = [
-				thainumDigit((string)($r['idtabain'] ?? $r['id'])),
+			$seq++;
+			$numVal = mo_reg_parse_int($r['idtabain'] ?? '') ?: $seq;
+			if ($useSelected) {
+				if (!isset($selectedIds[(int)$r['id']])) continue;
+			} elseif ($useRange) {
+				if (($expFrom > 0 && $numVal < $expFrom) || ($expTo > 0 && $numVal > $expTo)) continue;
+			} elseif ($search !== '') {
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['school'] ?? ''], $search)) continue;
+			}
+			$recNo = ($r['idtabain'] !== '' && $r['idtabain'] !== null) ? (string)$r['idtabain'] : (string)$numVal;
+			$dt    = !empty($r['post_date']) ? @thainumDigit(thai_date_short($r['post_date'], '', '')) : '-';
+			$row   = [
+				thainumDigit($recNo),
 				thainumDigit((string)($r['tabain'] ?? '-')),
 				thainumDigit((string)($r['topic'] ?? '')),
 				$dt,
 				thainumDigit((string)($r['school'] ?? '-')),
 				thainumDigit($webArea),
 			];
+			if ($includeSign) {
+				$row[] = '';
+				$row[] = '';
+			}
+			$rowsOut[] = $row;
 		}
+		$rangeDesc   = $buildRangeDesc('เลขรับที่', $expFrom, $expTo, $useSelected, count($rowsOut));
+		$fileSuffix  = $buildFileSuffix($expFrom, $expTo, $useSelected);
+		$filename    = "ทะเบียนรับ_{$year}{$fileSuffix}.xlsx";
+		$sheetName   = "ทะเบียนรับ {$year}";
+		$xlsxOptions = [
+			'title'        => "ทะเบียนรับหนังสือราชการ ปี {$year}{$rangeDesc}",
+			'landscape'    => true,
+			'printBorders' => true,
+		];
 	} elseif ($type === 'tkk4' && $scope === 'office') {
-		$where = "praphet != '0' AND year = '{$yearEsc}'";
-		if ($searchEsc !== '') {
-			$where .= " AND (tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%' OR group_ska LIKE '%{$searchEsc}%')";
+		$q = $db->select_query("SELECT id, idtabain, tabain, topic, date, post_date, group_ska FROM " . TB_TKK4 . " WHERE praphet != '0' AND year = '{$yearEsc}' ORDER BY id ASC");
+		$headers   = ['เลขส่ง', 'เลขหนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'จาก', 'ถึง'];
+		$colWidths = [11, 20, 44, 19, 22, 25];
+		if ($includeSign) {
+			$headers[]   = 'ลงชื่อผู้รับ';
+			$headers[]   = 'หมายเหตุ';
+			$colWidths[] = 22;
+			$colWidths[] = 18;
 		}
-		$q = $db->select_query("SELECT id, tabain, topic, date, post_date, group_ska FROM " . TB_TKK4 . " WHERE {$where} ORDER BY id ASC");
-		$headers   = ['เลขหนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'จาก', 'ถึง'];
-		$colWidths = [22, 52, 22, 24, 28];
-		$filename  = "ทะเบียนส่ง_{$year}.xlsx";
-		$sheetName = "ทะเบียนส่ง {$year}";
+		$seq = 0;
 		while ($q && ($r = $db->fetch($q))) {
+			$seq++;
+			$numVal = mo_reg_tkk4_seq_int($r['idtabain'] ?? '', $r['tabain'] ?? '', $seq);
+			if ($useSelected) {
+				if (!isset($selectedIds[(int)$r['id']])) continue;
+			} elseif ($useRange) {
+				if (($expFrom > 0 && $numVal < $expFrom) || ($expTo > 0 && $numVal > $expTo)) continue;
+			} elseif ($search !== '') {
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
+			}
 			if (!empty($r['date'])) {
 				$dt = @thai_date_fullmonth(strtotime((string)$r['date']));
 			} elseif (!empty($r['post_date'])) {
@@ -130,29 +261,56 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			} else {
 				$dt = '-';
 			}
-			$rowsOut[] = [
+			$row = [
+				$numVal,
 				(string)($r['tabain'] ?? '-'),
 				(string)($r['topic'] ?? ''),
 				$dt,
 				$webArea,
 				(string)($r['group_ska'] ?? '-'),
 			];
+			if ($includeSign) {
+				$row[] = '';
+				$row[] = '';
+			}
+			$rowsOut[] = $row;
 		}
+		$rangeDesc   = $buildRangeDesc('เลขส่งที่', $expFrom, $expTo, $useSelected, count($rowsOut));
+		$fileSuffix  = $buildFileSuffix($expFrom, $expTo, $useSelected);
+		$filename    = "ทะเบียนส่ง_{$year}{$fileSuffix}.xlsx";
+		$sheetName   = "ทะเบียนส่ง {$year}";
+		$areaTxt     = $webArea !== '' ? " {$webArea}" : '';
+		$xlsxOptions = [
+			'title'        => "ทะเบียนส่งหนังสือราชการ{$areaTxt} ปี {$year}{$rangeDesc}",
+			'landscape'    => true,
+			'printBorders' => true,
+		];
 	} elseif ($type === 'tkk2' && $scope === 'group') {
-		$where = "group_ska = '{$wgId}' AND year = '{$yearEsc}'";
-		if ($searchEsc !== '') {
-			$where .= " AND (tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%' OR school LIKE '%{$searchEsc}%')";
-		}
-		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, school FROM " . TB_TKK2 . " WHERE {$where} ORDER BY id ASC");
+		$qWg = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id = '{$wgId}' LIMIT 1");
+		$rWg = $qWg ? $db->fetch($qWg) : null;
+		$wgName = trim((string)($rWg['category_name'] ?? 'กลุ่มงานของฉัน'));
+
+		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, school FROM " . TB_TKK2 . " WHERE group_ska = '{$wgId}' AND year = '{$yearEsc}' ORDER BY id ASC");
 		$headers   = ['ลำดับ', 'เลขรับ', 'เลขหนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'จาก', 'ถึง'];
-		$colWidths = [10, 12, 22, 48, 18, 28, 22];
-		$filename  = "ทะเบียนรับกลุ่ม_{$year}.xlsx";
-		$sheetName = "ทะเบียนรับกลุ่ม {$year}";
+		$colWidths = [9, 11, 19, 42, 16, 24, 20];
+		if ($includeSign) {
+			$headers[]   = 'ลงชื่อผู้รับ';
+			$headers[]   = 'หมายเหตุ';
+			$colWidths[] = 22;
+			$colWidths[] = 18;
+		}
 		$seq = 0;
 		while ($q && ($r = $db->fetch($q))) {
 			$seq++;
+			if ($useSelected) {
+				if (!isset($selectedIds[(int)$r['id']])) continue;
+			} elseif ($useRange) {
+				if (($expFrom > 0 && $seq < $expFrom) || ($expTo > 0 && $seq > $expTo)) continue;
+			} elseif ($search !== '') {
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['school'] ?? ''], $search)) continue;
+			}
 			$dt = !empty($r['post_date']) ? @thainumDigit(thai_date_short($r['post_date'], '', '')) : '-';
-			$rowsOut[] = [
+			$row = [
 				$seq,
 				thainumDigit((string)($r['idtabain'] ?? $r['id'])),
 				thainumDigit((string)($r['tabain'] ?? '-')),
@@ -161,17 +319,41 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 				thainumDigit((string)($r['school'] ?? '-')),
 				thainumDigit($webArea),
 			];
+			if ($includeSign) {
+				$row[] = '';
+				$row[] = '';
+			}
+			$rowsOut[] = $row;
 		}
+		$rangeDesc   = $buildRangeDesc('ลำดับที่', $expFrom, $expTo, $useSelected, count($rowsOut));
+		$fileSuffix  = $buildFileSuffix($expFrom, $expTo, $useSelected);
+		$filename    = "ทะเบียนรับกลุ่ม_{$year}{$fileSuffix}.xlsx";
+		$sheetName   = "ทะเบียนรับกลุ่ม {$year}";
+		$xlsxOptions = [
+			'title'        => "ทะเบียนรับหนังสือราชการของ{$wgName} ปี {$year}{$rangeDesc}",
+			'landscape'    => true,
+			'printBorders' => true,
+		];
 	} elseif ($type === 'tkk4' && $scope === 'group') {
-		$where = "kom = '{$wgId}' AND year = '{$yearEsc}'";
-		if ($searchEsc !== '') {
-			$where .= " AND (tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%')";
-		}
-		$q = $db->select_query("SELECT id, tabain, topic, post_date, posted, group_ska FROM " . TB_TKK4 . " WHERE {$where} ORDER BY id ASC");
-		$rawRows = [];
+		$qWg = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id = '{$wgId}' LIMIT 1");
+		$rWg = $qWg ? $db->fetch($qWg) : null;
+		$wgName = trim((string)($rWg['category_name'] ?? 'กลุ่มงานของฉัน'));
+
+		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, posted, group_ska FROM " . TB_TKK4 . " WHERE kom = '{$wgId}' AND year = '{$yearEsc}' ORDER BY id ASC");
+		$filteredRows = [];
 		$postedIds = [];
+		$seq = 0;
 		while ($q && ($r = $db->fetch($q))) {
-			$rawRows[] = $r;
+			$seq++;
+			if ($useSelected) {
+				if (!isset($selectedIds[(int)$r['id']])) continue;
+			} elseif ($useRange) {
+				if (($expFrom > 0 && $seq < $expFrom) || ($expTo > 0 && $seq > $expTo)) continue;
+			} elseif ($search !== '') {
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
+			}
+			$r['_seq'] = $seq;
+			$filteredRows[] = $r;
 			$pid = intval($r['posted'] ?? 0);
 			if ($pid > 0) {
 				$postedIds[$pid] = $pid;
@@ -186,23 +368,39 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			}
 		}
 		$headers   = ['ลำดับ', 'เลขที่หนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'ผู้ส่ง', 'ถึง'];
-		$colWidths = [10, 22, 48, 22, 24, 24];
-		$filename  = "ทะเบียนส่งกลุ่ม_{$year}.xlsx";
-		$sheetName = "ทะเบียนส่งกลุ่ม {$year}";
-		$seq = 0;
-		foreach ($rawRows as $r) {
-			$seq++;
+		$colWidths = [9, 20, 42, 19, 22, 22];
+		if ($includeSign) {
+			$headers[]   = 'ลงชื่อผู้รับ';
+			$headers[]   = 'หมายเหตุ';
+			$colWidths[] = 22;
+			$colWidths[] = 18;
+		}
+		foreach ($filteredRows as $r) {
 			$dt = !empty($r['post_date']) ? @ThaiTimeConvert($r['post_date'], '', '') : '-';
 			$sender = $uMap[intval($r['posted'] ?? 0)] ?? '-';
-			$rowsOut[] = [
-				$seq,
+			$row = [
+				(int)$r['_seq'],
 				(string)($r['tabain'] ?? '-'),
 				(string)($r['topic'] ?? ''),
 				$dt,
 				$sender,
 				(string)($r['group_ska'] ?? '-'),
 			];
+			if ($includeSign) {
+				$row[] = '';
+				$row[] = '';
+			}
+			$rowsOut[] = $row;
 		}
+		$rangeDesc   = $buildRangeDesc('ลำดับที่', $expFrom, $expTo, $useSelected, count($rowsOut));
+		$fileSuffix  = $buildFileSuffix($expFrom, $expTo, $useSelected);
+		$filename    = "ทะเบียนส่งกลุ่ม_{$year}{$fileSuffix}.xlsx";
+		$sheetName   = "ทะเบียนส่งกลุ่ม {$year}";
+		$xlsxOptions = [
+			'title'        => "ทะเบียนส่งหนังสือราชการของ{$wgName} ปี {$year}{$rangeDesc}",
+			'landscape'    => true,
+			'printBorders' => true,
+		];
 	} elseif ($type === 'tkk2' && $scope === 'person') {
 		$where = "cat = '{$uid}'";
 		if ($searchEsc !== '') {
@@ -634,4 +832,4 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 }
 
 $db->closedb();
-mo_xlsx_download($filename, $sheetName, $headers, $rowsOut, $colWidths);
+mo_xlsx_download($filename, $sheetName, $headers, $rowsOut, $colWidths, $xlsxOptions);

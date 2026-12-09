@@ -71,11 +71,42 @@ class OfficeReportModel
 		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
 	}
 
+	private function parseSeqInt($val): int
+	{
+		$s = strtr(trim((string)$val), ['๐'=>'0','๑'=>'1','๒'=>'2','๓'=>'3','๔'=>'4','๕'=>'5','๖'=>'6','๗'=>'7','๘'=>'8','๙'=>'9']);
+		$s = preg_replace('/[^\d]/', '', $s);
+		return ($s !== '' && $s !== null) ? (int)$s : 0;
+	}
+
+	private function parseTkk4SeqInt($idtabain, $tabain): int
+	{
+		$n = $this->parseSeqInt($idtabain);
+		if ($n > 0) return $n;
+		$t = strtr(trim((string)$tabain), ['๐'=>'0','๑'=>'1','๒'=>'2','๓'=>'3','๔'=>'4','๕'=>'5','๖'=>'6','๗'=>'7','๘'=>'8','๙'=>'9']);
+		if (preg_match('/\/\D*(\d+)\s*$/', $t, $m)) {
+			$n = (int)$m[1];
+			if ($n > 0) return $n;
+		}
+		return 0;
+	}
+
 	/**
 	 * 2) ทะเบียนรับหนังสือราชการ (tkk2/tabainrub)
 	 */
 	public function getTkk2Register(string $year, string $search, int $page, int $limit = 20): array
 	{
+		$stats = Database::fetchOne(
+			"SELECT COUNT(*) AS cnt, MIN(NULLIF(CAST(idtabain AS UNSIGNED), 0)) AS min_no, MAX(CAST(idtabain AS UNSIGNED)) AS max_no FROM `" . TB_TKK2 . "` WHERE praphet != '0' AND year = ?",
+			[$year]
+		) ?: [];
+		$fullTotal = (int)($stats['cnt'] ?? 0);
+		$minSeq    = (int)($stats['min_no'] ?? 0);
+		$maxSeq    = (int)($stats['max_no'] ?? 0);
+		if ($fullTotal > 0) {
+			if ($minSeq <= 0) $minSeq = 1;
+			if ($maxSeq < $minSeq) $maxSeq = $fullTotal;
+		}
+
 		$where  = ["praphet != '0'", 'year = ?'];
 		$params = [$year];
 		if ($search !== '') {
@@ -87,7 +118,7 @@ class OfficeReportModel
 			$params[] = $like;
 		}
 		$whereSql = implode(' AND ', $where);
-		$total    = (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK2 . "` WHERE {$whereSql}", $params);
+		$total    = ($search === '') ? $fullTotal : (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK2 . "` WHERE {$whereSql}", $params);
 		$pages    = max(1, (int)ceil($total / $limit));
 		$page     = max(1, min($page, $pages));
 		$offset   = ($page - 1) * $limit;
@@ -96,7 +127,40 @@ class OfficeReportModel
 			"SELECT * FROM `" . TB_TKK2 . "` WHERE {$whereSql} ORDER BY id DESC LIMIT {$limit} OFFSET {$offset}",
 			$params
 		);
-		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+
+		$needSeqMap = false;
+		foreach ($rows as &$r) {
+			$seqVal = $this->parseSeqInt($r['idtabain'] ?? '');
+			$r['_seq'] = $seqVal;
+			if ($seqVal <= 0) $needSeqMap = true;
+		}
+		unset($r);
+
+		if ($needSeqMap && !empty($rows)) {
+			$allIds = Database::fetchAll("SELECT id FROM `" . TB_TKK2 . "` WHERE praphet != '0' AND year = ? ORDER BY id ASC", [$year]);
+			$posMap = [];
+			$pos = 0;
+			foreach ($allIds as $ar) {
+				$pos++;
+				$posMap[(int)$ar['id']] = $pos;
+			}
+			foreach ($rows as &$r) {
+				if ((int)$r['_seq'] <= 0) {
+					$r['_seq'] = $posMap[(int)$r['id']] ?? 0;
+				}
+			}
+			unset($r);
+		}
+
+		return [
+			'rows'      => $rows,
+			'total'     => $total,
+			'page'      => $page,
+			'pages'     => $pages,
+			'fullTotal' => $fullTotal,
+			'minSeq'    => $minSeq,
+			'maxSeq'    => $maxSeq,
+		];
 	}
 
 	/**
@@ -104,17 +168,30 @@ class OfficeReportModel
 	 */
 	public function getTkk4Register(string $year, string $search, int $page, int $limit = 20): array
 	{
+		$stats = Database::fetchOne(
+			"SELECT COUNT(*) AS cnt, MIN(NULLIF(CAST(idtabain AS UNSIGNED), 0)) AS min_no, MAX(CAST(idtabain AS UNSIGNED)) AS max_no FROM `" . TB_TKK4 . "` WHERE praphet != '0' AND year = ?",
+			[$year]
+		) ?: [];
+		$fullTotal = (int)($stats['cnt'] ?? 0);
+		$minSeq    = (int)($stats['min_no'] ?? 0);
+		$maxSeq    = (int)($stats['max_no'] ?? 0);
+		if ($fullTotal > 0) {
+			if ($minSeq <= 0) $minSeq = 1;
+			if ($maxSeq < $minSeq) $maxSeq = $fullTotal;
+		}
+
 		$where  = ["praphet != '0'", 'year = ?'];
 		$params = [$year];
 		if ($search !== '') {
-			$where[]  = '(tabain LIKE ? OR topic LIKE ? OR group_ska LIKE ?)';
+			$where[]  = '(idtabain LIKE ? OR tabain LIKE ? OR topic LIKE ? OR group_ska LIKE ?)';
 			$like     = '%' . $search . '%';
+			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 		}
 		$whereSql = implode(' AND ', $where);
-		$total    = (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK4 . "` WHERE {$whereSql}", $params);
+		$total    = ($search === '') ? $fullTotal : (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK4 . "` WHERE {$whereSql}", $params);
 		$pages    = max(1, (int)ceil($total / $limit));
 		$page     = max(1, min($page, $pages));
 		$offset   = ($page - 1) * $limit;
@@ -123,7 +200,40 @@ class OfficeReportModel
 			"SELECT * FROM `" . TB_TKK4 . "` WHERE {$whereSql} ORDER BY id DESC LIMIT {$limit} OFFSET {$offset}",
 			$params
 		);
-		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+
+		$needSeqMap = false;
+		foreach ($rows as &$r) {
+			$seqVal = $this->parseTkk4SeqInt($r['idtabain'] ?? '', $r['tabain'] ?? '');
+			$r['_seq'] = $seqVal;
+			if ($seqVal <= 0) $needSeqMap = true;
+		}
+		unset($r);
+
+		if ($needSeqMap && !empty($rows)) {
+			$allIds = Database::fetchAll("SELECT id FROM `" . TB_TKK4 . "` WHERE praphet != '0' AND year = ? ORDER BY id ASC", [$year]);
+			$posMap = [];
+			$pos = 0;
+			foreach ($allIds as $ar) {
+				$pos++;
+				$posMap[(int)$ar['id']] = $pos;
+			}
+			foreach ($rows as &$r) {
+				if ((int)$r['_seq'] <= 0) {
+					$r['_seq'] = $posMap[(int)$r['id']] ?? 0;
+				}
+			}
+			unset($r);
+		}
+
+		return [
+			'rows'      => $rows,
+			'total'     => $total,
+			'page'      => $page,
+			'pages'     => $pages,
+			'fullTotal' => $fullTotal,
+			'minSeq'    => $minSeq,
+			'maxSeq'    => $maxSeq,
+		];
 	}
 
 	/**

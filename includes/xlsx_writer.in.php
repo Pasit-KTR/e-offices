@@ -36,9 +36,10 @@ if (!function_exists('mo_xlsx_build_file')) {
 	 * @param string[] $headers
 	 * @param array[]  $rows
 	 * @param int[]    $colWidths
+	 * @param array    $options    Optional settings: title (string), landscape (bool), printBorders (bool)
 	 * @return string|false
 	 */
-	function mo_xlsx_build_file(string $sheetName, array $headers, array $rows, array $colWidths = [])
+	function mo_xlsx_build_file(string $sheetName, array $headers, array $rows, array $colWidths = [], array $options = [])
 	{
 		if (!class_exists('ZipArchive')) {
 			return false;
@@ -55,6 +56,12 @@ if (!function_exists('mo_xlsx_build_file')) {
 		if ($zip->open($tmpFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 			return false;
 		}
+
+		$titleText    = trim((string)($options['title'] ?? ''));
+		$hasTitle     = ($titleText !== '');
+		$landscape    = !empty($options['landscape']);
+		$printBorders = !empty($options['printBorders']);
+		$borderRgb    = $printBorders ? 'FF595959' : 'FFD9D9D9';
 
 		// Sanitize sheet name (Excel limit: 31 chars, no \ / ? * [ ] :)
 		$cleanSheet = (string)preg_replace('/[\\\\\/\?\*\[\]:]/u', '', $sheetName);
@@ -75,9 +82,18 @@ if (!function_exists('mo_xlsx_build_file')) {
 			. '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
 			. '</Relationships>';
 
+		$definedNamesXml = '';
+		if ($landscape) {
+			$sheetFormulaName = str_replace("'", "''", $cleanSheet);
+			$sheetFormulaXml  = htmlspecialchars($sheetFormulaName, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+			$printTitleRange  = $hasTitle ? '$1:$2' : '$1:$1';
+			$definedNamesXml  = '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' . $sheetFormulaXml . '\'!' . $printTitleRange . '</definedName></definedNames>';
+		}
+
 		$workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 			. '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
 			. '<sheets><sheet name="' . $sheetXmlName . '" sheetId="1" r:id="rId1"/></sheets>'
+			. $definedNamesXml
 			. '</workbook>';
 
 		$workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -88,9 +104,10 @@ if (!function_exists('mo_xlsx_build_file')) {
 
 		$styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 			. '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-			. '<fonts count="2">'
+			. '<fonts count="3">'
 			.   '<font><sz val="14"/><color rgb="FF000000"/><name val="TH Sarabun New"/></font>'
 			.   '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="TH Sarabun New"/></font>'
+			.   '<font><b/><sz val="16"/><color rgb="FF000000"/><name val="TH Sarabun New"/></font>'
 			. '</fonts>'
 			. '<fills count="3">'
 			.   '<fill><patternFill patternType="none"/></fill>'
@@ -100,18 +117,19 @@ if (!function_exists('mo_xlsx_build_file')) {
 			. '<borders count="2">'
 			.   '<border><left/><right/><top/><bottom/><diagonal/></border>'
 			.   '<border>'
-			.     '<left style="thin"><color rgb="FFD9D9D9"/></left>'
-			.     '<right style="thin"><color rgb="FFD9D9D9"/></right>'
-			.     '<top style="thin"><color rgb="FFD9D9D9"/></top>'
-			.     '<bottom style="thin"><color rgb="FFD9D9D9"/></bottom>'
+			.     '<left style="thin"><color rgb="' . $borderRgb . '"/></left>'
+			.     '<right style="thin"><color rgb="' . $borderRgb . '"/></right>'
+			.     '<top style="thin"><color rgb="' . $borderRgb . '"/></top>'
+			.     '<bottom style="thin"><color rgb="' . $borderRgb . '"/></bottom>'
 			.     '<diagonal/>'
 			.   '</border>'
 			. '</borders>'
 			. '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-			. '<cellXfs count="3">'
+			. '<cellXfs count="4">'
 			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
 			.   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
 			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>'
+			.   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
 			. '</cellXfs>'
 			. '</styleSheet>';
 
@@ -129,16 +147,31 @@ if (!function_exists('mo_xlsx_build_file')) {
 		}
 
 		// Center-aligned header names
-		$centerHeaders = ['ลำดับ', 'เลขรับ', 'วัน-เดือน-ปี', 'วันที่ส่ง', 'เลขที่คำสั่ง', 'คำสั่งที่', 'ทั้งนี้ตั้งแต่วันที่', 'สั่ง ณ วันที่', 'ปี'];
+		$centerHeaders = ['ลำดับ', 'เลขรับ', 'เลขส่ง', 'วัน-เดือน-ปี', 'วันที่ส่ง', 'เลขที่คำสั่ง', 'คำสั่งที่', 'ทั้งนี้ตั้งแต่วันที่', 'สั่ง ณ วันที่', 'ปี'];
 		$isCenterCol = [];
 		foreach ($headers as $ci => $h) {
 			$isCenterCol[$ci] = in_array(trim((string)$h), $centerHeaders, true);
 		}
 
 		$sheetData = '<sheetData>';
-		// Header row (Row 1)
-		$rowNum = 1;
-		$sheetData .= '<row r="1" ht="26" customHeight="1">';
+		$rowNum = 0;
+		$mergeCellsXml = '';
+
+		if ($hasTitle) {
+			$rowNum = 1;
+			$titleXml = mo_xlsx_clean_text($titleText);
+			$sheetData .= '<row r="1" ht="30" customHeight="1">'
+				. '<c r="A1" s="3" t="inlineStr"><is><t xml:space="preserve">' . $titleXml . '</t></is></c>'
+				. '</row>';
+			if ($colCount > 1) {
+				$lastCol = mo_xlsx_col_letter($colCount - 1);
+				$mergeCellsXml = '<mergeCells count="1"><mergeCell ref="A1:' . $lastCol . '1"/></mergeCells>';
+			}
+		}
+
+		// Header row
+		$rowNum++;
+		$sheetData .= '<row r="' . $rowNum . '" ht="26" customHeight="1">';
 		foreach (array_values($headers) as $ci => $h) {
 			$ref = mo_xlsx_col_letter($ci) . $rowNum;
 			$val = mo_xlsx_clean_text($h);
@@ -164,11 +197,29 @@ if (!function_exists('mo_xlsx_build_file')) {
 		}
 		$sheetData .= '</sheetData>';
 
+		$freezeSplit   = $hasTitle ? '2' : '1';
+		$freezeTopLeft = $hasTitle ? 'A3' : 'A2';
+
+		$sheetPrXml       = $landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '';
+		$sheetViewsXml    = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $freezeSplit . '" topLeftCell="' . $freezeTopLeft . '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+		$sheetFormatPrXml = $landscape ? '<sheetFormatPr defaultRowHeight="24"/>' : '';
+		$printOptionsXml  = $landscape ? '<printOptions horizontalCentered="1"/>' : '';
+		$pageMarginsXml   = $landscape ? '<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' : '';
+		$pageSetupXml     = $landscape ? '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '';
+
+		// Strict ECMA-376 worksheet element order:
+		// sheetPr -> sheetViews -> sheetFormatPr -> cols -> sheetData -> mergeCells -> printOptions -> pageMargins -> pageSetup
 		$sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 			. '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-			. '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+			. $sheetPrXml
+			. $sheetViewsXml
+			. $sheetFormatPrXml
 			. $colsXml
 			. $sheetData
+			. $mergeCellsXml
+			. $printOptionsXml
+			. $pageMarginsXml
+			. $pageSetupXml
 			. '</worksheet>';
 
 		$zip->addFromString('[Content_Types].xml', $contentTypes);
@@ -192,10 +243,11 @@ if (!function_exists('mo_xlsx_download')) {
 	 * @param string[] $headers
 	 * @param array[]  $rows
 	 * @param int[]    $colWidths
+	 * @param array    $options
 	 */
-	function mo_xlsx_download(string $filename, string $sheetName, array $headers, array $rows, array $colWidths = []): void
+	function mo_xlsx_download(string $filename, string $sheetName, array $headers, array $rows, array $colWidths = [], array $options = []): void
 	{
-		$tmpFile = mo_xlsx_build_file($sheetName, $headers, $rows, $colWidths);
+		$tmpFile = mo_xlsx_build_file($sheetName, $headers, $rows, $colWidths, $options);
 		if ($tmpFile === false || !is_file($tmpFile)) {
 			http_response_code(500);
 			header('Content-Type: text/plain; charset=utf-8');
