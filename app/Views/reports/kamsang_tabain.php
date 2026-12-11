@@ -56,7 +56,6 @@ use App\Core\Security;
 							<th class="text-center" style="width:140px;">ทั้งนี้ตั้งแต่วันที่</th>
 							<th class="text-center" style="width:140px;">สั่ง ณ วันที่</th>
 							<th class="text-center" style="width:170px;">ไฟล์แนบ</th>
-							<?php if (!$isReadonly): ?><th class="text-center" style="width:80px;">จัดการ</th><?php endif; ?>
 						</tr>
 					</thead>
 					<tbody>
@@ -72,8 +71,8 @@ use App\Core\Security;
 						<tr>
 							<td class="text-center fw-semibold text-primary text-nowrap"><?= Security::e(($r['idtabain'] ?? '') . '/' . ($r['year'] ?? '')) ?></td>
 							<td class="fw-medium text-dark">
-								<?= $r['topic'] ?>
-								<?php if (!empty($r['kom'])): ?><div class="text-muted" style="font-size:11.5px;"><?= Security::e($r['kom']) ?></div><?php endif; ?>
+								<?php if (!$isReadonly): ?><a href="?name=kamsang&amp;file=addedit&amp;op=kamsang_edit&amp;id=<?= $rid ?>" class="text-decoration-none text-dark" title="คลิกเพื่อแก้ไข / แนบไฟล์"><?= $r['topic'] ?></a><?php else: ?><?= $r['topic'] ?><?php endif; ?>
+								<?php $__by = trim((string)($r['posted'] ?? '')); $__kom = trim((string)($r['kom'] ?? '')); if ($__kom !== '' || $__by !== ''): ?><div class="text-muted" style="font-size:11.5px;"><?= Security::e($__kom) ?><?= $__by !== '' ? ' โดย ' . Security::e($__by) : '' ?></div><?php endif; ?>
 							</td>
 							<td class="text-center text-muted text-nowrap"><?= !empty($r['date']) ? thai_date_fullmonth(strtotime((string)$r['date'])) : '-' ?></td>
 							<td class="text-center text-muted text-nowrap"><?= !empty($r['date1']) ? thai_date_fullmonth(strtotime((string)$r['date1'])) : '-' ?></td>
@@ -88,11 +87,6 @@ use App\Core\Security;
 									</div>
 								<?php endif; ?>
 							</td>
-							<?php if (!$isReadonly): ?>
-							<td class="text-center">
-								<a href="?name=kamsang&amp;file=addedit&amp;op=kamsang_edit&amp;id=<?= $rid ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">แก้ไข</a>
-							</td>
-							<?php endif; ?>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

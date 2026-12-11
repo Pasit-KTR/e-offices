@@ -54,7 +54,6 @@ $curUid = (int)($user['id'] ?? 0);
 							<th>เรื่อง</th>
 							<th class="text-center" style="width:150px;">วัน เดือน ปี</th>
 							<th class="text-center" style="width:190px;">ไฟล์แนบ</th>
-							<?php if (!$isReadonly): ?><th class="text-center" style="width:80px;">จัดการ</th><?php endif; ?>
 						</tr>
 					</thead>
 					<tbody>
@@ -66,7 +65,6 @@ $curUid = (int)($user['id'] ?? 0);
 							trim((string)($r['full_textu'] ?? '')),
 							trim((string)($r['full_texto'] ?? '')),
 						]));
-						$canEdit = !$isReadonly && ((int)($r['posted'] ?? 0) === $curUid || !empty($_SESSION['admin_user']));
 					?>
 						<tr>
 							<td class="text-center fw-semibold text-primary"><?= Security::e($r['tabain'] ?? $rid) ?></td>
@@ -87,15 +85,6 @@ $curUid = (int)($user['id'] ?? 0);
 									</div>
 								<?php endif; ?>
 							</td>
-							<?php if (!$isReadonly): ?>
-							<td class="text-center">
-								<?php if ($canEdit): ?>
-									<a href="?name=publish&amp;file=edit&amp;op=publish_edit&amp;id=<?= $rid ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">แก้ไข</a>
-								<?php else: ?>
-									<span class="text-muted">-</span>
-								<?php endif; ?>
-							</td>
-							<?php endif; ?>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

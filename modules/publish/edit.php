@@ -1,5 +1,17 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+// ห้ามเจ้าของประกาศแก้ไขประกาศของตนเอง
+if (($_GET['op'] ?? '') === 'publish_edit') {
+	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$__ru = $db->select_query("SELECT id FROM ".TB_user." WHERE username='".mysql_real_escape_string((string)$_SESSION['user_user'])."' LIMIT 1");
+	$__me = $__ru ? $db->fetch($__ru) : array();
+	$__rp = $db->select_query("SELECT posted FROM ".TB_PUBLISH." WHERE id='".intval($_GET['id'] ?? 0)."' LIMIT 1");
+	$__pb = $__rp ? $db->fetch($__rp) : array();
+	if (!empty($__me['id']) && (int)($__pb['posted'] ?? 0) === (int)$__me['id']) {
+		echo '<div class="container-md py-4" style="max-width:820px;"><div class="alert alert-warning">เจ้าของประกาศไม่สามารถแก้ไขประกาศได้</div><a href="?name=publish&amp;file=tabainpublish" class="btn btn-outline-secondary btn-sm">&larr; กลับทะเบียนประกาศ</a></div>';
+		return;
+	}
+}
 ?>
 
 <div class="container-md py-3" style="max-width: 820px;">

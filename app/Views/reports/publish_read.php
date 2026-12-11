@@ -22,7 +22,8 @@ $curUid = (int)($user['id'] ?? 0);
 			trim((string)($doc['full_textu'] ?? '')),
 			trim((string)($doc['full_texto'] ?? '')),
 		]));
-		$canEdit = !$isReadonly && ((int)($doc['posted'] ?? 0) === $curUid || !empty($_SESSION['admin_user']));
+		// เจ้าของประกาศแก้ไขเองไม่ได้ (เฉพาะผู้ดูแลระบบ)
+		$canEdit = !$isReadonly && !empty($_SESSION['admin_user']) && (int)($doc['posted'] ?? 0) !== $curUid;
 	?>
 		<div class="card border-0 shadow-sm">
 			<div class="card-header bg-white py-3 d-flex flex-wrap align-items-start justify-content-between gap-2">
