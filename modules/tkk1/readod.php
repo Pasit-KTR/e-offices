@@ -187,13 +187,17 @@ else if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit"){
   <tr> 
     <td><FONT size="3"><B>เรียน&nbsp;&nbsp;</B> <?php echo thainumDigit($arr['tkk1']['num']);?></td>
   </tr> 
+<?php $__tkk1_refs_html = function_exists('mo_tkk1_refs_render') ? mo_tkk1_refs_render($arr['tkk1']['id'], true) : ''; if ($__tkk1_refs_html !== '') { ?>
+  <tr>
+    <td><div class="mo-memo-body"><?php echo $__tkk1_refs_html; ?></div></td>
+  </tr>
+<?php } ?>
   <tr>
     <td width="850" colspan="3"><div class="mo-memo-body"><?php echo thainumDigit($Detail);?></div></td>
   </tr>
 		<tr>
 <td width="850" colspan="3" align="left">
 <BR>
-<?php if (function_exists('mo_tkk1_refs_render')) echo mo_tkk1_refs_render($arr['tkk1']['id']); ?>
 <strong>เอกสารแนบ : </strong>
 <?php
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
