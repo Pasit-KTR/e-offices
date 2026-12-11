@@ -11,6 +11,17 @@ function myoffice(val, group_num)
 		el.style.display = (val == true) ? "" : "none";
 	}
 }
+function moExecToggle(el)
+{
+	var edit = document.getElementById('chk_edit');
+	if (el && el.id === 'chk_edit' && el.checked) {
+		var os = document.querySelectorAll('input[name="COMMENT3[]"]');
+		for (var i = 0; i < os.length; i++) { os[i].checked = false; }
+	} else if (el && el.checked && edit) {
+		edit.checked = false;
+	}
+	moExecSyncPills();
+}
 function moExecSyncPills()
 {
 	var chks = document.querySelectorAll('.mo-exec-pill input[type="checkbox"]');
@@ -20,28 +31,41 @@ function moExecSyncPills()
 		if (pill) {
 			pill.classList.toggle('is-checked', chks[i].checked);
 		}
-		if (chks[i].checked) count++;
+		if (chks[i].checked && chks[i].id !== 'chk_edit') count++;
 	}
+	var edit = document.getElementById('chk_edit');
+	var isReturn = !!(edit && edit.checked);
 	var badge = document.getElementById('moExecCountBadge');
 	if (badge) {
-		if (count > 0) {
+		badge.classList.remove('has-count');
+		badge.classList.remove('is-return');
+		if (isReturn) {
+			badge.textContent = 'ส่งกลับไปแก้ไข';
+			badge.classList.add('is-return');
+		} else if (count > 0) {
 			badge.textContent = 'เลือกแล้ว ' + count + ' รายการ';
 			badge.classList.add('has-count');
 		} else {
 			badge.textContent = 'ยังไม่ได้เลือก';
-			badge.classList.remove('has-count');
 		}
+	}
+	var notice = document.getElementById('moExecReturnNotice');
+	if (notice) { notice.style.display = isReturn ? 'flex' : 'none'; }
+	var btn = document.getElementById('moExecSubmitBtn');
+	if (btn) {
+		btn.classList.toggle('is-return', isReturn);
+		btn.textContent = isReturn ? '↩️ ส่งกลับไปแก้ไข' : '✅ บันทึกเอกสาร';
 	}
 }
 </script>
 <script language="JavaScript">
 //******************************************
 function checkregis() {
-	if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false && document.myform.chk4.checked == false && document.myform.chk5.checked == false && document.myform.chk6.checked == false  && document.myform.chk7.checked == false && document.myform.chk8.checked == false && document.myform.chk9.checked == false && document.myform.chk10.checked == false )   
-	{        
-		alert('กรุณาเช็คเลือกสั่งการอย่างน้อย 1 รายการ');       
-		return false;    
-	}    
+	if (document.querySelectorAll('.mo-exec-pill input[type="checkbox"]:checked').length === 0) {
+		alert('กรุณาเช็คเลือกสั่งการอย่างน้อย 1 รายการ หรือเลือก กลับไปแก้ไข');
+		return false;
+	}
+	return true;
 }
 //********************************************
 </script>
@@ -67,7 +91,11 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 		$arr['tkk1'] = $db->fetch($res['tkk1']);
 		$db->closedb();
 		
-		if (empty($_POST['CATEGORY'])){
+		$comment1_val = isset($_POST['COMMENT1']) ? trim((string)$_POST['COMMENT1']) : '';
+		$is_return_edit = ($comment1_val === 'แก้ไข');
+		$comment3_val = (!$is_return_edit && isset($_POST['COMMENT3']) && is_array($_POST['COMMENT3'])) ? implode(",", $_POST['COMMENT3']) : "";
+
+		if (empty($_POST['CATEGORY']) || ($comment3_val === '' && !$is_return_edit)){
 			echo "<script language='javascript'>" ;
 			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
 			echo "</script>" ;
@@ -75,14 +103,12 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 			exit();
 		} else {
 			//ทำการแก้ไขข้อมูลลงดาต้าเบส
-			$comment3_val = isset($_POST['COMMENT3']) ? implode(",", $_POST['COMMENT3']) : "";
-			
 			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 			$db->update_db(TB_TKK1, array(
 				"category"=> $_POST['CATEGORY'],
 				"comment3"=> $comment3_val,
 				"comment2"=> isset($_POST['COMMENT2']) ? $_POST['COMMENT2'] : '',
-				"comment1"=> isset($_POST['COMMENT1']) ? $_POST['COMMENT1'] : '',
+				"comment1"=> $is_return_edit ? 'แก้ไข' : $comment1_val,
 				"comment_b"=> isset($_POST['COMMENT_B']) ? $_POST['COMMENT_B'] : '',			
 				"namecom"=> isset($_POST['NAMECOM']) ? $_POST['NAMECOM'] : '',
 				"update_date"=> TIMESTAMP,
@@ -92,7 +118,6 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 		}
 
 		$_GET['id'] = intval($_GET['id']);
-		$comment3_val = isset($_POST['COMMENT3']) ? implode(",", $_POST['COMMENT3']) : "";
 
 		//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -108,7 +133,7 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 		
 		$ProcessOutput = "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>".($is_return_edit ? "ได้ทำการส่งกลับไปแก้ไข เรียบร้อยแล้ว" : "ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว")."</B></FONT><BR><BR>";
 		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk1&op=tkk1_read&category=".$arr['user']['id']."\">";
 		$ProcessOutput .= "</CENTER><BR><BR>";
 	} else {
@@ -456,13 +481,22 @@ if($arr['tkk1']['enable_comment']){
 	box-shadow: 0 8px 20px rgba(11, 92, 173, 0.34);
 	filter: brightness(1.04);
 }
+.mo-exec-badge.is-return{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+.mo-exec-return-row{margin-top:10px}
+.mo-exec-pill.mo-exec-return-pill{justify-content:center;border-color:#fecaca;background:#fff5f5;color:#dc2626}
+.mo-exec-pill.mo-exec-return-pill:hover{border-color:#f87171;background:#fef2f2}
+.mo-exec-pill.mo-exec-return-pill.is-checked{border-color:#dc2626;background:#fee2e2;color:#b91c1c}
+.mo-exec-return-sub{font-size:.82rem;font-weight:500;color:#b91c1c;opacity:.85;margin-left:6px}
+.mo-exec-return-notice{display:none;align-items:center;gap:8px;margin-top:10px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:.88rem}
+.mo-exec-submit.is-return{background:linear-gradient(135deg,#dc2626,#b91c1c)}
+@media(max-width:576px){.mo-exec-return-sub{display:none}}
 </style>
 
 <div class="mo-exec-card">
 	<div class="mo-exec-header">
 		<div>
 			<div class="mo-exec-title">🏛️ ผู้บริหารดำเนินการต่อ</div>
-			<div class="mo-exec-subtitle">เลือกคำสั่งการอย่างน้อย 1 รายการ (สามารถเลือกได้มากกว่า 1 รายการ)</div>
+			<div class="mo-exec-subtitle">เลือกคำสั่งการอย่างน้อย 1 รายการ (สามารถเลือกได้มากกว่า 1 รายการ) หรือเลือก กลับไปแก้ไข</div>
 		</div>
 		<span id="moExecCountBadge" class="mo-exec-badge">ยังไม่ได้เลือก</span>
 	</div>
@@ -484,12 +518,26 @@ if($arr['tkk1']['enable_comment']){
 		<div class="mo-exec-grid">
 			<?php foreach ($__exec_actions as $__act): ?>
 			<label class="mo-exec-pill <?= $__act['tone']; ?>" for="<?= $__act['id']; ?>">
-				<input type="checkbox" name="COMMENT3[]" id="<?= $__act['id']; ?>" value="<?= htmlspecialchars($__act['val'], ENT_QUOTES, 'UTF-8'); ?>" onclick="myoffice(this.checked, '1'); moExecSyncPills();" />
+				<input type="checkbox" name="COMMENT3[]" id="<?= $__act['id']; ?>" value="<?= htmlspecialchars($__act['val'], ENT_QUOTES, 'UTF-8'); ?>" onclick="moExecToggle(this);" />
 				<span class="mo-exec-check">✓</span>
 				<span class="mo-exec-ico"><?= $__act['ico']; ?></span>
 				<span><?= htmlspecialchars($__act['val'], ENT_QUOTES, 'UTF-8'); ?></span>
 			</label>
 			<?php endforeach; ?>
+		</div>
+
+		<div class="mo-exec-return-row">
+			<label class="mo-exec-pill tone-danger mo-exec-return-pill" for="chk_edit">
+				<input type="checkbox" name="COMMENT1" id="chk_edit" value="แก้ไข" onclick="moExecToggle(this);" />
+				<span class="mo-exec-check">✓</span>
+				<span class="mo-exec-ico">↩️</span>
+				<span>กลับไปแก้ไข</span>
+				<span class="mo-exec-return-sub">(ส่งกลับเจ้าของเรื่องเพื่อแก้ไขเอกสาร)</span>
+			</label>
+		</div>
+		<div id="moExecReturnNotice" class="mo-exec-return-notice">
+			<span>⚠️</span>
+			<span>เมื่อกดบันทึก ระบบจะส่งเอกสารกลับไปยังเจ้าของเรื่องในสถานะ <strong>แก้ไข</strong> (ระบุรายละเอียดที่ต้องการให้แก้ไขในช่องความคิดเห็นเพิ่มเติมด้านล่างได้)</span>
 		</div>
 
 		<hr class="mo-exec-divider">
@@ -513,7 +561,7 @@ if($arr['tkk1']['enable_comment']){
 		<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($arr['user_current']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 
 		<div class="mo-exec-actions">
-			<button type="submit" name="submit" value="บันทึกเอกสาร" class="mo-exec-submit">✅ บันทึกเอกสาร</button>
+			<button type="submit" id="moExecSubmitBtn" name="submit" value="บันทึกเอกสาร" class="mo-exec-submit">✅ บันทึกเอกสาร</button>
 		</div>
 	</div>
 </div>
