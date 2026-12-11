@@ -114,7 +114,7 @@ function IsNumeric(sText,obj)
 		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"LA_POOL",
+			"category"=>($__proxy['active'] ? "LA_POOL" : "$_POST[CATEGORY]"),
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
@@ -129,7 +129,7 @@ function IsNumeric(sText,obj)
 			"date2"=>"$_POST[DATE2]",
 			"tel"=>"$_POST[TEL]",
 			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>"3",
+			"comment1"=>($__proxy['active'] ? "3" : "A"),
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"));
@@ -139,7 +139,7 @@ function IsNumeric(sText,obj)
 		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"LA_POOL",
+			"category"=>($__proxy['active'] ? "LA_POOL" : "$_POST[CATEGORY]"),
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
@@ -154,7 +154,7 @@ function IsNumeric(sText,obj)
 			"date2"=>"$_POST[DATE2]",
 			"tel"=>"$_POST[TEL]",
 			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>"3",
+			"comment1"=>($__proxy['active'] ? "3" : "A"),
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"));
@@ -166,8 +166,8 @@ function IsNumeric(sText,obj)
 		if ($__proxy['active']) {
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาพักผ่อน (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกเรียบร้อยแล้ว กรุณาเลือกผู้รับมอบงานและส่งมอบงานก่อนนำส่งเจ้าหน้าที่วันลา') . "</B></FONT><BR><BR>";
+	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -319,7 +319,7 @@ if ($__proxy['active']) {
     <td height="24" colspan="2" align="right" valign="top">
 	<INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
 	<INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
-	<div align="center"><INPUT TYPE="submit" value="นำส่งเจ้าหน้าที่วันลา" name="submit"></div>
+	<div align="center"><INPUT TYPE="submit" value="บันทึกการลา" name="submit"></div>
 	</td>
   </tr>
 </table>
