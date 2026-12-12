@@ -62,6 +62,9 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 			if ($rb === '29') {
 				$actions[] = array('label' => 'จัดเก็บ', 'href' => '?name=tkk1&file=tabain2&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-success');
 			}
+			if ($c1 === 'รอเสนอแฟ้ม' && intval($row['posted'] ?? 0) === $cur_uid) {
+				$actions[] = array('label' => 'แก้ไขบันทึก', 'href' => '?name=tkk1&file=addedit&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-warning');
+			}
 			if ($c1 === 'รอเสนอแฟ้ม') {
 				$actions[] = array('label' => 'เสนอแฟ้ม', 'href' => '?name=tkk1&file=sent&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
 				$actions[] = array('label' => 'แนบไฟล์', 'href' => '?name=tkk1&file=bookperson&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-danger');
