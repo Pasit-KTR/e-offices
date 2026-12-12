@@ -35,6 +35,9 @@ function mo_schema_upgrade_expected_columns() {
             'gps_out'     => "VARCHAR(64) DEFAULT NULL",
             'work_detail' => "TEXT DEFAULT NULL",
         ),
+        'web_tkk1_comment' => array(
+            'is_hidden' => "TINYINT(1) NOT NULL DEFAULT 0",
+        ),
         'web_tkk4' => array(
             'target_schools' => "TEXT DEFAULT NULL",
         ),

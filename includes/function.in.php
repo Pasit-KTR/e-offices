@@ -1289,13 +1289,31 @@ function mo_login_rate_reset($username) {
 	}
 }
 
+// ===== ดึงกลับบันทึก: ซ่อนรายการผ่านบันทึก (ไม่ลบจากฐานข้อมูล) ด้วยคอลัมน์ is_hidden =====
+function mo_tkk1_cmt_has_hidden_col($create = false) {
+	static $has = null;
+	if ($has === null || ($create && !$has)) {
+		$has = false;
+		$q = @mysql_query("SHOW COLUMNS FROM `" . TB_TKK1_COMMENT . "` LIKE 'is_hidden'");
+		if ($q && @mysql_num_rows($q) > 0) {
+			$has = true;
+		} elseif ($create) {
+			$has = (bool)@mysql_query("ALTER TABLE `" . TB_TKK1_COMMENT . "` ADD COLUMN `is_hidden` TINYINT(1) NOT NULL DEFAULT 0");
+		}
+	}
+	return $has;
+}
+function mo_tkk1_cmt_visible() {
+	return mo_tkk1_cmt_has_hidden_col() ? " AND IFNULL(is_hidden,0)=0 " : "";
+}
+
 function mo_tkk1_is_od_signed($db, $tkk1_id, $arr_tkk1 = null) {
 	$tkk1_id = intval($tkk1_id);
 	if (is_array($arr_tkk1) && trim((string)(isset($arr_tkk1['comment3']) ? $arr_tkk1['comment3'] : '')) !== '') {
 		return true;
 	}
 	if ($tkk1_id <= 0 || !$db) return false;
-	$res = $db->select_query("SELECT id FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$tkk1_id."' AND TRIM(IFNULL(comment3,'')) <> '' LIMIT 1");
+	$res = $db->select_query("SELECT id FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$tkk1_id."'".mo_tkk1_cmt_visible()." AND TRIM(IFNULL(comment3,'')) <> '' LIMIT 1");
 	if ($res && $db->fetch($res)) {
 		return true;
 	}

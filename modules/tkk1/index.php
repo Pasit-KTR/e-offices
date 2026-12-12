@@ -276,6 +276,52 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 		echo $ProcessOutput;
 	}
 }
+else if(($_GET['op'] ?? '') == "tkk1_retract"){
+	//////////////////////////////////////////// ดึงบันทึกกลับมาแก้ไข (ก่อน ผอ./รักษาการ ลงนาม)
+	if(CheckLevelUser($_SESSION['user_user'],'tkk1_read')){
+		if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !mo_csrf_ok($_POST['csrf_token'] ?? '')) {
+			echo "<script language='javascript'>alert('คำขอไม่ถูกต้องหรือหมดอายุ กรุณาลองใหม่');history.back();</script>";
+			exit();
+		}
+		$rt_id = intval($_GET['id'] ?? 0);
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$res['cur_u'] = $db->select_query("SELECT id FROM ".TB_user." WHERE username='".mysql_real_escape_string($_SESSION['user_user'])."' LIMIT 1");
+		$arr['cur_u'] = $db->fetch($res['cur_u']);
+		$__cur_uid = ($arr['cur_u'] && !empty($arr['cur_u']['id'])) ? (string)$arr['cur_u']['id'] : '';
+		$res['tkk1'] = $db->select_query("SELECT * FROM ".TB_TKK1." WHERE id='".$rt_id."' LIMIT 1");
+		$arr['tkk1'] = $db->fetch($res['tkk1']);
+		if (!$arr['tkk1'] || $__cur_uid === '' || (string)$arr['tkk1']['posted'] !== $__cur_uid) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถดึงกลับรายการของผู้อื่นได้');history.back();</script>";
+			exit();
+		}
+		if (mo_tkk1_is_od_signed($db, $rt_id, $arr['tkk1'])) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถดึงกลับได้ เนื่องจากผู้อำนวยการสำนักงานเขตพื้นที่ หรือรักษาการผู้อำนวยการสำนักงานเขตพื้นที่ ได้สั่งการ/ลงนามแล้ว');history.back();</script>";
+			exit();
+		}
+		// ซ่อนรายการผ่านบันทึก/ลงนามทั้งหมด (คงข้อมูลไว้ในฐานข้อมูล ไม่ลบ)
+		if (mo_tkk1_cmt_has_hidden_col(true)) {
+			@mysql_query("UPDATE `".TB_TKK1_COMMENT."` SET is_hidden=1 WHERE tkk1_id='".$rt_id."'");
+		}
+		$db->update_db(TB_TKK1,array(
+			"category"=>$__cur_uid,
+			"comment"=>"",
+			"comment1"=>"รอเสนอแฟ้ม",
+			"comment2"=>"",
+			"comment3"=>"",
+			"comment_b"=>"",
+			"namecom"=>"",
+			"edit"=>"15",
+			"enable_comment"=>"1"
+		)," id='".$rt_id."' ");
+		$db->closedb();
+		echo "<meta http-equiv=\"refresh\" content=\"0;url=?name=tkk1&op=tkk1_read&category=".$__cur_uid."\">";
+		echo "<script language='javascript'>location.replace('?name=tkk1&op=tkk1_read&category=".$__cur_uid."');</script>";
+	}else{
+		echo $PermissionFalse;
+	}
+}
 else if($_GET['op'] == "tkk1_del" AND $_GET['action'] == "multidel"){
 	//////////////////////////////////////////// กรณีลบ Multi
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
@@ -323,7 +369,8 @@ else if($_GET['op'] == "tkk1_del" AND $_GET['action'] == "multidel"){
 		} else {
 			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
 		}
-		$ProcessOutput .= "<A HREF=\"?name=tkk1&file=indexsent\"><B>กลับหน้าบันทึกของฉัน</B></A>";
+		$ProcessOutput .= "<A HREF=\"index.php\"><B>กลับหน้าหลัก</B></A>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url=index.php\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -365,9 +412,10 @@ else if($_GET['op'] == "tkk1_del"){
 		if (!empty($arr['tkk1']['full_texto'])) @unlink(DATA_DIR."/tkk1/".$arr['tkk1']['full_texto']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<CENTER><A HREF=\"index.php\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=tkk1&file=indexsent\"><B>กลับหน้าบันทึกของฉัน</B></A>";
+		$ProcessOutput .= "<A HREF=\"index.php\"><B>กลับหน้าหลัก</B></A>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url=index.php\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{

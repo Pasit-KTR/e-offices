@@ -237,7 +237,7 @@ else if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit"){
 <?php
 if($arr['tkk1']['enable_comment']){
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$arr['tkk1']['id']."' ORDER BY id ");
+	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$arr['tkk1']['id']."'".mo_tkk1_cmt_visible()." ORDER BY id ");
 	$count=0;
 	
 	while($arr['comment'] = $db->fetch($res['comment'])){

@@ -83,13 +83,14 @@ $base_page_url = '?name=tkk1&file=indexsent&op=tkk1_read&category=' . $cat_param
 						<th class="text-center" style="width:72px;">ประเภท</th>
 						<th>เรื่อง</th>
 						<th class="text-center" style="width:200px;">ที่อยู่หนังสือ</th>
+						<th class="text-center" style="width:96px;">ดึงกลับ</th>
 						<th class="text-center" style="width:84px;">ลบ</th>
 					</tr>
 				</thead>
 				<tbody>
 				<?php if (empty($rows)): ?>
 					<tr>
-						<td colspan="4" class="text-center text-muted py-5">
+						<td colspan="5" class="text-center text-muted py-5">
 							ไม่พบรายการบันทึกเสนอแฟ้ม<?= $search_q !== '' ? 'ที่ตรงกับคำค้นหา' : '' ?>
 						</td>
 					</tr>
@@ -148,6 +149,16 @@ $base_page_url = '?name=tkk1&file=indexsent&op=tkk1_read&category=' . $cat_param
 										<img src="myoffice/<?= htmlspecialchars($postedit, ENT_QUOTES, 'UTF-8') ?>.gif" alt="">
 									<?php endif; ?>
 								</div>
+							</td>
+							<td class="text-center">
+								<?php if (!$is_od_signed && $comment1 !== 'รอเสนอแฟ้ม' && $comment1 !== ''): ?>
+									<form method="post" action="?name=tkk1&op=tkk1_retract&id=<?= $rid ?>" class="d-inline m-0" onsubmit="return confirm('กรณีดึงบันทึกกลับมาแก้ไข การลงนามจะถูกลบทั้งหมด\n\nกด ตกลง เพื่อดำเนินการ หรือ ยกเลิก');">
+										<input type="hidden" name="csrf_token" value="<?= $__del_csrf ?>">
+										<button type="submit" class="btn btn-outline-warning btn-sm" title="ดึงบันทึกกลับมาแก้ไข">ดึงกลับ</button>
+									</form>
+								<?php else: ?>
+									<span class="text-muted small">-</span>
+								<?php endif; ?>
 							</td>
 							<td class="text-center">
 								<?php if (!empty($_SESSION['user_user'])): ?>
