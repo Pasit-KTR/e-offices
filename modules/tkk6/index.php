@@ -220,16 +220,14 @@ if ($op === 'tkk6_read') {
 
 				$is_archived = ($row_cat === 'o');
 
-				// สิทธิ์ยกเลิก
+				// สิทธิ์ลบ/ยกเลิก (รายการที่ยังไม่ผ่านการพิจารณาอนุญาต/ไม่อนุญาต)
 				$cancel_href = '';
 				$cancel_confirm = '';
-				if (!empty($_SESSION['user_user'])) {
-					if ($c1 === '11' || $c1 === '12' || $c1 === '1') {
+				$is_owner = (intval($row['cat'] ?? 0) === $cur_uid && $cur_uid > 0);
+				if (!empty($_SESSION['user_user']) && !in_array($c1, array('อนุญาต', 'ไม่อนุญาต'), true)) {
+					if ($is_owner || in_array($c1, array('11', '12', '13', '1', '2', 'A'), true)) {
 						$cancel_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
-						$cancel_confirm = 'ยกเลิกวันลาครั้งนี้ทั้งหมด?';
-					} elseif ($c1 === '13' || $c1 === '2' || $c1 === 'A') {
-						$cancel_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
-						$cancel_confirm = 'คุณมั่นใจในการลบหัวข้อนี้ ?';
+						$cancel_confirm = 'ยืนยันการลบรายการขออนุญาตลานี้หรือไม่?';
 					}
 				}
 				if ($cancel_href !== '') {

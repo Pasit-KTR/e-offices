@@ -17,23 +17,14 @@ else
 }
 </script>
 <script language="JavaScript">
-
-//******************************************
 function checkregis() {
-  
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false && document.myform.chk4.checked == false && document.myform.chk5.checked == false && document.myform.chk6.checked == false && document.myform.chk7.checked == false  )   
-{        
-alert('คุณไม่ได้เลือกการปฏิบัติหน้าที่ ');       
-return false;    
-}   
-
-if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false && document.myform.rdo4.checked == false  )   
-{        
-alert('คุณไม่ได้เลือกการปฏิบัติหน้าที่ ');       
-return false;    
-}    
-
-//********************************************
+	var sel = document.getElementById('mo-handover-user');
+	if (!sel || !sel.value) {
+		alert('กรุณาเลือกผู้รับมอบหมายงาน');
+		if (sel) sel.focus();
+		return false;
+	}
+	return true;
 }
 </script>
 	<TABLE cellSpacing=0 cellPadding=0 width=100% height="500"border=0>
@@ -44,47 +35,41 @@ return false;
 				<TR>
 					<TD>
  <?php 
- if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
+ if(($_GET['op'] ?? '') == "tkk6_edit" AND ($_GET['action'] ?? '') == "edit"){
 	//////////////////////////////////////////// กรณีแก้ไข Database Edit
+	$edit_id = intval($_GET['id'] ?? 0);
+	$post_cat = trim((string)($_POST['CATEGORY'] ?? ''));
+	$post_c1  = trim((string)($_POST['COMMENT1'] ?? 'B'));
+	if ($post_c1 === '') $post_c1 = 'B';
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-		//	CheckUser($_SESSION['user_user']);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
-		if (!$_POST['CATEGORY'] ){
+		if ($post_cat === '' || $edit_id <= 0){
 			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
+			echo "alert('กรุณาเลือกผู้รับมอบหมายงาน')" ;
 			echo "</script>" ;
 			echo "<script language='javascript'>javascript:history.back()</script>";
 			exit();
-}
+		}
 
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"".htmlspecialchars($_POST['COMMENT1'])."",
+			"category"=>mysql_real_escape_string($post_cat),
+			"comment1"=>mysql_real_escape_string(htmlspecialchars($post_c1, ENT_QUOTES, 'UTF-8')),
 			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		)," id='{$edit_id}' ");
 		$db->closedb ();
-
-} else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKK6,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"".htmlspecialchars($_POST['COMMENT1'])."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
-}
 
 		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&op=tkk6_read&category=".$arr['user']['id']."\">";
-		$ProcessOutput .= "";
+		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการส่งมอบงานเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&op=tkk6_read&category=".intval($arr['user']['id'] ?? 0)."\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
+	} else {
+		$ProcessOutput = $PermissionFalse ;
+	}
 
 	echo $ProcessOutput ;
 }
@@ -262,112 +247,78 @@ $res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tk
 </table>
 </td>
     <td width="450" align="center" valign="top" >
-<?php 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
+<?php
+		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
+		$cur_actor = $db->fetch($res['user']);
+		$cur_actor_id = intval($cur_actor['id'] ?? 0);
+		$cur_actor_work = intval($cur_actor['work'] ?? 0);
+		$cur_actor_wg = intval($cur_actor['working'] ?? 0);
 ?>
- <table width="450" background="images/1234.jpg"  border="0" cellspacing="0" cellpadding="0">
-	<tr> 
-<td align="center"><B>ดำเนินการเสนอแฟ้ม</B></font><BR><BR></td></tr>
-<tr><td valign="top" align="center">
-<table width="450" align="center" border="0" bgcolor="#D9FFD9" cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="checkbox" NAME="COMMENT1" id="chk3" VALUE="B"  onclick="myoffice(this.checked, '1')" />นำส่งผู้รับมอบงาน
-</TD>
-</TR>
-</table>
-<?php 
-//ผู้รับมอบงาน
-?>
-<div id="group1" style="display:none;">
-<table width="450" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-					 if($arr['user']['work']>3){ 	  
-?>
-	<TABLE width=450 align="left" border=0 cellPadding=0 cellSpacing=0>
-<tr>
-<td>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT."  WHERE status='1' or status='2' ORDER by id ");
-		while ($arr['category'] = $db->fetch($res['category'])){
-?>
-<font color=blue><B><u><input type="checkbox"  onclick="myoffice(this.checked, '<?=$arr['category']['id'];?>')" /><?=$arr['category']['category_name'];?></u></B></font><BR>
-<div id="group<?=$arr['category']['id'];?>" style="display:none;">
-<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',true)">เลือกทั้งหมด</a>  &nbsp;&nbsp;
-<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',false)">เอาออกทั้งหมด</a> <BR>
-<TABLE WIDTH="450" align="center" bgcolor="#FFFFcd" border=0 cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE working='".$arr['category']['id']."' and status='1' ORDER BY id  ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="50%"  valign="top">
-<input type="checkbox" name="CATEGORY"  id="v<?=$arr['category']['id'];?>"  value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-?>
-<?php 
-}
-$db->closedb ();
-?>
-    </tr>
-  </table>
+<div class="card border shadow-sm text-start mx-auto" style="max-width:440px;">
+	<div class="card-header bg-success-subtle text-success-emphasis fw-bold text-center py-2">
+		ดำเนินการส่งมอบหมายงาน
+	</div>
+	<div class="card-body p-3">
+		<input type="hidden" name="COMMENT1" value="B">
+		<input type="hidden" name="LAYSEN1" value="<?=$cur_actor_id;?>">
+		<div class="mb-3">
+			<label for="mo-handover-user" class="form-label fw-semibold small mb-1">
+				เลือกผู้รับมอบหมายงาน <span class="text-danger">*</span>
+			</label>
+			<select name="CATEGORY" id="mo-handover-user" class="form-select" required>
+				<option value="">-- กรุณาเลือกผู้รับมอบหมายงาน --</option>
+				<?php if ($cur_actor_work === 2): ?>
+					<?php
+					$res_u2 = $db->select_query("SELECT id, category_name, posit FROM ".TB_user." WHERE work='3' AND status='1' AND id!='{$cur_actor_id}' ORDER BY id ASC");
+					while ($res_u2 && ($u_opt = $db->fetch($res_u2))):
+						$opt_label = trim((string)($u_opt['category_name'] ?? ''));
+						$opt_pos = trim((string)($u_opt['posit'] ?? ''));
+						if ($opt_pos !== '') $opt_label .= ' (' . $opt_pos . ')';
+					?>
+						<option value="<?=intval($u_opt['id']);?>"><?=htmlspecialchars($opt_label, ENT_QUOTES, 'UTF-8');?></option>
+					<?php endwhile; ?>
+				<?php else: ?>
+					<?php
+					$wg_list = array();
+					$res_wg = $db->select_query("SELECT id, category_name FROM ".TB_WORKING_CAT." WHERE status='1' OR status='2' ORDER BY (id='{$cur_actor_wg}') DESC, id ASC");
+					while ($res_wg && ($wg_row = $db->fetch($res_wg))) {
+						$wg_list[] = $wg_row;
+					}
+					foreach ($wg_list as $wg_row):
+						$wg_id = intval($wg_row['id']);
+						$wg_name = trim((string)($wg_row['category_name'] ?? ''));
+						if ($wg_id === $cur_actor_wg && $wg_name !== '') {
+							$wg_name .= ' (กลุ่มงานของท่าน)';
+						}
+						$res_mu = $db->select_query("SELECT id, category_name, posit FROM ".TB_user." WHERE working='{$wg_id}' AND status='1' AND id!='{$cur_actor_id}' ORDER BY id ASC");
+						$wg_members = array();
+						while ($res_mu && ($u_opt = $db->fetch($res_mu))) {
+							$wg_members[] = $u_opt;
+						}
+						if (empty($wg_members)) continue;
+					?>
+						<optgroup label="<?=htmlspecialchars($wg_name, ENT_QUOTES, 'UTF-8');?>">
+						<?php foreach ($wg_members as $u_opt):
+							$opt_label = trim((string)($u_opt['category_name'] ?? ''));
+							$opt_pos = trim((string)($u_opt['posit'] ?? ''));
+							if ($opt_pos !== '') $opt_label .= ' (' . $opt_pos . ')';
+						?>
+							<option value="<?=intval($u_opt['id']);?>"><?=htmlspecialchars($opt_label, ENT_QUOTES, 'UTF-8');?></option>
+						<?php endforeach; ?>
+						</optgroup>
+					<?php endforeach; ?>
+				<?php endif; ?>
+				<?php $db->closedb(); ?>
+			</select>
+			<div class="form-text small">ระบบจะส่งรายการไปยังผู้รับมอบหมายงานเพื่อกดยืนยันรับปฏิบัติหน้าที่แทน</div>
+		</div>
+		<div class="d-grid">
+			<button type="submit" name="submit" class="btn btn-primary fw-semibold">ส่งมอบหมายงาน</button>
+		</div>
+	</div>
 </div>
-
-<?php 
-}
-?>
-</td>
- </tr>
-  </table>
-<?php  } else {echo "";}?>
-<?php 
-					 if($arr['user']['work']==2){ 	  
-?>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
-$arr['working'] = $db->fetch($res['working']);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='3' and status='1'  ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="50%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-<?php  } else {
-		 echo "";
-}?>
-</td></tr>
-  </table>
-</div>
-
-
-</td></tr>
-	  <tr> 
-      <td colspan="4"><div align="center"><br>
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="submit" value=" บันทึก" name="submit"> 
-	</div></td>
-    </tr>
-  </table>
 </td>
     </tr>
   </table>

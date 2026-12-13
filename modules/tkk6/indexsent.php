@@ -26,9 +26,13 @@ if (($_GET['op'] ?? '') == "tkk6_read") {
 		$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE {$where_sql} ORDER BY id DESC LIMIT {$goto}, {$limit}");
 		$rows = array();
 		while ($res['tkk6'] && ($r = $db->fetch($res['tkk6']))) {
-			$c1 = (string)($r['comment1'] ?? '');
+			$c1 = trim((string)($r['comment1'] ?? ''));
 			if ($c1 === '') {
 				$st_txt = 'ดำเนินการต่อไม่ได้'; $st_cls = 'text-bg-danger';
+			} elseif ($c1 === 'A') {
+				$st_txt = 'นำส่งผู้รับงานแทน'; $st_cls = 'text-bg-info text-dark';
+			} elseif ($c1 === 'B') {
+				$st_txt = 'รอผู้รับมอบงานตอบรับ'; $st_cls = 'text-bg-info text-dark';
 			} elseif ($c1 === '1' || $c1 === '2') {
 				$st_txt = 'เสนอแฟ้มลา'; $st_cls = 'text-bg-info text-dark';
 			} elseif ($c1 === '3' || $c1 === '4') {
@@ -45,11 +49,13 @@ if (($_GET['op'] ?? '') == "tkk6_read") {
 				$st_txt = 'ไม่อนุญาต'; $st_cls = 'text-bg-danger';
 			} elseif ($c1 === 'ส่งคืน') {
 				$st_txt = 'แก้ไข'; $st_cls = 'text-bg-warning text-dark';
+			} elseif ($c1 === '11' || $c1 === '12' || $c1 === '13') {
+				$st_txt = 'ขอพบ'; $st_cls = 'text-bg-danger';
 			} else {
 				$st_txt = $c1; $st_cls = 'text-bg-secondary';
 			}
 
-			$can_cancel = in_array($c1, array('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'), true);
+			$can_cancel = !in_array($c1, array('อนุญาต', 'ไม่อนุญาต'), true);
 			$la_type = (string)($r['la'] ?? '');
 			$rid = intval($r['id']);
 			$view_file = ($la_type === 'พักผ่อน') ? 'readtkk6' : 'readtkk6_1';
@@ -105,7 +111,7 @@ if (($_GET['op'] ?? '') == "tkk6_read") {
 							<th style="width:185px;">ตั้งแต่วันที่</th>
 							<th style="width:185px;">ถึงวันที่</th>
 							<th class="text-center" style="width:170px;">สถานะ</th>
-							<th class="text-center" style="width:95px;">ยกเลิก</th>
+							<th class="text-center" style="width:95px;">ลบ</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -130,9 +136,9 @@ if (($_GET['op'] ?? '') == "tkk6_read") {
 							</td>
 							<td class="text-center">
 								<?php if ($r['can_cancel'] && !empty($_SESSION['user_user'])): ?>
-									<a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?= $r['id'] ?>&prefix=<?= urlencode($r['post_date']) ?>','ยกเลิกวันลาครั้งนี้ทั้งหมด?');" class="btn btn-outline-danger btn-sm py-0 px-2 d-inline-flex align-items-center gap-1" title="ยกเลิกวันลา">
+									<a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?= $r['id'] ?>&prefix=<?= urlencode($r['post_date']) ?>&return=indexsent','ยืนยันการลบรายการขออนุญาตลานี้หรือไม่?');" class="btn btn-outline-danger btn-sm py-0 px-2 d-inline-flex align-items-center gap-1" title="ลบรายการขออนุญาตลา">
 										<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-										<span>ยกเลิก</span>
+										<span>ลบ</span>
 									</a>
 								<?php else: ?>
 									<span class="text-muted small">-</span>
@@ -169,7 +175,7 @@ if (($_GET['op'] ?? '') == "tkk6_read") {
 								<?php endif; ?>
 								<?php if ($r['can_cancel'] && !empty($_SESSION['user_user'])): ?>
 									<div class="<?= $r['edit'] ? 'col-6' : 'col-12' ?>">
-										<a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?= $r['id'] ?>&prefix=<?= urlencode($r['post_date']) ?>','ยกเลิกวันลาครั้งนี้ทั้งหมด?');" class="btn btn-outline-danger w-100 py-2 fw-semibold">ยกเลิกวันลา</a>
+										<a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?= $r['id'] ?>&prefix=<?= urlencode($r['post_date']) ?>&return=indexsent','ยืนยันการลบรายการขออนุญาตลานี้หรือไม่?');" class="btn btn-outline-danger w-100 py-2 fw-semibold">ลบรายการลา</a>
 									</div>
 								<?php endif; ?>
 							</div>

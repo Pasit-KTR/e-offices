@@ -70,9 +70,9 @@ while($arr['tkk6'] = $db->fetch($res['tkk6']))
 	{ 
  ?>
 <?php 
-					 if(($arr['tkk6']['comment1']=='1') OR ($arr['tkk6']['comment1']=='2')OR($arr['tkk6']['comment1']=='3') OR ($arr['tkk6']['comment1']=='4')OR ($arr['tkk6']['comment1']=='5') OR ($arr['tkk6']['comment1']=='6') OR ($arr['tkk6']['comment1']=='7') OR ($arr['tkk6']['comment1']=='8') OR ($arr['tkk6']['comment1']=='9') OR ($arr['tkk6']['comment1']=='10') OR ($arr['tkk6']['comment1']=='ผู้บริหารเขต') OR ($arr['tkk6']['comment1']=='')){ 	  
+					 if($arr['tkk6']['comment1']!='อนุญาต' AND $arr['tkk6']['comment1']!='ไม่อนุญาต'){ 	  
 ?>
-   <td width="90" align=center ><font color="#FFFFFF"><B>ยกเลิก</B></font></td>
+   <td width="90" align=center ><font color="#FFFFFF"><B>ลบ</B></font></td>
  <?php  }?>
  
 <?php 
@@ -145,6 +145,16 @@ while($arr['tkk6'] = $db->fetch($res['tkk6']))
 <font color=red>ดำเนินการต่อไม่ได้</font>
 <?php }?>
 <?php 
+					 if($arr['tkk6']['comment1']=='A'){ 	  
+?>
+นำส่งผู้รับงานแทน
+<?php }?>
+<?php 
+					 if($arr['tkk6']['comment1']=='B'){ 	  
+?>
+รอผู้รับมอบงานตอบรับ
+<?php }?>
+<?php 
 					 if(($arr['tkk6']['comment1']==1)OR($arr['tkk6']['comment1']==2)){ 	  
 ?>
 เสนอแฟ้มลา
@@ -191,7 +201,7 @@ if($arr['tkk6']['edit']){
 <?php  }?>
 </td>
 <?php 
-					 if(($arr['tkk6']['comment1']=='3') OR ($arr['tkk6']['comment1']=='1')OR ($arr['tkk6']['comment1']=='2') OR ($arr['tkk6']['comment1']=='4') OR ($arr['tkk6']['comment1']=='5')OR ($arr['tkk6']['comment1']=='7') OR ($arr['tkk6']['comment1']=='6') OR ($arr['tkk6']['comment1']=='8') OR ($arr['tkk6']['comment1']=='9') OR ($arr['tkk6']['comment1']=='10')  OR ($arr['tkk6']['comment1']=='')){ 	  
+					 if($arr['tkk6']['comment1']!='อนุญาต' AND $arr['tkk6']['comment1']!='ไม่อนุญาต'){ 	  
 ?>
 	 <td align=center>
 <?php 
@@ -199,7 +209,7 @@ if($arr['tkk6']['edit']){
 if($_SESSION['user_user']){
 	//Admin Login Show Icon
 ?>
-				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>','ยกเลิกวันลาครั้งนี้ทั้งหมด?');"><IMG alt=ลบ SRC="images/delete.gif"></a>
+				  <a href="javascript:Confirm('?name=tkk6&file=index2&op=tkk6_del&id=<?php  echo $arr['tkk6']['id'];?>&prefix=<?php  echo $arr['tkk6']['post_date'];?>&return=indexsent','ยืนยันการลบรายการขออนุญาตลานี้หรือไม่?');"><IMG alt=ลบ SRC="images/delete.gif"></a>
 <?php }?>
 	 </td>
 

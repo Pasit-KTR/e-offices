@@ -113,25 +113,51 @@ else if($_GET['op'] == "tkk6_del" AND $_GET['action'] == "multidel"){
 else if($_GET['op'] == "tkk6_del"){
 	//////////////////////////////////////////// กรณีลบ Form
 	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
+		$del_id = intval($_GET['id'] ?? 0);
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-//		$db->del(TB_TKK3," id='".$_GET[id]."' ");
-			$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='".$_GET['id']."' ");
-			$arr['tkk6'] = $db->fetch($res['tkk6']);
-			$db->del(TB_TKK6," id='".$_GET['id']."' "); 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='{$__u_esc}' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
+		$cur_uid = intval($arr['user']['id'] ?? 0);
+		$is_la_officer = ((string)($arr['user']['la'] ?? '') === '10' || (string)($arr['user']['work'] ?? '') === '10');
+		$is_admin = !empty($_SESSION['admin_user']);
 
-			@unlink(DATA_DIR."/tkk3/".$arr['tkk6']['full_text']);
+		$res['tkk6'] = $db->select_query("SELECT * FROM ".TB_TKK6." WHERE id='{$del_id}' LIMIT 1");
+		$arr['tkk6'] = $res['tkk6'] ? $db->fetch($res['tkk6']) : null;
 
-		$db->closedb ();
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk6&file=index&op=tkk6_read&category=".$arr['user']['id']."\">";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
+		$ret_to = (($_GET['return'] ?? '') === 'indexsent')
+			? ('?name=tkk6&file=indexsent&op=tkk6_read&cat=' . $cur_uid)
+			: ('?name=tkk6&file=index&op=tkk6_read&category=' . $cur_uid);
+
+		if (!$arr['tkk6']) {
+			$db->closedb();
+			$ProcessOutput .= "<BR><BR><CENTER><FONT COLOR=\"#CC0000\"><B>ไม่พบรายการขออนุญาตลาที่ต้องการลบ</B></FONT><BR><BR>";
+			$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url={$ret_to}\"></CENTER><BR><BR>";
+		} else {
+			$c1_val = trim((string)($arr['tkk6']['comment1'] ?? ''));
+			$can_del_owner = (intval($arr['tkk6']['cat'] ?? 0) === $cur_uid && $cur_uid > 0);
+			$can_del_holder = ((string)($arr['tkk6']['category'] ?? '') === (string)$cur_uid && $cur_uid > 0);
+			if ($c1_val === 'อนุญาต') {
+				$db->closedb();
+				$ProcessOutput .= "<BR><BR><CENTER><FONT COLOR=\"#CC0000\"><B>ไม่สามารถลบได้ เนื่องจากรายการลานี้ผ่านการพิจารณาอนุญาตแล้ว</B></FONT><BR><BR>";
+				$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"2 ;url={$ret_to}\"></CENTER><BR><BR>";
+			} elseif (!$can_del_owner && !$can_del_holder && !$is_la_officer && !$is_admin) {
+				$db->closedb();
+				$ProcessOutput = $PermissionFalse;
+			} else {
+				$db->del(TB_TKK6, " id='{$del_id}' ");
+				if (!empty($arr['tkk6']['full_text'])) {
+					@unlink(DATA_DIR."/tkk6/".basename((string)$arr['tkk6']['full_text']));
+				}
+				$db->closedb();
+				$ProcessOutput .= "<BR><BR>";
+				$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
+				$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบรายการขออนุญาตลาเรียบร้อยแล้ว</B></FONT><BR><BR>";
+				$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url={$ret_to}\">";
+				$ProcessOutput .= "</CENTER>";
+				$ProcessOutput .= "<BR><BR>";
+			}
+		}
 	}else{
 		//กรณีไม่ผ่าน
 		$ProcessOutput = $PermissionFalse ;
