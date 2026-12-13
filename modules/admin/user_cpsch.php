@@ -1,6 +1,17 @@
 <?php
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 
+function mo_usersch_ensure_book_prefix_col($db) {
+	static $checked = array();
+	$key = defined('DB_NAME') ? DB_NAME : 'default';
+	if (!empty($checked[$key])) return;
+	$checked[$key] = true;
+	$q = @$db->select_query("SHOW COLUMNS FROM " . TB_usersch . " LIKE 'book_prefix'");
+	if (!$q || !$db->rows($q)) {
+		@$db->select_query("ALTER TABLE " . TB_usersch . " ADD COLUMN `book_prefix` VARCHAR(50) NOT NULL DEFAULT '' AFTER `logo`");
+	}
+}
+
 function mo_usersch_handle_logo_upload($sch_id, $old_logo = '') {
 	$logo_dir = 'images/school_logo';
 	if (!is_dir($logo_dir)) {
@@ -41,6 +52,7 @@ if ($op === 'usersch_add' && $action === 'add') {
 		$n_val = trim((string)($_POST['NAME'] ?? ''));
 
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_usersch_ensure_book_prefix_col($db);
 		$q_dup = $db->select_query("SELECT id FROM " . TB_usersch . " WHERE username='" . mysql_real_escape_string($u_val) . "' LIMIT 1");
 		$is_dup = ($q_dup && $db->rows($q_dup));
 
@@ -62,6 +74,7 @@ if ($op === 'usersch_add' && $action === 'add') {
 				"address"     => (string)($_POST['ADDRESS'] ?? ''),
 				"status"      => "1",
 				"logo"        => $logo_fn,
+				"book_prefix" => trim((string)($_POST['BOOK_PREFIX'] ?? '')),
 				"post_date"   => (string)TIMESTAMP,
 				"update_date" => (string)TIMESTAMP,
 			));
@@ -127,6 +140,10 @@ if ($op === 'usersch_add' && $action === 'add') {
 						<label class="form-label fw-semibold small">ชื่อโรงเรียน <span class="text-danger">*</span></label>
 						<input type="text" name="NAME" id="NAME" class="form-control" required placeholder="เช่น โรงเรียนกาญจนานุเคราะห์">
 					</div>
+					<div class="col-12">
+						<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงาน)</span></label>
+						<input type="text" name="BOOK_PREFIX" id="BOOK_PREFIX" class="form-control" maxlength="50" placeholder="เช่น ศธ 04292.01/">
+					</div>
 					<div class="col-12 col-md-6">
 						<label class="form-label fw-semibold small">หน่วย / อำเภอ</label>
 						<select name="ADDRESS" class="form-select">
@@ -186,6 +203,7 @@ function moPreviewSchLogo(inp) {
 	if (CheckLevel($_SESSION['admin_user'], $op)) {
 		$sch_id = intval($_GET['id'] ?? 0);
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_usersch_ensure_book_prefix_col($db);
 		$q_old = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE id='{$sch_id}' LIMIT 1");
 		$old_row = $q_old ? $db->fetch($q_old) : false;
 
@@ -210,6 +228,7 @@ function moPreviewSchLogo(inp) {
 				"address"     => (string)($_POST['ADDRESS'] ?? ''),
 				"status"      => (string)($_POST['STATUS'] ?? '1'),
 				"logo"        => $new_logo,
+				"book_prefix" => trim((string)($_POST['BOOK_PREFIX'] ?? '')),
 				"update_date" => (string)TIMESTAMP,
 			), " id='{$sch_id}' ");
 			$db->closedb();
@@ -232,6 +251,7 @@ function moPreviewSchLogo(inp) {
 	if (CheckLevel($_SESSION['admin_user'], $op)) {
 		$sch_id = intval($_GET['id'] ?? 0);
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		mo_usersch_ensure_book_prefix_col($db);
 		$q_sch = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE id='{$sch_id}' LIMIT 1");
 		$arr['usersch'] = $q_sch ? $db->fetch($q_sch) : false;
 
@@ -301,6 +321,10 @@ function moPreviewSchLogo(inp) {
 						<div class="col-12">
 							<label class="form-label fw-semibold small">ชื่อหน่วยงาน / โรงเรียน <span class="text-danger">*</span></label>
 							<input name="NAME" type="text" id="NAME" class="form-control" value="<?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+						</div>
+						<div class="col-12">
+							<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงาน)</span></label>
+							<input name="BOOK_PREFIX" type="text" id="BOOK_PREFIX" class="form-control" maxlength="50" placeholder="เช่น ศธ 04292.01/" value="<?= htmlspecialchars((string)($arr['usersch']['book_prefix'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 						</div>
 						<div class="col-12 col-md-6">
 							<label class="form-label fw-semibold small">หน่วย / อำเภอ</label>

@@ -47,8 +47,9 @@ function mo_schema_upgrade_expected_columns() {
             'lab'        => "VARCHAR(5) NOT NULL DEFAULT ''",
         ),
         'web_usersch' => array(
-            'logo'       => "VARCHAR(255) NOT NULL DEFAULT ''",
-            'sort_order' => "INT(11) NOT NULL DEFAULT 0",
+            'logo'        => "VARCHAR(255) NOT NULL DEFAULT ''",
+            'book_prefix' => "VARCHAR(50) NOT NULL DEFAULT ''",
+            'sort_order'  => "INT(11) NOT NULL DEFAULT 0",
         ),
         'web_working_category' => array(
             'sort_order' => "INT(11) NOT NULL DEFAULT 0",

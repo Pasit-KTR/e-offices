@@ -244,6 +244,7 @@ CREATE TABLE IF NOT EXISTS `web_usersch` (
   `status` tinyint(4) NOT NULL,
   `pic` int(5) NOT NULL,
   `logo` varchar(255) NOT NULL DEFAULT '',
+  `book_prefix` varchar(50) NOT NULL DEFAULT '',
   `sort_order` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `id` (`id`),

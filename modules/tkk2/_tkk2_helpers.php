@@ -259,19 +259,54 @@ if (!function_exists('mo_tkk2_get_received_map')) {
 	}
 }
 
+if (!function_exists('mo_tkk2_ini_bytes')) {
+	function mo_tkk2_ini_bytes($val) {
+		$val = trim((string)$val);
+		if ($val === '') return 0;
+		$last = strtolower(substr($val, -1));
+		$num = (float)$val;
+		if ($last === 'g') return (int)round($num * 1073741824);
+		if ($last === 'm') return (int)round($num * 1048576);
+		if ($last === 'k') return (int)round($num * 1024);
+		return (int)round($num);
+	}
+}
+
 if (!function_exists('mo_tkk2_upload_file')) {
 	function mo_tkk2_upload_file($field_name, $subdir = 'tkk2', $pdf_only = false) {
-		if (empty($_FILES[$field_name]['tmp_name']) || !is_uploaded_file($_FILES[$field_name]['tmp_name'])) {
+		if (!isset($_FILES[$field_name])) {
 			return '';
 		}
-		$ext = strtolower(pathinfo((string)($_FILES[$field_name]['name'] ?? ''), PATHINFO_EXTENSION));
+		$err = intval($_FILES[$field_name]['error'] ?? UPLOAD_ERR_NO_FILE);
+		if ($err === UPLOAD_ERR_NO_FILE) {
+			return '';
+		}
+		$orig_name = trim((string)($_FILES[$field_name]['name'] ?? ''));
+		$safe_fn = str_replace(array('\\', "\r", "\n", "'"), '', $orig_name);
+		if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+			$max_mb = round(mo_tkk2_ini_bytes(ini_get('upload_max_filesize')) / 1048576, 1);
+			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ เนื่องจากขนาดไฟล์เกินกำหนด' . ($max_mb > 0 ? (' (สูงสุด ' . $max_mb . ' MB)') : '');
+			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
+			exit();
+		}
+		if ($err !== UPLOAD_ERR_OK || empty($_FILES[$field_name]['tmp_name']) || !is_uploaded_file($_FILES[$field_name]['tmp_name'])) {
+			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ (รหัสข้อผิดพลาด: ' . $err . ') กรุณาลองใหม่อีกครั้ง';
+			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
+			exit();
+		}
+		if (intval($_FILES[$field_name]['size'] ?? 0) <= 0) {
+			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ เนื่องจากไฟล์มีขนาด 0 ไบต์ (ไฟล์ว่างหรือเสียหาย)';
+			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
+			exit();
+		}
+		$ext = strtolower(pathinfo($orig_name, PATHINFO_EXTENSION));
 		$allowed = $pdf_only
 			? array('pdf')
 			: array('pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'gif');
 		if (!in_array($ext, $allowed, true)) {
 			$msg = $pdf_only
-				? 'หนังสือนำกรุณาใช้ไฟล์ .pdf เท่านั้น'
-				: 'กรุณาใช้ไฟล์ .pdf .doc .docx .xls .xlsx .zip .rar .jpg .png เท่านั้น';
+				? ('ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้: หนังสือนำรองรับเฉพาะไฟล์ .pdf เท่านั้น')
+				: ('ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้: นามสกุล .' . $ext . ' ไม่ได้รับอนุญาต (รองรับ .pdf .doc .docx .xls .xlsx .ppt .pptx .zip .rar .jpg .png .gif)');
 			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
 			exit();
 		}

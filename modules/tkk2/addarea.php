@@ -21,6 +21,12 @@ if ($__is_sch_acct) {
 $db->closedb();
 
 if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
+	if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && intval($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+		$post_max_mb = round(mo_tkk2_ini_bytes(ini_get('post_max_size')) / 1048576, 1);
+		$msg = 'ไม่สามารถส่งหนังสือได้ เนื่องจากขนาดไฟล์แนบรวมเกินกำหนดของเซิร์ฟเวอร์' . ($post_max_mb > 0 ? (' (รวมสูงสุด ' . $post_max_mb . ' MB)') : '');
+		echo "<script language='javascript'>alert('{$msg}');history.back();</script>";
+		exit();
+	}
 	if ($__can_send_tkk2 && $__cur_sch_row) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 		mo_tkk2_ensure_schema();
@@ -52,9 +58,13 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$group_ska  = intval($_POST['GROUP_SKA'] ?? 0);
 		$send_target = trim((string)($_POST['SEND_TARGET'] ?? 'saraban')); // 'saraban' or 'group'
 
-		if ($tabain_val === '' || $topic_val === '' || $date_val === '' || ($send_target === 'group' && $group_ska <= 0)) {
+		$__sch_book_prefix = trim((string)($arr['usersch']['book_prefix'] ?? ''));
+		if ($tabain_val === '' || ($__sch_book_prefix !== '' && $tabain_val === $__sch_book_prefix) || $topic_val === '' || $date_val === '' || ($send_target === 'group' && $group_ska <= 0)) {
 			$db->closedb();
-			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลให้ครบถ้วน');history.back();</script>";
+			$err_msg = ($__sch_book_prefix !== '' && $tabain_val === $__sch_book_prefix)
+				? 'กรุณากรอกเลขที่หนังสือต่อท้ายให้ครบถ้วน'
+				: 'กรุณากรอกข้อมูลให้ครบถ้วน';
+			echo "<script language='javascript'>alert('{$err_msg}');history.back();</script>";
 			exit();
 		}
 
@@ -67,6 +77,11 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		}
 
 		$new1_upload = mo_tkk2_upload_file('files1', 'tkk2', true);
+		if ($new1_upload === '') {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณาแนบไฟล์หนังสือนำ (.pdf) ให้ถูกต้อง');history.back();</script>";
+			exit();
+		}
 		$new2_upload = mo_tkk2_upload_file('files2', 'tkk2', false);
 		$new3_upload = mo_tkk2_upload_file('files3', 'tkk2', false);
 		$new4_upload = mo_tkk2_upload_file('files4', 'tkk2', false);
@@ -182,6 +197,13 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$db->closedb();
 
 		$__default_date = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
+		$__book_prefix  = trim((string)($arr['usersch']['book_prefix'] ?? ''));
+		$__ini_up_bytes = mo_tkk2_ini_bytes(ini_get('upload_max_filesize'));
+		$__ini_post_bytes = mo_tkk2_ini_bytes(ini_get('post_max_size'));
+		$__max_file_bytes = ($__ini_up_bytes > 0) ? $__ini_up_bytes : (20 * 1048576);
+		$__max_total_bytes = ($__ini_post_bytes > 0) ? $__ini_post_bytes : ($__max_file_bytes * 2);
+		$__max_file_mb = round($__max_file_bytes / 1048576, 1);
+		$__max_total_mb = round($__max_total_bytes / 1048576, 1);
 		?>
 <style>
 .mo-tkk2-pill { display:flex; align-items:center; gap:8px; padding:10px 12px; border:1.5px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; transition:all .15s ease; font-weight:600; font-size:0.92rem; user-select:none; margin:0; min-height:44px; }
@@ -227,7 +249,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<div class="row g-3 mb-3">
 					<div class="col-12 col-md-6">
 						<label for="inp_tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
-						<input type="text" name="TABAIN" id="inp_tabain" class="form-control" placeholder="เช่น ศธ 04009/..." oninput="moTkk2SanitizeTabain(this)" required>
+						<input type="text" name="TABAIN" id="inp_tabain" class="form-control" value="<?= htmlspecialchars($__book_prefix, ENT_QUOTES, 'UTF-8'); ?>" data-prefix="<?= htmlspecialchars($__book_prefix, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= $__book_prefix !== '' ? htmlspecialchars($__book_prefix . '...', ENT_QUOTES, 'UTF-8') : 'เช่น ศธ 04292.01/...'; ?>" oninput="moTkk2SanitizeTabain(this)" required>
 						<div id="mo-tabain-thai-note" class="form-text text-primary small" style="display:none;">🔄 แปลงเลขไทยเป็นเลขอารบิกอัตโนมัติแล้ว</div>
 					</div>
 					<div class="col-12 col-md-6">
@@ -275,24 +297,35 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				</div>
 
 				<div class="mb-3 pt-2 border-top">
-					<label class="form-label fw-semibold small text-secondary mb-2">📎 แนบไฟล์เอกสาร (หนังสือนำต้องเป็น .pdf)</label>
+					<div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2">
+						<label class="form-label fw-semibold small text-secondary mb-0">📎 แนบไฟล์เอกสาร (หนังสือนำต้องเป็น .pdf)</label>
+						<span class="text-muted" style="font-size:0.78rem;">ขนาดสูงสุด <?= $__max_file_mb; ?> MB/ไฟล์ · รวมไม่เกิน <?= $__max_total_mb; ?> MB</span>
+					</div>
+					<div id="mo-file-error-box" class="alert alert-danger py-2 px-3 small mb-2 d-none" role="alert"></div>
 					<div class="row g-2">
 						<div class="col-12 col-md-6">
 							<label class="form-label small text-muted mb-1">หนังสือนำ (.pdf) <span class="text-danger">*</span></label>
-							<input type="file" name="files1" class="form-control form-control-sm" accept=".pdf,application/pdf" required>
+							<input type="file" name="files1" id="inp_files1" class="form-control form-control-sm" accept=".pdf,application/pdf" onchange="moTkk2ValidateFileInput(this, true)" required>
+							<div id="mo-file-msg-files1" class="form-text small"></div>
 						</div>
 						<div class="col-12 col-md-6">
 							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 1</label>
-							<input type="file" name="files2" class="form-control form-control-sm">
+							<input type="file" name="files2" id="inp_files2" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.jpg,.jpeg,.png,.gif" onchange="moTkk2ValidateFileInput(this, false)">
+							<div id="mo-file-msg-files2" class="form-text small"></div>
 						</div>
 						<div class="col-12 col-md-6">
 							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 2</label>
-							<input type="file" name="files3" class="form-control form-control-sm">
+							<input type="file" name="files3" id="inp_files3" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.jpg,.jpeg,.png,.gif" onchange="moTkk2ValidateFileInput(this, false)">
+							<div id="mo-file-msg-files3" class="form-text small"></div>
 						</div>
 						<div class="col-12 col-md-6">
 							<label class="form-label small text-muted mb-1">สิ่งที่ส่งมาด้วย 3</label>
-							<input type="file" name="files4" class="form-control form-control-sm">
+							<input type="file" name="files4" id="inp_files4" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.jpg,.jpeg,.png,.gif" onchange="moTkk2ValidateFileInput(this, false)">
+							<div id="mo-file-msg-files4" class="form-text small"></div>
 						</div>
+					</div>
+					<div class="form-text mt-1" style="font-size:0.78rem;">
+						ไฟล์สิ่งที่ส่งมาด้วยรองรับ: .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, .zip, .rar, .jpg, .png, .gif
 					</div>
 				</div>
 
@@ -318,6 +351,80 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			</div>
 		</div>
 	</form>
+</div>
+
+<!-- Modal ตรวจสอบหนังสือที่จะส่งถึงสำนักงานเขตฯ -->
+<div class="modal fade" id="moTkk2ConfirmModal" tabindex="-1" aria-labelledby="moTkk2ConfirmModalLabel" aria-hidden="true" data-bs-backdrop="static">
+	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+		<div class="modal-content border-0 shadow-lg" style="border-radius:14px;overflow:hidden;">
+			<div class="modal-header bg-primary text-white py-3">
+				<h5 class="modal-title fw-bold mb-0" id="moTkk2ConfirmModalLabel">📋 ตรวจสอบหนังสือที่จะส่งถึงสำนักงานเขตฯ</h5>
+				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="ปิด" id="mo-btn-close-confirm-x"></button>
+			</div>
+			<div class="modal-body p-3 p-md-4">
+				<div class="alert alert-warning py-2 px-3 small mb-3">
+					⚠️ กรุณาตรวจสอบรายละเอียดหนังสือและไฟล์แนบให้ถูกต้องก่อนกด <strong>ยืนยันการส่งหนังสือ</strong>
+				</div>
+
+				<div class="table-responsive mb-3">
+					<table class="table table-sm table-bordered align-middle mb-0 small">
+						<tbody>
+							<tr>
+								<th class="bg-light text-secondary" style="width:165px;">ชั้นความเร็ว</th>
+								<td id="mo-cf-priority"></td>
+							</tr>
+							<tr>
+								<th class="bg-light text-secondary">เลขที่หนังสือ</th>
+								<td class="fw-bold text-primary" id="mo-cf-tabain"></td>
+							</tr>
+							<tr>
+								<th class="bg-light text-secondary">ลงวันที่</th>
+								<td id="mo-cf-date"></td>
+							</tr>
+							<tr>
+								<th class="bg-light text-secondary">เรื่อง</th>
+								<td class="fw-semibold text-dark" id="mo-cf-topic" style="word-break:break-word;"></td>
+							</tr>
+							<tr>
+								<th class="bg-light text-secondary">ผู้ส่ง</th>
+								<td id="mo-cf-school"></td>
+							</tr>
+							<tr>
+								<th class="bg-light text-secondary">ช่องทางการนำส่ง</th>
+								<td id="mo-cf-target"></td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="mb-2">
+					<div class="fw-semibold small text-secondary mb-2">📎 ไฟล์เอกสารที่จะส่งออก</div>
+					<div id="mo-cf-files-list" class="list-group list-group-flush border rounded"></div>
+				</div>
+
+				<div id="mo-cf-preview-wrap" class="mt-3 d-none">
+					<div class="d-flex align-items-center justify-content-between bg-light border border-bottom-0 rounded-top px-3 py-2">
+						<span class="small fw-semibold text-dark" id="mo-cf-preview-title">ตัวอย่างเอกสาร</span>
+						<div class="d-flex align-items-center gap-2">
+							<a href="#" target="_blank" rel="noopener" id="mo-cf-preview-newtab" class="btn btn-outline-primary btn-sm py-0 px-2">เปิดเต็มจอ</a>
+							<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="moTkk2CloseInlinePreview()">ซ่อนตัวอย่าง</button>
+						</div>
+					</div>
+					<div class="border rounded-bottom bg-dark-subtle" style="height:420px;">
+						<iframe id="mo-cf-preview-iframe" src="about:blank" style="width:100%;height:100%;border:0;" title="ตัวอย่างเอกสาร"></iframe>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer bg-light d-flex flex-wrap justify-content-between gap-2 py-3">
+				<button type="button" class="btn btn-outline-danger px-4 fw-semibold" data-bs-dismiss="modal" id="mo-btn-cancel-send">
+					✖ ยกเลิกการส่ง
+				</button>
+				<button type="button" class="btn btn-success px-4 fw-semibold" id="mo-btn-confirm-send">
+					✅ ยืนยันการส่งหนังสือ
+				</button>
+			</div>
+		</div>
+	</div>
 </div>
 <script type="text/javascript">
 function moTkk2PrHighlight(el) {
@@ -385,7 +492,15 @@ function checkregis() {
 		document.myform.TABAIN.value = moTkk2ThaiToArabicDigits(document.myform.TABAIN.value);
 	}
 	if (!document.myform.TOPIC.value.trim()) { alert("กรุณาใส่ชื่อเรื่อง"); document.myform.TOPIC.focus(); return false; }
-	if (!document.myform.TABAIN.value.trim()) { alert("กรุณาใส่เลขที่หนังสือ"); document.myform.TABAIN.focus(); return false; }
+	var tabVal = document.myform.TABAIN.value.trim();
+	var tabPrefix = (document.myform.TABAIN.getAttribute('data-prefix') || '').trim();
+	if (!tabVal) { alert("กรุณาใส่เลขที่หนังสือ"); document.myform.TABAIN.focus(); return false; }
+	if (tabPrefix !== '' && tabVal === tabPrefix) {
+		alert("กรุณากรอกเลขที่หนังสือต่อท้าย");
+		document.myform.TABAIN.focus();
+		try { var len = document.myform.TABAIN.value.length; document.myform.TABAIN.setSelectionRange(len, len); } catch (e) {}
+		return false;
+	}
 	if (!document.myform.DATE.value.trim()) { alert("กรุณาใส่วันเดือนปี"); document.myform.DATE.focus(); return false; }
 	var tgtGroup = document.getElementById('tgt_group');
 	if (tgtGroup && tgtGroup.checked && !document.myform.GROUP_SKA.value) {
@@ -394,19 +509,289 @@ function checkregis() {
 		return false;
 	}
 	if (!document.myform.files1.value) { alert("กรุณาแนบไฟล์หนังสือนำ (.pdf)"); document.myform.files1.focus(); return false; }
+	if (!moTkk2ValidateAllFiles()) { return false; }
 	return true;
+}
+
+var MO_TKK2_MAX_FILE_BYTES = <?= intval($__max_file_bytes); ?>;
+var MO_TKK2_MAX_TOTAL_BYTES = <?= intval($__max_total_bytes); ?>;
+var MO_TKK2_ALLOWED_PDF = ['pdf'];
+var MO_TKK2_ALLOWED_ATTACH = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'gif'];
+var MO_TKK2_PREVIEW_URLS = [];
+
+function moTkk2FormatBytes(bytes) {
+	if (!bytes || bytes <= 0) return '0 B';
+	if (bytes < 1024) return bytes + ' B';
+	if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+	return (bytes / 1048576).toFixed(2) + ' MB';
+}
+
+function moTkk2ShowFileErrorBox(msg) {
+	var box = document.getElementById('mo-file-error-box');
+	if (!box) return;
+	if (!msg) {
+		box.textContent = '';
+		box.classList.add('d-none');
+	} else {
+		box.textContent = '⚠️ ' + msg;
+		box.classList.remove('d-none');
+	}
+}
+
+function moTkk2ValidateFileInput(inp, pdfOnly, silent) {
+	if (!inp) return true;
+	var msgEl = document.getElementById('mo-file-msg-' + inp.name);
+	var f = (inp.files && inp.files[0]) ? inp.files[0] : null;
+	if (!f) {
+		if (msgEl) { msgEl.textContent = ''; msgEl.className = 'form-text small'; }
+		return true;
+	}
+	var name = String(f.name || '');
+	var dot = name.lastIndexOf('.');
+	var ext = (dot >= 0) ? name.slice(dot + 1).toLowerCase() : '';
+	var allowed = pdfOnly ? MO_TKK2_ALLOWED_PDF : MO_TKK2_ALLOWED_ATTACH;
+	var errMsg = '';
+
+	if (!ext || allowed.indexOf(ext) === -1) {
+		errMsg = pdfOnly
+			? ('ไฟล์ "' + name + '" ไม่ได้รับอนุญาต: หนังสือนำรองรับเฉพาะไฟล์ .pdf เท่านั้น')
+			: ('ไฟล์ "' + name + '" นามสกุล .' + (ext || '?') + ' ไม่ได้รับอนุญาต (รองรับเฉพาะ .pdf .doc .docx .xls .xlsx .ppt .pptx .zip .rar .jpg .png .gif)');
+	} else if (f.size <= 0) {
+		errMsg = 'ไฟล์ "' + name + '" มีขนาด 0 ไบต์ (ไฟล์ว่างหรือเสียหาย) ไม่สามารถแนบได้';
+	} else if (MO_TKK2_MAX_FILE_BYTES > 0 && f.size > MO_TKK2_MAX_FILE_BYTES) {
+		errMsg = 'ไฟล์ "' + name + '" มีขนาด ' + moTkk2FormatBytes(f.size) + ' เกินขนาดสูงสุดที่อนุญาต (' + moTkk2FormatBytes(MO_TKK2_MAX_FILE_BYTES) + ')';
+	}
+
+	if (!errMsg && MO_TKK2_MAX_TOTAL_BYTES > 0) {
+		var total = 0;
+		['files1', 'files2', 'files3', 'files4'].forEach(function (fn) {
+			var el = document.getElementById('inp_' + fn);
+			if (el && el.files && el.files[0]) total += el.files[0].size;
+		});
+		if (total > MO_TKK2_MAX_TOTAL_BYTES) {
+			errMsg = 'ขนาดไฟล์แนบรวมทั้งหมด (' + moTkk2FormatBytes(total) + ') เกินกำหนดสูงสุด (' + moTkk2FormatBytes(MO_TKK2_MAX_TOTAL_BYTES) + ') กรุณาลดขนาดไฟล์';
+		}
+	}
+
+	if (errMsg) {
+		inp.value = '';
+		if (msgEl) {
+			msgEl.textContent = '❌ ' + errMsg;
+			msgEl.className = 'form-text small text-danger fw-semibold';
+		}
+		moTkk2ShowFileErrorBox(errMsg);
+		if (!silent) alert(errMsg);
+		return false;
+	}
+
+	moTkk2ShowFileErrorBox('');
+	if (msgEl) {
+		msgEl.textContent = '✅ ' + name + ' (' + moTkk2FormatBytes(f.size) + ')';
+		msgEl.className = 'form-text small text-success';
+	}
+	return true;
+}
+
+function moTkk2ValidateAllFiles() {
+	var fields = [
+		{ id: 'inp_files1', pdfOnly: true },
+		{ id: 'inp_files2', pdfOnly: false },
+		{ id: 'inp_files3', pdfOnly: false },
+		{ id: 'inp_files4', pdfOnly: false }
+	];
+	for (var i = 0; i < fields.length; i++) {
+		var el = document.getElementById(fields[i].id);
+		if (el && !moTkk2ValidateFileInput(el, fields[i].pdfOnly, false)) {
+			el.focus();
+			return false;
+		}
+	}
+	return true;
+}
+
+function moTkk2RevokePreviewUrls() {
+	while (MO_TKK2_PREVIEW_URLS.length) {
+		try { URL.revokeObjectURL(MO_TKK2_PREVIEW_URLS.pop()); } catch (e) {}
+	}
+	moTkk2CloseInlinePreview();
+}
+
+function moTkk2CloseInlinePreview() {
+	var wrap = document.getElementById('mo-cf-preview-wrap');
+	var ifr = document.getElementById('mo-cf-preview-iframe');
+	if (wrap) wrap.classList.add('d-none');
+	if (ifr) ifr.src = 'about:blank';
+}
+
+function moTkk2OpenInlinePreview(url, title) {
+	var wrap = document.getElementById('mo-cf-preview-wrap');
+	var ifr = document.getElementById('mo-cf-preview-iframe');
+	var ttl = document.getElementById('mo-cf-preview-title');
+	var nt = document.getElementById('mo-cf-preview-newtab');
+	if (!wrap || !ifr) {
+		window.open(url, '_blank');
+		return;
+	}
+	if (ttl) ttl.textContent = '📄 ตัวอย่าง: ' + title;
+	if (nt) nt.href = url;
+	ifr.src = url;
+	wrap.classList.remove('d-none');
+	try { wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+}
+
+function moTkk2FormatThaiDate(ymd) {
+	if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || '-';
+	var p = ymd.split('-');
+	var months = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+	return parseInt(p[2], 10) + ' ' + (months[parseInt(p[1], 10)] || p[1]) + ' ' + (parseInt(p[0], 10) + 543);
 }
 
 (function () {
 	var form = document.getElementById('myform');
 	if (!form) return;
 	var isSubmitting = false;
+	var modalEl = document.getElementById('moTkk2ConfirmModal');
+	var confirmBtn = document.getElementById('mo-btn-confirm-send');
+	var cancelBtn = document.getElementById('mo-btn-cancel-send');
+	var closeXBtn = document.getElementById('mo-btn-close-confirm-x');
+	var bsModal = null;
 
-	form.addEventListener('submit', function (e) {
+	function showConfirmModal() {
+		moTkk2RevokePreviewUrls();
+
+		var prMap = {
+			'1': { label: 'ปกติ', cls: 'text-bg-secondary' },
+			'2': { label: 'ด่วน', cls: 'text-bg-warning text-dark' },
+			'3': { label: 'ด่วนมาก', cls: 'text-bg-danger' },
+			'4': { label: 'ด่วนที่สุด', cls: 'text-bg-danger' }
+		};
+		var prChecked = form.querySelector('input[name="PRAPHET"]:checked');
+		var prVal = prChecked ? prChecked.value : '1';
+		var prInfo = prMap[prVal] || prMap['1'];
+		var cfPr = document.getElementById('mo-cf-priority');
+		if (cfPr) {
+			cfPr.innerHTML = '';
+			var sp = document.createElement('span');
+			sp.className = 'badge rounded-pill ' + prInfo.cls;
+			sp.textContent = prInfo.label;
+			cfPr.appendChild(sp);
+		}
+
+		var cfTab = document.getElementById('mo-cf-tabain');
+		if (cfTab) cfTab.textContent = (form.TABAIN ? form.TABAIN.value.trim() : '-');
+
+		var cfDate = document.getElementById('mo-cf-date');
+		if (cfDate) cfDate.textContent = moTkk2FormatThaiDate(form.DATE ? form.DATE.value.trim() : '');
+
+		var cfTopic = document.getElementById('mo-cf-topic');
+		if (cfTopic) cfTopic.textContent = (form.TOPIC ? form.TOPIC.value.trim() : '-');
+
+		var cfSchool = document.getElementById('mo-cf-school');
+		if (cfSchool) cfSchool.textContent = (form.SCHOOL ? form.SCHOOL.value.trim() : '-');
+
+		var tgtGroup = document.getElementById('tgt_group');
+		var selGrp = document.getElementById('inp_group_ska');
+		var cfTarget = document.getElementById('mo-cf-target');
+		if (cfTarget) {
+			if (tgtGroup && tgtGroup.checked) {
+				var grpTxt = (selGrp && selGrp.selectedIndex >= 0) ? selGrp.options[selGrp.selectedIndex].text : '';
+				cfTarget.textContent = '🏢 ส่งตรงถึงกลุ่มงานโดยตรง: ' + grpTxt;
+			} else {
+				cfTarget.textContent = '📬 ส่งผ่านสารบรรณกลาง';
+			}
+		}
+
+		var listEl = document.getElementById('mo-cf-files-list');
+		if (listEl) {
+			listEl.innerHTML = '';
+			var fileSlots = [
+				{ id: 'inp_files1', label: 'หนังสือนำ (.pdf)', isMain: true },
+				{ id: 'inp_files2', label: 'สิ่งที่ส่งมาด้วย 1', isMain: false },
+				{ id: 'inp_files3', label: 'สิ่งที่ส่งมาด้วย 2', isMain: false },
+				{ id: 'inp_files4', label: 'สิ่งที่ส่งมาด้วย 3', isMain: false }
+			];
+			fileSlots.forEach(function (slot) {
+				var inp = document.getElementById(slot.id);
+				var f = (inp && inp.files && inp.files[0]) ? inp.files[0] : null;
+				if (!f) return;
+
+				var item = document.createElement('div');
+				item.className = 'list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3';
+
+				var left = document.createElement('div');
+				left.className = 'small';
+				var badge = document.createElement('span');
+				badge.className = slot.isMain ? 'badge text-bg-primary me-2' : 'badge text-bg-secondary me-2';
+				badge.textContent = slot.label;
+				var fname = document.createElement('strong');
+				fname.textContent = f.name;
+				var fsize = document.createElement('span');
+				fsize.className = 'text-muted ms-1';
+				fsize.textContent = '(' + moTkk2FormatBytes(f.size) + ')';
+				left.appendChild(badge);
+				left.appendChild(fname);
+				left.appendChild(fsize);
+				item.appendChild(left);
+
+				var dot = f.name.lastIndexOf('.');
+				var ext = (dot >= 0) ? f.name.slice(dot + 1).toLowerCase() : '';
+				var canPreview = (ext === 'pdf' || ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'gif');
+				if (canPreview && typeof URL !== 'undefined' && URL.createObjectURL) {
+					var blobUrl = URL.createObjectURL(f);
+					MO_TKK2_PREVIEW_URLS.push(blobUrl);
+
+					var btns = document.createElement('div');
+					btns.className = 'd-flex align-items-center gap-1';
+
+					var btnInline = document.createElement('button');
+					btnInline.type = 'button';
+					btnInline.className = 'btn btn-outline-primary btn-sm py-0 px-2 fw-semibold';
+					btnInline.textContent = slot.isMain ? '👁️ ดูหนังสือส่ง' : '👁️ ดูไฟล์';
+					btnInline.addEventListener('click', function () {
+						moTkk2OpenInlinePreview(blobUrl, f.name);
+					});
+					btns.appendChild(btnInline);
+
+					var btnTab = document.createElement('a');
+					btnTab.href = blobUrl;
+					btnTab.target = '_blank';
+					btnTab.rel = 'noopener';
+					btnTab.className = 'btn btn-outline-secondary btn-sm py-0 px-2';
+					btnTab.textContent = 'แท็บใหม่';
+					btns.appendChild(btnTab);
+
+					item.appendChild(btns);
+				}
+
+				listEl.appendChild(item);
+			});
+		}
+
+		if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+			bsModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+			bsModal.show();
+		} else {
+			if (confirm('ตรวจสอบหนังสือที่จะส่งถึงสำนักงานเขตฯ\nเลขที่หนังสือ: ' + (form.TABAIN ? form.TABAIN.value : '') + '\nเรื่อง: ' + (form.TOPIC ? form.TOPIC.value : '') + '\n\nยืนยันการส่งหนังสือหรือไม่?')) {
+				performFinalSubmit();
+			}
+		}
+	}
+
+	function performFinalSubmit() {
 		if (isSubmitting) return;
-		if (!checkregis()) {
-			e.preventDefault();
-			return;
+		isSubmitting = true;
+
+		if (confirmBtn) {
+			confirmBtn.disabled = true;
+			confirmBtn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
+		}
+		if (cancelBtn) cancelBtn.disabled = true;
+		if (closeXBtn) closeXBtn.disabled = true;
+
+		var btn = document.getElementById('btn_submit_tkk2_area');
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
 		}
 
 		var fileInput = form.querySelector('input[name="files1"]');
@@ -414,16 +799,8 @@ function checkregis() {
 		var isPdf = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf');
 
 		if (!isPdf || typeof window.moStampPdfFile !== 'function' || typeof window.PDFLib === 'undefined') {
+			HTMLFormElement.prototype.submit.call(form);
 			return;
-		}
-
-		e.preventDefault();
-		isSubmitting = true;
-
-		var btn = document.getElementById('btn_submit_tkk2_area');
-		if (btn) {
-			btn.disabled = true;
-			btn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
 		}
 
 		var fallbackInfo = {
@@ -472,8 +849,31 @@ function checkregis() {
 				}
 			})
 			.finally(function () {
+				moTkk2RevokePreviewUrls();
 				HTMLFormElement.prototype.submit.call(form);
 			});
+	}
+
+	if (confirmBtn) {
+		confirmBtn.addEventListener('click', function () {
+			performFinalSubmit();
+		});
+	}
+	if (modalEl) {
+		modalEl.addEventListener('hidden.bs.modal', function () {
+			if (!isSubmitting) {
+				moTkk2RevokePreviewUrls();
+			}
+		});
+	}
+
+	form.addEventListener('submit', function (e) {
+		if (isSubmitting) return;
+		e.preventDefault();
+		if (!checkregis()) {
+			return;
+		}
+		showConfirmModal();
 	});
 })();
 </script>
