@@ -674,7 +674,7 @@ class DocumentFormController extends Controller
 			'title'          => '🏖️ บันทึกใบลาพักผ่อน',
 			'topic'          => 'ขอลาพักผ่อน',
 			'la'             => 'พักผ่อน',
-			'comment1'       => 'A',
+			'comment1'       => ($file === 'addrest2') ? '2' : 'A',
 			'reason_label'   => 'หมายเหตุ / เหตุผล (ถ้ามี)',
 			'reason_req'     => false,
 			'file_label'     => '',
@@ -730,8 +730,13 @@ class DocumentFormController extends Controller
 					if (!$up['ok']) {
 						$error = $up['error'];
 					} else {
+						$isProxy        = !empty($proxy['active']);
+						$isRestHandover = !empty($cfg['is_rest']) && !$isProxy;
+						$saveCategory   = $isRestHandover ? (string)$uid : 'LA_POOL';
+						$saveComment1   = $isRestHandover ? (string)($cfg['comment1'] ?? 'A') : '3';
+
 						$this->model->createLeave([
-							'category'  => 'LA_POOL',
+							'category'  => $saveCategory,
 							'yearla'    => $yearla,
 							'address'   => $address,
 							'date'      => $date,
@@ -746,16 +751,28 @@ class DocumentFormController extends Controller
 							'reason'    => $reason,
 							'satanti'   => $satanti,
 							'tel'       => $tel,
-							'comment1'  => '3',
+							'comment1'  => $saveComment1,
 							'cat'       => $uid,
 							'full_text' => $up['filename'],
 						]);
-						if (!empty($proxy['active'])) {
+						if ($isProxy) {
 							mo_proxy_audit($proxy, 'proxy_leave_add', $cfg['topic'] . ' (' . $date1 . ' - ' . $date2 . ')');
 						}
+						if ($isProxy) {
+							$resultMsg = 'บันทึก' . $cfg['topic'] . 'ในนาม ผอ.เขต เรียบร้อยแล้ว';
+							$resultUrl = '?name=tkk6&file=from&op=tkk6_add&for_director=1';
+						} elseif ($isRestHandover) {
+							$resultMsg = ($saveComment1 === 'A')
+								? 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาเลือกผู้รับมอบงานและส่งมอบงานก่อนนำส่งเจ้าหน้าที่วันลา'
+								: 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาดำเนินการเสนอแฟ้มการลา';
+							$resultUrl = '?name=tkk6&op=tkk6_read&category=' . $uid;
+						} else {
+							$resultMsg = 'บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว';
+							$resultUrl = '?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid;
+						}
 						$this->renderResult(
-							!empty($proxy['active']) ? ('บันทึก' . $cfg['topic'] . 'ในนาม ผอ.เขต เรียบร้อยแล้ว') : ('บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว'),
-							!empty($proxy['active']) ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid),
+							$resultMsg,
+							$resultUrl,
 							'success',
 							1,
 							$cfg['topic'] . ' ' . $numpoi . ' วัน (' . $date1 . ' ถึง ' . $date2 . ')'

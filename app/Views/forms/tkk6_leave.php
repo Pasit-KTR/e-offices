@@ -97,7 +97,11 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 
 				<div class="col-12 pt-2 d-grid d-sm-flex justify-content-sm-end gap-2">
 					<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary">ยกเลิก</a>
-					<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่วันลา</button>
+					<?php if (!empty($cfg['is_rest']) && empty($proxy['active'])): ?>
+						<button type="submit" class="btn btn-primary fw-semibold px-4">💾 บันทึกการลา<?= (($cfg['comment1'] ?? 'A') === 'A') ? ' (ไปขั้นตอนส่งมอบงาน)' : '' ?></button>
+					<?php else: ?>
+						<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่วันลา</button>
+					<?php endif; ?>
 				</div>
 			</form>
 		</div>
