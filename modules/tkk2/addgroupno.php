@@ -115,7 +115,6 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$send_groups = array(
 			'1' => array('title' => 'ธุรการกลุ่ม',      'edit' => 'จัดเก็บ',   'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE turakan='7' AND status='1' ORDER BY id"),
 			'2' => array('title' => 'ผู้อำนวยการกลุ่ม', 'edit' => 'จัดเก็บ',   'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id"),
-			'3' => array('title' => 'เลขานุการ',        'edit' => 'เสนอแฟ้ม',  'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE raekha='9' AND status='1' ORDER BY id"),
 			'4' => array('title' => 'เจ้าหน้าที่ในกลุ่ม', 'edit' => 'จัดเก็บ',  'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE working='{$cur_wg}' AND status='1' ORDER BY level, id"),
 		);
 		foreach ($send_groups as $gk => $gcfg) {

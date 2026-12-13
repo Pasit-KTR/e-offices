@@ -164,7 +164,6 @@ $db->closedb ();
 &nbsp;&nbsp;<input type="checkbox" NAME="EDIT" VALUE="จัดเก็บ" id="chk1" onclick="myoffice(this.checked, '4')" />นำส่งเจ้าหน้าที่ในกลุ่ม
 <input type="checkbox" NAME="EDIT" VALUE="นำส่งเจ้าหน้าที่" id="chk2"   onclick="myoffice(this.checked, '1')" />นำส่งธุรการ
 <input type="checkbox" NAME="EDIT" VALUE="นำส่งเจ้าหน้าที่" id="chk2"   onclick="myoffice(this.checked, '2')" />นำส่งผู้อำนวยการกลุ่ม
-<input type="checkbox" NAME="EDIT" VALUE="เสนอแฟ้ม" id="chk3" onclick="myoffice(this.checked, '3')" />นำส่งเลขานุการ
 </TD>
 </TR>
 </table>
@@ -205,30 +204,6 @@ while ($arr['user'] = $db->fetch($res['user'])){
 ?>
 <td width="25%"  valign="top">
 <input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--กำหนดเมนูย่อยของมนู2-->
-<div id="group3" style="display:none;">
-<table width="550"  border="0"  bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='9'  and status='1' ORDER by id");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="35%"  valign="top">
-<input type="radio" name="CATEGORY" id="v8" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
 <?php 
 $count++;
 

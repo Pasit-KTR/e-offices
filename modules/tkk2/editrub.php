@@ -299,7 +299,6 @@ else if($_GET['op'] == "tkk2_edit"){
 		$__send_groups = array(
 			'1' => array('title' => 'ธุรการกลุ่ม', 'edit' => 'นำส่งเอกสาร', 'sql' => "SELECT id, category_name FROM ".TB_user." WHERE turakan='7' and status='1' ORDER by id"),
 			'2' => array('title' => 'ผู้อำนวยการกลุ่ม', 'edit' => 'นำส่งเจ้าหน้าที่', 'sql' => "SELECT id, category_name FROM ".TB_user." WHERE odgroup='4' and status='1' ORDER by id"),
-			'3' => array('title' => 'เลขานุการ', 'edit' => 'เสนอแฟ้ม', 'sql' => "SELECT id, category_name FROM ".TB_user." WHERE work='9' and status='1' ORDER by id"),
 			'4' => array('title' => 'เจ้าหน้าที่ในกลุ่ม', 'edit' => 'จัดเก็บ', 'sql' => "SELECT id, category_name FROM ".TB_user." WHERE working='".$__cur_wg."' and status='1' ORDER BY level "),
 		);
 		foreach ($__send_groups as $__gk => $__gcfg) {

@@ -303,21 +303,27 @@ else if(($_GET['op'] ?? '') == "tkk1_retract"){
 			echo "<script language='javascript'>alert('ไม่สามารถดึงกลับได้ เนื่องจากผู้อำนวยการสำนักงานเขตพื้นที่ หรือรักษาการผู้อำนวยการสำนักงานเขตพื้นที่ ได้สั่งการ/ลงนามแล้ว');history.back();</script>";
 			exit();
 		}
-		// ซ่อนรายการผ่านบันทึก/ลงนามทั้งหมด (คงข้อมูลไว้ในฐานข้อมูล ไม่ลบ)
-		if (mo_tkk1_cmt_has_hidden_col(true)) {
-			@mysql_query("UPDATE `".TB_TKK1_COMMENT."` SET is_hidden=1 WHERE tkk1_id='".$rt_id."'");
-		}
-		$db->update_db(TB_TKK1,array(
+		$__retract_ok = $db->update_db(TB_TKK1,array(
 			"category"=>$__cur_uid,
-			"comment"=>"",
 			"comment1"=>"รอเสนอแฟ้ม",
 			"comment2"=>"",
 			"comment3"=>"",
 			"comment_b"=>"",
 			"namecom"=>"",
+			"update_date"=>"",
+			"rabob"=>"",
 			"edit"=>"15",
 			"enable_comment"=>"1"
 		)," id='".$rt_id."' ");
+		if (!$__retract_ok) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถดึงบันทึกกลับได้ กรุณาลองใหม่อีกครั้ง');history.back();</script>";
+			exit();
+		}
+		// ซ่อนรายการผ่านบันทึก/ลงนามทั้งหมด (คงข้อมูลไว้ในฐานข้อมูล ไม่ลบ)
+		if (mo_tkk1_cmt_has_hidden_col(true)) {
+			@mysql_query("UPDATE `".TB_TKK1_COMMENT."` SET is_hidden=1 WHERE tkk1_id='".$rt_id."'");
+		}
 		$db->closedb();
 		echo "<meta http-equiv=\"refresh\" content=\"0;url=?name=tkk1&op=tkk1_read&category=".$__cur_uid."\">";
 		echo "<script language='javascript'>location.replace('?name=tkk1&op=tkk1_read&category=".$__cur_uid."');</script>";

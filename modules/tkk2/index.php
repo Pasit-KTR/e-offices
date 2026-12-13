@@ -181,7 +181,6 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 									($doc['edit'] == 'นำส่งเจ้าหน้าที่') ||
 									($doc['edit'] == 'นำส่งเอกสาร') ||
 									($doc['edit'] == 'จัดเก็บ') ||
-									($doc['edit'] == 'เสนอแฟ้ม') ||
 									(($doc['edit'] == '') && (($arr['user']['turakan'] ?? '') == 7 || ($arr['user']['odgroup'] ?? '') == 4 || ($arr['user']['turakan'] ?? '') == 1)) ||
 									in_array($doc['edit'], array('ทราบ', 'ชอบ', 'เอกสารมอบ', 'ลงนัด', 'แจ้ง', 'มอบ'), true) ||
 									$isGroupDoc
@@ -247,15 +246,6 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 										<?php endif; ?>
 										<?php if (($doc['edit'] == 'จัดเก็บ') || ($doc['edit'] == '' && (($arr['user']['work'] ?? '') == '8' || ($arr['user']['saraban'] ?? '') == '8'))): ?>
 											<a href="?name=tkk2&file=sentperson&op=tkk2_edit&id=<?= $did ?>" class="btn btn-outline-primary btn-sm py-0 px-2">นำส่ง</a>
-										<?php endif; ?>
-										<?php if ($doc['edit'] == 'เสนอแฟ้ม'): ?>
-											<a href="?name=tkk2&file=addlakha&op=tkk2_edit&id=<?= $did ?>" class="btn btn-outline-info btn-sm py-0 px-2">บันทึกเสนอ</a>
-										<?php endif; ?>
-										<?php if ($doc['edit'] == 'เสนอผู้อำนวยการ'): ?>
-											<a href="?name=tkk2&file=readod&op=tkk2_edit&id=<?= $did ?>" class="btn btn-outline-danger btn-sm py-0 px-2">ดำเนินการต่อ</a>
-										<?php endif; ?>
-										<?php if ($doc['edit'] == 'เสนอรักษาการ'): ?>
-											<a href="?name=tkk2&file=readod2&op=tkk2_edit&id=<?= $did ?>" class="btn btn-outline-danger btn-sm py-0 px-2">ดำเนินการต่อ</a>
 										<?php endif; ?>
 										<?php if ($doc['edit'] == 'คืน'): ?>
 											<a href="?name=tkk2&file=sentgroupedit&op=tkk2_edit&id=<?= $did ?>" class="text-danger fw-semibold">คืนแก้ไข</a>

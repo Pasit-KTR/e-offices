@@ -189,22 +189,10 @@ if (($_GET['op'] ?? '') == "tkk2_edit" && ($_GET['action'] ?? '') == "edit") {
 			);
 		}
 
-		// 4) นำส่งเลขานุการ
-		$raekha_items = array();
-		$rs4 = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE (raekha='9' OR work='9') AND status='1' ORDER BY id");
-		while ($rs4 && ($r4 = $db->fetch($rs4))) {
-			$raekha_items[] = array(
-				'value' => (string)intval($r4['id']),
-				'label' => trim((string)$r4['category_name']),
-				'sub'   => '',
-			);
-		}
-
 		$send_groups = array(
 			'1' => array('title' => 'นำส่งเจ้าหน้าที่ในกลุ่ม', 'edit' => 'จัดเก็บ',  'is_wg' => false, 'is_return' => false, 'items' => $staff_items),
 			'2' => array('title' => 'นำส่งกลุ่มอื่น',          'edit' => 'จัดเก็บ',  'is_wg' => true,  'is_return' => false, 'items' => $other_wg_items),
 			'3' => array('title' => 'นำส่งผู้อำนวยการกลุ่ม',   'edit' => 'จัดเก็บ',  'is_wg' => false, 'is_return' => false, 'items' => $odgroup_items),
-			'4' => array('title' => 'นำส่งเลขานุการ',          'edit' => 'เสนอแฟ้ม', 'is_wg' => false, 'is_return' => false, 'items' => $raekha_items),
 			'5' => array('title' => 'ส่งคืนสารบรรณกลาง',       'edit' => 'คืน',      'is_wg' => false, 'is_return' => true,  'items' => array()),
 		);
 

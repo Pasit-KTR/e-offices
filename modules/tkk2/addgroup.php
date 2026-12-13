@@ -324,7 +324,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			}
 		}
 
-		// Req #6: Target sections (group 1 = กลุ่มงาน, group 2 = ผู้อำนวยการกลุ่ม, group 3 = เลขานุการ, group 4 = เจ้าหน้าที่ในกลุ่ม)
+		// Req #6: Target sections (group 1 = กลุ่มงาน, group 2 = ผู้อำนวยการกลุ่ม, group 4 = เจ้าหน้าที่ในกลุ่ม)
 		$wg_items = array();
 		foreach ($workings as $w) {
 			$wid = intval($w['id']);
@@ -339,7 +339,6 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$send_groups = array(
 			'1' => array('title' => 'กลุ่มงาน',          'edit' => 'จัดเก็บ',  'is_wg' => true,  'items' => $wg_items),
 			'2' => array('title' => 'ผู้อำนวยการกลุ่ม', 'edit' => 'จัดเก็บ',  'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id"),
-			'3' => array('title' => 'เลขานุการ',        'edit' => 'เสนอแฟ้ม', 'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE raekha='9' AND status='1' ORDER BY id"),
 			'4' => array('title' => 'เจ้าหน้าที่ในกลุ่ม', 'edit' => 'จัดเก็บ',  'is_wg' => false, 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE working='{$cur_wg}' AND status='1' ORDER BY level, id"),
 		);
 		foreach ($send_groups as $gk => $gcfg) {

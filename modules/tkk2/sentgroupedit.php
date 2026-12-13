@@ -410,7 +410,6 @@ $db->closedb ();
 <TD width="500">
 <input type="checkbox"  NAME="EDIT" VALUE="จัดเก็บ"  id="chk1"   onclick="myoffice(this.checked, '1')" />ธุรการกลุ่ม
 <input type="checkbox" NAME="EDIT" VALUE="จัดเก็บ" id="chk2"   onclick="myoffice(this.checked, '2')" /><font color=red>ผู้อำนวยการกลุ่ม</font>
-<input type="checkbox"  NAME="EDIT" VALUE="เสนอแฟ้ม" id="chk3" onclick="myoffice(this.checked, '3')" />เลขานุการ
 <input type="checkbox"  NAME="EDIT" VALUE="จัดเก็บ" id="chk4" onclick="myoffice(this.checked, '4')" />เจ้าหน้าที่ในกลุ่ม
 </TD>
 </TR>
@@ -469,31 +468,6 @@ $db->closedb ();
 </td></tr>
   </table>
 </div>
-<!--กำหนดเมนูย่อยของมนู2-->
-<div id="group3" style="display:none;">
-<table width="500"  align="center" border="0"  bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE raekha='9' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="35%"  valign="top">
-<input type="radio" name="CATEGORY" id="v8" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td>
-</tr>
-  </table>
- </div>
 <!--กำหนดเมนูย่อยของมนู2-->
 <div id="group4" style="display:none;">
 <table width="500"  border="0"  bgcolor="#FFFFD5" cellspacing="0" cellpadding="0">

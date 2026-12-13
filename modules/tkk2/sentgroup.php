@@ -269,9 +269,6 @@ $__list_g3 = array();
 $__r3 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id ASC");
 while ($__r3 && ($__row = $db->fetch($__r3))) $__list_g3[] = $__row;
 
-$__list_g4 = array();
-$__r4 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE raekha='9' AND status='1' ORDER BY id ASC");
-while ($__r4 && ($__row = $db->fetch($__r4))) $__list_g4[] = $__row;
 $db->closedb();
 ?>
 <div class="card border shadow-sm my-3 mx-auto" style="max-width:700px;">
@@ -280,28 +277,22 @@ $db->closedb();
 	</div>
 	<div class="card-body p-3">
 		<div class="row g-2">
-			<div class="col-6 col-sm-3">
+			<div class="col-12 col-sm-4">
 				<label class="mo-sg-pill" for="chk1">
 					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk1" onclick="moSentGroupSelect(this, 1)">
 					<span class="text-danger">เจ้าหน้าที่ในกลุ่ม</span>
 				</label>
 			</div>
-			<div class="col-6 col-sm-3">
+			<div class="col-12 col-sm-4">
 				<label class="mo-sg-pill" for="chk2">
 					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk2" onclick="moSentGroupSelect(this, 2)">
 					<span class="text-primary">กลุ่มงาน</span>
 				</label>
 			</div>
-			<div class="col-6 col-sm-3">
+			<div class="col-12 col-sm-4">
 				<label class="mo-sg-pill" for="chk3">
 					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="จัดเก็บ" id="chk3" onclick="moSentGroupSelect(this, 3)">
 					<span class="text-dark">ผู้อำนวยการกลุ่ม</span>
-				</label>
-			</div>
-			<div class="col-6 col-sm-3">
-				<label class="mo-sg-pill" for="chk4">
-					<input type="checkbox" class="form-check-input m-0 mo-sg-chk" name="EDIT" value="เสนอแฟ้ม" id="chk4" onclick="moSentGroupSelect(this, 4)">
-					<span class="text-success">เลขานุการ</span>
 				</label>
 			</div>
 		</div>
@@ -355,24 +346,6 @@ $db->closedb();
 			<?php else: ?>
 				<div class="row g-2">
 					<?php foreach ($__list_g3 as $__p): ?>
-						<div class="col-12 col-sm-6">
-							<label class="mo-sg-person">
-								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="<?=intval($__p['id']);?>" onchange="moSentGroupPick(this)">
-								<span class="small fw-semibold text-dark"><?=htmlspecialchars((string)$__p['category_name'], ENT_QUOTES, 'UTF-8');?></span>
-							</label>
-						</div>
-					<?php endforeach; ?>
-				</div>
-			<?php endif; ?>
-		</div>
-
-		<div id="group4" class="mo-sg-box" style="display:none;">
-			<div class="small fw-semibold text-primary mb-2">เลือกรายชื่อเลขานุการ</div>
-			<?php if (empty($__list_g4)): ?>
-				<div class="text-muted small">ไม่พบรายชื่อในหมวดนี้</div>
-			<?php else: ?>
-				<div class="row g-2">
-					<?php foreach ($__list_g4 as $__p): ?>
 						<div class="col-12 col-sm-6">
 							<label class="mo-sg-person">
 								<input type="radio" class="form-check-input m-0 mt-1" name="CATEGORY" value="<?=intval($__p['id']);?>" onchange="moSentGroupPick(this)">

@@ -94,16 +94,6 @@ $arr['working'] = $db->fetch($res['working']);
 ?>
 		<A HREF="?name=tkk2&file=sentperson&op=tkk2_edit&id=<?php  echo $arr['tkk2']['id'];?>"><?php  echo $arr['tkk2']['edit'];?></A>
 <?php  } else {echo "";}?>
-<?php 
-		if($arr['tkk2']['edit']=='เสนอแฟ้ม'){ 	  
-?>
-		<A HREF="?name=tkk2&file=addlakha&op=tkk2_edit&id=<?php  echo $arr['tkk2']['id'];?>">บันทึกเสนอ</A>
-<?php  } else {echo "";}?>
-<?php 
-		if($arr['tkk2']['edit']=='เสนอผู้อำนวยการ'){ 	  
-?>
-		<A HREF="?name=tkk2&file=readod&op=tkk2_edit&id=<?php  echo $arr['tkk2']['id'];?>">ดำเนินการต่อ</A>
-<?php  } else {echo "";}?>
 
 <?php 
 		if($arr['tkk2']['edit']=='คืน'){ 	  
