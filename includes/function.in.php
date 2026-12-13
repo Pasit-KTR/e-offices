@@ -424,6 +424,59 @@ if (!defined('MO_SESSION_IDLE_TIMEOUT')) {
 	define('MO_SESSION_IDLE_TIMEOUT', 30 * 60); // 30 นาที ไม่มีการใช้งานให้ออกจากระบบอัตโนมัติ
 }
 
+function mo_online_auth_db() {
+	if (function_exists('mo_admin_auth_db')) {
+		$d = (string)mo_admin_auth_db();
+		if ($d !== '') return $d;
+	}
+	if (defined('AUTH_DB_NAME') && AUTH_DB_NAME !== '') return (string)AUTH_DB_NAME;
+	return defined('DB_NAME') ? (string)DB_NAME : '';
+}
+
+function mo_touch_useronline($username = '', $force = false) {
+	global $db;
+	$u = trim((string)$username);
+	if ($u === '') {
+		if (!empty($_SESSION['user_user'])) $u = trim((string)$_SESSION['user_user']);
+		elseif (!empty($_SESSION['usersch_user'])) $u = trim((string)$_SESSION['usersch_user']);
+		elseif (!empty($_SESSION['admin_user'])) $u = trim((string)$_SESSION['admin_user']);
+	}
+	if ($u === '') return;
+
+	$now = time();
+	if (!$force && session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['mo_online_touch_ts']) && ($now - intval($_SESSION['mo_online_touch_ts'])) < 60) {
+		return;
+	}
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		$_SESSION['mo_online_touch_ts'] = $now;
+	}
+	if (!isset($db) || !is_object($db)) return;
+
+	$online_db = mo_online_auth_db();
+	if ($online_db === '') return;
+
+	$tbl = defined('TB_useronline') ? TB_useronline : 'web_useronline';
+	$timeout_sec = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : 1800;
+	$cutoff = $now - $timeout_sec;
+	$db_u = defined('DB_USERNAME') ? DB_USERNAME : 'root';
+	$db_p = defined('DB_PASSWORD') ? DB_PASSWORD : '';
+
+	$db->connectdb($online_db, $db_u, $db_p);
+	if (!empty($db->db)) {
+		$safe_u = mysql_real_escape_string($u);
+		$q = @mysql_query("SELECT useronline FROM `" . $tbl . "` WHERE useronline='" . $safe_u . "' LIMIT 1");
+		if ($q && mysql_num_rows($q) > 0) {
+			@mysql_query("UPDATE `" . $tbl . "` SET post_date='" . $now . "' WHERE useronline='" . $safe_u . "'");
+		} else {
+			@mysql_query("INSERT INTO `" . $tbl . "` (`post_date`, `useronline`) VALUES ('" . $now . "', '" . $safe_u . "')");
+		}
+		@mysql_query("DELETE FROM `" . $tbl . "` WHERE CAST(post_date AS UNSIGNED) < " . intval($cutoff));
+	}
+	if (defined('DB_NAME') && DB_NAME !== '' && $online_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, $db_u, $db_p);
+	}
+}
+
 function mo_enforce_session_idle_timeout() {
 	if (session_status() !== PHP_SESSION_ACTIVE) return;
 	$logged_in = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
@@ -453,6 +506,7 @@ function mo_enforce_session_idle_timeout() {
 		exit();
 	}
 	$_SESSION['mo_last_activity'] = $now;
+	mo_touch_useronline();
 }
 
 function mo_render_idle_logout_script() {
@@ -474,17 +528,110 @@ function mo_clear_auth_session($username = '') {
 		elseif (!empty($_SESSION['admin_user'])) $u = (string)$_SESSION['admin_user'];
 	}
 	if ($u !== '' && isset($db) && is_object($db)) {
-		$online_db = defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME;
-		$db->connectdb($online_db, DB_USERNAME, DB_PASSWORD);
-		$db->del(TB_useronline, " useronline='" . mysql_real_escape_string($u) . "' ");
-		if ($online_db !== DB_NAME) {
-			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$tbl = defined('TB_useronline') ? TB_useronline : 'web_useronline';
+		$db_u = defined('DB_USERNAME') ? DB_USERNAME : 'root';
+		$db_p = defined('DB_PASSWORD') ? DB_PASSWORD : '';
+		$clean_dbs = array();
+		$odb1 = mo_online_auth_db();
+		if ($odb1 !== '') $clean_dbs[$odb1] = true;
+		$odb2 = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+		if ($odb2 !== '') $clean_dbs[$odb2] = true;
+		$last_db = '';
+		foreach (array_keys($clean_dbs) as $cdb) {
+			$db->connectdb($cdb, $db_u, $db_p);
+			$last_db = $cdb;
+			if (!empty($db->db)) {
+				@mysql_query("DELETE FROM `" . $tbl . "` WHERE useronline='" . mysql_real_escape_string($u) . "'");
+			}
+		}
+		if (defined('DB_NAME') && DB_NAME !== '' && $last_db !== DB_NAME) {
+			$db->connectdb(DB_NAME, $db_u, $db_p);
 		}
 	}
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_unset();
 		session_destroy();
 	}
+}
+
+function mo_prelogin_footer_stats() {
+	global $db;
+	$stats = array('online' => 0, 'b' => 0, 'r' => 0, 's' => 0, 'db_code' => 'B0R0S0', 'year' => '');
+	if (!isset($db) || !is_object($db)) return $stats;
+
+	$now = time();
+	$window = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : 1800;
+	$cutoff = $now - $window;
+	$tbl_online = defined('TB_useronline') ? TB_useronline : 'web_useronline';
+	$db_u = defined('DB_USERNAME') ? DB_USERNAME : 'root';
+	$db_p = defined('DB_PASSWORD') ? DB_PASSWORD : '';
+
+	// 1) นับผู้ใช้งานที่ Login อยู่ในระบบปัจจุบัน (รวมทั้ง Core DB และฐานปีหลักเผื่อใช้งานควบคู่ระบบเดิม)
+	$online_dbs = array();
+	$odb1 = mo_online_auth_db();
+	if ($odb1 !== '') $online_dbs[$odb1] = true;
+	$odb2 = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+	if ($odb2 !== '') $online_dbs[$odb2] = true;
+
+	$active_users = array();
+	$last_db = '';
+	foreach (array_keys($online_dbs) as $odb) {
+		$db->connectdb($odb, $db_u, $db_p);
+		$last_db = $odb;
+		if (empty($db->db)) continue;
+		@mysql_query("DELETE FROM `" . $tbl_online . "` WHERE CAST(post_date AS UNSIGNED) < " . intval($cutoff));
+		$qo = @mysql_query("SELECT DISTINCT useronline FROM `" . $tbl_online . "` WHERE useronline <> '' AND CAST(post_date AS UNSIGNED) >= " . intval($cutoff));
+		if ($qo) {
+			while ($ro = mysql_fetch_assoc($qo)) {
+				$uk = strtolower(trim((string)($ro['useronline'] ?? '')));
+				if ($uk !== '') $active_users[$uk] = true;
+			}
+		}
+	}
+	$stats['online'] = count($active_users);
+
+	// 2) นับจำนวนเอกสารจากฐานข้อมูลปีปัจจุบัน (MO_LATEST_YEAR): B=tkk1, R=tkk2, S=tkk4
+	$cur_year = defined('MO_LATEST_YEAR') ? (string)MO_LATEST_YEAR : (defined('MO_ACTIVE_YEAR') ? (string)MO_ACTIVE_YEAR : '');
+	$cur_db = '';
+	if (!empty($GLOBALS['MO_YEARS']) && $cur_year !== '' && !empty($GLOBALS['MO_YEARS'][$cur_year]['db'])) {
+		$cur_db = (string)$GLOBALS['MO_YEARS'][$cur_year]['db'];
+	} elseif (function_exists('mo_user_auth_db')) {
+		$cur_db = (string)mo_user_auth_db();
+	}
+	if ($cur_db === '' && defined('DB_NAME')) {
+		$cur_db = (string)DB_NAME;
+	}
+	$stats['year'] = $cur_year;
+
+	if ($cur_db !== '') {
+		$db->connectdb($cur_db, $db_u, $db_p);
+		$last_db = $cur_db;
+		if (!empty($db->db)) {
+			$t1 = defined('TB_TKK1') ? TB_TKK1 : 'web_tkk1';
+			$t2 = defined('TB_TKK2') ? TB_TKK2 : 'web_tkk2';
+			$t4 = defined('TB_TKK4') ? TB_TKK4 : 'web_tkk4';
+			$qc = @mysql_query("SELECT (SELECT COUNT(*) FROM `" . $t1 . "`) AS b, (SELECT COUNT(*) FROM `" . $t2 . "`) AS r, (SELECT COUNT(*) FROM `" . $t4 . "`) AS s");
+			if ($qc && ($rc = mysql_fetch_assoc($qc))) {
+				$stats['b'] = intval($rc['b'] ?? 0);
+				$stats['r'] = intval($rc['r'] ?? 0);
+				$stats['s'] = intval($rc['s'] ?? 0);
+			} else {
+				foreach (array('b' => $t1, 'r' => $t2, 's' => $t4) as $k => $tbl) {
+					$qt = @mysql_query("SELECT COUNT(*) AS c FROM `" . $tbl . "`");
+					if ($qt && ($rt = mysql_fetch_assoc($qt))) {
+						$stats[$k] = intval($rt['c'] ?? 0);
+					}
+				}
+			}
+		}
+	}
+
+	if (defined('DB_NAME') && DB_NAME !== '' && $last_db !== DB_NAME) {
+		$db->connectdb(DB_NAME, $db_u, $db_p);
+	}
+
+	$stats['db_code'] = 'B' . $stats['b'] . 'R' . $stats['r'] . 'S' . $stats['s'];
+	return $stats;
 }
 
 //ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลปีหลัก Login)

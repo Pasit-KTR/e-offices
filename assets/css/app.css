@@ -349,6 +349,58 @@ div.icon { display: inline-block; }
 .mo-footer__version { font-size: var(--mo-fs-xs); margin-top: var(--mo-space-1); letter-spacing: .02em; }
 .mo-footer--compact { background: transparent; color: var(--mo-muted); padding: 8px; }
 .mo-footer--compact .mo-footer__version { color: var(--mo-muted); }
+.mo-footer--prelogin {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	column-gap: var(--mo-space-4);
+}
+.mo-footer__meta {
+	justify-self: start;
+	text-align: left;
+	font-size: var(--mo-fs-xs);
+	line-height: 1.45;
+	font-variant-numeric: tabular-nums;
+}
+.mo-footer__online {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: var(--mo-text);
+}
+.mo-footer__online-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #16a34a;
+	box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+	flex-shrink: 0;
+}
+.mo-footer__dbcode {
+	margin-top: 2px;
+	letter-spacing: .03em;
+	color: var(--mo-muted);
+	user-select: all;
+}
+.mo-footer__center {
+	justify-self: center;
+	text-align: center;
+}
+@media (max-width: 767.98px) {
+	.mo-footer--prelogin {
+		grid-template-columns: 1fr;
+		row-gap: var(--mo-space-2);
+	}
+	.mo-footer__meta {
+		justify-self: start;
+		text-align: left;
+	}
+	.mo-footer__center {
+		width: 100%;
+		text-align: center;
+	}
+}
 
 /* ---------- หน้าต่างย่อย (แทน highslide) ---------- */
 .highslide-html-content { display: none; }

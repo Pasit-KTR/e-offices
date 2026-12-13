@@ -5,8 +5,21 @@ elseif (!empty($_SESSION['usersch_user'])) $__logout_u = (string)$_SESSION['user
 elseif (!empty($_SESSION['admin_user'])) $__logout_u = (string)$_SESSION['admin_user'];
 
 if ($__logout_u !== '') {
-	$db->connectdb(AUTH_DB_NAME, DB_USERNAME, DB_PASSWORD);
-	$db->del(TB_useronline, " useronline='" . mysql_real_escape_string($__logout_u) . "' ");
+	$__safe_logout_u = mysql_real_escape_string($__logout_u);
+	$__online_db = function_exists('mo_online_auth_db') ? mo_online_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	if ($__online_db !== '') {
+		$db->connectdb($__online_db, DB_USERNAME, DB_PASSWORD);
+		if (!empty($db->db)) {
+			$db->del(TB_useronline, " useronline='" . $__safe_logout_u . "' ");
+		}
+	}
+	$__u_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+	if ($__u_db !== '' && $__u_db !== $__online_db) {
+		$db->connectdb($__u_db, DB_USERNAME, DB_PASSWORD);
+		if (!empty($db->db)) {
+			$db->del(TB_useronline, " useronline='" . $__safe_logout_u . "' ");
+		}
+	}
 	$db->closedb();
 }
 

@@ -4,6 +4,8 @@ if (preg_match("/guest_home\.php/i", $_SERVER['PHP_SELF'] ?? '')) {
 	die();
 }
 
+$GLOBALS['mo_show_prelogin_footer_meta'] = true;
+
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
 // รายการปฏิบัติราชการ / รักษาราชการแทนวันนี้

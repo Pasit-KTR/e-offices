@@ -96,7 +96,7 @@ if (!$__is_post) {
 	}
 	$db->closedb();
 
-	$timeoutseconds = 10 * 60;
+	$timeoutseconds = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : (30 * 60);
 	$now_ts = time();
 	$timeout = $now_ts - $timeoutseconds;
 
@@ -117,7 +117,7 @@ if (!$__is_post) {
 		session_write_close();
 		ob_end_flush();
 
-		$db->connectdb(AUTH_DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$db->connectdb($__admin_db,DB_USERNAME,DB_PASSWORD);
 		$res['user2'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
 		$rows['user2'] = $db->rows($res['user2']);
 		if ($rows['user2']) {
@@ -166,6 +166,19 @@ if (!$__is_post) {
 		$db->del(TB_useronline," post_date<$timeout ");
 		$q['Pageview'] = "UPDATE ".TB_user." SET last_date = update_date,pageview = pageview+1,ip = '".$__safe_ip."' WHERE username='".$__safe_user."' ";
 		$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
+		if ($__admin_db !== '' && $__admin_db !== $__user_db) {
+			$db->connectdb($__admin_db, DB_USERNAME, DB_PASSWORD);
+			if (!empty($db->db)) {
+				$res['user2_core'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
+				$rows['user2_core'] = $res['user2_core'] ? $db->rows($res['user2_core']) : 0;
+				if ($rows['user2_core']) {
+					$db->update_db(TB_useronline,array("post_date"=>"".$now_ts."")," useronline='".$__online_u."' ");
+				} else {
+					$db->add_db(TB_useronline,array("post_date"=>"".$now_ts."","useronline"=>"".$__login_user.""));
+				}
+				$db->del(TB_useronline," post_date<$timeout ");
+			}
+		}
 		$db->closedb();
 ?>
                       <br />
@@ -207,6 +220,19 @@ if (!$__is_post) {
 		$db->del(TB_useronline," post_date<$timeout ");
 		$q['Pageview'] = "UPDATE ".TB_usersch." SET last_date = update_date,pageview = pageview+1,ip = '".$__safe_ip."' WHERE username='".$__safe_user."' ";
 		$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
+		if ($__admin_db !== '' && $__admin_db !== $__user_db) {
+			$db->connectdb($__admin_db, DB_USERNAME, DB_PASSWORD);
+			if (!empty($db->db)) {
+				$res['user2_core'] = $db->select_query("SELECT * FROM ".TB_useronline." WHERE useronline='".$__online_u."' ");
+				$rows['user2_core'] = $res['user2_core'] ? $db->rows($res['user2_core']) : 0;
+				if ($rows['user2_core']) {
+					$db->update_db(TB_useronline,array("post_date"=>"".$now_ts."")," useronline='".$__online_u."' ");
+				} else {
+					$db->add_db(TB_useronline,array("post_date"=>"".$now_ts."","useronline"=>"".$__login_user.""));
+				}
+				$db->del(TB_useronline," post_date<$timeout ");
+			}
+		}
 		$db->closedb();
 ?>
                       <br />

@@ -1447,7 +1447,7 @@ function mo_telegram_complete_login($account_type, $user_row) {
 	$uid = intval($user_row['id'] ?? 0);
 	$ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
 	$now_ts = time();
-	$timeout = $now_ts - (10 * 60);
+	$timeout = $now_ts - (defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : (30 * 60));
 
 	$link = mo_telegram_db_connect();
 	$online_tbl = defined('TB_useronline') ? TB_useronline : 'web_useronline';
