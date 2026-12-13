@@ -60,7 +60,6 @@ use App\Core\Security;
 					</thead>
 					<tbody>
 					<?php foreach ($rows as $r):
-						$rid = (int)$r['id'];
 						$files = array_values(array_filter([
 							trim((string)($r['full_text'] ?? '')),
 							trim((string)($r['full_texts'] ?? '')),
@@ -71,7 +70,7 @@ use App\Core\Security;
 						<tr>
 							<td class="text-center fw-semibold text-primary text-nowrap"><?= Security::e(($r['idtabain'] ?? '') . '/' . ($r['year'] ?? '')) ?></td>
 							<td class="fw-medium text-dark">
-								<?php if (!$isReadonly): ?><a href="?name=kamsang&amp;file=addedit&amp;op=kamsang_edit&amp;id=<?= $rid ?>" class="text-decoration-none text-dark" title="คลิกเพื่อแก้ไข / แนบไฟล์"><?= $r['topic'] ?></a><?php else: ?><?= $r['topic'] ?><?php endif; ?>
+								<?= $r['topic'] ?>
 								<?php $__by = trim((string)($r['posted'] ?? '')); $__kom = trim((string)($r['kom'] ?? '')); if ($__kom !== '' || $__by !== ''): ?><div class="text-muted" style="font-size:11.5px;"><?= Security::e($__kom) ?><?= $__by !== '' ? ' โดย ' . Security::e($__by) : '' ?></div><?php endif; ?>
 							</td>
 							<td class="text-center text-muted text-nowrap"><?= !empty($r['date']) ? thai_date_fullmonth(strtotime((string)$r['date'])) : '-' ?></td>
