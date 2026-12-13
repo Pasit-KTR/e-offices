@@ -51,7 +51,6 @@ use App\Core\Security;
 					</thead>
 					<tbody>
 					<?php foreach ($rows as $r):
-						$rid = (int)$r['id'];
 						$files = array_values(array_filter([
 							trim((string)($r['full_text'] ?? '')),
 							trim((string)($r['full_texts'] ?? '')),
@@ -62,7 +61,7 @@ use App\Core\Security;
 						<tr>
 							<td class="text-center fw-semibold text-primary text-nowrap"><?= Security::e(($r['idtabain'] ?? '') . '/' . ($r['year'] ?? '')) ?></td>
 							<td class="fw-medium text-dark">
-								<?php if (!$isReadonly): ?><a href="?name=kamsang&amp;file=addedit&amp;op=kamsang_edit&amp;id=<?= $rid ?>" class="text-decoration-none text-dark" title="คลิกเพื่อแก้ไข / แนบไฟล์"><?= $r['topic'] ?></a><?php else: ?><?= $r['topic'] ?><?php endif; ?>
+								<?= $r['topic'] ?>
 								<?php $__by = trim((string)($r['posted'] ?? '')); $__kom = trim((string)($r['kom'] ?? '')); if ($__kom !== '' || $__by !== ''): ?><div class="text-muted" style="font-size:11.5px;"><?= Security::e($__kom) ?><?= $__by !== '' ? ' โดย ' . Security::e($__by) : '' ?></div><?php endif; ?>
 							</td>
 							<td class="text-center text-muted text-nowrap"><?= !empty($r['date']) ? thai_date_fullmonth(strtotime((string)$r['date'])) : '-' ?></td>
@@ -85,7 +84,6 @@ use App\Core\Security;
 
 		<div class="d-lg-none">
 			<?php foreach ($rows as $r):
-				$rid = (int)$r['id'];
 				$files = array_values(array_filter([
 					trim((string)($r['full_text'] ?? '')),
 					trim((string)($r['full_texts'] ?? '')),
@@ -100,15 +98,10 @@ use App\Core\Security;
 							<span class="text-muted">สั่ง ณ <?= !empty($r['date1']) ? thai_date_fullmonth(strtotime((string)$r['date1'])) : '-' ?></span>
 						</div>
 						<div class="fw-semibold text-dark mb-2"><?= $r['topic'] ?></div>
-						<div class="d-flex flex-wrap justify-content-between gap-2">
-							<div class="d-flex flex-wrap gap-1">
-								<?php foreach ($files as $idx => $fn): ?>
-									<a href="<?= Security::e($dataDir . '/kamsang/' . $fn) ?>" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2">📎 ไฟล์ <?= $idx + 1 ?></a>
-								<?php endforeach; ?>
-							</div>
-							<?php if (!$isReadonly): ?>
-								<a href="?name=kamsang&amp;file=addedit&amp;op=kamsang_edit&amp;id=<?= $rid ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">แก้ไข</a>
-							<?php endif; ?>
+						<div class="d-flex flex-wrap gap-1">
+							<?php foreach ($files as $idx => $fn): ?>
+								<a href="<?= Security::e($dataDir . '/kamsang/' . $fn) ?>" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2">📎 ไฟล์ <?= $idx + 1 ?></a>
+							<?php endforeach; ?>
 						</div>
 					</div>
 				</div>
