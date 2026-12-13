@@ -554,7 +554,7 @@ function mo_clear_auth_session($username = '') {
 	}
 }
 
-function mo_prelogin_footer_stats() {
+function mo_footer_stats() {
 	global $db;
 	$stats = array('online' => 0, 'b' => 0, 'r' => 0, 's' => 0, 'db_code' => 'B0R0S0', 'year' => '');
 	if (!isset($db) || !is_object($db)) return $stats;
@@ -575,11 +575,14 @@ function mo_prelogin_footer_stats() {
 
 	$active_users = array();
 	$last_db = '';
+	$should_prune = (mt_rand(1, 20) === 1);
 	foreach (array_keys($online_dbs) as $odb) {
 		$db->connectdb($odb, $db_u, $db_p);
 		$last_db = $odb;
 		if (empty($db->db)) continue;
-		@mysql_query("DELETE FROM `" . $tbl_online . "` WHERE CAST(post_date AS UNSIGNED) < " . intval($cutoff));
+		if ($should_prune) {
+			@mysql_query("DELETE FROM `" . $tbl_online . "` WHERE CAST(post_date AS UNSIGNED) < " . intval($cutoff));
+		}
 		$qo = @mysql_query("SELECT DISTINCT useronline FROM `" . $tbl_online . "` WHERE useronline <> '' AND CAST(post_date AS UNSIGNED) >= " . intval($cutoff));
 		if ($qo) {
 			while ($ro = mysql_fetch_assoc($qo)) {
@@ -632,6 +635,10 @@ function mo_prelogin_footer_stats() {
 
 	$stats['db_code'] = 'B' . $stats['b'] . 'R' . $stats['r'] . 'S' . $stats['s'];
 	return $stats;
+}
+
+function mo_prelogin_footer_stats() {
+	return mo_footer_stats();
 }
 
 //ตรวจสอบว่าเป็น User จริงหรือไม่จริง ใช้สำหรับระบบสมาชิก สำหรับ MAXSITE @V.3 (ยึดฐานข้อมูลปีหลัก Login)
