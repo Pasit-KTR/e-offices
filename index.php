@@ -19,6 +19,21 @@ if (!empty($_GET['mo_ping'])) {
 $PHP_SELF = "index.php";
 GETMODULE($_GET['name'],$_GET['file']);
 
+if (
+	($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+	&& ($_GET['mo_ajax'] ?? '') === '1'
+	&& ($_GET['name'] ?? '') === 'tkk2'
+	&& in_array((string)($_GET['file'] ?? ''), array('addgroup', 'addarea'), true)
+	&& ($_GET['op'] ?? '') === 'tkk2_add'
+	&& ($_GET['action'] ?? '') === 'add'
+	&& !empty($MODPATHFILE)
+) {
+	$GLOBALS['MO_TKK2_AJAX_MODE'] = true;
+	$GLOBALS['MO_NO_DATA_REWRITE'] = true;
+	include($MODPATHFILE);
+	exit();
+}
+
 //แถวเอกสารรอดำเนินการ: ชื่อแฟ้ม + จำนวนเรื่อง (ใช้ในเมนูซ้ายของหน้าแรก)
 function mo_wait($label, $num, $tone = '') {
 	$pill = $tone == 'info' ? 'mo-pill mo-pill--info' : 'mo-pill';

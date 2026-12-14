@@ -272,8 +272,50 @@ if (!function_exists('mo_tkk2_ini_bytes')) {
 	}
 }
 
+if (!function_exists('mo_tkk2_json_response')) {
+	function mo_tkk2_json_response($payload, $status = 200) {
+		while (ob_get_level() > 0) {
+			@ob_end_clean();
+		}
+		if (!headers_sent()) {
+			http_response_code(intval($status));
+			header('Content-Type: application/json; charset=UTF-8');
+			header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		}
+		echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		exit();
+	}
+}
+
+if (!function_exists('mo_tkk2_cleanup_uploaded_files')) {
+	function mo_tkk2_cleanup_uploaded_files($file_names, $subdir = 'tkk2') {
+		$base = rtrim((string)(defined('DATA_DIR') ? DATA_DIR : 'data'), '/\\') . '/' . trim((string)$subdir, '/\\');
+		foreach ((array)$file_names as $fn) {
+			$bn = basename(trim((string)$fn));
+			if ($bn === '' || $bn === '.' || $bn === '..') continue;
+			$path = $base . '/' . $bn;
+			if (is_file($path)) {
+				@unlink($path);
+			}
+		}
+	}
+}
+
 if (!function_exists('mo_tkk2_upload_file')) {
 	function mo_tkk2_upload_file($field_name, $subdir = 'tkk2', $pdf_only = false) {
+		$is_ajax = !empty($GLOBALS['MO_TKK2_AJAX_MODE']);
+		$abort = function ($msg, $status = 400) use ($is_ajax, $subdir) {
+			if (!empty($GLOBALS['MO_TKK2_PENDING_UPLOADS'])) {
+				mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], $subdir);
+				$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			}
+			if ($is_ajax) {
+				mo_tkk2_json_response(array('ok' => false, 'error' => $msg), $status);
+			}
+			echo "<script language='javascript'>alert('" . str_replace(array('\\', "\r", "\n", "'"), '', (string)$msg) . "');history.back();</script>";
+			exit();
+		};
+
 		if (!isset($_FILES[$field_name])) {
 			return '';
 		}
@@ -286,18 +328,15 @@ if (!function_exists('mo_tkk2_upload_file')) {
 		if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
 			$max_mb = round(mo_tkk2_ini_bytes(ini_get('upload_max_filesize')) / 1048576, 1);
 			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ เนื่องจากขนาดไฟล์เกินกำหนด' . ($max_mb > 0 ? (' (สูงสุด ' . $max_mb . ' MB)') : '');
-			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
-			exit();
+			$abort($msg, 413);
 		}
 		if ($err !== UPLOAD_ERR_OK || empty($_FILES[$field_name]['tmp_name']) || !is_uploaded_file($_FILES[$field_name]['tmp_name'])) {
 			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ (รหัสข้อผิดพลาด: ' . $err . ') กรุณาลองใหม่อีกครั้ง';
-			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
-			exit();
+			$abort($msg, 400);
 		}
 		if (intval($_FILES[$field_name]['size'] ?? 0) <= 0) {
 			$msg = 'ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้ เนื่องจากไฟล์มีขนาด 0 ไบต์ (ไฟล์ว่างหรือเสียหาย)';
-			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
-			exit();
+			$abort($msg, 400);
 		}
 		$ext = strtolower(pathinfo($orig_name, PATHINFO_EXTENSION));
 		$allowed = $pdf_only
@@ -307,8 +346,7 @@ if (!function_exists('mo_tkk2_upload_file')) {
 			$msg = $pdf_only
 				? ('ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้: หนังสือนำรองรับเฉพาะไฟล์ .pdf เท่านั้น')
 				: ('ไม่สามารถแนบไฟล์ ' . $safe_fn . ' ได้: นามสกุล .' . $ext . ' ไม่ได้รับอนุญาต (รองรับ .pdf .doc .docx .xls .xlsx .ppt .pptx .zip .rar .jpg .png .gif)');
-			echo "<script language='javascript'>alert('" . $msg . "');history.back();</script>";
-			exit();
+			$abort($msg, 400);
 		}
 		$gen_file_name = '';
 		require 'includes/gen_file_name.php';
@@ -316,6 +354,10 @@ if (!function_exists('mo_tkk2_upload_file')) {
 		$dest_dir = rtrim((string)DATA_DIR, '/\\') . '/' . trim((string)$subdir, '/\\');
 		if (!is_dir($dest_dir)) @mkdir($dest_dir, 0755, true);
 		if (@copy($_FILES[$field_name]['tmp_name'], $dest_dir . '/' . $new_name)) {
+			if (!isset($GLOBALS['MO_TKK2_PENDING_UPLOADS']) || !is_array($GLOBALS['MO_TKK2_PENDING_UPLOADS'])) {
+				$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			}
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'][] = $new_name;
 			return $new_name;
 		}
 		return '';
@@ -364,5 +406,111 @@ if (!function_exists('mo_tkk2_format_last_actor')) {
 		}
 
 		return $nc;
+	}
+}
+
+if (!function_exists('mo_tkk2_format_thai_stamp_dt')) {
+	function mo_tkk2_format_thai_stamp_dt($ts) {
+		$ts = intval($ts);
+		if ($ts <= 0) $ts = time();
+		$thai_months = array(
+			1  => 'ม.ค.', 2  => 'ก.พ.', 3  => 'มี.ค.', 4  => 'เม.ย.',
+			5  => 'พ.ค.', 6  => 'มิ.ย.', 7  => 'ก.ค.', 8  => 'ส.ค.',
+			9  => 'ก.ย.', 10 => 'ต.ค.', 11 => 'พ.ย.', 12 => 'ธ.ค.'
+		);
+		$day     = intval(date('j', $ts));
+		$mon     = intval(date('n', $ts));
+		$be_year = intval(date('Y', $ts)) + 543;
+		return array(
+			'date_th' => $day . ' ' . ($thai_months[$mon] ?? '') . ' ' . $be_year,
+			'time_th' => date('H.i', $ts) . ' น.',
+		);
+	}
+}
+
+if (!function_exists('mo_tkk2_acquire_num_lock')) {
+	function mo_tkk2_acquire_num_lock($db, $year_name, $table = null, $timeout_sec = 15) {
+		$tbl = $table ?: (defined('TB_TKK2') ? TB_TKK2 : 'web_tkk2');
+		$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$tbl);
+		$db_name = defined('DB_NAME') ? (string)DB_NAME : '';
+		$lock_name = 'mo_num_' . substr(md5($db_name . '|' . $tbl . '|' . trim((string)$year_name)), 0, 32);
+		$link = ($db && isset($db->connect_db) && ($db->connect_db instanceof mysqli))
+			? $db->connect_db
+			: (function_exists('__mysql_ensure_link') ? __mysql_ensure_link() : null);
+		if (!($link instanceof mysqli)) {
+			return array('acquired' => false, 'name' => $lock_name, 'link' => null);
+		}
+		$safe_lock = mysql_real_escape_string($lock_name, $link);
+		$t = max(1, intval($timeout_sec));
+		$res = @mysql_query("SELECT GET_LOCK('{$safe_lock}', {$t}) AS lck", $link);
+		$row = $res ? @mysql_fetch_assoc($res) : false;
+		$acquired = ($row && intval($row['lck'] ?? 0) === 1);
+		return array('acquired' => $acquired, 'name' => $lock_name, 'link' => $link);
+	}
+}
+
+if (!function_exists('mo_tkk2_release_num_lock')) {
+	function mo_tkk2_release_num_lock($lock_info) {
+		if (!is_array($lock_info) || empty($lock_info['acquired']) || empty($lock_info['name'])) {
+			return false;
+		}
+		$link = (!empty($lock_info['link']) && ($lock_info['link'] instanceof mysqli))
+			? $lock_info['link']
+			: (function_exists('__mysql_ensure_link') ? __mysql_ensure_link() : null);
+		if (!($link instanceof mysqli)) {
+			return false;
+		}
+		$safe_lock = mysql_real_escape_string((string)$lock_info['name'], $link);
+		return (bool)@mysql_query("SELECT RELEASE_LOCK('{$safe_lock}')", $link);
+	}
+}
+
+if (!function_exists('mo_tkk2_next_idtabain')) {
+	function mo_tkk2_next_idtabain($db, $year_name, $table = null) {
+		$tbl = $table ?: (defined('TB_TKK2') ? TB_TKK2 : 'web_tkk2');
+		$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$tbl);
+		if ($tbl === '') $tbl = 'web_tkk2';
+		$link = ($db && isset($db->connect_db) && ($db->connect_db instanceof mysqli))
+			? $db->connect_db
+			: (function_exists('__mysql_ensure_link') ? __mysql_ensure_link() : null);
+		$yr_esc = $link ? mysql_real_escape_string((string)$year_name, $link) : addslashes((string)$year_name);
+		$sql = "SELECT COALESCE(MAX(CAST(idtabain AS UNSIGNED)), 0) AS max_id FROM `{$tbl}` WHERE year='{$yr_esc}'";
+		$res = $link ? @mysql_query($sql, $link) : @mysql_query($sql);
+		$row = $res ? @mysql_fetch_assoc($res) : false;
+		return intval($row['max_id'] ?? 0) + 1;
+	}
+}
+
+if (!function_exists('mo_tkk2_issue_stamp_token')) {
+	function mo_tkk2_issue_stamp_token($doc_id, $file_name, $idtabain, $year_name) {
+		$now = time();
+		if (!isset($_SESSION['mo_tkk2_stamp_tokens']) || !is_array($_SESSION['mo_tkk2_stamp_tokens'])) {
+			$_SESSION['mo_tkk2_stamp_tokens'] = array();
+		}
+		foreach ($_SESSION['mo_tkk2_stamp_tokens'] as $tk => $tv) {
+			if (!is_array($tv) || intval($tv['exp'] ?? 0) < $now) {
+				unset($_SESSION['mo_tkk2_stamp_tokens'][$tk]);
+			}
+		}
+		if (count($_SESSION['mo_tkk2_stamp_tokens']) >= 20) {
+			$_SESSION['mo_tkk2_stamp_tokens'] = array_slice($_SESSION['mo_tkk2_stamp_tokens'], -19, 19, true);
+		}
+		if (function_exists('random_bytes')) {
+			$token = bin2hex(random_bytes(16));
+		} elseif (function_exists('openssl_random_pseudo_bytes')) {
+			$token = bin2hex(openssl_random_pseudo_bytes(16));
+		} else {
+			$token = sha1(uniqid('', true) . mt_rand());
+		}
+		$_SESSION['mo_tkk2_stamp_tokens'][$token] = array(
+			'doc_id'   => intval($doc_id),
+			'file'     => basename((string)$file_name),
+			'idtabain' => intval($idtabain),
+			'year'     => (string)$year_name,
+			'data_dir' => defined('DATA_DIR') ? (string)DATA_DIR : 'data',
+			'db_name'  => defined('DB_NAME') ? (string)DB_NAME : '',
+			'exp'      => $now + 300,
+		);
+		return $token;
 	}
 }

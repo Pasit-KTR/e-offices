@@ -1,305 +1,111 @@
-<?php 
- if($_GET['op'] == "tkk2_add" AND $_GET['action'] == "add"){
+<?php
+require_once __DIR__ . '/_tkk2_helpers.php';
+$ProcessOutput = $ProcessOutput ?? '';
+if (($_GET['op'] ?? '') == "tkk2_add" AND ($_GET['action'] ?? '') == "add") {
 	//////////////////////////////////////////// กรณีเพิ่ม Database
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1 ");
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
-       		$FILE = $_FILES['files1'];
-			$FILE = $_FILES['files2'];
-			$FILE = $_FILES['files3'];
-			$FILE = $_FILES['files4'];
-		if (!$_POST['CATEGORY'] OR !$_POST['GROUP_SKA'] ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}//ตรวจสอบมี user นี้หรือยัง
-$res['tkk2'] = $db->select_query("SELECT id FROM ".TB_TKK2." WHERE idtabain='".addslashes(htmlspecialchars($_POST['IDTABAIN']))."' and year='".$arr['year']['name']."' ");
-	$rows['tkk2'] = $db->rows($res['tkk2']); 
-	$db->closedb ();
-		if($rows['tkk2']){
-			echo "<script language='javascript'>" ;
-			echo "alert('เลขทะเบียนรับ ".str_replace(array('\\', "\r", "\n"), '', htmlspecialchars((string)($_POST['IDTABAIN'] ?? ''), ENT_QUOTES, 'UTF-8'))." หรือ เลขที่หนังสือ ".str_replace(array('\\', "\r", "\n"), '', htmlspecialchars((string)($_POST['TABAIN'] ?? ''), ENT_QUOTES, 'UTF-8'))." มีในระบบแล้ว คลิกตกลงลงทะเบียนใหม่ ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-} else 
+		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
 
-//======================================================== BEGIN ===== UPLOAD 1 ============
- if($_FILES["files1"]["tmp_name"] != "")
-{
-			$upload = $_FILES["files1"]["tmp_name"];
-			$upload_file = $_FILES["files1"]["type"];
-			require 'includes/gen_file_name.php';
-			$upload_time=$gen_file_name;
-//ตรวจสอบชนิดของไฟล์
-	if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
+		if (empty($_POST['CATEGORY']) || empty($_POST['GROUP_SKA'])) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน');history.back();</script>";
 			exit();
 		}
 
-#แปลงนามสกุล และทำการ upload
-if( $upload_file == "application/pdf" )
-				{
-						$filename = $upload_name.".pdf";
-				}
-if( $upload_file == "application/msword" )
-				{
-						$filename = $upload_name.".doc";
-				}
-		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
-				{
-						$filename = $upload_name.".docx";
-				}
-				if( $upload_file == "application/vnd.ms-excel" )
-				{
-						$filename = $upload_name.".xls";
-				}
-				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
-				{
-						$filename = $upload_name.".xlsx";
-				}
-				if( $upload_file == "application/x-zip-compressed" )
-				{
-						$filename = $upload_name.".zip";
-				}
+		$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+		$new1_upload = mo_tkk2_upload_file('files1', 'tkk2');
+		$new2_upload = mo_tkk2_upload_file('files2', 'tkk2');
+		$new3_upload = mo_tkk2_upload_file('files3', 'tkk2');
+		$new4_upload = mo_tkk2_upload_file('files4', 'tkk2');
+		$newid = 0;
+		$inserted_id = 0;
+		$ins_ok = false;
+		$tkk2_row = array();
+		$num_lock = mo_tkk2_acquire_num_lock($db, $year_name, TB_TKK2);
+		if (empty($num_lock['acquired'])) {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			$db->closedb();
+			echo "<script language='javascript'>alert('ขณะนี้มีผู้ลงรับหนังสือพร้อมกันจำนวนมาก กรุณากดบันทึกอีกครั้ง');history.back();</script>";
+			exit();
+		}
+		try {
+			$newid = mo_tkk2_next_idtabain($db, $year_name, TB_TKK2);
+			$reg_ts = time();
+			$tkk2_row = array(
+				"year"           => $year_name,
+				"idtabain"       => (string)$newid,
+				"category"       => (string)($_POST['CATEGORY'] ?? ''),
+				"praphet"        => (string)($_POST['PRAPHET'] ?? ''),
+				"date"           => (string)($_POST['DATE'] ?? ''),
+				"group_ska"      => (string)($_POST['GROUP_SKA'] ?? ''),
+				"school"         => (string)($_POST['SCHOOL'] ?? ''),
+				"topic"          => (string)($_POST['TOPIC'] ?? ''),
+				"edit"           => (string)($_POST['EDIT'] ?? ''),
+				"sentback"       => (string)($_POST['SENTBACK'] ?? ''),
+				"namecom"        => (string)($_POST['NAMECOM'] ?? ''),
+				"posted"         => (string)($_POST['POSTED'] ?? ''),
+				"status"         => (string)($_POST['STATUS'] ?? '1'),
+				"post_date"      => (string)$reg_ts,
+				"update_date"    => (string)$reg_ts,
+				"last_date"      => (string)$reg_ts,
+				"enable_comment" => "1",
+				"full_text"      => $new1_upload,
+				"full_texts"     => $new2_upload,
+				"full_textu"     => $new3_upload,
+				"full_texto"     => $new4_upload,
+			);
+			$GLOBALS['MO_SKIP_TELEGRAM_DISPATCH'] = true;
+			$ins_ok = $db->add_db(TB_TKK2, $tkk2_row);
+			if ($ins_ok) {
+				$inserted_id = intval($db->last_insert_id);
+			}
+		} finally {
+			unset($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']);
+			mo_tkk2_release_num_lock($num_lock);
+		}
+		if (!$ins_ok) {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถบันทึกข้อมูลลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');history.back();</script>";
+			exit();
+		}
+		$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+		if (function_exists('mo_telegram_dispatch_db_event')) {
+			mo_telegram_dispatch_db_event('insert', TB_TKK2, $tkk2_row, $inserted_id, '');
+		}
+		$db->closedb();
 
-							if( $upload_file == "application/octet-stream" )
-				{
-						$filename = $upload_name.".rar";
-				}
-				$new1_upload = $upload_time.$filename;
-copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk2/$new1_upload");		
-//======================================================== END ======= UPLOAD 4 ============
-  if($_FILES["files2"]["tmp_name"] != "")
-{
-			$upload = $_FILES["files2"]["tmp_name"];
-			$upload_file = $_FILES["files2"]["type"];
-			require 'includes/gen_file_name.php';
-			$upload_time=$gen_file_name;
-//ตรวจสอบชนิดของไฟล์
-		if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}
-#แปลงนามสกุล และทำการ upload
-if( $upload_file == "application/pdf" )
-				{
-						$filename = $upload_name.".pdf";
-				}
-if( $upload_file == "application/msword" )
-				{
-						$filename = $upload_name.".doc";
-				}
-		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
-				{
-						$filename = $upload_name.".docx";
-				}
-				if( $upload_file == "application/vnd.ms-excel" )
-				{
-						$filename = $upload_name.".xls";
-				}
-				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
-				{
-						$filename = $upload_name.".xlsx";
-				}
-				if( $upload_file == "application/x-zip-compressed" )
-				{
-						$filename = $upload_name.".zip";
-				}
-					if( $upload_file == "application/octet-stream" )
-				{
-						$filename = $upload_name.".rar";
-				}
-					$new2_upload = $upload_time.$filename;
-			
-copy($_FILES["files2"]["tmp_name"], DATA_DIR."/tkk2/$new2_upload");		
-//======================================================== BEGIN ===== UPLOAD 3 ============
- if($_FILES["files3"]["tmp_name"] != "")
-{
-			$upload = $_FILES["files3"]["tmp_name"];
-			$upload_file = $_FILES["files3"]["type"];
-			require 'includes/gen_file_name.php';
-			$upload_time=$gen_file_name;
-//ตรวจสอบชนิดของไฟล์
-		if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}
-#แปลงนามสกุล และทำการ upload
-if( $upload_file == "application/pdf" )
-				{
-						$filename = $upload_name.".pdf";
-				}
-if( $upload_file == "application/msword" )
-				{
-						$filename = $upload_name.".doc";
-				}
-		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
-				{
-						$filename = $upload_name.".docx";
-				}
-				if( $upload_file == "application/vnd.ms-excel" )
-				{
-						$filename = $upload_name.".xls";
-				}
-				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
-				{
-						$filename = $upload_name.".xlsx";
-				}
-				if( $upload_file == "application/x-zip-compressed" )
-				{
-						$filename = $upload_name.".zip";
-				}
-					if( $upload_file == "application/octet-stream" )
-				{
-						$filename = $upload_name.".rar";
-				}
-						$new3_upload = $upload_time.$filename;
-			
-copy($_FILES["files3"]["tmp_name"], DATA_DIR."/tkk2/$new3_upload");		
-//======================================================== BEGIN ===== UPLOAD 4 ============
- if($_FILES["files4"]["tmp_name"] != "")
-{
-			$upload = $_FILES["files4"]["tmp_name"];
-			$upload_file = $_FILES["files4"]["type"];
-			require 'includes/gen_file_name.php';
-			$upload_time=$gen_file_name;
-//ตรวจสอบชนิดของไฟล์
-	if (( $upload_file!="application/pdf" ) AND ($upload_file!="application/msword") AND ($upload_file!="application/vnd.ms-excel") AND ($upload_file!="application/vnd.openxmlformats-officedocument.wordprocessingml.document") AND ($upload_file!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") AND  ($upload_file!="application/x-zip-compressed")AND ($upload_file!="application/octet-stream")){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาใช้ไฟล์ .pdf .doc .xls .zip ')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-		}
-#แปลงนามสกุล และทำการ upload
-if( $upload_file == "application/pdf" )
-				{
-						$filename = $upload_name.".pdf";
-				}
-if( $upload_file == "application/msword" )
-				{
-						$filename = $upload_name.".doc";
-				}
-		if( $upload_file == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" )
-				{
-						$filename = $upload_name.".docx";
-				}
-				if( $upload_file == "application/vnd.ms-excel" )
-				{
-						$filename = $upload_name.".xls";
-				}
-				if( $upload_file == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" )
-				{
-						$filename = $upload_name.".xlsx";
-				}
-				if( $upload_file == "application/x-zip-compressed" )
-				{
-						$filename = $upload_name.".zip";
-				}
-					if( $upload_file == "application/octet-stream" )
-				{
-						$filename = $upload_name.".rar";
-				}
-							$new4_upload = $upload_time.$filename;
-			
-copy($_FILES["files4"]["tmp_name"], DATA_DIR."/tkk2/$new4_upload");		
-//======================================================== END ======= UPLOAD 4 ============
-}
-}
-}
-			  		//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->add_db(TB_TKK2,array(
-			"year"=>"$_POST[YEAR]",
-			"idtabain"=>"$_POST[IDTABAIN]",
-			"category"=>"$_POST[CATEGORY]",
-			"praphet"=>"$_POST[PRAPHET]",
-			"date"=>"$_POST[DATE]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
-			"school"=>"$_POST[SCHOOL]",
-			"topic"=>"$_POST[TOPIC]",
-			"edit"=>"$_POST[EDIT]",
-			"sentback"=>"$_POST[SENTBACK]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"posted"=>"$_POST[POSTED]",
-			"status"=>"$_POST[STATUS]",
-			"post_date"=>"".TIMESTAMP."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",
-			"full_text"=>"$new1_upload",
-			"full_texts"=>"$new2_upload",
-			"full_textu"=>"$new3_upload",
-			"full_texto"=>"$new4_upload"));
-		$db->closedb ();
-} else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$db->add_db(TB_TKK2,array(
-			"year"=>"$_POST[YEAR]",
-			"idtabain"=>"$_POST[IDTABAIN]",
-			"category"=>"$_POST[CATEGORY]",
-			"praphet"=>"$_POST[PRAPHET]",
-			"date"=>"$_POST[DATE]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
-			"school"=>"$_POST[SCHOOL]",
-			"topic"=>"$_POST[TOPIC]",
-			"edit"=>"$_POST[EDIT]",
-			"sentback"=>"$_POST[SENTBACK]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"posted"=>"$_POST[POSTED]",
-			"status"=>"$_POST[STATUS]",
-			"post_date"=>"".TIMESTAMP."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",));
-		$db->closedb ();
-}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk2&file=index5&op=tkk2_add&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม เข้าสู่ระบบเรียบร้อยแล้ว (เลขทะเบียนรับ {$newid})</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk2&file=index5&op=tkk2_add&id=" . $inserted_id . "&idtabain=" . $newid . "&category=" . intval($arr['user']['id'] ?? 0) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
-	}else{
+	} else {
 		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+		$ProcessOutput = $PermissionFalse;
 	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkk2_add"){
+	echo $ProcessOutput;
+} else if (($_GET['op'] ?? '') == "tkk2_add") {
 	//////////////////////////////////////////// กรณีเพิ่ม Form
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);	
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1 ");
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+		$arr['user'] = $db->fetch($res['user']);
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
-	//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE  year='".$arr['year']['name']."' ORDER BY id DESC LIMIT 1 ");
-		$arr['tkk2'] = $db->fetch($res['tkk2']);
-		$db->closedb ();
-		$__next_idtabain = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
+		$__yr_name = (string)($arr['year']['name'] ?? '');
+		$__next_idtabain = mo_tkk2_next_idtabain($db, $__yr_name, TB_TKK2);
+		$db->closedb();
 		$__default_date = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
 		$__cur_uid = intval($arr['user']['id'] ?? 0);
 		$__cur_wg = intval($arr['user']['working'] ?? 0);

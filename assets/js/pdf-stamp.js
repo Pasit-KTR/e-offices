@@ -66,9 +66,16 @@
 		ctx.textBaseline = 'alphabetic';
 		ctx.font = '700 ' + Math.round(30 * ry) + 'px ' + fontStack;
 
-		var recNo = String(info.next_id || '');
-		var dateTh = String(info.date_th || '');
-		var timeTh = String(info.time_th || '');
+		var recNo = '';
+		if (info) {
+			if (info.idtabain !== undefined && info.idtabain !== null && info.idtabain !== '') {
+				recNo = String(info.idtabain);
+			} else if (info.next_id !== undefined && info.next_id !== null && info.next_id !== '') {
+				recNo = String(info.next_id);
+			}
+		}
+		var dateTh = String((info && info.date_th) || '');
+		var timeTh = String((info && info.time_th) || '');
 
 		// เส้นจุดจริงในภาพอยู่ที่ y=127, 201, 271 -> วางข้อความเหนือเส้นจุดเล็กน้อย
 		ctx.fillText(recNo, 355 * rx, 121 * ry);
@@ -96,8 +103,17 @@
 			return file;
 		}
 		var fallbackDt = formatClientThaiDateTime();
+		var recId = '';
+		if (info) {
+			if (info.idtabain !== undefined && info.idtabain !== null && info.idtabain !== '') {
+				recId = info.idtabain;
+			} else if (info.next_id !== undefined && info.next_id !== null && info.next_id !== '') {
+				recId = info.next_id;
+			}
+		}
 		var mergedInfo = {
-			next_id: (info && info.next_id) ? info.next_id : '',
+			idtabain: recId,
+			next_id: recId,
 			date_th: (info && info.date_th) ? info.date_th : fallbackDt.date_th,
 			time_th: (info && info.time_th) ? info.time_th : fallbackDt.time_th
 		};
@@ -168,5 +184,166 @@
 		});
 	}
 
+	function extractLegacyAlertMessage(rawText) {
+		var m = String(rawText || '').match(/alert\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/);
+		if (!m) return '';
+		return m[2].replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+	}
+
+	/**
+	 * ลงทะเบียนหนังสือแบบ Atomic ก่อน แล้วจึงประทับตรา PDF ด้วยเลขรับ/วันเวลาจริงจากฐานข้อมูล
+	 */
+	async function moRegisterAndStampForm(opts) {
+		var form = opts && opts.form;
+		if (!form) {
+			if (opts && typeof opts.onError === 'function') opts.onError('ไม่พบข้อมูลแบบฟอร์ม');
+			return;
+		}
+		var onStage = (opts && typeof opts.onStage === 'function') ? opts.onStage : function () {};
+		var onError = (opts && typeof opts.onError === 'function') ? opts.onError : function () {};
+		var onComplete = (opts && typeof opts.onComplete === 'function') ? opts.onComplete : function () {};
+		var onStampFailed = (opts && typeof opts.onStampFailed === 'function') ? opts.onStampFailed : function () {};
+		var applyUrl = (opts && opts.applyStampUrl) ? opts.applyStampUrl : 'modules/tkk2/apply_stamp.php';
+
+		onStage('registering', null);
+
+		var rawAction = form.getAttribute('action') || global.location.href;
+		var ajaxUrl = rawAction + (rawAction.indexOf('?') !== -1 ? '&' : '?') + 'mo_ajax=1';
+		var fd = new FormData(form);
+
+		var regResp, regText, regData = null;
+		try {
+			regResp = await fetch(ajaxUrl, {
+				method: 'POST',
+				body: fd,
+				credentials: 'same-origin',
+				cache: 'no-store',
+				headers: {
+					'Accept': 'application/json',
+					'X-Requested-With': 'XMLHttpRequest'
+				}
+			});
+			regText = await regResp.text();
+			try { regData = JSON.parse(regText); } catch (e) {}
+		} catch (netErr) {
+			onError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบเครือข่ายแล้วลองใหม่', { network: true });
+			return;
+		}
+
+		if (!regData) {
+			if (regResp.status === 401 || /location\.replace\(['"]index\.php/i.test(regText)) {
+				onError('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง', { expired: true });
+				return;
+			}
+			var alertMsg = extractLegacyAlertMessage(regText);
+			onError(alertMsg || ('ไม่สามารถบันทึกข้อมูลได้ (HTTP ' + regResp.status + ')'), { status: regResp.status });
+			return;
+		}
+
+		if (!regResp.ok || !regData.ok) {
+			if (regData.expired || regResp.status === 401) {
+				onError('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง', { expired: true });
+				return;
+			}
+			onError(regData.error || ('ไม่สามารถบันทึกข้อมูลได้ (HTTP ' + regResp.status + ')'), regData);
+			return;
+		}
+
+		if (!regData.needs_stamp || !regData.stamp_token || !opts.file || typeof global.PDFLib === 'undefined') {
+			onComplete(regData, !regData.needs_stamp);
+			return;
+		}
+
+		var cachedStampedFile = null;
+
+		async function uploadStamped(fileToUpload) {
+			var maxAttempts = 3;
+			var lastErr = { stage: 'upload', message: 'ไม่สามารถอัปโหลดไฟล์ที่ประทับตราได้', size_exceeded: false, retryable: true };
+			for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+				onStage(attempt === 1 ? 'uploading_stamp' : 'retrying', regData, attempt);
+				try {
+					var ufd = new FormData();
+					ufd.append('doc_id', String(regData.doc_id || ''));
+					ufd.append('stamp_token', String(regData.stamp_token || ''));
+					ufd.append('csrf_token', String(regData.csrf_token || ''));
+					ufd.append('stamped_pdf', fileToUpload, 'stamped.pdf');
+
+					var ur = await fetch(applyUrl, {
+						method: 'POST',
+						body: ufd,
+						credentials: 'same-origin',
+						cache: 'no-store',
+						headers: {
+							'Accept': 'application/json',
+							'X-Requested-With': 'XMLHttpRequest'
+						}
+					});
+					var uText = await ur.text();
+					var uJson = null;
+					try { uJson = JSON.parse(uText); } catch (e) {}
+
+					if (ur.ok && uJson && uJson.ok) {
+						return { ok: true, res: uJson };
+					}
+					var uMsg = (uJson && uJson.error) ? uJson.error : ('อัปโหลดไฟล์ประทับตราไม่สำเร็จ (HTTP ' + ur.status + ')');
+					var sizeEx = !!(uJson && uJson.size_exceeded) || ur.status === 413;
+					lastErr = {
+						stage: 'upload',
+						status: ur.status,
+						message: uMsg,
+						size_exceeded: sizeEx,
+						retryable: !sizeEx && ur.status !== 400 && ur.status !== 403
+					};
+					if (!lastErr.retryable) {
+						return { ok: false, err: lastErr };
+					}
+				} catch (err) {
+					lastErr = {
+						stage: 'upload',
+						message: 'การเชื่อมต่อขัดข้องระหว่างส่งไฟล์ประทับตรา',
+						size_exceeded: false,
+						retryable: true
+					};
+				}
+				if (attempt < maxAttempts) {
+					await new Promise(function (resolve) { setTimeout(resolve, 600 * attempt); });
+				}
+			}
+			return { ok: false, err: lastErr };
+		}
+
+		async function runStampAndUpload() {
+			if (!cachedStampedFile) {
+				onStage('stamping', regData);
+				try {
+					cachedStampedFile = await moStampPdfFile(opts.file, opts.stampPngUrl, {
+						idtabain: regData.idtabain,
+						next_id: regData.idtabain,
+						date_th: regData.date_th,
+						time_th: regData.time_th
+					});
+				} catch (stampErr) {
+					onStampFailed(regData, {
+						stage: 'stamp',
+						message: (stampErr && stampErr.message) ? ('ประทับตรา PDF ไม่สำเร็จ: ' + stampErr.message) : 'ประทับตรา PDF ไม่สำเร็จ',
+						size_exceeded: false,
+						retryable: true
+					}, runStampAndUpload);
+					return;
+				}
+			}
+
+			var upRes = await uploadStamped(cachedStampedFile);
+			if (upRes.ok) {
+				onComplete(regData, true);
+			} else {
+				onStampFailed(regData, upRes.err, upRes.err.retryable ? runStampAndUpload : null);
+			}
+		}
+
+		await runStampAndUpload();
+	}
+
 	global.moStampPdfFile = moStampPdfFile;
+	global.moRegisterAndStampForm = moRegisterAndStampForm;
 })(window);

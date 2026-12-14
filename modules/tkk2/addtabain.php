@@ -1,87 +1,89 @@
 
-<?php 
- if($_GET['op'] == "tkk2_add" AND $_GET['action'] == "add"){
+<?php
+require_once __DIR__ . '/_tkk2_helpers.php';
+$ProcessOutput = $ProcessOutput ?? '';
+if (($_GET['op'] ?? '') == "tkk2_add" AND ($_GET['action'] ?? '') == "add") {
 	//////////////////////////////////////////// กรณีเพิ่ม Database
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
 		$arr['user'] = $db->fetch($res['user']);
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1 ");
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
-		if (!$_POST['CATEGORY']  ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
+		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
+
+		if (empty($_POST['CATEGORY'])) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน');history.back();</script>";
 			exit();
-		}//ตรวจสอบมี user นี้หรือยัง
-$res['tkk2'] = $db->select_query("SELECT id FROM ".TB_TKK2." WHERE idtabain='".addslashes(htmlspecialchars($_POST['IDTABAIN']))."' and year='".$arr['year']['name']."' ");
-	$rows['tkk2'] = $db->rows($res['tkk2']); 
-	$db->closedb ();
-		if($rows['tkk2']){
-			echo "<script language='javascript'>" ;
-			echo "alert('เลขทะเบียนรับ ".str_replace(array('\\', "\r", "\n"), '', htmlspecialchars((string)($_POST['IDTABAIN'] ?? ''), ENT_QUOTES, 'UTF-8'))."')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
+		}
+
+		$newid = 0;
+		$inserted_id = 0;
+		$ins_ok = false;
+		$tkk2_row = array();
+		$num_lock = mo_tkk2_acquire_num_lock($db, $year_name, TB_TKK2);
+		if (empty($num_lock['acquired'])) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('ขณะนี้มีผู้ขอเลขทะเบียนรับพร้อมกันจำนวนมาก กรุณากดบันทึกอีกครั้ง');history.back();</script>";
 			exit();
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->add_db(TB_TKK2,array(
-			"year"=>"$_POST[YEAR]",
-			"idtabain"=>"$_POST[IDTABAIN]",
-			"category"=>"$_POST[CATEGORY]",
-			"posted"=>"$_POST[POSTED]",
-			"edit"=>"5",
-			"post_date"=>"".TIMESTAMP."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",));
-		$db->closedb ();
-} else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$db->add_db(TB_TKK2,array(
-			"year"=>"$_POST[YEAR]",
-			"idtabain"=>"$_POST[IDTABAIN]",
-			"category"=>"$_POST[CATEGORY]",
-			"posted"=>"$_POST[POSTED]",
-			"edit"=>"5",
-			"post_date"=>"".TIMESTAMP."",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",));
-		$db->closedb ();
-}
+		}
+		try {
+			$newid = mo_tkk2_next_idtabain($db, $year_name, TB_TKK2);
+			$reg_ts = time();
+			$tkk2_row = array(
+				"year"           => $year_name,
+				"idtabain"       => (string)$newid,
+				"category"       => (string)($_POST['CATEGORY'] ?? ''),
+				"posted"         => (string)($_POST['POSTED'] ?? ''),
+				"edit"           => "5",
+				"post_date"      => (string)$reg_ts,
+				"update_date"    => (string)$reg_ts,
+				"enable_comment" => "1",
+			);
+			$GLOBALS['MO_SKIP_TELEGRAM_DISPATCH'] = true;
+			$ins_ok = $db->add_db(TB_TKK2, $tkk2_row);
+			if ($ins_ok) {
+				$inserted_id = intval($db->last_insert_id);
+			}
+		} finally {
+			unset($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']);
+			mo_tkk2_release_num_lock($num_lock);
+		}
+		if (!$ins_ok) {
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถบันทึกข้อมูลลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');history.back();</script>";
+			exit();
+		}
+		if (function_exists('mo_telegram_dispatch_db_event')) {
+			mo_telegram_dispatch_db_event('insert', TB_TKK2, $tkk2_row, $inserted_id, '');
+		}
+		$db->closedb();
+
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk2&file=editrubnew&op=tkk2_edit&category=".$arr['user']['id']."\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่ม เข้าสู่ระบบเรียบร้อยแล้ว (เลขทะเบียนรับ {$newid})</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk2&file=editrubnew&op=tkk2_edit&category=" . intval($arr['user']['id'] ?? 0) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
-	}else{
+	} else {
 		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+		$ProcessOutput = $PermissionFalse;
 	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkk2_add"){
+	echo $ProcessOutput;
+} else if (($_GET['op'] ?? '') == "tkk2_add") {
 	//////////////////////////////////////////// กรณีเพิ่ม Form
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);	
-//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1 ");
+	if (CheckLevelUser($_SESSION['user_user'], $_GET['op'])) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+		$arr['user'] = $db->fetch($res['user']);
+		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
-	//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE  year='".$arr['year']['name']."' ORDER BY id DESC LIMIT 1 ");
-		$arr['tkk2'] = $db->fetch($res['tkk2']);
-		$db->closedb ();
-		$__next_idtabain = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
+		$__yr_name = (string)($arr['year']['name'] ?? '');
+		$__next_idtabain = mo_tkk2_next_idtabain($db, $__yr_name, TB_TKK2);
+		$db->closedb();
 		?>
 <div class="container-md py-3 px-2 px-md-3" style="max-width:780px;">
 	<form name="myform" method="post" action="?name=tkk2&file=addtabain&op=tkk2_add&action=add" enctype="multipart/form-data" id="myform">

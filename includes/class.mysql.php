@@ -321,7 +321,7 @@ class DB {
                     }
                 }
             }
-            if (function_exists('mo_telegram_dispatch_db_event')) {
+            if (empty($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']) && function_exists('mo_telegram_dispatch_db_event')) {
                 mo_telegram_dispatch_db_event('insert', $table, $data, $__ins_id, '');
             }
             return true; 

@@ -27,8 +27,22 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	$page=1;
 }
 
-$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE year='".$arr['year']['name']."' ORDER BY id DESC LIMIT 1 ");
-while($arr['tkk2'] = $db->fetch($res['tkk2']))
+$__req_id = intval($_GET['id'] ?? 0);
+$__req_idtabain = intval($_GET['idtabain'] ?? 0);
+$__yr_esc = mysql_real_escape_string((string)($arr['year']['name'] ?? ''));
+
+$res['tkk2'] = false;
+if ($__req_id > 0) {
+	$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE id='{$__req_id}' LIMIT 1");
+} elseif ($__req_idtabain > 0) {
+	$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE idtabain='{$__req_idtabain}' AND year='{$__yr_esc}' ORDER BY id DESC LIMIT 1");
+}
+if (!$res['tkk2'] || $db->rows($res['tkk2']) <= 0) {
+	$res['tkk2'] = $db->select_query("SELECT * FROM " . TB_TKK2 . " WHERE year='{$__yr_esc}' ORDER BY id DESC LIMIT 1");
+}
+$i = 0;
+$count = 0;
+while($res['tkk2'] && ($arr['tkk2'] = $db->fetch($res['tkk2'])))
 	{
  if ($i%2==0) 
 {

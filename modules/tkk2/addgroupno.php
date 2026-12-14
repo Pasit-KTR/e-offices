@@ -1,5 +1,6 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once __DIR__ . '/_tkk2_helpers.php';
 
 if (!function_exists('mo_tkk2_handle_upload_slot')) {
 	function mo_tkk2_handle_upload_slot($field_name) {
@@ -34,11 +35,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 
 		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
-		$year_name = (string)($arr['year']['name'] ?? '');
-
-		$res['tkk2'] = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
-		$arr['tkk2'] = $db->fetch($res['tkk2']);
-		$newid = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
+		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
 
 		if (empty($_POST['CATEGORY']) || empty($_POST['GROUP_SKA'])) {
 			$db->closedb();
@@ -50,34 +47,68 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$new2_upload = mo_tkk2_handle_upload_slot('files2');
 		$new3_upload = mo_tkk2_handle_upload_slot('files3');
 		$new4_upload = mo_tkk2_handle_upload_slot('files4');
+		$uploaded = array_filter(array($new1_upload, $new2_upload, $new3_upload, $new4_upload));
 
-		$db->add_db(TB_TKK2, array(
-			"idtabain"       => (string)$newid,
-			"year"           => (string)($_POST['YEAR'] ?? $year_name),
-			"category"       => (string)($_POST['CATEGORY'] ?? ''),
-			"cateschool"     => (string)($_POST['CATESCHOOL'] ?? ''),
-			"praphet"        => (string)($_POST['PRAPHET'] ?? '1'),
-			"tabain"         => (string)($_POST['TABAIN'] ?? ''),
-			"date"           => (string)($_POST['DATE'] ?? ''),
-			"group_ska"      => (string)($_POST['GROUP_SKA'] ?? ''),
-			"school"         => (string)($_POST['SCHOOL'] ?? ''),
-			"topic"          => (string)($_POST['TOPIC'] ?? ''),
-			"post_date"      => (string)TIMESTAMP,
-			"update_date"    => (string)TIMESTAMP,
-			"last_date"      => (string)TIMESTAMP,
-			"enable_comment" => "1",
-			"namecom"        => (string)($_POST['NAMECOM'] ?? ''),
-			"cat"            => (string)($_POST['CAT'] ?? ''),
-			"edit"           => (string)($_POST['EDIT'] ?? ''),
-			"sentback"       => (string)($_POST['SENTBACK'] ?? 'ส่งคืนสารบรรณ'),
-			"posted"         => (string)($_POST['POSTED'] ?? ''),
-			"status"         => (string)($_POST['STATUS'] ?? '1'),
-			"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
-			"full_text"      => $new1_upload,
-			"full_texts"     => $new2_upload,
-			"full_textu"     => $new3_upload,
-			"full_texto"     => $new4_upload,
-		));
+		$newid = 0;
+		$inserted_id = 0;
+		$ins_ok = false;
+		$tkk2_row = array();
+		$num_lock = mo_tkk2_acquire_num_lock($db, $year_name, TB_TKK2);
+		if (empty($num_lock['acquired'])) {
+			mo_tkk2_cleanup_uploaded_files($uploaded, 'tkk2');
+			$db->closedb();
+			echo "<script language='javascript'>alert('ขณะนี้มีผู้ลงรับหนังสือพร้อมกันจำนวนมาก กรุณากดบันทึกอีกครั้ง');history.back();</script>";
+			exit();
+		}
+		try {
+			$newid = mo_tkk2_next_idtabain($db, $year_name, TB_TKK2);
+			$reg_ts = time();
+			$tkk2_row = array(
+				"idtabain"       => (string)$newid,
+				"year"           => $year_name,
+				"category"       => (string)($_POST['CATEGORY'] ?? ''),
+				"cateschool"     => (string)($_POST['CATESCHOOL'] ?? ''),
+				"praphet"        => (string)($_POST['PRAPHET'] ?? '1'),
+				"tabain"         => (string)($_POST['TABAIN'] ?? ''),
+				"date"           => (string)($_POST['DATE'] ?? ''),
+				"group_ska"      => (string)($_POST['GROUP_SKA'] ?? ''),
+				"school"         => (string)($_POST['SCHOOL'] ?? ''),
+				"topic"          => (string)($_POST['TOPIC'] ?? ''),
+				"post_date"      => (string)$reg_ts,
+				"update_date"    => (string)$reg_ts,
+				"last_date"      => (string)$reg_ts,
+				"enable_comment" => "1",
+				"namecom"        => (string)($_POST['NAMECOM'] ?? ''),
+				"cat"            => (string)($_POST['CAT'] ?? ''),
+				"edit"           => (string)($_POST['EDIT'] ?? ''),
+				"sentback"       => (string)($_POST['SENTBACK'] ?? 'ส่งคืนสารบรรณ'),
+				"posted"         => (string)($_POST['POSTED'] ?? ''),
+				"status"         => (string)($_POST['STATUS'] ?? '1'),
+				"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
+				"full_text"      => $new1_upload,
+				"full_texts"     => $new2_upload,
+				"full_textu"     => $new3_upload,
+				"full_texto"     => $new4_upload,
+			);
+			$GLOBALS['MO_SKIP_TELEGRAM_DISPATCH'] = true;
+			$ins_ok = $db->add_db(TB_TKK2, $tkk2_row);
+			if ($ins_ok) {
+				$inserted_id = intval($db->last_insert_id);
+			}
+		} finally {
+			unset($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']);
+			mo_tkk2_release_num_lock($num_lock);
+		}
+
+		if (!$ins_ok) {
+			mo_tkk2_cleanup_uploaded_files($uploaded, 'tkk2');
+			$db->closedb();
+			echo "<script language='javascript'>alert('ไม่สามารถบันทึกข้อมูลลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');history.back();</script>";
+			exit();
+		}
+		if (function_exists('mo_telegram_dispatch_db_event')) {
+			mo_telegram_dispatch_db_event('insert', TB_TKK2, $tkk2_row, $inserted_id, '');
+		}
 		$db->closedb();
 		?>
 		<div class="container py-5" style="max-width:520px;">

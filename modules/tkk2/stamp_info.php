@@ -1,18 +1,19 @@
 <?php
 // คืนข้อมูลเลขทะเบียนรับถัดไป + วันที่/เวลาปัจจุบัน (พ.ศ.) สำหรับประทับตรารับหนังสืออัตโนมัติ
 if (session_status() === PHP_SESSION_NONE) {
+	ini_set('session.cookie_httponly', 1);
+	ini_set('session.cookie_samesite', 'Lax');
+	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
+	session_name('MO2570');
 	@session_start();
 }
+$GLOBALS['MO_NO_DATA_REWRITE'] = true;
 chdir(dirname(__DIR__, 2));
 require_once 'mainfile.php';
-
-header('Content-Type: application/json; charset=UTF-8');
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+require_once __DIR__ . '/_tkk2_helpers.php';
 
 if (empty($_SESSION['user_user']) && empty($_SESSION['usersch_user']) && empty($_SESSION['admin_user'])) {
-	http_response_code(403);
-	echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
-	exit;
+	mo_tkk2_json_response(array('ok' => false, 'error' => 'unauthorized'), 403);
 }
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
@@ -20,9 +21,7 @@ $res_y = $db->select_query("SELECT name FROM " . TB_YEARS_CAT . " ORDER BY id DE
 $row_y = $res_y ? $db->fetch($res_y) : false;
 $year_name = trim((string)($row_y['name'] ?? (date('Y') + 543)));
 
-$res_t = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
-$row_t = $res_t ? $db->fetch($res_t) : false;
-$next_id = intval($row_t['idtabain'] ?? 0) + 1;
+$next_id = mo_tkk2_next_idtabain($db, $year_name, TB_TKK2);
 
 $stamp_ts = time();
 if (($_GET['mode'] ?? '') === 'area') {
@@ -33,21 +32,12 @@ if (($_GET['mode'] ?? '') === 'area') {
 }
 $db->closedb();
 
-$thai_months = array(
-	1  => 'ม.ค.', 2  => 'ก.พ.', 3  => 'มี.ค.', 4  => 'เม.ย.',
-	5  => 'พ.ค.', 6  => 'มิ.ย.', 7  => 'ก.ค.', 8  => 'ส.ค.',
-	9  => 'ก.ย.', 10 => 'ต.ค.', 11 => 'พ.ย.', 12 => 'ธ.ค.'
-);
-$day     = intval(date('j', $stamp_ts));
-$mon     = intval(date('n', $stamp_ts));
-$be_year = intval(date('Y', $stamp_ts)) + 543;
-$date_th = $day . ' ' . ($thai_months[$mon] ?? '') . ' ' . $be_year;
-$time_th = date('H.i', $stamp_ts) . ' น.';
+$dt = mo_tkk2_format_thai_stamp_dt($stamp_ts);
 
-echo json_encode(array(
+mo_tkk2_json_response(array(
 	'ok'      => true,
 	'next_id' => $next_id,
 	'year'    => $year_name,
-	'date_th' => $date_th,
-	'time_th' => $time_th,
-), JSON_UNESCAPED_UNICODE);
+	'date_th' => $dt['date_th'],
+	'time_th' => $dt['time_th'],
+), 200);

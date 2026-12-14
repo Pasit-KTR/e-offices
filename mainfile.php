@@ -60,7 +60,23 @@ function UPLOAD_GUARD(){
 		if (!is_uploaded_file($f['tmp_name']) || !in_array($ext, $cur_allow)
 			|| (in_array($ext, $image) && !@getimagesize($f['tmp_name']))) {
 			@unlink($f['tmp_name']);
-			echo "<script language='javascript'>alert('ไม่อนุญาตให้อัปโหลดไฟล์นี้ (รับเฉพาะ ".implode(' ', $cur_allow).")');history.back();</script>";
+			$err_txt = 'ไม่อนุญาตให้อัปโหลดไฟล์นี้ (รับเฉพาะ ' . implode(' ', $cur_allow) . ')';
+			$is_json_req = (($_GET['mo_ajax'] ?? '') === '1')
+				|| (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+				|| (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false);
+			if ($is_json_req) {
+				while (ob_get_level() > 0) {
+					@ob_end_clean();
+				}
+				if (!headers_sent()) {
+					http_response_code(400);
+					header('Content-Type: application/json; charset=UTF-8');
+					header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+				}
+				echo json_encode(array('ok' => false, 'error' => $err_txt), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+				exit();
+			}
+			echo "<script language='javascript'>alert('{$err_txt}');history.back();</script>";
 			exit();
 		}
 		$_FILES[$k]['name'] = substr(md5(uniqid(mt_rand(), true)), 0, 12).".".$ext;
@@ -147,6 +163,21 @@ if (!mo_is_saraban_open() && strtolower((string)$_GET['name']) !== 'admin') {
 		|| in_array($__mo_file, $__mo_write_files, true)
 		|| ($__mo_name === 'tkk6' && $__mo_file === 'from')
 	)) {
+		$is_json_req = (($_GET['mo_ajax'] ?? '') === '1')
+			|| (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+			|| (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false);
+		if ($is_json_req) {
+			while (ob_get_level() > 0) {
+				@ob_end_clean();
+			}
+			if (!headers_sent()) {
+				http_response_code(403);
+				header('Content-Type: application/json; charset=UTF-8');
+				header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+			}
+			echo json_encode(array('ok' => false, 'error' => 'ระบบปิดการบันทึกข้อมูลแล้ว เปิดให้ดูข้อมูลได้อย่างเดียว'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+			exit();
+		}
 		echo "<script language='javascript'>alert('ระบบปิดการบันทึกข้อมูลแล้ว เปิดให้ดูข้อมูลได้อย่างเดียว');history.back();</script>";
 		exit();
 	}

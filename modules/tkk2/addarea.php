@@ -21,11 +21,20 @@ if ($__is_sch_acct) {
 $db->closedb();
 
 if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
+	$__is_ajax = !empty($GLOBALS['MO_TKK2_AJAX_MODE']);
+	$fail = function ($msg, $code = 400) use ($__is_ajax) {
+		if ($__is_ajax) {
+			mo_tkk2_json_response(array('ok' => false, 'error' => $msg), $code);
+		}
+		$safe = str_replace(array('\\', "\r", "\n", "'"), '', (string)$msg);
+		echo "<script language='javascript'>alert('{$safe}');history.back();</script>";
+		exit();
+	};
+
 	if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && empty($_FILES) && intval($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
 		$post_max_mb = round(mo_tkk2_ini_bytes(ini_get('post_max_size')) / 1048576, 1);
 		$msg = 'ไม่สามารถส่งหนังสือได้ เนื่องจากขนาดไฟล์แนบรวมเกินกำหนดของเซิร์ฟเวอร์' . ($post_max_mb > 0 ? (' (รวมสูงสุด ' . $post_max_mb . ' MB)') : '');
-		echo "<script language='javascript'>alert('{$msg}');history.back();</script>";
-		exit();
+		$fail($msg, 413);
 	}
 	if ($__can_send_tkk2 && $__cur_sch_row) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
@@ -38,10 +47,6 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
 		$year_name = (string)($_POST['YEAR'] ?? ($arr['year']['name'] ?? ''));
-
-		$res['tkk2'] = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
-		$arr['tkk2'] = $db->fetch($res['tkk2']);
-		$newid = intval($arr['tkk2']['idtabain'] ?? 0) + 1;
 
 		$tabain_val = trim((string)($_POST['TABAIN'] ?? ''));
 		if ($tabain_val !== '') {
@@ -64,29 +69,31 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$err_msg = ($__sch_book_prefix !== '' && $tabain_val === $__sch_book_prefix)
 				? 'กรุณากรอกเลขที่หนังสือต่อท้ายให้ครบถ้วน'
 				: 'กรุณากรอกข้อมูลให้ครบถ้วน';
-			echo "<script language='javascript'>alert('{$err_msg}');history.back();</script>";
-			exit();
+			$fail($err_msg, 400);
 		}
 
+		// ตรวจสอบเลขที่หนังสือซ้ำก่อนอัปโหลดไฟล์
 		$res['dup'] = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE tabain='" . mysql_real_escape_string($tabain_val) . "' AND year='" . mysql_real_escape_string($year_name) . "' LIMIT 1");
 		if ($res['dup'] && $db->rows($res['dup'])) {
 			$db->closedb();
 			$safe_tab = str_replace(array('\\', "\r", "\n", "'"), '', htmlspecialchars($tabain_val, ENT_QUOTES, 'UTF-8'));
-			echo "<script language='javascript'>alert('เลขที่หนังสือ {$safe_tab} มีในระบบแล้ว คลิกตกลงลงทะเบียนใหม่');history.back();</script>";
-			exit();
+			$fail("เลขที่หนังสือ {$safe_tab} มีในระบบแล้ว คลิกตกลงลงทะเบียนใหม่", 409);
 		}
 
+		// อัปโหลดไฟล์แนบก่อนเข้า Lock เพื่อลดเวลาถือ Lock เหลือเพียงระดับมิลลิวินาที
+		$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
 		$new1_upload = mo_tkk2_upload_file('files1', 'tkk2', true);
 		if ($new1_upload === '') {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
 			$db->closedb();
-			echo "<script language='javascript'>alert('กรุณาแนบไฟล์หนังสือนำ (.pdf) ให้ถูกต้อง');history.back();</script>";
-			exit();
+			$fail('กรุณาแนบไฟล์หนังสือนำ (.pdf) ให้ถูกต้อง', 400);
 		}
 		$new2_upload = mo_tkk2_upload_file('files2', 'tkk2', false);
 		$new3_upload = mo_tkk2_upload_file('files3', 'tkk2', false);
 		$new4_upload = mo_tkk2_upload_file('files4', 'tkk2', false);
 
-		// Req #8: ผ่านสารบรรณกลาง OR ส่งตรงถึงกลุ่มงานโดยตรง
+		// Req #8: ผ่านสารบรรณกลาง OR ส่งตรงถึงกลุ่มงานโดยตรง (ก่อน Lock)
 		if ($send_target === 'group') {
 			$wgInfo      = mo_tkk2_workgroup_category_value($group_ska);
 			$target_cat  = $wgInfo['category'];
@@ -107,54 +114,134 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 
 		require_once(dirname(dirname(__DIR__)) . '/includes/time_config.in.php');
 		require_once(__DIR__ . '/../tkk6/holiday_helper.php');
-		$__hmap = mo_tkk6_get_holidays_map($db, date('Y-m-d', TIMESTAMP), date('Y-m-d', strtotime('+60 days', TIMESTAMP)));
-		$__receive_ts = mo_time_effective_receive_timestamp(TIMESTAMP, $__hmap);
+		$__now_pre = time();
+		$__hmap = mo_tkk6_get_holidays_map($db, date('Y-m-d', $__now_pre), date('Y-m-d', strtotime('+60 days', $__now_pre)));
 
-		$db->add_db(TB_TKK2, array(
-			"idtabain"       => (string)$newid,
-			"year"           => $year_name,
-			"category"       => $target_cat,
-			"cateschool"     => (string)$sch_id,
-			"praphet"        => (string)($_POST['PRAPHET'] ?? '1'),
-			"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
-			"date"           => $date_val,
-			"group_ska"      => (string)$group_ska,
-			"school"         => mb_substr($sch_name, 0, 100, 'UTF-8'),
-			"topic"          => mb_substr($topic_val, 0, 255, 'UTF-8'),
-			"post_date"      => (string)TIMESTAMP,
-			"update_date"    => (string)TIMESTAMP,
-			"last_date"      => (string)$__receive_ts,
-			"enable_comment" => "1",
-			"namecom"        => $namecom_val,
-			"cat"            => (string)($_POST['CAT'] ?? ''),
-			"edit"           => $edit_val,
-			"sentback"       => "ส่งคืน",
-			"posted"         => (string)$sch_id,
-			"status"         => "2",
-			"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
-			"full_text"      => $new1_upload,
-			"full_texts"     => $new2_upload,
-			"full_textu"     => $new3_upload,
-			"full_texto"     => $new4_upload,
-		));
+		$newid = 0;
+		$reg_ts = $__now_pre;
+		$__receive_ts = $__now_pre;
+		$inserted_id = 0;
+		$dup_err = '';
+		$ins_ok = false;
+		$tkk2_row = array();
 
-		$inserted_id = function_exists('mysql_insert_id') ? intval(@mysql_insert_id()) : 0;
-		if ($inserted_id <= 0) {
-			$ri = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE idtabain='" . intval($newid) . "' AND year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
-			$ir = $ri ? $db->fetch($ri) : false;
-			$inserted_id = intval($ir['id'] ?? 0);
+		$num_lock = mo_tkk2_acquire_num_lock($db, $year_name, TB_TKK2);
+		if (empty($num_lock['acquired'])) {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			$db->closedb();
+			$fail('ขณะนี้มีผู้ส่งหนังสือพร้อมกันจำนวนมาก กรุณากดยืนยันการส่งอีกครั้ง', 503);
+		}
+		try {
+			$res['dup'] = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE tabain='" . mysql_real_escape_string($tabain_val) . "' AND year='" . mysql_real_escape_string($year_name) . "' LIMIT 1");
+			if ($res['dup'] && $db->rows($res['dup'])) {
+				$safe_tab = str_replace(array('\\', "\r", "\n", "'"), '', htmlspecialchars($tabain_val, ENT_QUOTES, 'UTF-8'));
+				$dup_err = "เลขที่หนังสือ {$safe_tab} มีในระบบแล้ว คลิกตกลงลงทะเบียนใหม่";
+			}
+			if ($dup_err === '') {
+				$newid = mo_tkk2_next_idtabain($db, $year_name, TB_TKK2);
+				$reg_ts = time();
+				$__receive_ts = mo_time_effective_receive_timestamp($reg_ts, $__hmap);
+				$tkk2_row = array(
+					"idtabain"       => (string)$newid,
+					"year"           => $year_name,
+					"category"       => $target_cat,
+					"cateschool"     => (string)$sch_id,
+					"praphet"        => (string)($_POST['PRAPHET'] ?? '1'),
+					"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
+					"date"           => $date_val,
+					"group_ska"      => (string)$group_ska,
+					"school"         => mb_substr($sch_name, 0, 100, 'UTF-8'),
+					"topic"          => mb_substr($topic_val, 0, 255, 'UTF-8'),
+					"post_date"      => (string)$reg_ts,
+					"update_date"    => (string)$reg_ts,
+					"last_date"      => (string)$__receive_ts,
+					"enable_comment" => "1",
+					"namecom"        => $namecom_val,
+					"cat"            => (string)($_POST['CAT'] ?? ''),
+					"edit"           => $edit_val,
+					"sentback"       => "ส่งคืน",
+					"posted"         => (string)$sch_id,
+					"status"         => "2",
+					"laysen"         => (string)($_POST['LAYSEN'] ?? ''),
+					"full_text"      => $new1_upload,
+					"full_texts"     => $new2_upload,
+					"full_textu"     => $new3_upload,
+					"full_texto"     => $new4_upload,
+				);
+				$GLOBALS['MO_SKIP_TELEGRAM_DISPATCH'] = true;
+				$ins_ok = $db->add_db(TB_TKK2, $tkk2_row);
+				if ($ins_ok) {
+					$inserted_id = intval($db->last_insert_id);
+					if ($inserted_id <= 0) {
+						$ri = $db->select_query("SELECT id FROM " . TB_TKK2 . " WHERE idtabain='" . intval($newid) . "' AND year='" . mysql_real_escape_string($year_name) . "' ORDER BY id DESC LIMIT 1");
+						$ir = $ri ? $db->fetch($ri) : false;
+						$inserted_id = intval($ir['id'] ?? 0);
+					}
+				}
+			}
+		} finally {
+			unset($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']);
+			mo_tkk2_release_num_lock($num_lock);
+		}
+
+		if ($dup_err !== '') {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			$db->closedb();
+			$fail($dup_err, 409);
+		}
+		if (!$ins_ok || $inserted_id <= 0) {
+			mo_tkk2_cleanup_uploaded_files($GLOBALS['MO_TKK2_PENDING_UPLOADS'], 'tkk2');
+			$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+			$db->closedb();
+			$fail('ไม่สามารถบันทึกข้อมูลลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง', 500);
+		}
+		$GLOBALS['MO_TKK2_PENDING_UPLOADS'] = array();
+
+		if (function_exists('mo_telegram_dispatch_db_event')) {
+			mo_telegram_dispatch_db_event('insert', TB_TKK2, $tkk2_row, $inserted_id, '');
 		}
 
 		$from_sch_lbl = (mb_strpos($sch_name, 'โรงเรียน', 0, 'UTF-8') === 0) ? $sch_name : ('โรงเรียน' . $sch_name);
 		mo_tkk2_log_history($inserted_id, 'school_send', $sch_id, $sch_name, $from_sch_lbl, $to_label, $note_txt, 'SCH:' . $sch_id, $hist_rid);
+
+		$redirect_url = $__is_sch_acct
+			? ('?name=tkk2&file=index2&category=' . $sch_id)
+			: ('?name=tkk2&file=tabainsongschool&category=' . $sch_id);
+
+		if ($__is_ajax) {
+			$dt = mo_tkk2_format_thai_stamp_dt($__receive_ts);
+			$needs_stamp = ($new1_upload !== '' && strtolower(pathinfo($new1_upload, PATHINFO_EXTENSION)) === 'pdf');
+			$stamp_token = $needs_stamp ? mo_tkk2_issue_stamp_token($inserted_id, $new1_upload, $newid, $year_name) : '';
+			$is_after = ($__receive_ts > $reg_ts);
+			$after_txt = $is_after ? ThaiTimeConvert($__receive_ts, '', '2') : '';
+			$db->closedb();
+			mo_tkk2_json_response(array(
+				'ok'               => true,
+				'doc_id'           => $inserted_id,
+				'idtabain'         => $newid,
+				'year'             => $year_name,
+				'date_th'          => $dt['date_th'],
+				'time_th'          => $dt['time_th'],
+				'needs_stamp'      => $needs_stamp,
+				'stamp_token'      => $stamp_token,
+				'csrf_token'       => function_exists('mo_csrf_token') ? mo_csrf_token() : '',
+				'redirect_url'     => $redirect_url,
+				'to_label'         => $to_label,
+				'is_after_hours'   => $is_after,
+				'after_hours_text' => $after_txt,
+			), 200);
+		}
+
 		$db->closedb();
 		?>
 		<div class="container py-5" style="max-width:520px;">
 			<div class="card border-0 shadow-sm text-center p-4">
 				<div class="mb-2" style="font-size:2.4rem;">✅</div>
 				<h5 class="fw-bold text-success mb-2">ส่งหนังสือถึงสำนักงานเรียบร้อยแล้ว</h5>
-				<div class="text-muted small mb-1">ปลายทาง: <strong><?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?></strong></div>
-				<?php if ($__receive_ts > TIMESTAMP): ?>
+				<div class="text-muted small mb-1">เลขทะเบียนรับที่ <strong><?= $newid ?></strong> · ปลายทาง: <strong><?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?></strong></div>
+				<?php if ($__receive_ts > $reg_ts): ?>
 					<div class="alert alert-info py-2 px-3 small mt-2 mb-1">
 						🕒 ส่งนอกวัน/เวลาทำการ — ระบบลงวันและเวลาลงรับเป็น <strong><?= ThaiTimeConvert($__receive_ts, '', '2'); ?></strong>
 					</div>
@@ -162,9 +249,12 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 				<div class="text-muted small">กำลังนำทาง...</div>
 			</div>
 		</div>
-		<meta http-equiv="refresh" content="1;url=<?= $__is_sch_acct ? ('?name=tkk2&file=index2&category=' . $sch_id) : ('?name=tkk2&file=tabainsongschool&category=' . $sch_id) ?>">
+		<meta http-equiv="refresh" content="1;url=<?= htmlspecialchars($redirect_url, ENT_QUOTES, 'UTF-8') ?>">
 		<?php
 	} else {
+		if ($__is_ajax) {
+			mo_tkk2_json_response(array('ok' => false, 'error' => 'คุณไม่มีสิทธิ์ใช้งานส่วนนี้'), 403);
+		}
 		echo $PermissionFalse;
 	}
 } elseif (($_GET['op'] ?? '') == "tkk2_add") {
@@ -178,9 +268,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$__workings = mo_tkk2_get_workgroups();
 
 		$__yr_name = (string)($arr['year']['name'] ?? '');
-		$__res_next_id = $db->select_query("SELECT idtabain FROM " . TB_TKK2 . " WHERE year='" . mysql_real_escape_string($__yr_name) . "' ORDER BY id DESC LIMIT 1");
-		$__row_next_id = $__res_next_id ? $db->fetch($__res_next_id) : false;
-		$__initial_next_id = intval($__row_next_id['idtabain'] ?? 0) + 1;
+		$__initial_next_id = mo_tkk2_next_idtabain($db, $__yr_name, TB_TKK2);
 
 		require_once(dirname(dirname(__DIR__)) . '/includes/time_config.in.php');
 		require_once(__DIR__ . '/../tkk6/holiday_helper.php');
@@ -190,9 +278,9 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		$__eff_receive_now = mo_time_effective_receive_timestamp($__now_ts, $__hmap_now);
 		$__is_after_hours = ($__eff_receive_now > $__now_ts);
 
-		$__th_months = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
-		$__stamp_date_th = intval(date('j', $__eff_receive_now)) . ' ' . ($__th_months[intval(date('n', $__eff_receive_now))] ?? '') . ' ' . (intval(date('Y', $__eff_receive_now)) + 543);
-		$__stamp_time_th = date('H.i', $__eff_receive_now) . ' น.';
+		$__dt_now = mo_tkk2_format_thai_stamp_dt($__eff_receive_now);
+		$__stamp_date_th = $__dt_now['date_th'];
+		$__stamp_time_th = $__dt_now['time_th'];
 
 		$db->closedb();
 
@@ -329,6 +417,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 					</div>
 				</div>
 
+				<div id="mo-area-inline-recovery" class="alert alert-warning d-none mt-3 mb-0"></div>
+
 				<div class="row g-2 mt-4 pt-3 border-top">
 					<?php if ($__is_after_hours): ?>
 						<div class="col-12 mb-2">
@@ -414,6 +504,8 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 						<iframe id="mo-cf-preview-iframe" src="about:blank" style="width:100%;height:100%;border:0;" title="ตัวอย่างเอกสาร"></iframe>
 					</div>
 				</div>
+
+				<div id="mo-area-stamp-recovery" class="alert alert-warning d-none mt-3 mb-0"></div>
 			</div>
 			<div class="modal-footer bg-light d-flex flex-wrap justify-content-between gap-2 py-3">
 				<button type="button" class="btn btn-outline-danger px-4 fw-semibold" data-bs-dismiss="modal" id="mo-btn-cancel-send">
@@ -777,81 +869,191 @@ function moTkk2FormatThaiDate(ymd) {
 		}
 	}
 
+	function renderAreaSuccessCard(regData) {
+		var wrap = form.closest('.container-md');
+		var targetUrl = (regData && regData.redirect_url) ? regData.redirect_url : 'index.php';
+		if (wrap) {
+			wrap.innerHTML = '';
+			var card = document.createElement('div');
+			card.className = 'card border-0 shadow-sm text-center p-4 mx-auto my-4';
+			card.style.maxWidth = '520px';
+
+			var icon = document.createElement('div');
+			icon.className = 'mb-2';
+			icon.style.fontSize = '2.4rem';
+			icon.textContent = '✅';
+			card.appendChild(icon);
+
+			var h5 = document.createElement('h5');
+			h5.className = 'fw-bold text-success mb-2';
+			h5.textContent = 'ส่งหนังสือถึงสำนักงานเรียบร้อยแล้ว';
+			card.appendChild(h5);
+
+			var meta = document.createElement('div');
+			meta.className = 'text-muted small mb-1';
+			meta.appendChild(document.createTextNode('เลขทะเบียนรับที่ '));
+			var stId = document.createElement('strong');
+			stId.textContent = String((regData && regData.idtabain) || '');
+			meta.appendChild(stId);
+			meta.appendChild(document.createTextNode(' · ปลายทาง: '));
+			var stTo = document.createElement('strong');
+			stTo.textContent = String((regData && regData.to_label) || '');
+			meta.appendChild(stTo);
+			card.appendChild(meta);
+
+			if (regData && regData.is_after_hours && regData.after_hours_text) {
+				var ah = document.createElement('div');
+				ah.className = 'alert alert-info py-2 px-3 small mt-2 mb-1';
+				ah.appendChild(document.createTextNode('🕒 ส่งนอกวัน/เวลาทำการ — ระบบลงวันและเวลาลงรับเป็น '));
+				var stAh = document.createElement('strong');
+				stAh.textContent = String(regData.after_hours_text);
+				ah.appendChild(stAh);
+				card.appendChild(ah);
+			}
+
+			var nav = document.createElement('div');
+			nav.className = 'text-muted small mt-2';
+			nav.textContent = 'กำลังนำทาง...';
+			card.appendChild(nav);
+
+			wrap.appendChild(card);
+		}
+		setTimeout(function () {
+			window.location.href = targetUrl;
+		}, (regData && regData.is_after_hours) ? 2200 : 1200);
+	}
+
 	function performFinalSubmit() {
 		if (isSubmitting) return;
 		isSubmitting = true;
 
+		var origConfirmText = confirmBtn ? confirmBtn.textContent : '✅ ยืนยันการส่งหนังสือ';
+		var btn = document.getElementById('btn_submit_tkk2_area');
+		var origBtnText = btn ? btn.textContent : '📤 บันทึกส่งเอกสาร';
+
+		var modalRecEl = document.getElementById('mo-area-stamp-recovery');
+		var inlineRecEl = document.getElementById('mo-area-inline-recovery');
+		if (modalRecEl) { modalRecEl.classList.add('d-none'); modalRecEl.innerHTML = ''; }
+		if (inlineRecEl) { inlineRecEl.classList.add('d-none'); inlineRecEl.innerHTML = ''; }
+
 		if (confirmBtn) {
 			confirmBtn.disabled = true;
-			confirmBtn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
+			confirmBtn.textContent = '⏳ กำลังส่งข้อมูลและออกเลขรับ...';
 		}
 		if (cancelBtn) cancelBtn.disabled = true;
 		if (closeXBtn) closeXBtn.disabled = true;
 
-		var btn = document.getElementById('btn_submit_tkk2_area');
 		if (btn) {
 			btn.disabled = true;
-			btn.textContent = '⏳ กำลังประทับตรารับและส่งเอกสาร...';
+			btn.textContent = '⏳ กำลังส่งข้อมูลและออกเลขรับ...';
 		}
 
 		var fileInput = form.querySelector('input[name="files1"]');
 		var file = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
 		var isPdf = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf');
 
-		if (!isPdf || typeof window.moStampPdfFile !== 'function' || typeof window.PDFLib === 'undefined') {
+		if (!isPdf || typeof window.moRegisterAndStampForm !== 'function' || typeof window.PDFLib === 'undefined') {
+			moTkk2RevokePreviewUrls();
 			HTMLFormElement.prototype.submit.call(form);
 			return;
 		}
 
-		var fallbackInfo = {
-			next_id: <?= intval($__initial_next_id) ?>,
-			date_th: <?= json_encode($__stamp_date_th, JSON_UNESCAPED_UNICODE) ?>,
-			time_th: <?= json_encode($__stamp_time_th, JSON_UNESCAPED_UNICODE) ?>
-		};
+		var stampPngUrl = 'laysen/Received%20stamp.png?v=<?= @filemtime('laysen/Received stamp.png') ?: 1; ?>';
 
-		var fetchInfo = new Promise(function (resolve) {
-			var settled = false;
-			var timer = setTimeout(function () {
-				if (!settled) { settled = true; resolve(fallbackInfo); }
-			}, 4000);
-			fetch('modules/tkk2/stamp_info.php?mode=area', { credentials: 'same-origin', cache: 'no-store' })
-				.then(function (r) { return r.ok ? r.json() : fallbackInfo; })
-				.then(function (data) {
-					if (!settled) {
-						settled = true;
-						clearTimeout(timer);
-						resolve((data && data.ok) ? data : fallbackInfo);
-					}
-				})
-				.catch(function () {
-					if (!settled) {
-						settled = true;
-						clearTimeout(timer);
-						resolve(fallbackInfo);
-					}
-				});
-		});
-
-		fetchInfo
-			.then(function (info) {
-				return window.moStampPdfFile(file, 'laysen/Received%20stamp.png?v=<?= @filemtime('laysen/Received stamp.png') ?: 1; ?>', info);
-			})
-			.then(function (stampedFile) {
-				if (stampedFile && typeof DataTransfer !== 'undefined') {
-					var dt = new DataTransfer();
-					dt.items.add(stampedFile);
-					fileInput.files = dt.files;
+		window.moRegisterAndStampForm({
+			form: form,
+			file: file,
+			stampPngUrl: stampPngUrl,
+			applyStampUrl: 'modules/tkk2/apply_stamp.php',
+			onStage: function (stage, regData) {
+				var msg = '⏳ กำลังส่งข้อมูลและออกเลขรับ...';
+				if (stage === 'stamping') {
+					msg = '⏳ กำลังประทับตราเลขรับที่ ' + (regData && regData.idtabain ? regData.idtabain : '') + ' ลง PDF...';
+				} else if (stage === 'uploading_stamp') {
+					msg = '⏳ กำลังอัปโหลดไฟล์ประทับตรา...';
+				} else if (stage === 'retrying') {
+					msg = '⏳ กำลังลองส่งไฟล์ประทับตราอีกครั้ง...';
 				}
-			})
-			.catch(function (err) {
-				if (window.console && console.warn) {
-					console.warn('PDF stamp skipped:', err);
+				if (confirmBtn) confirmBtn.textContent = msg;
+				if (btn) btn.textContent = msg;
+			},
+			onError: function (msg, extra) {
+				isSubmitting = false;
+				if (confirmBtn) {
+					confirmBtn.disabled = false;
+					confirmBtn.textContent = origConfirmText;
 				}
-			})
-			.finally(function () {
+				if (cancelBtn) cancelBtn.disabled = false;
+				if (closeXBtn) closeXBtn.disabled = false;
+				if (btn) {
+					btn.disabled = false;
+					btn.textContent = origBtnText;
+				}
+				if (bsModal) {
+					try { bsModal.hide(); } catch (e) {}
+				}
+				alert(msg || 'ไม่สามารถส่งหนังสือได้ กรุณาลองใหม่อีกครั้ง');
+				if (extra && extra.expired) {
+					window.location.href = 'index.php?expired=1';
+				}
+			},
+			onComplete: function (regData) {
 				moTkk2RevokePreviewUrls();
-				HTMLFormElement.prototype.submit.call(form);
-			});
+				if (bsModal) {
+					try { bsModal.hide(); } catch (e) {}
+				}
+				renderAreaSuccessCard(regData);
+			},
+			onStampFailed: function (regData, errInfo, retryFn) {
+				if (confirmBtn) {
+					confirmBtn.disabled = true;
+					confirmBtn.textContent = '✅ ส่งข้อมูลสำเร็จแล้ว (รอประทับตรา)';
+				}
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = '✅ ส่งเลขรับที่ ' + (regData && regData.idtabain ? regData.idtabain : '') + ' แล้ว (รอประทับตรา)';
+				}
+				var recBox = (modalEl && modalEl.classList.contains('show') && modalRecEl) ? modalRecEl : inlineRecEl;
+				if (!recBox) {
+					alert('ส่งหนังสือเลขทะเบียนรับที่ ' + (regData && regData.idtabain ? regData.idtabain : '') + ' เรียบร้อยแล้ว แต่ประทับตรา PDF ไม่สำเร็จ: ' + (errInfo && errInfo.message ? errInfo.message : ''));
+					if (bsModal) { try { bsModal.hide(); } catch (e) {} }
+					renderAreaSuccessCard(regData);
+					return;
+				}
+				recBox.innerHTML = '';
+				var titleDiv = document.createElement('div');
+				titleDiv.className = 'fw-semibold mb-2';
+				titleDiv.textContent = '⚠️ ส่งหนังสือเลขทะเบียนรับที่ ' + (regData && regData.idtabain ? regData.idtabain : '-') + ' เข้าสู่ระบบเรียบร้อยแล้ว แต่ขั้นตอนประทับตรา PDF ขัดข้อง: ' + (errInfo && errInfo.message ? errInfo.message : 'ไม่ทราบสาเหตุ');
+				recBox.appendChild(titleDiv);
+
+				var btnRow = document.createElement('div');
+				btnRow.className = 'd-flex flex-wrap gap-2';
+				if (typeof retryFn === 'function') {
+					var retryBtn = document.createElement('button');
+					retryBtn.type = 'button';
+					retryBtn.className = 'btn btn-primary btn-sm fw-semibold';
+					retryBtn.textContent = '🔄 ลองประทับตราและอัปโหลดอีกครั้ง';
+					retryBtn.addEventListener('click', function () {
+						recBox.classList.add('d-none');
+						retryFn();
+					});
+					btnRow.appendChild(retryBtn);
+				}
+				var contBtn = document.createElement('button');
+				contBtn.type = 'button';
+				contBtn.className = 'btn btn-outline-secondary btn-sm';
+				contBtn.textContent = 'ดำเนินการต่อโดยไม่ประทับตรา →';
+				contBtn.addEventListener('click', function () {
+					moTkk2RevokePreviewUrls();
+					if (bsModal) { try { bsModal.hide(); } catch (e) {} }
+					renderAreaSuccessCard(regData);
+				});
+				btnRow.appendChild(contBtn);
+				recBox.appendChild(btnRow);
+				recBox.classList.remove('d-none');
+				try { recBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+			}
+		});
 	}
 
 	if (confirmBtn) {
@@ -878,7 +1080,7 @@ function moTkk2FormatThaiDate(ymd) {
 })();
 </script>
 <script src="assets/vendor/pdf-lib/pdf-lib.min.js"></script>
-<script src="assets/js/pdf-stamp.js"></script>
+<script src="assets/js/pdf-stamp.js?v=<?= @filemtime('assets/js/pdf-stamp.js') ?: 1; ?>"></script>
 <?php
 	} else {
 		echo $PermissionFalse;
