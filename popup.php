@@ -9,6 +9,7 @@ require_once("mainfile.php");
 $PHP_SELF = "popup.php";
 GETMODULE($_GET['name'],$_GET['file']);
 $mo_theme = function_exists('mo_year_theme') ? mo_year_theme() : array('primary'=>'#0b5cad','dark'=>'#073f78','hover'=>'#094d92','soft'=>'#eaf3ff','stripe'=>'#f5f9ff','rgb'=>'11, 92, 173');
+$mo_pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -41,19 +42,19 @@ html:root {
 @media print {
 	@page {
 		size: A4;
-		margin: 1.8cm 0 0 0;
+		margin: <?=$mo_pm['top_css'];?> 0 0 0;
 		@top-right {
 			content: counter(page, thai) "/" counter(pages, thai);
 			font-family: 'Sarabun', Tahoma, sans-serif;
 			font-size: 10pt;
 			color: #000000;
 			vertical-align: bottom;
-			padding-right: 2cm;
-			padding-bottom: 4mm;
+			padding-right: <?=$mo_pm['right_css'];?>;
+			padding-bottom: <?=$mo_pm['top_right_pb_css'];?>;
 		}
 	}
 	html { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-	body { background: #fff !important; margin: 0 !important; padding: 0 2cm 2.2cm 3cm !important; box-sizing: border-box !important; width: 100% !important; }
+	body { background: #fff !important; margin: 0 !important; padding: 0 <?=$mo_pm['right_css'];?> <?=$mo_pm['bottom_css'];?> <?=$mo_pm['left_css'];?> !important; box-sizing: border-box !important; width: 100% !important; }
 	.noprint, .mo-no-print, .no-print, .mo-footer, input[type="button"][onclick*="printPage"], input[type="button"][onclick*="window.print"] { display: none !important; }
 	body > table, table[width="1005"], table[width="900"], table[width="880"], table[width="850"], table[width="840"] {
 		width: 100% !important;
@@ -65,9 +66,9 @@ html:root {
 	.mo-doc-print-footer {
 		display: block !important;
 		position: fixed;
-		bottom: 8mm;
-		left: 3cm;
-		right: 2cm;
+		bottom: <?=$mo_pm['footer_bottom_css'];?>;
+		left: <?=$mo_pm['left_css'];?>;
+		right: <?=$mo_pm['right_css'];?>;
 		font-family: Tahoma, sans-serif;
 		font-size: 9pt;
 		line-height: 1.35;

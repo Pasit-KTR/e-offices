@@ -1,5 +1,6 @@
 <?php
 mo_require_any_login();
+$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>2.0,'bottom'=>2.0,'left'=>3.0,'right'=>2.0,'top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <style type="text/css">
@@ -8,15 +9,15 @@ mo_require_any_login();
 @media print {
 	@page {
 		size: A4;
-		margin: 2cm 0 0 0;
+		margin: <?=$__pm['top_css'];?> 0 0 0;
 		@top-right {
 			content: counter(page, thai) "/" counter(pages, thai);
 			font-family: 'Sarabun', Tahoma, sans-serif;
 			font-size: 10pt;
 			color: #000000;
 			vertical-align: bottom;
-			padding-right: 2cm;
-			padding-bottom: 4mm;
+			padding-right: <?=$__pm['right_css'];?>;
+			padding-bottom: <?=$__pm['top_right_pb_css'];?>;
 		}
 	}
 	html, body { margin: 0 !important; padding: 0 !important; }
@@ -32,10 +33,10 @@ mo_require_any_login();
 	.tkk1-print-spacer-top { padding: 0 !important; border: 0 !important; }
 	.tkk1-print-spacer-top > div { height: 0; }
 	.tkk1-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
-	.tkk1-print-spacer-bottom > div { height: 3.8cm; }
+	.tkk1-print-spacer-bottom > div { height: <?=$__pm['bottom_css'];?>; }
 	.tkk1-print-shell > tbody > tr > td {
-		padding-left: 3cm !important;
-		padding-right: 2cm !important;
+		padding-left: <?=$__pm['left_css'];?> !important;
+		padding-right: <?=$__pm['right_css'];?> !important;
 	}
 	.tkk1-no-break {
 		page-break-inside: avoid;
@@ -44,9 +45,9 @@ mo_require_any_login();
 	.tkk1-print-footer {
 		display: block;
 		position: fixed;
-		bottom: 8mm;
-		left: 3cm;
-		right: 2cm;
+		bottom: <?=$__pm['footer_bottom_css'];?>;
+		left: <?=$__pm['left_css'];?>;
+		right: <?=$__pm['right_css'];?>;
 		font-family: Tahoma, sans-serif;
 		font-size: 9pt;
 		line-height: 1.35;

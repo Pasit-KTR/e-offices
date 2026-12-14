@@ -14,6 +14,7 @@ $arr['category'] = $db->fetch($res['category']);
 $d = $_GET['d'];
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) $d = date('Y-m-d');
 $t = strtotime($d);
+$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>2.0,'bottom'=>2.0,'left'=>3.0,'right'=>2.0,'top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
 ?>
 <link href="css/fonts/thsarabunnew.css" rel="stylesheet" type="text/css">
 <style>
@@ -25,19 +26,24 @@ $t = strtotime($d);
 .rb table.reg td { border-left:1px solid #000; border-right:1px solid #000; border-bottom:1px dotted #000; padding:2px 4px; vertical-align:top; }
 .rb thead { display:table-header-group; }
 .rb tr { page-break-inside:avoid; }
-@page {
-	size: A4 landscape;
-	margin: 1cm;
-	@top-right {
-		content: counter(page, thai) "/" counter(pages, thai);
-		font-family: 'Sarabun', Tahoma, sans-serif;
-		font-size: 10pt;
-		color: #000000;
-		vertical-align: bottom;
-		padding-bottom: 2mm;
+@media print {
+	@page {
+		size: A4 landscape;
+		margin: <?=$__pm['top_css'];?> <?=$__pm['right_css'];?> <?=$__pm['bottom_css'];?> <?=$__pm['left_css'];?>;
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: 0;
+			padding-bottom: <?=$__pm['top_right_pb_css'];?>;
+		}
 	}
+	html, body { margin: 0 !important; padding: 0 !important; }
+	.mo-doc-print-footer { display: none !important; }
+	.noprint { display: none !important; }
 }
-@media print { .noprint { display:none; } }
 </style>
 <div class="rb">
 <form class="noprint" method="get" action="popup.php">

@@ -7,6 +7,7 @@ $__tkk6_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_confi
 $__tkk6_memo_font = trim((string)($__tkk6_font_cfg['default_font'] ?? ''));
 $__tkk6_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk6_memo_font);
 $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>2.0,'bottom'=>2.0,'left'=>3.0,'right'=>2.0,'top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <style type="text/css">
@@ -127,15 +128,15 @@ $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "")
 @media print {
 	@page {
 		size: A4;
-		margin: 2cm 0 0 0;
+		margin: <?=$__pm['top_css'];?> 0 0 0;
 		@top-right {
 			content: counter(page, thai) "/" counter(pages, thai);
 			font-family: 'Sarabun', Tahoma, sans-serif;
 			font-size: 10pt;
 			color: #000000;
 			vertical-align: bottom;
-			padding-right: 2cm;
-			padding-bottom: 4mm;
+			padding-right: <?=$__pm['right_css'];?>;
+			padding-bottom: <?=$__pm['top_right_pb_css'];?>;
 		}
 	}
 	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
@@ -152,10 +153,10 @@ $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "")
 	.tkk6-print-spacer-top { padding: 0 !important; border: 0 !important; }
 	.tkk6-print-spacer-top > div { height: 0; }
 	.tkk6-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
-	.tkk6-print-spacer-bottom > div { height: 2cm; }
+	.tkk6-print-spacer-bottom > div { height: <?=$__pm['bottom_css'];?>; }
 	.tkk6-print-shell > tbody > tr > td {
-		padding-left: 3cm !important;
-		padding-right: 2cm !important;
+		padding-left: <?=$__pm['left_css'];?> !important;
+		padding-right: <?=$__pm['right_css'];?> !important;
 	}
 	.tkk6-print-shell > tbody > tr.tkk6-first-row > td {
 		padding-top: 0 !important;
@@ -166,9 +167,9 @@ $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "")
 	.tkk1-print-footer {
 		display: block;
 		position: fixed;
-		bottom: 5mm;
-		left: 3cm;
-		right: 2cm;
+		bottom: <?=$__pm['footer_bottom_css'];?>;
+		left: <?=$__pm['left_css'];?>;
+		right: <?=$__pm['right_css'];?>;
 		font-family: Tahoma, sans-serif;
 		font-size: 9pt;
 		line-height: 1.35;

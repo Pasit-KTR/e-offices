@@ -18,11 +18,64 @@ function mo_fonts_builtin_list() {
 	);
 }
 
+function mo_print_margins_defaults() {
+	return array(
+		'top'    => 2.0,
+		'bottom' => 2.0,
+		'left'   => 3.0,
+		'right'  => 2.0,
+	);
+}
+
+function mo_print_margins_sanitize($raw) {
+	$defs = mo_print_margins_defaults();
+	if (!is_array($raw)) {
+		return $defs;
+	}
+	$out = array();
+	foreach ($defs as $k => $def_val) {
+		if (isset($raw[$k]) && is_numeric($raw[$k])) {
+			$v = round((float)$raw[$k], 2);
+			if ($v < 0.0) $v = 0.0;
+			if ($v > 6.0) $v = 6.0;
+			$out[$k] = $v;
+		} else {
+			$out[$k] = $def_val;
+		}
+	}
+	return $out;
+}
+
+function mo_print_margins_css_value($cm) {
+	$v = max(0.0, min(10.0, (float)$cm));
+	$num = rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
+	if ($num === '' || $num === '-0') $num = '0';
+	return $num . 'cm';
+}
+
+function mo_print_margins() {
+	$cfg = mo_fonts_load_config();
+	$m = mo_print_margins_sanitize($cfg['print_margins'] ?? array());
+	return array(
+		'top'               => $m['top'],
+		'bottom'            => $m['bottom'],
+		'left'              => $m['left'],
+		'right'             => $m['right'],
+		'top_css'           => mo_print_margins_css_value($m['top']),
+		'bottom_css'        => mo_print_margins_css_value($m['bottom']),
+		'left_css'          => mo_print_margins_css_value($m['left']),
+		'right_css'         => mo_print_margins_css_value($m['right']),
+		'footer_bottom_css' => mo_print_margins_css_value(min(0.5, round($m['bottom'] * 0.25, 2))),
+		'top_right_pb_css'  => mo_print_margins_css_value(min(0.4, round($m['top'] * 0.25, 2))),
+	);
+}
+
 function mo_fonts_load_config() {
 	$default = array(
-		'default_font' => 'Sarabun',
-		'default_size' => '16pt',
-		'fonts'        => array(),
+		'default_font'  => 'Sarabun',
+		'default_size'  => '16pt',
+		'fonts'         => array(),
+		'print_margins' => mo_print_margins_defaults(),
 	);
 	$path = mo_fonts_config_path();
 	if (!is_file($path)) {
@@ -35,18 +88,20 @@ function mo_fonts_load_config() {
 	}
 	$df = trim((string)($data['default_font'] ?? 'Sarabun'));
 	return array(
-		'default_font' => $df !== '' ? $df : 'Sarabun',
-		'default_size' => trim((string)($data['default_size'] ?? '16pt')),
-		'fonts'        => (isset($data['fonts']) && is_array($data['fonts'])) ? array_values($data['fonts']) : array(),
+		'default_font'  => $df !== '' ? $df : 'Sarabun',
+		'default_size'  => trim((string)($data['default_size'] ?? '16pt')),
+		'fonts'         => (isset($data['fonts']) && is_array($data['fonts'])) ? array_values($data['fonts']) : array(),
+		'print_margins' => mo_print_margins_sanitize($data['print_margins'] ?? array()),
 	);
 }
 
 function mo_fonts_save_config($cfg) {
 	$df = trim((string)($cfg['default_font'] ?? 'Sarabun'));
 	$clean = array(
-		'default_font' => $df !== '' ? $df : 'Sarabun',
-		'default_size' => trim((string)($cfg['default_size'] ?? '16pt')),
-		'fonts'        => (isset($cfg['fonts']) && is_array($cfg['fonts'])) ? array_values($cfg['fonts']) : array(),
+		'default_font'  => $df !== '' ? $df : 'Sarabun',
+		'default_size'  => trim((string)($cfg['default_size'] ?? '16pt')),
+		'fonts'         => (isset($cfg['fonts']) && is_array($cfg['fonts'])) ? array_values($cfg['fonts']) : array(),
+		'print_margins' => mo_print_margins_sanitize($cfg['print_margins'] ?? array()),
 	);
 	$json = json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	return @file_put_contents(mo_fonts_config_path(), (string)$json, LOCK_EX) !== false;
@@ -254,5 +309,7 @@ function mo_fonts_render_css() {
 
 	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}\n";
 	$css .= ".mo-memo-body p{margin:0 0 4px 0;}\n";
+	$pm = mo_print_margins();
+	$css .= "@media print{@page{size:A4;margin:{$pm['top_css']} {$pm['right_css']} {$pm['bottom_css']} {$pm['left_css']};}}\n";
 	return "<style id=\"mo-custom-fonts\">\n" . $css . "</style>\n";
 }

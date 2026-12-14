@@ -22,6 +22,7 @@ $__tkk6_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_confi
 $__tkk6_memo_font = trim((string)($__tkk6_font_cfg['default_font'] ?? ''));
 $__tkk6_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk6_memo_font);
 $__tkk6_font_stack = ($__tkk6_memo_font !== '' ? "'{$__tkk6_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>2.0,'bottom'=>2.0,'left'=>3.0,'right'=>2.0,'top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
 
 $review_mode        = ($review_mode ?? 'general') === 'rest' ? 'rest' : 'general';
 $review_doc_id      = intval($review_doc_id ?? 0);
@@ -248,7 +249,7 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 @media print {
 	@page {
 		size: A4;
-		margin: 2cm 2cm 2cm 3cm;
+		margin: <?=$__pm['top_css'];?> <?=$__pm['right_css'];?> <?=$__pm['bottom_css'];?> <?=$__pm['left_css'];?>;
 	}
 	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
 	.noprint, .mo-footer, .mo-header, nav, header, footer { display: none !important; }

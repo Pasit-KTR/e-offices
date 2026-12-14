@@ -140,6 +140,9 @@ $app_name_line = $app_name !== '' ? '(' . $app_name . ')' : '(..................
 $app_pos_line  = $app_pos !== '' ? 'ตำแหน่ง ' . $app_pos : 'ตำแหน่ง .......................................................';
 
 $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
+$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>2.0,'bottom'=>2.0,'left'=>3.0,'right'=>2.0,'top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','footer_bottom_css'=>'0.5cm','top_right_pb_css'=>'0.4cm');
+$__cw_footer_bottom_css = function_exists('mo_print_margins_css_value') ? mo_print_margins_css_value(max(0.4, round($__pm['bottom'] - 1.4, 2))) : '0.6cm';
+$__cw_spacer_bottom_css = function_exists('mo_print_margins_css_value') ? mo_print_margins_css_value(max(3.6, round($__pm['bottom'] + 2.2, 2))) : '4.2cm';
 ?>
 <style>
 .mo-print-sheet {
@@ -216,15 +219,15 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 @media print {
 	@page {
 		size: A4 portrait;
-		margin: 12mm 0 0 0;
+		margin: <?=$__pm['top_css'];?> 0 0 0;
 		@top-right {
 			content: counter(page, thai) "/" counter(pages, thai);
 			font-family: 'Sarabun', Tahoma, sans-serif;
 			font-size: 10pt;
 			color: #000000;
 			vertical-align: bottom;
-			padding-right: 12mm;
-			padding-bottom: 3mm;
+			padding-right: <?=$__pm['right_css'];?>;
+			padding-bottom: <?=$__pm['top_right_pb_css'];?>;
 		}
 	}
 	html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
@@ -237,16 +240,16 @@ $printed_at_php = date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i');
 	.cw-print-spacer-top { padding: 0 !important; border: 0 !important; }
 	.cw-print-spacer-top > div { height: 0; }
 	.cw-print-spacer-bottom { padding: 0 !important; border: 0 !important; }
-	.cw-print-spacer-bottom > div { height: 42mm; }
-	.cw-print-body-cell { padding: 0 12mm !important; }
+	.cw-print-spacer-bottom > div { height: <?=$__cw_spacer_bottom_css;?>; }
+	.cw-print-body-cell { padding: 0 <?=$__pm['right_css'];?> 0 <?=$__pm['left_css'];?> !important; }
 	.mo-print-table { font-size: 12px; }
 	.mo-print-table thead { display: table-header-group; }
 	.mo-print-table tr { page-break-inside: avoid; break-inside: avoid; }
 	.cw-print-footer {
 		position: fixed;
-		bottom: 6mm;
-		left: 12mm;
-		right: 12mm;
+		bottom: <?=$__cw_footer_bottom_css;?>;
+		left: <?=$__pm['left_css'];?>;
+		right: <?=$__pm['right_css'];?>;
 		margin-top: 0 !important;
 		padding-top: 4px;
 		background: #ffffff;
