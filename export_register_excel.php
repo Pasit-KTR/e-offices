@@ -234,7 +234,7 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			'printBorders' => true,
 		];
 	} elseif ($type === 'tkk4' && $scope === 'office') {
-		$q = $db->select_query("SELECT id, idtabain, tabain, topic, date, post_date, group_ska FROM " . TB_TKK4 . " WHERE praphet != '0' AND year = '{$yearEsc}' ORDER BY id ASC");
+		$q = $db->select_query("SELECT id, idtabain, tab, tabain, ska2, full_text, full_texts, full_textu, full_texto, full_texty, topic, date, post_date, group_ska FROM " . TB_TKK4 . " WHERE praphet != '0' AND year = '{$yearEsc}' ORDER BY id ASC");
 		$headers   = ['เลขส่ง', 'เลขหนังสือ', 'เรื่อง', 'วัน-เดือน-ปี', 'จาก', 'ถึง'];
 		$colWidths = [11, 20, 44, 19, 22, 25];
 		if ($includeSign) {
@@ -247,12 +247,13 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 		while ($q && ($r = $db->fetch($q))) {
 			$seq++;
 			$numVal = mo_reg_tkk4_seq_int($r['idtabain'] ?? '', $r['tabain'] ?? '', $seq);
+			$dispTabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 			if ($useSelected) {
 				if (!isset($selectedIds[(int)$r['id']])) continue;
 			} elseif ($useRange) {
 				if (($expFrom > 0 && $numVal < $expFrom) || ($expTo > 0 && $numVal > $expTo)) continue;
 			} elseif ($search !== '') {
-				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $dispTabain, $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
 			}
 			if (!empty($r['date'])) {
 				$dt = @thai_date_fullmonth(strtotime((string)$r['date']));
@@ -263,7 +264,7 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			}
 			$row = [
 				$numVal,
-				(string)($r['tabain'] ?? '-'),
+				$dispTabain,
 				(string)($r['topic'] ?? ''),
 				$dt,
 				$webArea,
@@ -339,20 +340,22 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 		$rWg = $qWg ? $db->fetch($qWg) : null;
 		$wgName = trim((string)($rWg['category_name'] ?? 'กลุ่มงานของฉัน'));
 
-		$q = $db->select_query("SELECT id, idtabain, tabain, topic, post_date, posted, group_ska FROM " . TB_TKK4 . " WHERE kom = '{$wgId}' AND year = '{$yearEsc}' ORDER BY id ASC");
+		$q = $db->select_query("SELECT id, idtabain, tab, tabain, ska2, full_text, full_texts, full_textu, full_texto, full_texty, topic, post_date, posted, group_ska FROM " . TB_TKK4 . " WHERE kom = '{$wgId}' AND year = '{$yearEsc}' ORDER BY id ASC");
 		$filteredRows = [];
 		$postedIds = [];
 		$seq = 0;
 		while ($q && ($r = $db->fetch($q))) {
 			$seq++;
+			$dispTabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 			if ($useSelected) {
 				if (!isset($selectedIds[(int)$r['id']])) continue;
 			} elseif ($useRange) {
 				if (($expFrom > 0 && $seq < $expFrom) || ($expTo > 0 && $seq > $expTo)) continue;
 			} elseif ($search !== '') {
-				if (!mo_reg_match_search([$r['idtabain'] ?? '', $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
+				if (!mo_reg_match_search([$r['idtabain'] ?? '', $dispTabain, $r['tabain'] ?? '', $r['topic'] ?? '', $r['group_ska'] ?? ''], $search)) continue;
 			}
 			$r['_seq'] = $seq;
+			$r['_tabain_disp'] = $dispTabain;
 			$filteredRows[] = $r;
 			$pid = intval($r['posted'] ?? 0);
 			if ($pid > 0) {
@@ -380,7 +383,7 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			$sender = $uMap[intval($r['posted'] ?? 0)] ?? '-';
 			$row = [
 				(int)$r['_seq'],
-				(string)($r['tabain'] ?? '-'),
+				(string)($r['_tabain_disp'] ?? ($r['tabain'] ?? '-')),
 				(string)($r['topic'] ?? ''),
 				$dt,
 				$sender,
@@ -430,9 +433,9 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 			$where .= " AND year = '{$yearEsc}'";
 		}
 		if ($searchEsc !== '') {
-			$where .= " AND (tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%' OR group_ska LIKE '%{$searchEsc}%')";
+			$where .= " AND (idtabain LIKE '%{$searchEsc}%' OR tabain LIKE '%{$searchEsc}%' OR topic LIKE '%{$searchEsc}%' OR group_ska LIKE '%{$searchEsc}%')";
 		}
-		$q = $db->select_query("SELECT id, tabain, topic, post_date, group_ska FROM " . TB_TKK4 . " WHERE {$where} ORDER BY id ASC");
+		$q = $db->select_query("SELECT id, idtabain, tab, tabain, ska2, full_text, full_texts, full_textu, full_texto, full_texty, topic, post_date, group_ska FROM " . TB_TKK4 . " WHERE {$where} ORDER BY id ASC");
 		$headers   = ['ลำดับ', 'เลขทะเบียน', 'เรื่อง', 'วันที่ส่ง', 'ถึง'];
 		$colWidths = [10, 22, 50, 22, 28];
 		$filename  = "ทะเบียนส่งบุคคล_{$year}.xlsx";
@@ -441,9 +444,10 @@ if ($type === 'tkk2' || $type === 'tkk4') {
 		while ($q && ($r = $db->fetch($q))) {
 			$seq++;
 			$dt = !empty($r['post_date']) ? @ThaiTimeConvert($r['post_date'], '', '') : '-';
+			$dispTabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 			$rowsOut[] = [
 				$seq,
-				(string)($r['tabain'] ?? '-'),
+				$dispTabain,
 				(string)($r['topic'] ?? ''),
 				$dt,
 				(string)($r['group_ska'] ?? '-'),

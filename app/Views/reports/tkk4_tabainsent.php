@@ -79,11 +79,12 @@ $months = [1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ
 						$rid = (int)$r['id'];
 						$rseq = (int)($r['_seq'] ?? 0);
 						$praphet = Security::e($r['praphet'] ?? '1');
+						$tabainDisp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 					?>
 						<tr>
 							<td class="text-center"><input type="checkbox" class="form-check-input mo-reg-check" value="<?= $rid ?>" data-seq="<?= $rseq ?>" aria-label="เลือกเลขส่งที่ <?= $rseq ?>"></td>
 							<td class="text-center text-muted fw-semibold"><?= $rseq ?></td>
-							<td class="fw-medium text-nowrap"><?= Security::e($r['tabain'] ?? '-') ?></td>
+							<td class="fw-medium text-nowrap"><?= Security::e($tabainDisp) ?></td>
 							<td class="text-center"><img src="myoffice/<?= $praphet ?>.png" width="16" height="16" alt=""></td>
 							<td>
 								<a href="popup.php?name=tkk4&amp;file=readtkk4_3&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark">
@@ -117,11 +118,12 @@ $months = [1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ
 						$rid = (int)$r['id'];
 						$rseq = (int)($r['_seq'] ?? 0);
 						$praphet = Security::e($r['praphet'] ?? '1');
+						$tabainDisp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 					?>
 						<tr>
 							<td class="text-center"><input type="checkbox" class="form-check-input mo-reg-check" value="<?= $rid ?>" data-seq="<?= $rseq ?>" aria-label="เลือกเลขส่งที่ <?= $rseq ?>"></td>
 							<td class="text-center text-muted fw-semibold text-nowrap"><?= $rseq ?></td>
-							<td class="fw-medium text-nowrap"><?= Security::e($r['tabain'] ?? '-') ?></td>
+							<td class="fw-medium text-nowrap"><?= Security::e($tabainDisp) ?></td>
 							<td class="text-center"><img src="myoffice/<?= $praphet ?>.png" width="16" height="16" alt=""></td>
 							<td>
 								<a href="popup.php?name=tkk4&amp;file=readtkk4_3&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark">

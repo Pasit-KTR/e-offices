@@ -120,11 +120,15 @@ $pr_lbl = $priorities[$pr_val] ?? 'ปกติ';
 $data_dir = defined('DATA_DIR') ? rtrim((string)DATA_DIR, '/\\') : 'data';
 
 // เลขทะเบียนส่ง (รองรับทั้งกรณี tabain มีเลขแล้ว กับกรณีต้องต่อ tab + idtabain)
-$full_no = trim((string)($doc['tabain'] ?? ''));
 $idtabain = trim((string)($doc['idtabain'] ?? ''));
-$tab_v = trim((string)($doc['tab'] ?? ''));
-if ($idtabain !== '' && substr($full_no, -strlen($idtabain)) !== $idtabain) {
-	$full_no .= $tab_v . $idtabain;
+if (function_exists('mo_tkk4_format_tabain') && !empty($doc)) {
+	$full_no = mo_tkk4_format_tabain($doc, false);
+} else {
+	$full_no = trim((string)($doc['tabain'] ?? ''));
+	$tab_v = trim((string)($doc['tab'] ?? ''));
+	if ($idtabain !== '' && substr($full_no, -strlen($idtabain)) !== $idtabain) {
+		$full_no .= $tab_v . $idtabain;
+	}
 }
 ?>
 <div class="container py-3 px-2 px-md-3" style="max-width:860px;">

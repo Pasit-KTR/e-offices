@@ -74,7 +74,7 @@ $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
  ?>
 <tr bgcolor="#FFFFFF">
 	<td valign="top"><div align="left">&nbsp;<IMG SRC="images/krut.png" width="15"></div></td>
-	<td valign="top"><div align="left">&nbsp;<?php  echo $arr['tkk4']['tabain']; ?></div></td>
+	<td valign="top"><div align="left">&nbsp;<?php echo htmlspecialchars(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], true) : (string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div></td>
     <td valign="top"><IMG SRC="myoffice/<?php  echo $arr['tkk4']['praphet'];?>.png" Width=10 Height=10>&nbsp;&nbsp;<A HREF="popup.php?name=tkk4&file=readtkk4_5&id=<?php  echo $arr['tkk4']['id']; ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600} )" class="highslide"><?php  echo $arr['tkk4']['topic']; ?></A></td>
 	<td valign="top"><div align=center><?php echo ThaiTimeConvert($arr['tkk4']['post_date'],'','');?></div></td>
     <td valign="top"><?php  echo $arr['user']['category_name']; ?></td>

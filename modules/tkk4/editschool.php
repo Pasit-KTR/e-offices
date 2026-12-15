@@ -285,15 +285,66 @@ copy($_FILES["files5"]["tmp_name"], DATA_DIR."/tkk4/$new5_upload");
  }	
 
 //ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$__tmp_tkk4 = is_array($arr['tkk4'] ?? null) ? $arr['tkk4'] : array();
+		$__post_tabain = trim((string)($_POST['TABAIN'] ?? ''));
+		if ($__post_tabain !== '') {
+			$__tmp_tkk4['tabain'] = $__post_tabain;
+		}
+		$__save_tabain = function_exists('mo_tkk4_format_tabain')
+			? mo_tkk4_format_tabain($__tmp_tkk4, false)
+			: $__post_tabain;
+
+		$__save_group_ska = trim((string)($_POST['GROUP_SKA'] ?? ''));
+		if ($__save_group_ska === 'หน่วยงานในระบบ' && isset($_POST['CATEGORY']) && is_array($_POST['CATEGORY'])) {
+			$__sel_ids = array();
+			foreach ($_POST['CATEGORY'] as $__cid) {
+				$__cid_int = intval($__cid);
+				if ($__cid_int > 0) {
+					$__sel_ids[$__cid_int] = $__cid_int;
+				}
+			}
+			if (!empty($__sel_ids)) {
+				$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+				$__sch_order = function_exists('mo_school_order_sql') ? mo_school_order_sql() : 'id ASC';
+				$__q_all_sch = $db->select_query("SELECT id, name FROM " . TB_usersch . " WHERE status='1' ORDER BY {$__sch_order}");
+				$__sch_map = array();
+				while ($__q_all_sch && ($__sr = $db->fetch($__q_all_sch))) {
+					$__sch_map[intval($__sr['id'])] = trim((string)($__sr['name'] ?? ''));
+				}
+				$__total_sch = count($__sch_map);
+				$__names = array();
+				foreach ($__sel_ids as $__sid) {
+					if (isset($__sch_map[$__sid]) && $__sch_map[$__sid] !== '') {
+						$__names[] = $__sch_map[$__sid];
+					}
+				}
+				$__sel_cnt = count($__names);
+				if ($__sel_cnt > 0) {
+					if ($__total_sch > 0 && $__sel_cnt >= $__total_sch) {
+						$__save_group_ska = 'โรงเรียนในสังกัดทุกแห่ง (' . $__sel_cnt . ' แห่ง)';
+					} else {
+						$__joined = implode(', ', $__names);
+						if (mb_strlen($__joined, 'UTF-8') <= 80) {
+							$__save_group_ska = $__joined;
+						} else {
+							$__suffix = ' และอีก ' . ($__sel_cnt - 1) . ' แห่ง';
+							$__max_first = max(10, 80 - mb_strlen($__suffix, 'UTF-8'));
+							$__save_group_ska = mb_substr($__names[0], 0, $__max_first, 'UTF-8') . $__suffix;
+						}
+					}
+				}
+			}
+		}
+
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK4,array(
-			"category"=>",".implode(",", $_POST['CATEGORY']).",",
+			"category"=>",".implode(",", (array)($_POST['CATEGORY'] ?? array())).",",
 			"praphet"=>"$_POST[PRAPHET]",
-			"tabain"=>"$_POST[TABAIN]",
+			"tabain"=>$__save_tabain,
 			"topic"=>"$_POST[TOPIC]",
 			"ska2"=>"$_POST[SKA2]",
 			"kom"=>"$_POST[KOM]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
+			"group_ska"=>$__save_group_ska,
 			"date"=>"$_POST[DATE]",
 			"update_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1",
@@ -344,14 +395,68 @@ if($new5_upload !=""){
 } else {
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		if (empty($arr['tkk4'])) {
+			$__q_tkk4 = $db->select_query("SELECT * FROM " . TB_TKK4 . " WHERE id='" . intval($_GET['id'] ?? 0) . "' LIMIT 1");
+			$arr['tkk4'] = $__q_tkk4 ? $db->fetch($__q_tkk4) : array();
+		}
+		$__tmp_tkk4 = is_array($arr['tkk4'] ?? null) ? $arr['tkk4'] : array();
+		$__post_tabain = trim((string)($_POST['TABAIN'] ?? ''));
+		if ($__post_tabain !== '') {
+			$__tmp_tkk4['tabain'] = $__post_tabain;
+		}
+		$__save_tabain = function_exists('mo_tkk4_format_tabain')
+			? mo_tkk4_format_tabain($__tmp_tkk4, false)
+			: $__post_tabain;
+
+		$__save_group_ska = trim((string)($_POST['GROUP_SKA'] ?? ''));
+		if ($__save_group_ska === 'หน่วยงานในระบบ' && isset($_POST['CATEGORY']) && is_array($_POST['CATEGORY'])) {
+			$__sel_ids = array();
+			foreach ($_POST['CATEGORY'] as $__cid) {
+				$__cid_int = intval($__cid);
+				if ($__cid_int > 0) {
+					$__sel_ids[$__cid_int] = $__cid_int;
+				}
+			}
+			if (!empty($__sel_ids)) {
+				$__sch_order = function_exists('mo_school_order_sql') ? mo_school_order_sql() : 'id ASC';
+				$__q_all_sch = $db->select_query("SELECT id, name FROM " . TB_usersch . " WHERE status='1' ORDER BY {$__sch_order}");
+				$__sch_map = array();
+				while ($__q_all_sch && ($__sr = $db->fetch($__q_all_sch))) {
+					$__sch_map[intval($__sr['id'])] = trim((string)($__sr['name'] ?? ''));
+				}
+				$__total_sch = count($__sch_map);
+				$__names = array();
+				foreach ($__sel_ids as $__sid) {
+					if (isset($__sch_map[$__sid]) && $__sch_map[$__sid] !== '') {
+						$__names[] = $__sch_map[$__sid];
+					}
+				}
+				$__sel_cnt = count($__names);
+				if ($__sel_cnt > 0) {
+					if ($__total_sch > 0 && $__sel_cnt >= $__total_sch) {
+						$__save_group_ska = 'โรงเรียนในสังกัดทุกแห่ง (' . $__sel_cnt . ' แห่ง)';
+					} else {
+						$__joined = implode(', ', $__names);
+						if (mb_strlen($__joined, 'UTF-8') <= 80) {
+							$__save_group_ska = $__joined;
+						} else {
+							$__suffix = ' และอีก ' . ($__sel_cnt - 1) . ' แห่ง';
+							$__max_first = max(10, 80 - mb_strlen($__suffix, 'UTF-8'));
+							$__save_group_ska = mb_substr($__names[0], 0, $__max_first, 'UTF-8') . $__suffix;
+						}
+					}
+				}
+			}
+		}
+
 	$db->update_db(TB_TKK4,array(
-			"category"=>",".implode(",", $_POST['CATEGORY']).",",
+			"category"=>",".implode(",", (array)($_POST['CATEGORY'] ?? array())).",",
 			"praphet"=>"$_POST[PRAPHET]",
-			"tabain"=>"$_POST[TABAIN]",
+			"tabain"=>$__save_tabain,
 			"topic"=>"$_POST[TOPIC]",
 			"ska2"=>"$_POST[SKA2]",
 			"kom"=>"$_POST[KOM]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
+			"group_ska"=>$__save_group_ska,
 			"date"=>"$_POST[DATE]",
 			"post_date"=>"".TIMESTAMP."",
 			"update_date"=>"".TIMESTAMP."",
@@ -429,6 +534,9 @@ $query = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['t
 $arr['category'] = $db->fetch($query);
 		$db->closedb ();
 		$__cur_date = !empty($arr['tkk4']['date']) ? trim((string)$arr['tkk4']['date']) : (!empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d'));
+		$__full_tabain = function_exists('mo_tkk4_format_tabain')
+			? mo_tkk4_format_tabain($arr['tkk4'] ?? array(), false)
+			: trim((string)($arr['tkk4']['tabain'] ?? ''));
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$__amps = array();
 		$query1 = $db->select_query("SELECT * FROM ".TB_AMP_CAT." ");
@@ -445,7 +553,7 @@ $arr['category'] = $db->fetch($query);
 		?>
 <div class="container-md py-3 px-2 px-md-3" style="max-width:860px;">
 	<form name="myform" method="post" action="?name=tkk4&file=editschool&op=tkk4_edit&action=edit&id=<?=htmlspecialchars((string)($_GET['id'] ?? ''), ENT_QUOTES, 'UTF-8');?>" enctype="multipart/form-data" id="myform">
-		<input type="hidden" name="TABAIN" value="<?=htmlspecialchars((string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
+		<input type="hidden" name="TABAIN" value="<?=htmlspecialchars($__full_tabain, ENT_QUOTES, 'UTF-8');?>">
 		<input type="hidden" name="PRAPHET" value="<?=htmlspecialchars((string)($arr['tkk4']['praphet'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
 		<input type="hidden" name="NAMECOME" value="1">
 		<input type="hidden" name="KOM" value="<?=htmlspecialchars((string)($arr['tkk4']['kom'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
@@ -458,7 +566,7 @@ $arr['category'] = $db->fetch($query);
 					<div class="text-muted small">แก้ไขรายละเอียดผู้รับและไฟล์แนบ</div>
 				</div>
 				<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fs-6">
-					ที่ <?=htmlspecialchars((string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8');?>
+					ที่ <?=htmlspecialchars($__full_tabain, ENT_QUOTES, 'UTF-8');?>
 				</span>
 			</div>
 			<div class="card-body p-3 p-md-4">

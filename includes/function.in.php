@@ -3327,5 +3327,69 @@ function mo_sort_thai_rows(array $rows, $field = 'category_name') {
 	return $rows;
 }
 
+if (!function_exists('mo_tkk4_is_attached')) {
+	/**
+	 * ตรวจว่าหนังสือส่ง tkk4 แนบไฟล์หรือส่งออกแล้วหรือไม่
+	 */
+	function mo_tkk4_is_attached($row) {
+		if (!is_array($row)) return false;
+		foreach (array('full_text', 'full_texts', 'full_textu', 'full_texto', 'full_texty') as $col) {
+			if (trim((string)($row[$col] ?? '')) !== '') {
+				return true;
+			}
+		}
+		if ((string)($row['ska2'] ?? '') === '1') {
+			return true;
+		}
+		return false;
+	}
+}
+
+if (!function_exists('mo_tkk4_format_tabain')) {
+	/**
+	 * จัดรูปแบบเลขหนังสือส่ง tkk4 ให้ครบ (prefix + tab + idtabain)
+	 * @param array $row แถวข้อมูลจาก web_tkk4
+	 * @param bool  $onlyWhenSent ถ้า true จะเติมเลขเฉพาะรายการที่แนบไฟล์/ส่งแล้ว (คงค่า prefix เดิมไว้สำหรับรายการรอแนบไฟล์)
+	 */
+	function mo_tkk4_format_tabain($row, $onlyWhenSent = true) {
+		if (!is_array($row)) return '-';
+		$tabain   = trim((string)($row['tabain'] ?? ''));
+		$idtabain = trim((string)($row['idtabain'] ?? ''));
+		$tab      = trim((string)($row['tab'] ?? ''));
+		$prefix   = defined('WEB_ADDRESS') ? trim((string)WEB_ADDRESS) : '';
+
+		if ($onlyWhenSent && !mo_tkk4_is_attached($row)) {
+			return $tabain !== '' ? $tabain : ($prefix !== '' ? $prefix : '-');
+		}
+
+		if ($tabain === '' && $prefix !== '') {
+			$tabain = $prefix;
+		}
+
+		if ($idtabain !== '') {
+			$thaiToArabic = array('๐'=>'0','๑'=>'1','๒'=>'2','๓'=>'3','๔'=>'4','๕'=>'5','๖'=>'6','๗'=>'7','๘'=>'8','๙'=>'9');
+			$normTabain   = strtr($tabain, $thaiToArabic);
+			$normId       = strtr($idtabain, $thaiToArabic);
+			$idLen        = strlen($normId);
+
+			if (strpos($normTabain, '/') !== false) {
+				$alreadyHas = (bool)preg_match('/\/\D*\d+/', $normTabain);
+			} else {
+				$alreadyHas = ($idLen > 0 && substr($normTabain, -$idLen) === $normId);
+			}
+
+			if (!$alreadyHas) {
+				if ($tab !== '' && mb_substr($tabain, -mb_strlen($tab, 'UTF-8'), null, 'UTF-8') === $tab) {
+					$tabain .= $idtabain;
+				} else {
+					$tabain .= $tab . $idtabain;
+				}
+			}
+		}
+
+		return $tabain !== '' ? $tabain : '-';
+	}
+}
+
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>

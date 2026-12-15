@@ -57,7 +57,7 @@ if(!$arr['tkk4']['id']){
 	<BR>
 	<IMG SRC="images/crut.png">
 	<BR>
-	<FONT COLOR="#000000" >เลขทะเบียน :  <?=$arr['tkk4']['tabain'];?>
+	<FONT COLOR="#000000" >เลขทะเบียน :  <?= htmlspecialchars(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], false) : (string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8');?>
 	<BR>
 	<FONT COLOR="#000000">เรื่อง : <?=$arr['tkk4']['topic'];?> 
 	<BR>

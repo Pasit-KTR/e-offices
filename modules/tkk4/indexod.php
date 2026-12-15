@@ -52,8 +52,12 @@ $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
  <?php 
 		if(($arr['tkk4']['id']!=$arr['comment']['tkk4_id'])AND($arr['user']['sangkad']!=$arr['comment']['catno'])){ 	  
 ?>
+			<?php
+				$__tabain_od = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], false) : trim((string)($arr['tkk4']['tabain'] ?? ''));
+				$__tabain_od_disp = ($__tabain_od !== '' && strpos($__tabain_od, 'ศธ') !== 0) ? ('ศธ ' . $__tabain_od) : $__tabain_od;
+			?>
 			<tr bgcolor="#FFFFFF">
-			<td valign="top"align="center" ><font color="#FF0000">&nbsp;ศธ <?php echo$arr['tkk4']['tabain'];?></font></td> 
+			<td valign="top"align="center" ><font color="#FF0000">&nbsp;<?php echo htmlspecialchars($__tabain_od_disp, ENT_QUOTES, 'UTF-8');?></font></td> 
 			<td valign="top"><img src="images/krut.png" width=15 align="absmidd">&nbsp;&nbsp;<font color="#FF0000"><?php echo $arr['tkk4']['topic'];?></font></td>
 			<td valign="top"><CENTER><font color="#FF0000"><?php echo ThaiTimeConvert($arr['tkk4']['post_date'],'','');?></font></CENTER></td>
 			<td valign="top"><CENTER><font color="#FF0000"><?php  echo $arr['user']['category_name'];?><br>โทร : <?php  echo $arr['user']['tel'];?></font></CENTER></td>

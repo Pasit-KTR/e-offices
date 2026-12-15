@@ -37,7 +37,7 @@ $arr['user'] = $db->fetch($query);
 </tr>
 <tr>
     <td width="500"  colspan="5"> 
-<FONT COLOR="#000000" >เลขทะเบียน :  <?php echo $arr['tkk4']['tabain'];?>
+<FONT COLOR="#000000" >เลขทะเบียน :  <?php echo htmlspecialchars(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], true) : (string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8');?>
 	<BR>
 	<FONT COLOR="#000000">เรื่อง : <?php echo $arr['tkk4']['topic'];?>
 	<BR>

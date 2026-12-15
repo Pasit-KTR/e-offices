@@ -33,7 +33,7 @@ $_GET['id'] = intval($_GET['id']);
 		$arr['user'] = $db->fetch($query);
 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$query = $db->select_query("SELECT  id, tabain, topic, kom, group_ska, posted,  post_date, full_text, full_texts, full_textu, full_texto,  full_texty, UNIX_TIMESTAMP(date) AS date2 FROM ".TB_TKK4." WHERE id='".$_GET['id']."' ");
+$query = $db->select_query("SELECT  id, idtabain, tab, ska2, tabain, topic, kom, group_ska, posted,  post_date, full_text, full_texts, full_textu, full_texto,  full_texty, UNIX_TIMESTAMP(date) AS date2 FROM ".TB_TKK4." WHERE id='".$_GET['id']."' ");
 $arr['tkk4'] = $db->fetch($query);
 
 $query = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['tkk4']['kom']."'  ");
@@ -81,7 +81,7 @@ if(!$arr['tkk4']['id']){
     <td width="700" background="images/1234.jpg" colspan="5"> 
 	<IMG SRC="images/crut.png">
 	<BR>
-	<FONT COLOR="#000000" >เลขทะเบียน :  <?php echo thainumDigit($arr['tkk4']['tabain']);?>
+	<FONT COLOR="#000000" >เลขทะเบียน :  <?php echo thainumDigit(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], false) : (string)($arr['tkk4']['tabain'] ?? ''));?>
 	<BR>
 	<FONT COLOR="#000000">เรื่อง : <?php echo thainumDigit($arr['tkk4']['topic']);?>
 	<BR>

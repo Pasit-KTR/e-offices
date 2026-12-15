@@ -67,7 +67,7 @@ while($arr['tkk4'] = $db->fetch($res['tkk4'])){
 ?>
 <tr bgcolor="#FFFFFF">
 	<td valign="top"><div align="left">&nbsp;<?php  echo $arr['tkk4']['idtabain']; ?></div></td>
-	<td valign="top"><div align="left">&nbsp;<?php  echo $arr['tkk4']['tabain']; ?></div></td>
+	<td valign="top"><div align="left">&nbsp;<?php echo htmlspecialchars(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], true) : (string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div></td>
 	<td valign="top"><div align="left">&nbsp;&nbsp;<A HREF="?name=tkk4&file=readtkk4_3&id=<?php  echo $arr['tkk4']['id']; ?>">&nbsp;<?php echo $arr['tkk4']['topic']; ?></A></div></td>
 		<td align="center" valign="top"><?php echo thai_date_short(strtotime($arr['tkk4']['date']),'','');?></td>
 	<td valign="top"><div align="left">&nbsp;<?=WEB_AREA;?></div></td>

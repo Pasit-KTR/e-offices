@@ -20,7 +20,7 @@ $goto = ($page - 1) * $limit;
 
 $where_join = "c.catno = '{$sch_id}'";
 if ($search !== '') {
-	$where_join .= " AND (a.tabain LIKE '%{$s_esc}%' OR a.topic LIKE '%{$s_esc}%')";
+	$where_join .= " AND (a.idtabain LIKE '%{$s_esc}%' OR a.tabain LIKE '%{$s_esc}%' OR a.topic LIKE '%{$s_esc}%')";
 }
 
 $q_cnt = $db->select_query(
@@ -114,8 +114,8 @@ $db->closedb();
 						$rid = intval($r['id']);
 						$cid = intval($r['cat'] ?? 0);
 						$pr  = htmlspecialchars((string)($r['praphet'] ?? '1'), ENT_QUOTES, 'UTF-8');
-						$tabain = trim((string)($r['tabain'] ?? ''));
-						$tabain_disp = ($tabain !== '' && strpos($tabain, 'ศธ') !== 0) ? ('ศธ ' . $tabain) : ($tabain !== '' ? $tabain : '-');
+						$tabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, false) : trim((string)($r['tabain'] ?? ''));
+						$tabain_disp = ($tabain !== '' && $tabain !== '-' && strpos($tabain, 'ศธ') !== 0) ? ('ศธ ' . $tabain) : ($tabain !== '' ? $tabain : '-');
 						$s_name = $senders[$cid]['name'] ?? '-';
 						$s_tel  = $senders[$cid]['tel'] ?? '';
 					?>
@@ -156,8 +156,8 @@ $db->closedb();
 					<?php foreach ($rows as $r):
 						$rid = intval($r['id']);
 						$pr  = htmlspecialchars((string)($r['praphet'] ?? '1'), ENT_QUOTES, 'UTF-8');
-						$tabain = trim((string)($r['tabain'] ?? ''));
-						$tabain_disp = ($tabain !== '' && strpos($tabain, 'ศธ') !== 0) ? ('ศธ ' . $tabain) : ($tabain !== '' ? $tabain : '-');
+						$tabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, false) : trim((string)($r['tabain'] ?? ''));
+						$tabain_disp = ($tabain !== '' && $tabain !== '-' && strpos($tabain, 'ศธ') !== 0) ? ('ศธ ' . $tabain) : ($tabain !== '' ? $tabain : '-');
 					?>
 						<tr>
 							<td class="fw-medium text-nowrap"><?= htmlspecialchars($tabain_disp, ENT_QUOTES, 'UTF-8') ?></td>

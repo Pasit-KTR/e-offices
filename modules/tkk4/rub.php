@@ -17,7 +17,7 @@ $goto = ($page - 1) * $limit;
 
 $where_join = "c.catno = '{$sch_id}'";
 if ($search !== '') {
-	$where_join .= " AND (a.tabain LIKE '%{$s_esc}%' OR a.topic LIKE '%{$s_esc}%')";
+	$where_join .= " AND (a.idtabain LIKE '%{$s_esc}%' OR a.tabain LIKE '%{$s_esc}%' OR a.topic LIKE '%{$s_esc}%')";
 }
 
 $q_cnt = $db->select_query(
@@ -113,9 +113,10 @@ $db->closedb();
 						$pr  = htmlspecialchars((string)($r['praphet'] ?? '1'), ENT_QUOTES, 'UTF-8');
 						$s_name = $senders[$cid]['name'] ?? '-';
 						$s_tel  = $senders[$cid]['tel'] ?? '';
+						$tabain_disp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, false) : (string)($r['tabain'] ?? '-');
 					?>
 						<tr>
-							<td class="fw-medium text-nowrap"><?= htmlspecialchars((string)($r['tabain'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+							<td class="fw-medium text-nowrap"><?= htmlspecialchars($tabain_disp, ENT_QUOTES, 'UTF-8') ?></td>
 							<td class="text-center"><img src="myoffice/<?= $pr ?>.png" width="16" height="16" alt=""></td>
 							<td>
 								<a href="popup.php?name=tkk4&amp;file=readtkk4_2&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark">
@@ -151,9 +152,10 @@ $db->closedb();
 					<?php foreach ($rows as $r):
 						$rid = intval($r['id']);
 						$pr  = htmlspecialchars((string)($r['praphet'] ?? '1'), ENT_QUOTES, 'UTF-8');
+						$tabain_disp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, false) : (string)($r['tabain'] ?? '-');
 					?>
 						<tr>
-							<td class="fw-medium text-nowrap"><?= htmlspecialchars((string)($r['tabain'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+							<td class="fw-medium text-nowrap"><?= htmlspecialchars($tabain_disp, ENT_QUOTES, 'UTF-8') ?></td>
 							<td class="text-center"><img src="myoffice/<?= $pr ?>.png" width="16" height="16" alt=""></td>
 							<td>
 								<a href="popup.php?name=tkk4&amp;file=readtkk4_2&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark">

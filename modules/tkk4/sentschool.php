@@ -21,7 +21,7 @@ if ($year_name !== '') {
 	$where_sql .= " AND year='{$year_esc}'";
 }
 if ($search_q !== '') {
-	$where_sql .= " AND (tabain LIKE '%{$search_esc}%' OR topic LIKE '%{$search_esc}%' OR group_ska LIKE '%{$search_esc}%')";
+	$where_sql .= " AND (idtabain LIKE '%{$search_esc}%' OR tabain LIKE '%{$search_esc}%' OR topic LIKE '%{$search_esc}%' OR group_ska LIKE '%{$search_esc}%')";
 }
 
 $limit = 15;
@@ -93,9 +93,12 @@ $base_url = '?name=tkk4&file=sentschool&category=' . $uid . ($search_q !== '' ? 
 					<?php foreach ($rows as $r):
 						$rid = intval($r['id']);
 						$dt = !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '') : '-';
+						$tabain_disp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
+						$is_attached = function_exists('mo_tkk4_is_attached') ? mo_tkk4_is_attached($r) : ((string)($r['ska2'] ?? '') === '1' || trim((string)($r['full_text'] ?? '')) !== '');
+						$is_waiting_edit = ((string)($r['ska2'] ?? '') === '2');
 					?>
 						<tr>
-							<td class="small fw-medium text-nowrap"><?= htmlspecialchars((string)($r['tabain'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+							<td class="small fw-medium text-nowrap"><?= htmlspecialchars($tabain_disp, ENT_QUOTES, 'UTF-8') ?></td>
 							<td>
 								<a href="popup.php?name=tkk4&file=readtkk4_1&id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 1024, objectHeight: 720 })" class="highslide text-decoration-none fw-medium text-dark d-inline-flex align-items-start gap-2">
 									<img src="images/krut.png" width="15" alt="" class="mt-1 flex-shrink-0">
@@ -106,7 +109,13 @@ $base_url = '?name=tkk4&file=sentschool&category=' . $uid . ($search_q !== '' ? 
 							<td class="small text-secondary"><?= htmlspecialchars((string)($r['group_ska'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
 							<td class="text-center">
 								<?php if (!mo_is_readonly_year()): ?>
-									<a href="?name=tkk4&amp;file=editbackschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold">ดึงกลับ</a>
+									<?php if ($is_waiting_edit): ?>
+										<a href="?name=tkk4&amp;file=editschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold text-nowrap">✏️ แก้ไข</a>
+									<?php elseif (!$is_attached): ?>
+										<a href="?name=tkk4&amp;file=addschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-primary btn-sm py-0 px-2 fw-semibold text-nowrap">📎 แนบไฟล์</a>
+									<?php else: ?>
+										<a href="?name=tkk4&amp;file=editbackschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold text-nowrap">ดึงกลับ</a>
+									<?php endif; ?>
 								<?php else: ?>
 									<span class="text-muted small">-</span>
 								<?php endif; ?>
@@ -123,11 +132,14 @@ $base_url = '?name=tkk4&file=sentschool&category=' . $uid . ($search_q !== '' ? 
 			<?php foreach ($rows as $r):
 				$rid = intval($r['id']);
 				$dt = !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '') : '-';
+				$tabain_disp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
+				$is_attached = function_exists('mo_tkk4_is_attached') ? mo_tkk4_is_attached($r) : ((string)($r['ska2'] ?? '') === '1' || trim((string)($r['full_text'] ?? '')) !== '');
+				$is_waiting_edit = ((string)($r['ska2'] ?? '') === '2');
 			?>
 				<div class="card border-0 shadow-sm mb-2 rounded-3 mo-mobile-card">
 					<div class="card-body p-3">
 						<div class="d-flex align-items-center justify-content-between gap-2 mb-1 small text-muted">
-							<strong>เลขที่ <?= htmlspecialchars((string)($r['tabain'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong>
+							<strong>เลขที่ <?= htmlspecialchars($tabain_disp, ENT_QUOTES, 'UTF-8') ?></strong>
 							<span><?= $dt ?></span>
 						</div>
 						<a href="popup.php?name=tkk4&file=readtkk4_1&id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 1024, objectHeight: 720 })" class="highslide text-decoration-none fw-bold text-dark d-block mb-1" style="line-height:1.45;">
@@ -136,7 +148,13 @@ $base_url = '?name=tkk4&file=sentschool&category=' . $uid . ($search_q !== '' ? 
 						<div class="small text-secondary">ถึง: <?= htmlspecialchars((string)($r['group_ska'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
 						<?php if (!mo_is_readonly_year()): ?>
 							<div class="mt-2 pt-2 border-top">
-								<a href="?name=tkk4&amp;file=editbackschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-warning btn-sm w-100 py-2 fw-semibold">ดึงกลับ</a>
+								<?php if ($is_waiting_edit): ?>
+									<a href="?name=tkk4&amp;file=editschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-primary btn-sm w-100 py-2 fw-semibold">✏️ แก้ไข</a>
+								<?php elseif (!$is_attached): ?>
+									<a href="?name=tkk4&amp;file=addschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-primary btn-sm w-100 py-2 fw-semibold">📎 แนบไฟล์</a>
+								<?php else: ?>
+									<a href="?name=tkk4&amp;file=editbackschool&amp;op=tkk4_edit&amp;id=<?= $rid ?>" class="btn btn-outline-warning btn-sm w-100 py-2 fw-semibold">ดึงกลับ</a>
+								<?php endif; ?>
 							</div>
 						<?php endif; ?>
 					</div>

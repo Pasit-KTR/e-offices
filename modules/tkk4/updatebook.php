@@ -71,7 +71,7 @@ while($arr['tkk4'] = $db->fetch($query1))
 <img src="images/no.gif" width="15"height="20">
      </td> 
 <td valign="top" align="left" >
-<?php echo $arr['tkk4']['tabain'];?>
+<?php echo htmlspecialchars(function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($arr['tkk4'], false) : (string)($arr['tkk4']['tabain'] ?? ''), ENT_QUOTES, 'UTF-8');?>
       </td> 
      <td valign="top"><?php echo $arr['tkk4']['topic'];?></td>
           <td ><CENTER>

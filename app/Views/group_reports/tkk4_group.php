@@ -60,11 +60,12 @@ use App\Core\Security;
 						$rid = (int)$r['id'];
 						$rseq = (int)($r['_seq'] ?? 0);
 						$praphet = Security::e($r['praphet'] ?? '1');
+						$tabainDisp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 					?>
 						<tr>
 							<td class="text-center"><input type="checkbox" class="form-check-input mo-reg-check" value="<?= $rid ?>" data-seq="<?= $rseq ?>" aria-label="เลือกลำดับที่ <?= $rseq ?>"></td>
 							<td class="text-center fw-bold text-primary"><?= $rseq ?></td>
-							<td class="fw-medium text-nowrap"><?= Security::e($r['tabain'] ?? '-') ?></td>
+							<td class="fw-medium text-nowrap"><?= Security::e($tabainDisp) ?></td>
 							<td>
 								<a href="popup.php?name=tkk4&amp;file=readtkk4_5&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide text-decoration-none fw-medium text-dark d-inline-flex align-items-start gap-2">
 									<img src="myoffice/<?= $praphet ?>.png" width="14" height="14" alt="" class="mt-1 flex-shrink-0">
@@ -91,13 +92,14 @@ use App\Core\Security;
 				$rid = (int)$r['id'];
 				$rseq = (int)($r['_seq'] ?? 0);
 				$praphet = Security::e($r['praphet'] ?? '1');
+				$tabainDisp = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($r, true) : (string)($r['tabain'] ?? '-');
 			?>
 				<div class="card border-0 shadow-sm mb-2">
 					<div class="card-body p-3">
 						<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1 small">
 							<div class="d-flex align-items-center gap-2">
 								<input type="checkbox" class="form-check-input mt-0 mo-reg-check" value="<?= $rid ?>" data-seq="<?= $rseq ?>" aria-label="เลือกลำดับที่ <?= $rseq ?>">
-								<span class="badge text-bg-light border text-primary fw-semibold">ลำดับ <?= $rseq ?> · <?= Security::e($r['tabain'] ?? '-') ?></span>
+								<span class="badge text-bg-light border text-primary fw-semibold">ลำดับ <?= $rseq ?> · <?= Security::e($tabainDisp) ?></span>
 							</div>
 							<span class="text-muted"><?= !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '') : '-' ?></span>
 						</div>

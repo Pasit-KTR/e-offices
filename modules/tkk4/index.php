@@ -74,7 +74,7 @@ $db->closedb();
 						$cid    = intval($d['cat'] ?? 0);
 						$s_name = $senders[$cid]['name'] ?? '-';
 						$s_tel  = $senders[$cid]['tel'] ?? '';
-						$tabain = trim((string)($d['tabain'] ?? ''));
+						$tabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($d, false) : trim((string)($d['tabain'] ?? ''));
 						$tabain_disp = (strpos($tabain, 'ศธ') === 0) ? $tabain : ('ศธ ' . $tabain);
 						$date_disp = !empty($d['date']) ? thai_date_fullmonth(strtotime((string)$d['date'])) : '-';
 					?>
@@ -136,7 +136,7 @@ $db->closedb();
 				$cid    = intval($d['cat'] ?? 0);
 				$s_name = $senders[$cid]['name'] ?? '-';
 				$s_tel  = $senders[$cid]['tel'] ?? '';
-				$tabain = trim((string)($d['tabain'] ?? ''));
+				$tabain = function_exists('mo_tkk4_format_tabain') ? mo_tkk4_format_tabain($d, false) : trim((string)($d['tabain'] ?? ''));
 				$tabain_disp = (strpos($tabain, 'ศธ') === 0) ? $tabain : ('ศธ ' . $tabain);
 				$date_disp = !empty($d['date']) ? thai_date_fullmonth(strtotime((string)$d['date'])) : '-';
 			?>
