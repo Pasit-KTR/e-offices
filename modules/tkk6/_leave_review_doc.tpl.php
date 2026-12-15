@@ -46,7 +46,10 @@ $fmt_thai_date = function ($val) {
 	if ($s === '' || $s === '0000-00-00') return '-';
 	$ts = strtotime($s);
 	if ($ts === false) return '-';
-	return thainumDigit((string)thai_date_fullmonth($ts));
+	$raw = html_entity_decode((string)thai_date_fullmonth($ts), ENT_QUOTES, 'UTF-8');
+	$raw = str_replace(array('&nbsp;', "\xC2\xA0"), ' ', $raw);
+	$raw = trim(preg_replace('/\s+/u', ' ', $raw));
+	return thainumDigit($raw);
 };
 $fmt_num = function ($n) {
 	$v = round((float)$n, 1);
@@ -143,13 +146,15 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 	width: 100%;
 	border-collapse: collapse;
 	margin-bottom: 4mm;
-	font-size: 14pt !important;
-	line-height: 1.15 !important;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-stats-table th,
 .tkk6-stats-table td {
 	border: 1px solid #000000;
-	padding: 3px 6px;
+	padding: 4px 6px;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 	color: #000000;
 	vertical-align: middle;
 }
@@ -167,6 +172,9 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 	vertical-align: top;
 	padding-top: 4mm;
 	text-align: left;
+	font-size: 16pt !important;
+	line-height: 1.3 !important;
+	color: #000000;
 }
 .tkk6-comment-item {
 	padding-bottom: 2.5mm;
@@ -187,14 +195,14 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 	border-radius: 10px;
 	padding: 14px 16px;
 	margin-top: 12px;
-	font-size: 14px;
-	line-height: 1.5;
+	font-size: 16pt !important;
+	line-height: 1.35 !important;
 	color: #1e293b;
 	text-align: left;
 }
 .tkk6-action-card .tkk6-action-title {
 	font-weight: 700;
-	font-size: 15px;
+	font-size: 16pt !important;
 	color: #0f172a;
 	padding-bottom: 8px;
 	margin-bottom: 10px;
@@ -203,16 +211,30 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 .tkk6-action-card .tkk6-pick-group {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px 14px;
+	gap: 8px 16px;
 	margin-bottom: 10px;
 }
 .tkk6-action-card .tkk6-pick-item {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
+	font-size: 16pt !important;
 	font-weight: 600;
 	cursor: pointer;
 	margin: 0;
+}
+.tkk6-action-card .tkk6-pick-item input[type="checkbox"],
+.tkk6-action-card .tkk6-pick-item input[type="radio"] {
+	width: 18px;
+	height: 18px;
+}
+.tkk6-action-card label,
+.tkk6-action-card select,
+.tkk6-action-card textarea,
+.tkk6-action-card button,
+.tkk6-action-card .btn {
+	font-size: 16pt !important;
+	line-height: 1.35 !important;
 }
 .tkk6-action-card .tkk6-recipient-box {
 	background: #ffffff;
@@ -229,7 +251,7 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 	gap: 8px;
 	padding: 4px 2px;
 	border-bottom: 1px dashed #e2e8f0;
-	font-size: 13.5px;
+	font-size: 15pt !important;
 }
 .tkk6-action-card .tkk6-recipient-row:last-child {
 	border-bottom: none;
@@ -249,16 +271,42 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 @media print {
 	@page {
 		size: A4;
-		margin: <?=$__pm['top_css'];?> <?=$__pm['right_css'];?> <?=$__pm['bottom_css'];?> <?=$__pm['left_css'];?>;
+		margin: <?=$__pm['top_css'];?> 0 0 0;
+		@top-left { content: none; }
+		@top-center { content: none; }
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: <?=$__pm['right_css'];?>;
+			padding-bottom: <?=$__pm['top_right_pb_css'];?>;
+		}
+		@bottom-left { content: none; }
+		@bottom-center { content: none; }
+		@bottom-right { content: none; }
 	}
-	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
-	.noprint, .mo-footer, .mo-header, nav, header, footer { display: none !important; }
-	.tkk6-review-wrap { max-width: none !important; margin: 0 !important; }
+	html, body {
+		background: #ffffff !important;
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+	.noprint, .mo-footer, .mo-header, .mo-topbar, .mo-sidebar, .navbar, .sidebar, aside, nav, header, footer, .tkk6-action-card {
+		display: none !important;
+	}
+	.tkk6-review-wrap {
+		max-width: none !important;
+		width: 100% !important;
+		margin: 0 !important;
+		padding: 0 !important;
+	}
 	.tkk6-print-shell {
 		border: none !important;
 		box-shadow: none !important;
-		padding: 0 !important;
 		border-radius: 0 !important;
+		margin: 0 !important;
+		padding: 0 <?=$__pm['right_css'];?> <?=$__pm['bottom_css'];?> <?=$__pm['left_css'];?> !important;
 	}
 }
 </style>
@@ -408,7 +456,7 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 								$r1 = (float)($review_stats['rest1'] ?? 0);
 							?>
 								<tr>
-									<td style="text-align: left; font-weight: 700;">ลาพักผ่อน</td>
+									<td style="text-align: center; font-weight: 700;">ลาพักผ่อน</td>
 									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0)); ?></td>
 									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r1)); ?></td>
 									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0 + $r1)); ?></td>
@@ -508,6 +556,10 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 					<?php if (!empty($review_comments)): ?>
 						<?php foreach ($review_comments as $cmt):
 							$actor = is_array($cmt['_actor'] ?? null) ? $cmt['_actor'] : array();
+							$cmt_laysen_file = trim((string)($actor['laysen'] ?? ''));
+							if ($cmt_laysen_file === '' && !empty($cmt['laysen1'])) {
+								$cmt_laysen_file = intval($cmt['laysen1']) . '.jpg';
+							}
 						?>
 							<div class="tkk6-comment-item" style="text-align: center;">
 								<?php if (!empty($cmt['detail'])): ?>
@@ -516,11 +568,20 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 								<?php if (!empty($cmt['comment1'])): ?>
 									<div><?= $esc($cmt['comment1']); ?></div>
 								<?php endif; ?>
-								<?php if (!empty($actor['name'])): ?>
-									<div class="tkk6-label"><?= $esc($actor['name']); ?></div>
+								<?php if ($cmt_laysen_file !== '' && is_file('laysen/' . $cmt_laysen_file)): ?>
+									<div style="margin: 2px 0;"><img src="laysen/<?= $esc($cmt_laysen_file); ?>" alt="" class="tkk6-sign-img"></div>
 								<?php endif; ?>
-								<?php if (!empty($cmt['post_date'])): ?>
-									<div><?= $esc(thainumDigit((string)ThaiTimeConvert($cmt['post_date'], '1', ''))); ?></div>
+								<?php if (!empty($actor['name'])): ?>
+									<div class="tkk6-label">(<?= $esc($actor['name']); ?>)</div>
+								<?php endif; ?>
+								<?php if (!empty($actor['posit'])): ?>
+									<div><?= $esc($actor['posit']); ?></div>
+								<?php endif; ?>
+								<?php if (!empty($cmt['post_date'])):
+									$cmt_dt_raw = html_entity_decode((string)ThaiTimeConvert($cmt['post_date'], '1', ''), ENT_QUOTES, 'UTF-8');
+									$cmt_dt_raw = trim(preg_replace('/\s+/u', ' ', str_replace(array('&nbsp;', "\xC2\xA0"), ' ', $cmt_dt_raw)));
+								?>
+									<div><?= $esc(thainumDigit($cmt_dt_raw)); ?></div>
 								<?php endif; ?>
 							</div>
 						<?php endforeach; ?>

@@ -2,8 +2,8 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once __DIR__ . '/holiday_helper.php';
 
-$op     = (string)($_GET['op'] ?? '');
-$action = (string)($_GET['action'] ?? '');
+$op     = trim((string)($_GET['op'] ?? ''));
+$action = trim((string)($_GET['action'] ?? ''));
 $rec_id = intval($_GET['id'] ?? 0);
 
 if ($op === 'tkk6_edit' && $action === 'edit') {
@@ -15,7 +15,17 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 
 		$comm_val = trim((string)($_POST['COMMENT1'] ?? '3'));
 		$cat_val  = trim((string)($_POST['CATEGORY'] ?? ''));
-		$yr_val   = trim((string)($_POST['YEARLA'] ?? ($old_row['yearla'] ?? '')));
+		$route_target = trim((string)($_POST['ROUTE_TARGET'] ?? ''));
+		if ($route_target !== '' && strpos($route_target, ':') !== false) {
+			list($rt_comm, $rt_cat) = explode(':', $route_target, 2);
+			$rt_comm = trim($rt_comm);
+			$rt_cat  = trim($rt_cat);
+			if (in_array($rt_comm, array('5', '7', '9'), true) && $rt_cat !== '') {
+				$comm_val = $rt_comm;
+				$cat_val  = $rt_cat;
+			}
+		}
+		$yr_val = trim((string)($_POST['YEARLA'] ?? ($old_row['yearla'] ?? '')));
 		if ($comm_val === '3') {
 			$cat_val = 'LA_POOL';
 		}
@@ -32,9 +42,10 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			'yearla'         => $yr_val,
 			'comment1'       => $comm_val,
 			'laysen2'        => (string)intval($cur_u['id'] ?? ($_POST['LAYSEN2'] ?? 0)),
+			'namecom'        => (string)($cur_u['category_name'] ?? ''),
+			'update_date'    => (string)TIMESTAMP,
 			'enable_comment' => '1',
 		);
-		// เจ้าหน้าที่วันลาต้องแก้วันที่ไม่ได้ (อัปเดตวันที่ได้เฉพาะขั้นตอนก่อนถึงเจ้าหน้าที่วันลา)
 		if (!$was_la_officer_step) {
 			$update_data['numpoi'] = trim((string)($_POST['NUMPOI'] ?? ($old_row['numpoi'] ?? '')));
 			$update_data['date1']  = trim((string)($_POST['DATE1'] ?? ($old_row['date1'] ?? '')));
@@ -45,24 +56,20 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$db->closedb();
 
 		$next_url = '?name=tkk6&op=tkk6_read&category=' . intval($cur_u['id'] ?? 0);
+		$done_msg = 'บันทึกเสนอใบขออนุญาตลาเรียบร้อยแล้ว';
+		if ($comm_val === '3') {
+			$done_msg = 'นำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว';
+		} elseif ($comm_val === '5') {
+			$done_msg = 'บันทึกเสนอผู้อำนวยการกลุ่มเรียบร้อยแล้ว';
+		} elseif ($comm_val === '7') {
+			$done_msg = 'บันทึกเสนอรองผู้อำนวยการเรียบร้อยแล้ว';
+		} elseif ($comm_val === '9') {
+			$done_msg = 'บันทึกเสนอผู้อำนวยการสำนักงานเรียบร้อยแล้ว';
+		}
 		if (function_exists('mo_ui_result_card')) {
-			mo_ui_result_card(
-				$comm_val === '3' ? 'นำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว' : 'บันทึกเสนอผู้อนุญาตการลาเรียบร้อยแล้ว',
-				$next_url,
-				'success',
-				1
-			);
+			mo_ui_result_card($done_msg, $next_url, 'success', 1);
 		} else {
-			?>
-			<div class="container py-5 text-center" style="max-width:480px;">
-				<div class="card border-0 shadow-sm p-4" style="border-radius:14px;">
-					<div class="mb-2" style="font-size:2.2rem;">✅</div>
-					<h5 class="fw-bold text-success mb-2"><?= $comm_val === '3' ? 'นำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว' : 'บันทึกเสนอผู้อนุญาตการลาเรียบร้อยแล้ว' ?></h5>
-					<div class="text-muted small">กำลังนำทางกลับ...</div>
-				</div>
-			</div>
-			<meta http-equiv="refresh" content="1;url=<?= htmlspecialchars($next_url, ENT_QUOTES, 'UTF-8') ?>">
-			<?php
+			echo '<div class="container py-5 text-center"><div class="alert alert-success">' . htmlspecialchars($done_msg, ENT_QUOTES, 'UTF-8') . '</div><meta http-equiv="refresh" content="1;url=' . htmlspecialchars($next_url, ENT_QUOTES, 'UTF-8') . '"></div>';
 		}
 	} else {
 		echo $PermissionFalse;
@@ -76,29 +83,34 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 
 		if (empty($tkk6)) {
 			$db->closedb();
-			echo '<div class="container py-4" style="max-width:600px;"><div class="alert alert-warning text-center">ไม่พบข้อมูลใบขออนุญาตลาที่ระบุ</div><div class="text-center"><a href="javascript:history.back();" class="btn btn-outline-secondary btn-sm">&larr; ย้อนกลับ</a></div></div>';
+			echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\"><BR><BR><B>ไม่พบข้อมูลใบขออนุญาตลาที่ระบุ</B></CENTER><BR><BR><BR><BR>";
 		} else {
 			@$db->select_query("UPDATE " . TB_TKK6 . " SET pageview = pageview + 1 WHERE id='{$rec_id}'");
 
 			$owner_id = intval($tkk6['cat'] ?? 0);
+			$owner_u  = $owner_id > 0
+				? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array())
+				: array();
+
 			$yr_row = $db->fetch($db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1")) ?: array();
-			$yearla = !empty($tkk6['yearla']) ? (string)$tkk6['yearla'] : (string)($yr_row['name'] ?? (date('Y') + 543));
+			$yearla = !empty($tkk6['yearla']) ? trim((string)$tkk6['yearla']) : trim((string)($yr_row['name'] ?? (date('Y') + 543)));
 			$yearla_esc = mysql_real_escape_string($yearla);
-			$la_type    = (string)($tkk6['la'] ?? '');
-			$la_esc     = mysql_real_escape_string($la_type);
+			$la_type    = trim((string)($tkk6['la'] ?? ''));
+			$la_word    = preg_replace('/^ลา/u', '', $la_type);
 
-			$last_leave = $db->fetch($db->select_query(
-				"SELECT date1, date2, numpoi FROM " . TB_TKK6 . " WHERE cat='{$owner_id}' AND yearla='{$yearla_esc}' AND la='{$la_esc}' AND id < '{$rec_id}' ORDER BY id DESC LIMIT 1"
-			));
+			$last_leave = false;
+			if ($owner_id > 0 && $la_type !== '') {
+				$la1 = mysql_real_escape_string($la_type);
+				$la2 = mysql_real_escape_string($la_word);
+				$la3 = mysql_real_escape_string('ลา' . $la_word);
+				$res_last = $db->select_query(
+					"SELECT date1, date2, numpoi FROM " . TB_TKK6 . " WHERE cat='{$owner_id}' AND yearla='{$yearla_esc}' AND la IN ('{$la1}','{$la2}','{$la3}') AND id < '{$rec_id}' ORDER BY id DESC LIMIT 1"
+				);
+				$last_leave = $res_last ? $db->fetch($res_last) : false;
+			}
 
-			// สถิติการลาในปีงบประมาณนี้ (ป่วย / กิจส่วนตัว / พักผ่อน หักเสาร์-อาทิตย์+วันหยุดราชการ; คลอดบุตร ไม่หักวันหยุด)
+			// คำนวณสถิติการลา (หักวันหยุดราชการตาม holiday_helper)
 			$holidays_map = mo_tkk6_get_holidays_map($db);
-			$is_no_deduct = mo_tkk6_is_no_holiday_deduct($la_type);
-			$cur_cal_days = mo_tkk6_calc_calendar_days(
-				(string)($tkk6['date1'] ?? ''),
-				(string)($tkk6['date2'] ?? ''),
-				(float)($tkk6['numpoi'] ?? 0)
-			);
 			$cur_working_days = mo_tkk6_calc_effective_days(
 				$la_type,
 				(string)($tkk6['date1'] ?? ''),
@@ -106,294 +118,195 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				(float)($tkk6['numpoi'] ?? 0),
 				$holidays_map
 			);
-			$stats = array();
-			foreach (array('ป่วย' => 'ลาป่วย', 'กิจส่วนตัว' => 'ลากิจส่วนตัว', 'คลอดบุตร' => 'ลาคลอดบุตร (ไม่หักวันหยุด)') as $k => $lbl) {
+			$calc_prev = function ($k) use ($db, $owner_id, $yearla_esc, $rec_id, $holidays_map) {
 				$k_esc = mysql_real_escape_string($k);
 				$q_prev = $db->select_query(
-					"SELECT date1, date2, numpoi FROM " . TB_TKK6 . " WHERE cat='{$owner_id}' AND yearla='{$yearla_esc}' AND la='{$k_esc}' AND id < '{$rec_id}'"
+					"SELECT date1, date2, numpoi FROM " . TB_TKK6 . " WHERE cat='{$owner_id}' AND yearla='{$yearla_esc}' AND la='{$k_esc}' AND id < '{$rec_id}' AND comment1='อนุญาต'"
 				);
-				$prev_days = 0.0;
+				$sum = 0.0;
 				while ($q_prev && ($rp = $db->fetch($q_prev))) {
-					$prev_days += mo_tkk6_calc_effective_days(
-						$k,
-						(string)($rp['date1'] ?? ''),
-						(string)($rp['date2'] ?? ''),
-						(float)($rp['numpoi'] ?? 0),
-						$holidays_map
-					);
+					$sum += mo_tkk6_calc_effective_days($k, (string)($rp['date1'] ?? ''), (string)($rp['date2'] ?? ''), (float)($rp['numpoi'] ?? 0), $holidays_map);
 				}
-				$prev_days = round($prev_days, 1);
-				$cur_days  = ($la_type === $k) ? $cur_working_days : 0.0;
-				$stats[] = array(
-					'label' => $lbl,
-					'prev'  => $prev_days,
-					'cur'   => $cur_days,
-					'total' => round($prev_days + $cur_days, 1),
-				);
-			}
+				return round($sum, 1);
+			};
 
-			// ความเห็นเดิม (ถ้ามี)
-			$comments = array();
-			$qc = $db->select_query("SELECT * FROM " . TB_TKK6_COMMENT . " WHERE tkk6_id='{$rec_id}' ORDER BY id ASC");
-			while ($qc && ($cm = $db->fetch($qc))) {
-				$l_uid = intval($cm['laysen1'] ?? 0);
-				$lu = $l_uid > 0 ? $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$l_uid}' LIMIT 1")) : array();
-				$actor = function_exists('mo_comment_actor_info')
-					? mo_comment_actor_info('web_tkk6_comment', $cm, $lu ?: array())
-					: array('name' => trim((string)($lu['category_name'] ?? '')));
-				$comments[] = array(
-					'detail' => trim((string)($cm['detail'] ?? '')),
-					'actor'  => $actor['name'] ?? '',
-					'time'   => !empty($cm['post_date']) ? ThaiTimeConvert($cm['post_date'], '1', '') : '',
-				);
+			$review_stats = array(
+				'poi'   => $calc_prev('ป่วย'),
+				'poi1'  => ($la_word === 'ป่วย') ? $cur_working_days : 0.0,
+				'kit'   => $calc_prev('กิจส่วนตัว'),
+				'kit1'  => ($la_word === 'กิจส่วนตัว') ? $cur_working_days : 0.0,
+				'klod'  => $calc_prev('คลอดบุตร'),
+				'klod1' => ($la_word === 'คลอดบุตร') ? $cur_working_days : 0.0,
+			);
+
+			$checker_id = intval($tkk6['laysen2'] ?? 0);
+			$res_chk = $checker_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$checker_id}' LIMIT 1") : false;
+			$checker_user = $res_chk ? $db->fetch($res_chk) : false;
+
+			$review_comments = array();
+			if (!empty($tkk6['enable_comment'])) {
+				$qc = $db->select_query("SELECT * FROM " . TB_TKK6_COMMENT . " WHERE tkk6_id='{$rec_id}' ORDER BY id ASC");
+				while ($qc && ($cm = $db->fetch($qc))) {
+					$l_uid = intval($cm['laysen1'] ?? 0);
+					$lu = $l_uid > 0 ? $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$l_uid}' LIMIT 1")) : false;
+					$cm['_actor'] = mo_comment_actor_info('web_tkk6_comment', $cm, $lu);
+					$review_comments[] = $cm;
+				}
 			}
 
 			$is_la_officer_step = ((string)($tkk6['comment1'] ?? '') === '3');
-			$approvers = array();
+			$owner_is_group_dir = ((string)($owner_u['odgroup'] ?? '') === '4' || (string)($owner_u['work'] ?? '') === '4');
+			$owner_is_exec      = in_array((string)($owner_u['work'] ?? ''), array('2', '3'), true);
+			$owner_working      = trim((string)($owner_u['working'] ?? ''));
+			$owner_status       = (string)($owner_u['status'] ?? '');
+
+			$same_group_dirs    = array();
+			$all_group_dirs     = array();
+			$deputy_list        = array();
+			$director_list      = array();
+			$route_to_group_dir = false;
+
 			if ($is_la_officer_step) {
-				$qa = $db->select_query("SELECT id, category_name, work, odpr FROM " . TB_user . " WHERE (work='2' AND status='1') OR (work='3' AND status!='2') OR odpr='D2' ORDER BY id DESC");
-				while ($qa && ($ar = $db->fetch($qa))) {
-					$suffix = '';
-					if ((string)($ar['odpr'] ?? '') === 'D2') {
-						$suffix = ' (ร)';
-					} elseif ((string)($ar['work'] ?? '') === '3') {
-						$suffix = ' (ป)';
+				$user_ord_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+				if (!$owner_is_group_dir && !$owner_is_exec && $owner_status === '1' && $owner_working !== '' && $owner_working !== '0') {
+					$wg_esc = mysql_real_escape_string($owner_working);
+					$qgd = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE working='{$wg_esc}' AND (odgroup='4' OR work='4') AND status='1' AND id!='{$owner_id}' ORDER BY " . $user_ord_sql);
+					while ($qgd && ($gdr = $db->fetch($qgd))) {
+						$same_group_dirs[] = array('id' => intval($gdr['id']), 'name' => trim((string)$gdr['category_name']));
 					}
-					$approvers[] = array(
-						'id'   => intval($ar['id']),
-						'name' => trim((string)$ar['category_name']) . $suffix,
-					);
+				}
+				$route_to_group_dir = !empty($same_group_dirs);
+				if ($route_to_group_dir) {
+					$same_ids = array_map(function ($x) { return $x['id']; }, $same_group_dirs);
+					$qagd = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE (odgroup='4' OR work='4') AND status='1' AND id!='{$owner_id}' ORDER BY working ASC, " . $user_ord_sql);
+					while ($qagd && ($ag = $db->fetch($qagd))) {
+						$ag_id = intval($ag['id']);
+						if (!in_array($ag_id, $same_ids, true)) {
+							$all_group_dirs[] = array('id' => $ag_id, 'name' => trim((string)$ag['category_name']));
+						}
+					}
+				} else {
+					$qdir = $db->select_query("SELECT id, category_name, work, odpr FROM " . TB_user . " WHERE ((work='2' AND status='1') OR (odpr='D2' AND status='1')) AND id!='{$owner_id}' ORDER BY work ASC, " . $user_ord_sql);
+					while ($qdir && ($dir = $db->fetch($qdir))) {
+						$suffix = ((string)($dir['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+						$director_list[] = array('id' => intval($dir['id']), 'name' => trim((string)$dir['category_name']) . $suffix);
+					}
+					$qd = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND status='1' AND id!='{$owner_id}' ORDER BY " . $user_ord_sql);
+					while ($qd && ($dr = $db->fetch($qd))) {
+						$deputy_list[] = array('id' => intval($dr['id']), 'name' => trim((string)$dr['category_name']));
+					}
 				}
 			}
 			$db->closedb();
 
-			$be_now = intval(date('Y')) + 543;
+			$be_now   = intval(date('Y')) + 543;
 			$data_dir = defined('DATA_DIR') ? rtrim((string)DATA_DIR, '/\\') : 'data';
+			$att_url  = '';
+			if (!empty($tkk6['full_text'])) {
+				$att_url = is_file($data_dir . '/tkk6/' . $tkk6['full_text']) ? ($data_dir . '/tkk6/' . $tkk6['full_text']) : ('data/tkk6/' . $tkk6['full_text']);
+			}
+
+			ob_start();
 			?>
-<div class="container py-3 px-2 px-md-3" style="max-width:860px;">
-	<form name="myform" id="mo-sentturagan-form" method="post" action="?name=tkk6&amp;file=sentturagan&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $rec_id ?>" enctype="multipart/form-data" onsubmit="return moSentturaganValidate();">
-		<input type="hidden" name="LAYSEN2" value="<?= intval($me['id'] ?? 0) ?>">
-
-		<!-- การ์ดรายละเอียดใบขออนุญาตลา -->
-		<div class="card border-0 shadow-sm mb-3" style="border-radius:14px;overflow:hidden;">
-			<div class="card-header bg-light border-bottom py-3 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-				<div class="d-flex align-items-center gap-2">
-					<img src="images/crut.png" height="36" alt="">
-					<div>
-						<h5 class="mb-0 fw-bold text-dark">📝 ตรวจสอบและเสนอใบขออนุญาตลา</h5>
-						<div class="text-muted small">ปีงบประมาณ <?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8') ?> · ที่ <?= htmlspecialchars((string)($tkk6['address'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
-					</div>
-				</div>
-				<button type="button" class="btn btn-outline-secondary btn-sm" onclick="history.back();">&larr; ย้อนกลับ</button>
-			</div>
-
-			<div class="card-body p-3 p-md-4">
-				<div class="d-flex flex-column gap-2 mb-3 text-start">
-					<div>
-						<span class="small text-muted">เรื่อง</span>
-						<span class="fw-bold text-primary fs-6 ms-1"><?= htmlspecialchars((string)($tkk6['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
-					</div>
-					<div class="d-flex flex-wrap align-items-baseline gap-y-1">
-						<div class="me-3">
-							<span class="small text-muted">เรียน</span>
-							<span class="fw-semibold text-dark ms-1">ผู้อำนวยการ<?= htmlspecialchars(WEB_TITLE, ENT_QUOTES, 'UTF-8') ?></span>
-						</div>
-						<div>
-							<span class="small text-muted">ลงวันที่</span>
-							<span class="fw-semibold text-dark ms-1"><?= !empty($tkk6['date']) ? thai_date_fullmonth(strtotime((string)$tkk6['date'])) : '-' ?></span>
-						</div>
-					</div>
-					<div>
-						<span class="small text-muted">ผู้ขออนุญาตลา</span>
-						<span class="fw-semibold text-dark ms-1"><?= htmlspecialchars((string)($tkk6['name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
-						<span class="text-secondary small ms-1">(<?= htmlspecialchars(trim((string)($tkk6['position'] ?? '') . ' ' . (string)($tkk6['kom'] ?? '')), ENT_QUOTES, 'UTF-8') ?>)</span>
-					</div>
-					<div>
-						<span class="small text-muted">ประเภทการลา</span>
-						<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 ms-1">ลา<?= htmlspecialchars($la_type, ENT_QUOTES, 'UTF-8') ?></span>
-						<span class="small text-muted ms-2">เนื่องจาก</span>
-						<span class="text-dark fw-medium ms-1"><?= htmlspecialchars((string)($tkk6['reason'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
-					</div>
-				</div>
-
-				<!-- ช่วงวันที่ลา -->
-				<div class="p-3 bg-light rounded-3 border mb-3">
+			<script type="text/javascript">
+			function moSentturaganValidate() {
+				<?php if ($is_la_officer_step && $route_to_group_dir): ?>
+				var selGd = document.getElementById('mo-group-dir-select');
+				if (selGd && !selGd.value) { alert('กรุณาเลือกผู้อำนวยการกลุ่ม'); selGd.focus(); return false; }
+				<?php elseif ($is_la_officer_step): ?>
+				var selRt = document.getElementById('mo-route-target');
+				if (selRt && !selRt.value) { alert('กรุณาเลือกเสนอ ผอ.สำนักงาน หรือ รอง ผอ.'); selRt.focus(); return false; }
+				<?php endif; ?>
+				return true;
+			}
+			</script>
+			<form name="myform" id="mo-sentturagan-form" method="post" action="?name=tkk6&amp;file=sentturagan&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $rec_id; ?>" enctype="multipart/form-data" onsubmit="return moSentturaganValidate();">
+				<input type="hidden" name="LAYSEN2" value="<?= intval($me['id'] ?? 0); ?>">
+				<div class="tkk6-action-card">
 					<?php if ($is_la_officer_step): ?>
-						<div class="row g-2 align-items-center">
-							<div class="col-12 col-sm-6 col-md-3">
-								<div class="small text-muted">ตั้งแต่วันที่</div>
-								<div class="fw-semibold text-dark"><?= !empty($tkk6['date1']) ? thai_date_fullmonth(strtotime((string)$tkk6['date1'])) : '-' ?></div>
-							</div>
-							<div class="col-12 col-sm-6 col-md-3">
-								<div class="small text-muted">ถึงวันที่</div>
-								<div class="fw-semibold text-dark"><?= !empty($tkk6['date2']) ? thai_date_fullmonth(strtotime((string)$tkk6['date2'])) : '-' ?></div>
-							</div>
-							<div class="col-6 col-md-3">
-								<div class="small text-muted">มีกำหนด (รวมทุกวัน)</div>
-								<div class="fw-bold text-dark"><?= mo_tkk6_fmt_days($cur_cal_days) ?> วัน</div>
-							</div>
-							<div class="col-6 col-md-3">
-								<div class="small text-muted">มีกำหนด (วันทำการ)</div>
-								<div class="fw-bold text-primary">
-									<?= mo_tkk6_fmt_days($cur_working_days) ?> วัน
-									<?php if ($is_no_deduct): ?>
-										<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 ms-1 fw-normal">ไม่หักวันหยุด</span>
-									<?php endif; ?>
-								</div>
-							</div>
+						<div class="tkk6-action-title text-danger">
+							<?= $route_to_group_dir ? 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้อำนวยการกลุ่ม' : 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ.)' ?>
 						</div>
-					<?php else: ?>
-						<div class="row g-2 align-items-end">
-							<div class="col-12 col-sm-6 col-md-3">
-								<label class="form-label small fw-semibold text-secondary mb-1">ตั้งแต่วันที่</label>
-								<input type="date" name="DATE1" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($tkk6['date1'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
-							</div>
-							<div class="col-12 col-sm-6 col-md-3">
-								<label class="form-label small fw-semibold text-secondary mb-1">ถึงวันที่</label>
-								<input type="date" name="DATE2" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($tkk6['date2'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
-							</div>
-							<div class="col-6 col-md-3">
-								<label class="form-label small fw-semibold text-secondary mb-1">มีกำหนด (รวมทุกวัน)</label>
-								<input type="text" class="form-control form-control-sm bg-white text-muted" value="<?= mo_tkk6_fmt_days($cur_cal_days) ?> วัน" disabled readonly>
-							</div>
-							<div class="col-6 col-md-3">
-								<label class="form-label small fw-semibold text-secondary mb-1">มีกำหนด (วันทำการ)</label>
-								<input type="text" name="NUMPOI" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($tkk6['numpoi'] ?? $cur_working_days), ENT_QUOTES, 'UTF-8') ?>" required>
-							</div>
-						</div>
-					<?php endif; ?>
-					<div class="small text-muted mt-2">
-						<?php if (!empty($last_leave) && !empty($last_leave['numpoi'])): ?>
-							การลา<?= htmlspecialchars($la_type, ENT_QUOTES, 'UTF-8') ?>ครั้งสุดท้าย:
-							<?= !empty($last_leave['date1']) ? thai_date_fullmonth(strtotime((string)$last_leave['date1'])) : '-' ?>
-							ถึง <?= !empty($last_leave['date2']) ? thai_date_fullmonth(strtotime((string)$last_leave['date2'])) : '-' ?>
-							(<?= htmlspecialchars((string)$last_leave['numpoi'], ENT_QUOTES, 'UTF-8') ?> วัน)
-						<?php else: ?>
-							การลา<?= htmlspecialchars($la_type, ENT_QUOTES, 'UTF-8') ?>ครั้งสุดท้าย: ยังไม่มีประวัติการลาในปีงบประมาณนี้
-						<?php endif; ?>
-					</div>
-				</div>
-
-				<!-- ไฟล์แนบ (ถ้ามี) -->
-				<?php if (!empty($tkk6['full_text'])):
-					$att_href = file_exists($data_dir . '/tkk6/' . $tkk6['full_text']) ? ($data_dir . '/tkk6/' . $tkk6['full_text']) : ('tkk6/' . $tkk6['full_text']);
-				?>
-				<div class="mb-3">
-					<a href="<?= htmlspecialchars($att_href, ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="btn btn-outline-danger btn-sm">📎 เปิดดูเอกสารแนบ</a>
-				</div>
-				<?php endif; ?>
-
-				<!-- ตารางสถิติการลา -->
-				<div class="table-responsive mb-3">
-					<table class="table table-bordered table-sm align-middle mb-0 small text-center">
-						<thead class="table-light">
-							<tr>
-								<th class="text-start">ประเภทการลา (ปีงบประมาณ <?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8') ?>)</th>
-								<th style="width:100px;">ลามาแล้ว</th>
-								<th style="width:100px;">ลาครั้งนี้</th>
-								<th style="width:100px;">รวม (วันทำการ)</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php foreach ($stats as $st): ?>
-							<tr>
-								<td class="text-start fw-medium"><?= htmlspecialchars($st['label'], ENT_QUOTES, 'UTF-8') ?></td>
-								<td><?= mo_tkk6_fmt_days($st['prev']) ?></td>
-								<td class="fw-semibold text-primary"><?= mo_tkk6_fmt_days($st['cur']) ?></td>
-								<td class="fw-bold"><?= mo_tkk6_fmt_days($st['total']) ?></td>
-							</tr>
-							<?php endforeach; ?>
-						</tbody>
-					</table>
-				</div>
-
-				<!-- ความเห็นผู้บังคับบัญชา (ถ้ามี) -->
-				<?php if (!empty($comments)): ?>
-				<div class="p-3 bg-light rounded-3 border">
-					<div class="small fw-bold text-dark mb-2">💬 ความเห็น / การพิจารณา</div>
-					<?php foreach ($comments as $cm): ?>
-						<div class="p-2 bg-white rounded border mb-2 small">
-							<div class="fw-semibold text-danger"><?= htmlspecialchars($cm['detail'], ENT_QUOTES, 'UTF-8') ?></div>
-							<div class="text-muted mt-1"><?= htmlspecialchars($cm['actor'], ENT_QUOTES, 'UTF-8') ?><?= $cm['time'] !== '' ? (' · ' . htmlspecialchars($cm['time'], ENT_QUOTES, 'UTF-8')) : '' ?></div>
-						</div>
-					<?php endforeach; ?>
-				</div>
-				<?php endif; ?>
-			</div>
-		</div>
-
-		<!-- การ์ดดำเนินการนำส่ง -->
-		<div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
-			<?php if ($is_la_officer_step): ?>
-				<div class="card-header bg-white border-bottom py-3 px-3 px-md-4">
-					<h6 class="mb-0 fw-bold text-danger">📋 สำหรับเจ้าหน้าที่วันลา — เสนอผู้อนุญาตการลา</h6>
-				</div>
-				<div class="card-body p-3 p-md-4">
-					<input type="hidden" name="COMMENT1" value="9">
-					<div class="row g-3 mb-3">
-						<div class="col-12 col-md-5">
-							<label class="form-label small fw-semibold text-secondary mb-1">ปีงบประมาณ <span class="text-danger">*</span></label>
-							<select name="YEARLA" id="YEARLA" class="form-select form-select-sm" required>
+						<div class="mb-3">
+							<label for="YEARLA" class="form-label fw-semibold mb-1">ปีงบประมาณ <span class="text-danger">*</span></label>
+							<select name="YEARLA" id="YEARLA" class="form-select" required>
 								<?php for ($i = 0; $i < 2; $i++): $yv = (string)($be_now + $i); ?>
-									<option value="<?= $yv ?>" <?= ($yearla === $yv) ? 'selected' : '' ?>><?= $yv ?></option>
+									<option value="<?= $yv; ?>" <?= ($yearla === $yv) ? 'selected' : ''; ?>><?= $yv; ?></option>
 								<?php endfor; ?>
 							</select>
 						</div>
-					</div>
-
-					<div class="mb-3">
-						<label class="form-label small fw-semibold text-secondary mb-2">เลือกผู้อนุญาตการลา <span class="text-danger">*</span></label>
-						<div class="row g-2">
-							<?php foreach ($approvers as $ap): ?>
-								<div class="col-12 col-md-6">
-									<label class="d-flex align-items-center gap-2 p-2 rounded border bg-light-subtle" style="cursor:pointer;">
-										<input type="radio" name="CATEGORY" value="<?= $ap['id'] ?>" class="form-check-input m-0">
-										<span class="small fw-semibold text-dark"><?= htmlspecialchars($ap['name'], ENT_QUOTES, 'UTF-8') ?></span>
-									</label>
-								</div>
-							<?php endforeach; ?>
+						<?php if ($route_to_group_dir): ?>
+							<input type="hidden" name="COMMENT1" value="5">
+							<div class="mb-3">
+								<label for="mo-group-dir-select" class="form-label fw-semibold mb-1">ส่งไปยังผู้อำนวยการกลุ่ม <span class="text-danger">*</span></label>
+								<select name="CATEGORY" id="mo-group-dir-select" class="form-select" required>
+									<optgroup label="ผู้อำนวยการกลุ่มงานของผู้ขอลา">
+										<?php foreach ($same_group_dirs as $idx => $gd): ?>
+											<option value="<?= $gd['id']; ?>" <?= $idx === 0 ? 'selected' : ''; ?>><?= htmlspecialchars($gd['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php if (!empty($all_group_dirs)): ?>
+									<optgroup label="ผู้อำนวยการกลุ่มอื่น (กรณีรักษาการ/ปฏิบัติหน้าที่แทน)">
+										<?php foreach ($all_group_dirs as $agd): ?>
+											<option value="<?= $agd['id']; ?>"><?= htmlspecialchars($agd['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php endif; ?>
+								</select>
+							</div>
+						<?php else: ?>
+							<div class="mb-3">
+								<label for="mo-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. <span class="text-danger">*</span></label>
+								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
+									<option value="">-- เลือกผู้รับเพื่อเสนอพิจารณา --</option>
+									<?php if (!empty($director_list)): ?>
+									<optgroup label="ผู้อำนวยการสำนักงาน">
+										<?php foreach ($director_list as $dr): ?>
+											<option value="9:<?= $dr['id']; ?>">ผอ.สำนักงาน — <?= htmlspecialchars($dr['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php endif; ?>
+									<?php if (!empty($deputy_list)): ?>
+									<optgroup label="รองผู้อำนวยการสำนักงาน">
+										<?php foreach ($deputy_list as $dp): ?>
+											<option value="7:<?= $dp['id']; ?>">รอง ผอ. — <?= htmlspecialchars($dp['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php endif; ?>
+								</select>
+							</div>
+						<?php endif; ?>
+						<div class="text-center pt-2">
+							<button type="submit" class="btn btn-primary px-4 fw-semibold">
+								<?= $route_to_group_dir ? 'บันทึกเสนอ ผอ.กลุ่ม' : 'บันทึกเสนอผู้บริหาร' ?>
+							</button>
 						</div>
-					</div>
-
-					<div class="d-flex justify-content-end gap-2 pt-3 border-top">
-						<button type="button" class="btn btn-outline-secondary px-4" onclick="history.back();">&larr; ย้อนกลับ</button>
-						<button type="submit" class="btn btn-primary fw-semibold px-4">💾 บันทึกเสนอผู้อนุญาตการลา</button>
-					</div>
+					<?php else: ?>
+						<div class="tkk6-action-title text-primary">นำส่งเจ้าหน้าที่วันลา</div>
+						<input type="hidden" name="CATEGORY" value="LA_POOL">
+						<input type="hidden" name="COMMENT1" value="3">
+						<input type="hidden" name="YEARLA" value="<?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8'); ?>">
+						<div class="text-center pt-2">
+							<button type="submit" class="btn btn-primary px-4 fw-semibold">นำส่งเจ้าหน้าที่วันลา</button>
+						</div>
+					<?php endif; ?>
 				</div>
-			<?php else: ?>
-				<div class="card-header bg-white border-bottom py-3 px-3 px-md-4">
-					<h6 class="mb-0 fw-bold text-primary">📨 นำส่งเจ้าหน้าที่วันลา</h6>
-				</div>
-				<div class="card-body p-3 p-md-4">
-					<input type="hidden" name="CATEGORY" value="LA_POOL">
-					<input type="hidden" name="COMMENT1" value="3">
-					<input type="hidden" name="YEARLA" value="<?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8') ?>">
-
-					<div class="alert alert-info py-2 px-3 small mb-3">
-						📋 กดปุ่ม <strong>นำส่งเจ้าหน้าที่วันลา</strong> ด้านล่างเพื่อส่งใบลาเข้าระบบกลางโดยตรง — <strong>เจ้าหน้าที่วันลาทุกคนในสำนักงาน</strong>จะมองเห็นและดำเนินการรับเรื่องต่อได้ทันทีโดยไม่ต้องระบุชื่อรายบุคคล
-					</div>
-
-					<div class="d-flex justify-content-end gap-2 pt-2">
-						<button type="button" class="btn btn-outline-secondary px-4" onclick="history.back();">&larr; ย้อนกลับ</button>
-						<button type="submit" class="btn btn-primary fw-semibold px-5 py-2">📨 นำส่งเจ้าหน้าที่วันลา</button>
-					</div>
-				</div>
-			<?php endif; ?>
-		</div>
-	</form>
-</div>
-<script>
-function moSentturaganValidate() {
-	<?php if ($is_la_officer_step): ?>
-	if (!document.querySelector('#mo-sentturagan-form input[name="CATEGORY"]:checked')) {
-		alert('กรุณาเลือกผู้อนุญาตการลา');
-		return false;
-	}
-	<?php endif; ?>
-	return true;
-}
-</script>
+			</form>
 			<?php
+			$review_action_html = ob_get_clean();
+
+			$review_mode       = 'general';
+			$review_doc_id     = $rec_id;
+			$review_tkk6       = $tkk6;
+			$review_applicant  = $owner_u;
+			$review_yearla     = $yearla;
+			$review_category   = false;
+			$review_last_leave = $last_leave;
+			$review_checker    = $checker_user;
+			$review_delegate   = false;
+			$review_attach_url = $att_url;
+
+			include __DIR__ . '/_leave_review_doc.tpl.php';
 		}
 	} else {
 		echo $PermissionFalse;
@@ -403,14 +316,14 @@ function moSentturaganValidate() {
 		foreach ((array)($_POST['list'] ?? array()) as $value) {
 			$vid = intval($value);
 			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-			$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$vid}'");
-			$arr['tkk6'] = $db->fetch($res['tkk6']);
+			$res_d = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$vid}'");
+			$arr_d = $res_d ? $db->fetch($res_d) : array();
 			$db->del(TB_TKK6, " id='{$vid}' ");
-			if (!empty($arr['tkk6']['post_date'])) {
-				@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-				@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
+			if (!empty($arr_d['post_date'])) {
+				@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
+				@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 			}
-			if (!empty($arr['tkk6']['full_text'])) @unlink("tkk6/" . $arr['tkk6']['full_text']);
+			if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
 			$db->closedb();
 		}
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
@@ -419,18 +332,17 @@ function moSentturaganValidate() {
 	}
 } elseif ($op === 'tkk6_del') {
 	if (CheckLevel($_SESSION['user_user'], $op)) {
-		$vid = intval($_GET['id'] ?? 0);
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$res['tkk6'] = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$vid}'");
-		$arr['tkk6'] = $db->fetch($res['tkk6']);
-		$db->del(TB_TKK6, " id='{$vid}' ");
-		if (!empty($arr['tkk6']['post_date'])) {
-			@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
+		$res_d = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$rec_id}'");
+		$arr_d = $res_d ? $db->fetch($res_d) : array();
+		$db->del(TB_TKK6, " id='{$rec_id}' ");
+		if (!empty($arr_d['post_date'])) {
+			@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
+			@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 		}
-		if (!empty($arr['tkk6']['full_text'])) @unlink("tkk6/" . $arr['tkk6']['full_text']);
+		if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
 		$db->closedb();
-		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
+		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=admin&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
 	} else {
 		echo $PermissionFalse;
 	}

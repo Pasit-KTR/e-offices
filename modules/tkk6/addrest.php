@@ -53,6 +53,12 @@ alert("กรุณากรอกหมายเลขโทรศัพท์"
 document.myform.TEL.select() ;
 return false ;
 }
+
+if(document.myform.DELEGATE_ID && document.myform.DELEGATE_ID.value=="") {
+alert("กรุณาเลือกผู้รับมอบงาน (ผู้ปฏิบัติงานแทน)") ;
+document.myform.DELEGATE_ID.focus() ;
+return false ;
+}
 //********************************************
 }
 </script>
@@ -102,72 +108,49 @@ function IsNumeric(sText,obj)
 			$_POST['CAT'] = $arr['user']['id'];
 			$_POST['CATEGORY'] = $arr['user']['id'];
 		}
-		if (!$_POST['CATEGORY'] OR !$_POST['TOPIC']  ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณาเลือกการมอบหมายงาน')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
+		$delegate_id = intval($_POST['DELEGATE_ID'] ?? 0);
+		if (!$__proxy['active'] && $delegate_id <= 0) {
+			echo "<script language='javascript'>alert('กรุณาเลือกผู้รับมอบงาน (ผู้ปฏิบัติงานแทน)');history.back();</script>";
 			exit();
+		}
+		if (!$_POST['TOPIC']) {
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลให้ครบถ้วน');history.back();</script>";
+			exit();
+		}
 
-
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->add_db(TB_TKK6,array(
-			"category"=>($__proxy['active'] ? "LA_POOL" : "$_POST[CATEGORY]"),
-			"yearla"=>"$_POST[YEARLA]",
-			"address"=>"$_POST[ADDRESS]",
-			"date"=>"$_POST[DATE]",
-			"topic"=>"$_POST[TOPIC]",
-			"name"=>"$_POST[NAME]",
-			"position"=>"$_POST[POSITION]",
-			"kom"=>"$_POST[KOM]",
-			"la"=>"$_POST[LA]",
-			"numpoi"=>"$_POST[NUMPOI]",
-			"reason"=>"$_POST[REASON]",
-			"date1"=>"$_POST[DATE1]",
-			"date2"=>"$_POST[DATE2]",
-			"tel"=>"$_POST[TEL]",
-			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>($__proxy['active'] ? "3" : "A"),
-			"cat"=>"$_POST[CAT]",
-			"post_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"));
-		$db->closedb ();
-} else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->add_db(TB_TKK6,array(
-			"category"=>($__proxy['active'] ? "LA_POOL" : "$_POST[CATEGORY]"),
-			"yearla"=>"$_POST[YEARLA]",
-			"address"=>"$_POST[ADDRESS]",
-			"date"=>"$_POST[DATE]",
-			"topic"=>"$_POST[TOPIC]",
-			"name"=>"$_POST[NAME]",
-			"position"=>"$_POST[POSITION]",
-			"kom"=>"$_POST[KOM]",
-			"la"=>"$_POST[LA]",
-			"numpoi"=>"$_POST[NUMPOI]",
-			"reason"=>"$_POST[REASON]",
-			"date1"=>"$_POST[DATE1]",
-			"date2"=>"$_POST[DATE2]",
-			"tel"=>"$_POST[TEL]",
-			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>($__proxy['active'] ? "3" : "A"),
-			"cat"=>"$_POST[CAT]",
-			"post_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"));
-		$db->closedb ();
-}
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$db->add_db(TB_TKK6, array(
+			"category"       => ($__proxy['active'] ? "LA_POOL" : (string)$delegate_id),
+			"yearla"         => "$_POST[YEARLA]",
+			"address"        => "$_POST[ADDRESS]",
+			"date"           => "$_POST[DATE]",
+			"topic"          => "$_POST[TOPIC]",
+			"name"           => "$_POST[NAME]",
+			"position"       => "$_POST[POSITION]",
+			"kom"            => "$_POST[KOM]",
+			"la"             => "$_POST[LA]",
+			"numpoi"         => "$_POST[NUMPOI]",
+			"reason"         => ($__proxy['active'] ? "" : (string)$delegate_id),
+			"date1"          => "$_POST[DATE1]",
+			"date2"          => "$_POST[DATE2]",
+			"tel"            => "$_POST[TEL]",
+			"satanti"        => "$_POST[SATANTI]",
+			"comment1"       => ($__proxy['active'] ? "4" : "B"),
+			"cat"            => "$_POST[CAT]",
+			"post_date"      => "" . TIMESTAMP . "",
+			"enable_comment" => "1"
+		));
+		$db->closedb();
 
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		if ($__proxy['active']) {
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาพักผ่อน (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกเรียบร้อยแล้ว กรุณาเลือกผู้รับมอบงานและส่งมอบงานก่อนนำส่งเจ้าหน้าที่วันลา') . "</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งผู้รับมอบงานเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -312,16 +295,85 @@ if ($__proxy['active']) {
   <tr> 
     <td height="24" align="right" valign="top"><strong>โทรศัพท์ :</strong></td>
     <td align="left" valign="top">
-	<INPUT TYPE="text" NAME="TEL" VALUE="<?=$arr['tkk6']['tel'];?>" size="20" onKeyUp="IsNumeric(this.value,this)" style="background-color:#FFFF99">
+	<INPUT TYPE="text" NAME="TEL" VALUE="<?=htmlspecialchars((string)($arr['tkk6']['tel'] ?? ($arr['user']['tel'] ?? '')), ENT_QUOTES, 'UTF-8');?>" size="20" onKeyUp="IsNumeric(this.value,this)" style="background-color:#FFFF99">
 	</td>
   </tr>
+<?php if (!$__proxy['active']):
+	$cur_actor_id   = intval($arr['user']['id'] ?? 0);
+	$cur_actor_work = intval($arr['user']['work'] ?? 0);
+	$cur_actor_wg   = intval($arr['user']['working'] ?? 0);
+	$user_ord_del   = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+	$wg_ord_del     = function_exists('mo_workgroup_order_sql') ? mo_workgroup_order_sql() : 'id ASC';
+?>
+  <tr>
+    <td colspan="2" style="padding-top:14px;">
+      <div class="row g-2 align-items-end" style="max-width:860px;margin:0 auto;">
+        <div class="col-12 col-md-8 text-start">
+          <label for="DELEGATE_ID" class="form-label fw-semibold mb-1">
+            เลือกผู้รับมอบหมายงาน <span class="text-danger">*</span>
+          </label>
+          <select name="DELEGATE_ID" id="DELEGATE_ID" class="form-select" style="background-color:#FFFF99;" required>
+            <option value="">-- กรุณาเลือกผู้รับมอบหมายงาน --</option>
+            <?php if ($cur_actor_work === 2): ?>
+              <?php
+              $res_u2 = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE work='3' AND status='1' AND id!='{$cur_actor_id}' ORDER BY " . $user_ord_del);
+              while ($res_u2 && ($u_opt = $db->fetch($res_u2))):
+                $opt_label = trim((string)($u_opt['category_name'] ?? ''));
+                $opt_pos   = trim((string)($u_opt['posit'] ?? ''));
+                if ($opt_pos !== '') $opt_label .= ' (' . $opt_pos . ')';
+              ?>
+                <option value="<?= intval($u_opt['id']); ?>"><?= htmlspecialchars($opt_label, ENT_QUOTES, 'UTF-8'); ?></option>
+              <?php endwhile; ?>
+            <?php else: ?>
+              <?php
+              $wg_list = array();
+              $res_wg = $db->select_query("SELECT id, category_name FROM " . TB_WORKING_CAT . " WHERE status='1' OR status='2' ORDER BY (id='{$cur_actor_wg}') DESC, " . $wg_ord_del);
+              while ($res_wg && ($wg_row = $db->fetch($res_wg))) {
+                $wg_list[] = $wg_row;
+              }
+              foreach ($wg_list as $wg_row):
+                $wg_id   = intval($wg_row['id']);
+                $wg_name = trim((string)($wg_row['category_name'] ?? ''));
+                if ($wg_id === $cur_actor_wg && $wg_name !== '') {
+                  $wg_name .= ' (กลุ่มงานของท่าน)';
+                }
+                $res_mu = $db->select_query("SELECT id, category_name, posit FROM " . TB_user . " WHERE working='{$wg_id}' AND status='1' AND id!='{$cur_actor_id}' ORDER BY " . $user_ord_del);
+                $wg_members = array();
+                while ($res_mu && ($u_opt = $db->fetch($res_mu))) {
+                  $wg_members[] = $u_opt;
+                }
+                if (empty($wg_members)) continue;
+              ?>
+                <optgroup label="<?= htmlspecialchars($wg_name, ENT_QUOTES, 'UTF-8'); ?>">
+                <?php foreach ($wg_members as $u_opt):
+                  $opt_label = trim((string)($u_opt['category_name'] ?? ''));
+                  $opt_pos   = trim((string)($u_opt['posit'] ?? ''));
+                  if ($opt_pos !== '') $opt_label .= ' (' . $opt_pos . ')';
+                ?>
+                  <option value="<?= intval($u_opt['id']); ?>"><?= htmlspecialchars($opt_label, ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php endforeach; ?>
+                </optgroup>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </select>
+        </div>
+        <div class="col-12 col-md-4 text-md-end">
+          <INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly>
+          <INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly>
+          <INPUT TYPE="submit" value="บันทึกและส่งผู้รับมอบงาน" name="submit" class="btn btn-primary px-4 fw-semibold">
+        </div>
+      </div>
+    </td>
+  </tr>
+<?php else: ?>
   <tr> 
     <td height="24" colspan="2" align="right" valign="top">
-	<INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
-	<INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000" >
-	<div align="center"><INPUT TYPE="submit" value="บันทึกการลา" name="submit"></div>
-	</td>
+      <INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly>
+      <INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly>
+      <div align="center" style="margin-top:10px;"><INPUT TYPE="submit" value="บันทึกการลา" name="submit" class="btn btn-primary px-4 fw-semibold"></div>
+    </td>
   </tr>
+<?php endif; ?>
 </table>
 
 </FORM>

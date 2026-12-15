@@ -72,21 +72,32 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 			if ($is_err_file) {
 				$actions[] = array('label' => 'ดึงกลับ', 'href' => '?name=tkk1&file=readback&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-danger');
 			}
+			$popup_url = "popup2.php?name=tkk1&file=readtkk1&id={$rid}";
+			$popup_js_for = function ($url) {
+				return "javascript:NewWindow('{$url}','acepopup','1024','760','center','front');";
+			};
+
 			if ($c1 === 'หัวหน้างาน') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readone&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readone&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 			} elseif ($c1 === 'ผู้อำนวยการกลุ่ม') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readtwo&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readtwo&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 			} elseif ($c1 === 'รองผู้อำนวยการ') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readtree&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readtree&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 			} elseif ($c1 === 'เลขานุการ') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readreakha&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readreakha&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 			} elseif ($c1 === 'รักษาการ' || $c1 === 'ผู้อำนวยการ') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readod&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readod&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 			} elseif ($c1 === 'บุคลากรในสำนักงาน') {
-				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => '?name=tkk1&file=readone&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-primary');
+				$popup_url = "popup2.php?name=tkk1&file=readone&op=tkk1_edit&id={$rid}";
+				$actions[] = array('label' => 'ดำเนินการต่อ', 'href' => $popup_js_for($popup_url), 'cls' => 'btn-outline-primary');
 				$actions[] = array('label' => 'เสนอแฟ้มต่อ', 'href' => '?name=tkk1&file=sent&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-info');
 			}
-			$show_archive = ($cb !== '') || ($c3 !== '' && $c3 !== 'ขอพบ') || ($cur_status === '1' && $c3 === '');
+			$show_archive = ($cb !== '') || ($c3 !== '' && $c3 !== 'ขอพบ');
 			if ($show_archive) {
 				$actions[] = array('label' => 'จัดเก็บ', 'href' => '?name=tkk1&file=tabain&op=tkk1_edit&id=' . $rid, 'cls' => 'btn-outline-success');
 			}
@@ -94,6 +105,7 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 			$items[] = array(
 				'row'         => $row,
 				'id'          => $rid,
+				'popup_href'  => $popup_js_for($popup_url),
 				'author_name' => (string)($author_info['name'] ?? ''),
 				'post_date'   => !empty($row['post_date']) ? ThaiTimeConvert($row['post_date'], '', '2') : '-',
 				'passer_name' => (string)($passer_u['category_name'] ?? ''),
@@ -153,7 +165,7 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 								<?php endif; ?>
 							</td>
 							<td>
-								<a href="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&id=<?= $it['id'] ?>','acepopup','1024','720','center','front');" class="text-decoration-none fw-medium text-dark">
+								<a href="<?= $it['popup_href'] ?>" class="text-decoration-none fw-medium text-dark">
 									<?= $r['topic'] ?>
 								</a>
 								<?php if (!empty($r['postedit'])): ?>
@@ -232,7 +244,7 @@ if (($_GET['op'] ?? '') == "tkk1_read") {
 						</div>
 
 						<div class="mb-2">
-							<a href="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&id=<?= $it['id'] ?>','acepopup','1024','720','center','front');" class="text-decoration-none fw-bold text-dark d-block" style="font-size:1.02rem;line-height:1.45;">
+							<a href="<?= $it['popup_href'] ?>" class="text-decoration-none fw-bold text-dark d-block" style="font-size:1.02rem;line-height:1.45;">
 								<?= $r['topic'] ?>
 							</a>
 							<?php if (!empty($r['postedit'])): ?>

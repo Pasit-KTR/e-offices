@@ -239,8 +239,9 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 				}
 			}
 
+			$user_ord_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
 			$director_list = array();
-			$res_dirs = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE tel='1' OR tel='2' ");
+			$res_dirs = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE (work='2' AND status='1') OR (odpr='D2' AND status='1') ORDER BY work ASC, " . $user_ord_sql);
 			while ($res_dirs && ($d_row = $db->fetch($res_dirs))) {
 				$director_list[] = $d_row;
 			}
@@ -294,7 +295,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 							ความคิดเห็น
 							<span id="mo-detail-req-note" style="display:none;color:#dc2626;font-weight:bold;">* (บังคับกรอกกรณีไม่อนุญาต)</span>
 						</label>
-						<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control form-control-sm" name="DETAIL"></textarea>
+						<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control" name="DETAIL"></textarea>
 					</div>
 
 					<?php if (($current_user['work'] ?? '') == 2): ?>
@@ -310,7 +311,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 					<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($current_user['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 
 					<div class="text-center mt-3">
-						<button type="submit" id="btn_save_od" name="submit" class="btn btn-primary btn-sm px-4 fw-semibold">บันทึกเอกสาร</button>
+						<button type="submit" id="btn_save_od" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกเอกสาร</button>
 					</div>
 				</div>
 			</form>

@@ -52,6 +52,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 					<input type="date" id="mo-lv-date" name="DATE" class="form-control" value="<?= Security::e($defDate) ?>" required>
 				</div>
 
+				<?php if (empty($needDelegate)): ?>
 				<div class="col-12">
 					<label for="mo-lv-reason" class="form-label fw-semibold small mb-1">
 						<?= Security::e($cfg['reason_label']) ?>
@@ -59,6 +60,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 					</label>
 					<input type="text" id="mo-lv-reason" name="REASON" class="form-control" placeholder="ระบุเหตุผลในการลา..." value="<?= Security::e($_POST['REASON'] ?? '') ?>"<?= !empty($cfg['reason_req']) ? ' required' : '' ?>>
 				</div>
+				<?php endif; ?>
 
 				<div class="col-12 col-sm-4">
 					<label for="mo-lv-d1" class="form-label fw-semibold small mb-1">ตั้งแต่วันที่ <span class="text-danger">*</span></label>
@@ -95,14 +97,47 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 				</div>
 				<?php endif; ?>
 
+				<?php if (!empty($needDelegate)):
+					$selDel = (int)($_POST['DELEGATE_ID'] ?? 0);
+				?>
+				<div class="col-12 pt-2 border-top">
+					<div class="row g-2 align-items-end">
+						<div class="col-12 col-md-7 text-start">
+							<label for="mo-handover-user" class="form-label fw-semibold small mb-1">
+								เลือกผู้รับมอบหมายงาน <span class="text-danger">*</span>
+							</label>
+							<select name="DELEGATE_ID" id="mo-handover-user" class="form-select" required>
+								<option value="">-- กรุณาเลือกผู้รับมอบหมายงาน --</option>
+								<?php foreach (($handoverGroups ?? []) as $grp): ?>
+									<optgroup label="<?= Security::e($grp['label'] ?? '') ?>">
+										<?php foreach (($grp['members'] ?? []) as $u_opt):
+											$oid   = (int)($u_opt['id'] ?? 0);
+											$olbl  = trim((string)($u_opt['category_name'] ?? ''));
+											$opos  = trim((string)($u_opt['posit'] ?? ''));
+											if ($opos !== '') $olbl .= ' (' . $opos . ')';
+										?>
+											<option value="<?= $oid ?>"<?= ($selDel === $oid) ? ' selected' : '' ?>><?= Security::e($olbl) ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="col-12 col-md-5 d-grid d-sm-flex justify-content-sm-end gap-2">
+							<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary">ยกเลิก</a>
+							<button type="submit" class="btn btn-primary fw-semibold px-3">📤 ส่งผู้รับมอบงาน</button>
+						</div>
+					</div>
+				</div>
+				<?php else: ?>
 				<div class="col-12 pt-2 d-grid d-sm-flex justify-content-sm-end gap-2">
 					<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary">ยกเลิก</a>
 					<?php if (!empty($cfg['is_rest']) && empty($proxy['active'])): ?>
-						<button type="submit" class="btn btn-primary fw-semibold px-4">💾 บันทึกการลา<?= (($cfg['comment1'] ?? 'A') === 'A') ? ' (ไปขั้นตอนส่งมอบงาน)' : '' ?></button>
+						<button type="submit" class="btn btn-primary fw-semibold px-4">💾 บันทึกการลา</button>
 					<?php else: ?>
 						<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่วันลา</button>
 					<?php endif; ?>
 				</div>
+				<?php endif; ?>
 			</form>
 		</div>
 	</div>

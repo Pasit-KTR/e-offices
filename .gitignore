@@ -19,6 +19,22 @@ backups/*.sql
 backups/*.sql.gz
 backups/*.zip
 backups/system_images_defaults/
+backups/update_backups/
+
+# Personal signatures & profile avatars (server-local only; keep Received stamp.png & .htaccess)
+laysen/*.jpg
+laysen/*.jpeg
+laysen/*.png
+!laysen/Received stamp.png
+usericon/*.jpg
+usericon/*.jpeg
+usericon/*.png
+usericon/photothumb.db
+userschicon/*.jpg
+userschicon/*.jpeg
+userschicon/*.png
+userschicon/photothumb.db
+**/photothumb.db
 
 # Yearly attachment folders (stored per server / symlink / NAS)
 /data/

@@ -1,503 +1,330 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-?>
-<link href="style_web.css" rel="stylesheet" type="text/css">
-<script type="text/javascript">
-function myoffice(val, group_num)
-{
-if(val==true)
-{
-	document.getElementById("group"+group_num+"").style.display="";
-}
-else
-{
-	document.getElementById("group"+group_num+"").style.display="none";
-}
 
-}
-</script>
-<script language="JavaScript">
+$op     = trim((string)($_GET['op'] ?? ''));
+$action = trim((string)($_GET['action'] ?? ''));
+$doc_id = intval($_GET['id'] ?? 0);
 
-//******************************************
-function checkregis() {
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false&& document.myform.chk4.checked == false  )   
-{        
-alert('กรุณาเช็คเลือก 1 หัวข้อ ');       
-return false;    
-}
-if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false   )   
-{        
-alert('กรุณาเช็คเลือกลสยเซ็น ');       
-return false;    
-}
-//********************************************
-}
-</script>
-	<TABLE cellSpacing=0 cellPadding=0 width="100%"  height=400 border=0>
-      <TBODY>
-        <TR>
-          <TD vAlign=top>
-		  <!-- user -->
-				<TABLE width="880" align=center cellSpacing=0 cellPadding=0 bgcolor=FFFFFF border=0>
-				<TR>
-					<TD>
+if ($op === 'tkknola_edit' && $action === 'edit') {
+	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$arr_u = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		$arr_n = $db->fetch($db->select_query("SELECT * FROM " . TB_TKKNOLA . " WHERE id='{$doc_id}' LIMIT 1")) ?: array();
+		$db->closedb();
 
-<?php 
-if($_GET['op'] == "tkknola_edit" AND $_GET['action'] == "edit"){
-	//////////////////////////////////////////// กรณีแก้ไข Database Edit
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-	//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE id='".$_GET['id']."' ");
-		$arr['tkknola'] = $db->fetch($res['tkknola']);
-		$db->closedb ();
-		//require("includes/class.resizepic.php");
-		//$FILE = $_FILES['FILE'];
-		$FILES = $_FILES['filesw'];
-		if (!$_POST['CATEGORY'] ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
-			exit();
-}
-		if ($FILES['tmp_name'] != '' )
-{
-			   unlink($arr['tkknola']['full_text'] ,"tkknola/".$arr['tkknola']['full_text']);
-                if ( $upload=copy( $FILES['tmp_name'], "tkknola/".TIMESTAMP."_$FILES[name]")) {
-                }else{
-                        print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";
-                }
+		$mode      = trim((string)($_POST['DEPUTY_MODE'] ?? 'forward'));
+		$opinion   = trim((string)($_POST['OPINION'] ?? ''));
+		$act_cmd   = trim((string)($_POST['ACTING_CMD'] ?? ''));
+		$raw_dtl   = trim((string)($_POST['DETAIL'] ?? ''));
+		$plain_dtl = trim(strip_tags(str_replace('&nbsp;', ' ', $raw_dtl)));
 
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKKNOLA,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
+		$next_cat   = '';
+		$next_c1    = '';
+		$cmt_c1     = '';
+		$cmt_work   = '3';
+		$cmt_detail = $plain_dtl;
 
-} else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKKNOLA,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment1"=>"$_POST[COMMENT1]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
-}
-$_GET['id'] = intval($_GET['id']);
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$db->add_db(TB_TKKNOLA_COMMENT,array(
-	"tkknola_id"=>"$_GET[id]",
-	"detail"=>"".($_POST['DETAIL'])."",
-	"work"=>"$_POST[WORK]",
-    "laysen1"=>"$_POST[LAYSEN1]",
-	"post_date"=>"".TIMESTAMP.""
-));
-$db->closedb ();
-// คืนวันลาไปยังใบลาเดิม (TB_TKK6) กรณีรอง ผอ. อนุญาต (ป)
-if (trim((string)($_POST['COMMENT1'] ?? '')) === 'อนุญาต') {
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$__orig_id = intval($arr['tkknola']['edit'] ?? 0);
-	$__orig_row = null;
-	if ($__orig_id > 0) {
-		$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM ".TB_TKK6." WHERE id='".$__orig_id."' LIMIT 1");
-		$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
-	}
-	if (!$__orig_row && !empty($arr['tkknola']['cat'])) {
-		$__cat_e = mysql_real_escape_string((string)$arr['tkknola']['cat']);
-		$__la_e  = mysql_real_escape_string((string)($arr['tkknola']['la'] ?? ''));
-		$__d1_e  = mysql_real_escape_string((string)($arr['tkknola']['date1'] ?? ''));
-		$__d2_e  = mysql_real_escape_string((string)($arr['tkknola']['date2'] ?? ''));
-		$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM ".TB_TKK6." WHERE cat='{$__cat_e}' AND la='{$__la_e}' AND date1='{$__d1_e}' AND date2='{$__d2_e}' AND comment1='อนุญาต' ORDER BY id DESC LIMIT 1");
-		$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
-	}
-	if ($__orig_row && trim((string)($__orig_row['comment1'] ?? '')) === 'อนุญาต') {
-		$__orig_days   = (float)($__orig_row['numpoi'] ?? 0);
-		$__cancel_days = (float)($arr['tkknola']['tel'] ?? 0);
-		if ($__cancel_days <= 0) {
-			$__cancel_days = $__orig_days;
-		}
-		$__remain_days = round($__orig_days - $__cancel_days, 2);
-		$__target_id   = intval($__orig_row['id']);
-		if ($__remain_days <= 0) {
-			$db->update_db(TB_TKK6, array(
-				"numpoi"   => "0",
-				"comment1" => "ยกเลิกวันลา"
-			), " id='{$__target_id}' ");
+		if ($mode === 'acting') {
+			if (!in_array($act_cmd, array('อนุญาต', 'ไม่อนุญาต'), true)) {
+				echo "<script language='javascript'>alert('กรุณาติ๊กเลือก อนุญาต หรือ ไม่อนุญาต');history.back();</script>";
+				exit();
+			}
+			if ($act_cmd === 'ไม่อนุญาต' && $plain_dtl === '') {
+				echo "<script language='javascript'>alert('กรุณากรอกความคิดเห็นกรณีไม่อนุญาต');history.back();</script>";
+				exit();
+			}
+			$next_cat = (string)intval($arr_n['cat'] ?? 0);
+			$next_c1  = $act_cmd;
+			$cmt_c1   = $act_cmd;
+			$cmt_work = '1';
 		} else {
-			$db->update_db(TB_TKK6, array(
-				"numpoi" => (string)$__remain_days
-			), " id='{$__target_id}' ");
+			$rt = trim((string)($_POST['DIRECTOR_TARGET'] ?? ''));
+			if ($rt !== '' && strpos($rt, ':') !== false) {
+				list($rt_c1, $rt_cat) = explode(':', $rt, 2);
+				$next_c1  = trim($rt_c1);
+				$next_cat = trim($rt_cat);
+			}
+			if ($opinion !== '') {
+				$cmt_detail = ($plain_dtl !== '') ? ($opinion . ' — ' . $plain_dtl) : $opinion;
+			}
 		}
-	}
-	$db->closedb ();
-}
 
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkknola&op=tkknola_read&category=".$arr['user']['id']."\">";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkknola_edit"){
-	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(CheckLevelUser($_SESSION['user_user'], $_GET['op'])){
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE id='".$_GET['id']."' ");
-		$arr['tkknola'] = $db->fetch($res['tkknola']);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkknola']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-		$db->closedb ();
-
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);	
-		?>
-
-<FORM NAME="myform" METHOD=POST ACTION="?name=tkknola&file=readtwo&op=tkknola_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
-<FORM NAME="form2" METHOD=POST ACTION="?name=tkknola&file=comment&id=<?=$_GET['id'];?>">
-				<TABLE width="850" align=center cellSpacing=0 cellPadding=0 border=0 bgcolor=ffffff>
-<?php 
-$_GET['id'] = intval($_GET['id']);
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE id='$_GET[id]' ");
-$arr['tkknola'] = $db->fetch($res['tkknola']);
-$db->closedb ();
-if(!$arr['tkknola']['id']){
-	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
-}else{
-	$FiletkknolaTopic = "tkknoladata/".$arr['tkknola']['post_date'].".txt";
-	$file_open = @fopen($FiletkknolaTopic, "r");
-	$content = (is_resource($file_open) && ($__sz = (int)@filesize($FiletkknolaTopic)) > 0 ? @fread($file_open, $__sz) : "");
-	$Detail = stripslashes(FixQuotes($content));
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$q['Pageview'] = "UPDATE ".TB_TKKNOLA." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";
-	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
-
-	$db->closedb ();
-?>
- 		<TR>
-					<TD>
-
-<table width="850" border="0" cellspacing="0" cellpadding="0">
-  <tr> 
-   <td width="850"align="right">
-   <BR><B>ที่ &nbsp;&nbsp;<?php echo thainumDigit($arr['tkknola']['address']);?></B>
-   </td>
-   </tr>
-   <tr>
-   <td>
-
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>วันที่&nbsp;&nbsp;<?php echo thainumDigit ("".thai_date_fullmonth(strtotime($arr['tkknola']['date']))."" );?>
-	<BR>
- <B>เรื่อง&nbsp;&nbsp;<?=$arr['tkknola']['topic'];?></B>
-	<BR>
- <B>เรียน&nbsp;&nbsp;ผู้อำนวยการ<?=WEB_TITLE;?></B>
-<BR>
- &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>ตามที่ข้าพเจ้า&nbsp;&nbsp;<?=$arr['tkknola']['name'];?></B> <B>ตำแหน่ง&nbsp;&nbsp;<?=$arr['tkknola']['position'];?> <?=$arr['tkknola']['kom'];?></B>  <B>สังกัด <?=WEB_TITLE;?></B><B>ได้รับอนุญาตให้ลา&nbsp;&nbsp;<?=$arr['tkknola']['la'];?> 
-<B>ตั้งแต่วันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkknola']['date1']))."" );?></B>    <B>ถึงวันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkknola']['date2']))."" );?></B> <B>รวม&nbsp;&nbsp;<?php echo thainumDigit($arr['tkknola']['numpoi']);?>&nbsp;&nbsp; วัน นั้น</B>
-<BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<B>เนื่องจาก&nbsp;&nbsp;<?=$arr['tkknola']['reason'];?></B> จึงขอยกเลิกวันลา&nbsp;&nbsp;<?=$arr['tkknola']['la'];?> 
-<B>ตั้งแต่วันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkknola']['date3']))."" );?></B>    <B>ถึงวันที่&nbsp;&nbsp;<?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['tkknola']['date4']))."" );?></B> <B>จำนวน&nbsp;&nbsp;<?php echo thainumDigit($arr['tkknola']['tel']);?>&nbsp;&nbsp; วัน </B>
- 
-<tr>
-<td align="center"><BR><B>ขอแสดงความนับถือ</B>
-</td>
-  </tr>
-
-<tr>
-<td align="center">
-<IMG SRC="laysen/<?=$arr['tkknola']['cat'];?>.jpg">
-	<BR>
-<?php 
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkknola']['cat']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-?>
-	(<?=$arr['user']['category_name'];?>)
-	<BR>
-	<?=$arr['user']['posit'];?>
-<?php 
-		if  (($arr['user']['work']=='2')OR($arr['user']['work']=='3')OR($arr['user']['level']=='3')){  
-?>
-<?=$arr['user']['school'];?>
-<?php }?>
-<BR>
-	<TABLE cellSpacing=0 cellPadding=0 width=400 border=0 align="center" >
-
-<?php 
-if($arr['tkknola']['enable_comment']){
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-
-	
-	//Check Comment
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA_COMMENT." WHERE tkknola_id='".$arr['tkknola']['id']."' ORDER BY id ");
-	$count=0;
-	while($arr['comment'] = $db->fetch($res['comment'])){
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-	$__cmt_actor = mo_comment_actor_info('web_tkknola_comment', $arr['comment'], $arr['user']);
-		$count  ++;
-?>		
-			
-			<TR>
-				<TD align="center"><B><?=($arr['comment']['detail']);?></B></TD>
-			</TR>
-			<TR>
-			<TD align="center"><IMG SRC="laysen/<?=htmlspecialchars($__cmt_actor['laysen'], ENT_QUOTES, 'UTF-8');?>"></TD>
-			</TR>
-			<TR>
-			<TD align="center"><?=($__cmt_actor['name']);?></TD>
-			</TR>			
-<?php 
-}
-?>
-			</TABLE>
-<?php 
-	}
-	$db->closedb ();
-?>
-
-</td>
-  </tr>
-<tr>
-    <td align="center"> 
- <table width="600" background="images/1234.jpg"  border="0" cellspacing="0" cellpadding="0">
-	<tr> 
-<td align="center"><font size=3 color="#996600"><B>ดำเนินการเสนอแฟ้ม</B></font><BR></td></tr>
-<tr><td valign="top" align="center">
-<table width="600" align="center" border="0" bgcolor="#D9FFD9" cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="checkbox" NAME="COMMENT1" id="chk1" VALUE="9"  onclick="myoffice(this.checked, '1')" />เสนอผู้อำนวยการ
-<input type="checkbox" NAME="COMMENT1" id="chk2" VALUE="10"  onclick="myoffice(this.checked, '2')" />เสนอรักษาการ		 
-<input type="checkbox" NAME="COMMENT1" id="chk3" VALUE="อนุญาต"  onclick="myoffice(this.checked, '4')" />อนุญาต</font>
-<input type="checkbox" NAME="COMMENT1" id="chk4" VALUE="ไม่อนุญาต"  onclick="myoffice(this.checked, '4')" />ไม่อนุญาต</font>
-</TD>
-</TR>
-</table>
-<div id="group1" style="display:none;">
-<table width="600" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td>
-</tr>
-<tr>
-<td>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" id="rdo1" VALUE="" readonly style=\"color: #FF0000">	ลายเซ็นรอง
-</td>
-</tr>
-  </table>
-</div>
-<div id="group2" style="display:none;">
-<table width="600" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td>
-</tr>
-<tr>
-<td>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" id="rdo2" VALUE="2" readonly style=\"color: #FF0000">	ลายเซ็นรอง
-</td>
-</tr>
-  </table>
-</div>
-<div id="group3" style="display:none;">
-<table width="600" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-
-</td></tr>
-  </table>
-</div>
-
-<div id="group4" style="display:none;">
-<table width="600" border="0" bgcolor="" cellspacing="3" cellpadding="0">
-<tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY"  value="<?=$arr['tkknola']['cat'];?>"> เจ้าของเรื่อง
- <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" id="rdo3" VALUE="2" readonly style=\"color: #FF0000">	ลายเซ็นรอง(ป)
-</td>
-</tr>
-  </table>
-</div>
-<div  align="center"><B>ความเห็นผู้บังคับบัญชา</B></div>
-<textarea cols="60" id="DETAIL" rows="3" class="ckeditor"  name="DETAIL" ></textarea>
- <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="hidden" NAME="CATEGORY_NAME" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<BR>
-	<INPUT TYPE="submit" value=" บันทึกความเห็น " name="submit"> 
-	</div></td>
-    </tr>
-  </table>
-  </td>
-  </tr>
-</table>
-<?php  } ?>
-
-<BR>
-
-</FORM>
-<?php 
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkknola_del" AND $_GET['action'] == "multidel"){
-	//////////////////////////////////////////// กรณีลบ Multi
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		foreach ((array)($_POST['list'] ?? []) as $key => $value){
-			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE id='".$value."' ");
-			$arr['tkknola'] = $db->fetch($res['tkknola']);
-			$db->del(TB_TKKNOLA," id='".$value."' "); 
-
-			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
-			$db->closedb ();
+		if ($doc_id <= 0 || $next_cat === '' || $next_c1 === '') {
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลและเลือกผู้รับให้ครบถ้วน');history.back();</script>";
+			exit();
 		}
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=user&file=tkknola\"><B>กลับหน้า จัดการ</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "tkknola_del"){
-	//////////////////////////////////////////// กรณีลบ Form
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-//		$db->del(TB_TKKNOLA," id='".$_GET[id]."' ");
-			$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE id='".$_GET['id']."' ");
-			$arr['tkknola'] = $db->fetch($res['tkknola']);
-			$db->del(TB_TKKNOLA," id='".$_GET['id']."' "); 
 
-			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
-		$db->closedb ();
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=admin&file=tkknola\"><B>กลับหน้า จัดการขุมความรู้</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+		$FILES = $_FILES['filesw'] ?? null;
+		if (!empty($FILES['tmp_name'])) {
+			if (!empty($arr_n['full_text'])) @unlink("tkknola/" . $arr_n['full_text']);
+			@copy($FILES['tmp_name'], "tkknola/" . TIMESTAMP . "_" . $FILES['name']);
+		}
+
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$db->update_db(TB_TKKNOLA, array(
+			"category"       => $next_cat,
+			"comment1"       => htmlspecialchars($next_c1, ENT_QUOTES, 'UTF-8'),
+			"namecom"        => htmlspecialchars((string)($arr_u['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'),
+			"update_date"    => "" . TIMESTAMP . "",
+			"enable_comment" => "1"
+		), " id='{$doc_id}' ");
+
+		$db->add_db(TB_TKKNOLA_COMMENT, array(
+			"tkknola_id" => "{$doc_id}",
+			"detail"     => $cmt_detail,
+			"work"       => $cmt_work,
+			"comment1"   => htmlspecialchars($cmt_c1, ENT_QUOTES, 'UTF-8'),
+			"laysen1"    => (string)intval($arr_u['id'] ?? 0),
+			"post_date"  => "" . TIMESTAMP . ""
+		));
+
+		// คืนวันลาไปยังใบลาเดิม (TB_TKK6) กรณีรอง ผอ. ปฏิบัติราชการแทน อนุญาตยกเลิกวันลา
+		if ($next_c1 === 'อนุญาต') {
+			$__orig_id = intval($arr_n['edit'] ?? 0);
+			$__orig_row = null;
+			if ($__orig_id > 0) {
+				$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM " . TB_TKK6 . " WHERE id='" . $__orig_id . "' LIMIT 1");
+				$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
+			}
+			if (!$__orig_row && !empty($arr_n['cat'])) {
+				$__cat_e = mysql_real_escape_string((string)$arr_n['cat']);
+				$__la_e  = mysql_real_escape_string((string)($arr_n['la'] ?? ''));
+				$__d1_e  = mysql_real_escape_string((string)($arr_n['date1'] ?? ''));
+				$__d2_e  = mysql_real_escape_string((string)($arr_n['date2'] ?? ''));
+				$__res_orig = $db->select_query("SELECT id, numpoi, comment1 FROM " . TB_TKK6 . " WHERE cat='{$__cat_e}' AND la='{$__la_e}' AND date1='{$__d1_e}' AND date2='{$__d2_e}' AND comment1='อนุญาต' ORDER BY id DESC LIMIT 1");
+				$__orig_row = $__res_orig ? $db->fetch($__res_orig) : null;
+			}
+			if ($__orig_row && trim((string)($__orig_row['comment1'] ?? '')) === 'อนุญาต') {
+				$__orig_days   = (float)($__orig_row['numpoi'] ?? 0);
+				$__cancel_days = (float)($arr_n['tel'] ?? 0);
+				if ($__cancel_days <= 0) $__cancel_days = $__orig_days;
+				$__remain_days = round($__orig_days - $__cancel_days, 2);
+				$__target_id   = intval($__orig_row['id']);
+				if ($__remain_days <= 0) {
+					$db->update_db(TB_TKK6, array("numpoi" => "0", "comment1" => "ยกเลิกวันลา"), " id='{$__target_id}' ");
+				} else {
+					$db->update_db(TB_TKK6, array("numpoi" => (string)$__remain_days), " id='{$__target_id}' ");
+				}
+			}
+		}
+		$db->closedb();
+
+		$next_url = '?name=tkknola&op=tkknola_read&category=' . intval($arr_u['id'] ?? 0);
+		if (function_exists('mo_ui_result_card')) {
+			mo_ui_result_card('บันทึกการพิจารณายกเลิกวันลาเรียบร้อยแล้ว', $next_url, 'success', 1);
+		} else {
+			echo "<meta http-equiv=\"refresh\" content=\"1 ;url=" . htmlspecialchars($next_url, ENT_QUOTES, 'UTF-8') . "\">";
+		}
+	} else {
+		echo $PermissionFalse;
 	}
-	echo $ProcessOutput ;
+} elseif ($op === 'tkknola_edit') {
+	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$current_user = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		$arr_n = $db->fetch($db->select_query("SELECT * FROM " . TB_TKKNOLA . " WHERE id='{$doc_id}' LIMIT 1")) ?: array();
+
+		if (empty($arr_n['id'])) {
+			$db->closedb();
+			echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\"><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
+		} else {
+			@mysql_query("UPDATE " . TB_TKKNOLA . " SET pageview = pageview+1 WHERE id = '{$doc_id}'");
+			$applicant_id   = intval($arr_n['cat'] ?? 0);
+			$applicant_user = $applicant_id > 0 ? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$applicant_id}' LIMIT 1")) ?: array()) : array();
+
+			$comments = array();
+			if (!empty($arr_n['enable_comment'])) {
+				$res_c = $db->select_query("SELECT * FROM " . TB_TKKNOLA_COMMENT . " WHERE tkknola_id='{$doc_id}' ORDER BY id ASC");
+				while ($res_c && ($cmt_row = $db->fetch($res_c))) {
+					$c_uid = intval($cmt_row['laysen1'] ?? 0);
+					$c_user = $c_uid > 0 ? $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$c_uid}' LIMIT 1")) : false;
+					$cmt_row['_actor'] = mo_comment_actor_info('web_tkknola_comment', $cmt_row, $c_user);
+					$comments[] = $cmt_row;
+				}
+			}
+
+			$user_ord_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+			$director_list = array();
+			$q_dir = $db->select_query("SELECT id, category_name, odpr FROM " . TB_user . " WHERE (work='2' AND status='1') OR (odpr='D2' AND status='1') ORDER BY work ASC, " . $user_ord_sql);
+			while ($q_dir && ($r = $db->fetch($q_dir))) $director_list[] = $r;
+			$db->closedb();
+
+			$__font_cfg  = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+			$__memo_font = str_replace(array("'", '"', ';', '<', '>'), '', trim((string)($__font_cfg['default_font'] ?? '')));
+			$__font_stack = ($__memo_font !== '' ? "'{$__memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+			$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm','top_right_pb_css'=>'0.4cm');
+
+			$esc = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+			$clean_thai = function ($s) {
+				$raw = html_entity_decode((string)$s, ENT_QUOTES, 'UTF-8');
+				return trim(preg_replace('/\s+/u', ' ', str_replace(array('&nbsp;', "\xC2\xA0"), ' ', $raw)));
+			};
+			$fmt_thai_date = function ($val) use ($clean_thai) {
+				$s = trim((string)$val);
+				if ($s === '' || $s === '0000-00-00') return '-';
+				$ts = strtotime($s);
+				return $ts === false ? '-' : thainumDigit($clean_thai(thai_date_fullmonth($ts)));
+			};
+			$fmt_num = function ($n) {
+				$v = round((float)$n, 1);
+				return thainumDigit(($v == floor($v)) ? (string)intval($v) : (string)$v);
+			};
+			$la_word = preg_replace('/^ลา/u', '', trim((string)($arr_n['la'] ?? '')));
+?>
+<link href="style_web.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.nola-review-wrap { width:100%; max-width:960px; margin:0 auto 24px; text-align:left !important; }
+.nola-toolbar { margin:12px 0 10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.nola-print-shell { width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:6px; box-shadow:0 2px 12px rgba(0,0,0,.06); padding:1.2cm 1.4cm; box-sizing:border-box; font-family:<?= $__font_stack; ?> !important; color:#000; text-align:left !important; }
+.nola-print-shell td,.nola-print-shell th,.nola-print-shell div,.nola-print-shell p,.nola-print-shell span { font-family:<?= $__font_stack; ?> !important; overflow-wrap:anywhere; word-break:break-word; }
+.nola-doc-title { font-size:20pt !important; font-weight:700 !important; text-align:center; margin-bottom:4mm; }
+.nola-body-text { font-size:16pt !important; line-height:1.3 !important; color:#000; }
+.nola-label { font-size:16pt !important; font-weight:700 !important; color:#000; }
+.nola-indent { text-indent:2.5cm; text-align:justify; margin:2mm 0; }
+.nola-sign-img { max-height:60px; max-width:160px; width:auto; object-fit:contain; display:inline-block; }
+.nola-comment-item { padding:3mm 0; border-bottom:1px dotted #999; font-size:16pt !important; line-height:1.3 !important; text-align:center; }
+.nola-comment-item:last-child { border-bottom:none; }
+.nola-action-card { background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:16px 18px; margin-top:16px; font-size:16pt !important; line-height:1.35 !important; }
+.nola-action-card .nola-action-title { font-weight:700; font-size:16pt !important; padding-bottom:8px; margin-bottom:12px; border-bottom:1px solid #e2e8f0; }
+.nola-action-card .nola-pick-group { display:flex; flex-wrap:wrap; gap:10px 20px; margin-bottom:12px; }
+.nola-action-card .nola-pick-item { display:inline-flex; align-items:center; gap:8px; font-size:16pt !important; font-weight:600; cursor:pointer; margin:0; }
+.nola-action-card .nola-pick-item input { width:18px; height:18px; }
+.nola-action-card label,.nola-action-card select,.nola-action-card textarea,.nola-action-card button,.nola-action-card .btn { font-size:16pt !important; line-height:1.35 !important; }
+@media print {
+	@page { size:A4; margin:<?= $__pm['top_css']; ?> 0 0 0; @top-left{content:none;} @top-center{content:none;} @top-right{content:counter(page,thai)"/"counter(pages,thai);font-family:'Sarabun',Tahoma,sans-serif;font-size:10pt;color:#000;vertical-align:bottom;padding-right:<?= $__pm['right_css']; ?>;padding-bottom:<?= $__pm['top_right_pb_css'] ?? '0.4cm'; ?>;} @bottom-left{content:none;} @bottom-center{content:none;} @bottom-right{content:none;} }
+	html,body { background:#fff !important; margin:0 !important; padding:0 !important; }
+	.noprint,.mo-footer,.mo-header,.mo-topbar,.mo-sidebar,.navbar,.sidebar,aside,nav,header,footer,.nola-action-card { display:none !important; }
+	.nola-review-wrap { max-width:none !important; width:100% !important; margin:0 !important; padding:0 !important; }
+	.nola-print-shell { border:none !important; box-shadow:none !important; border-radius:0 !important; margin:0 !important; padding:0 <?= $__pm['right_css']; ?> <?= $__pm['bottom_css']; ?> <?= $__pm['left_css']; ?> !important; }
+}
+</style>
+<script type="text/javascript">
+function moNolaTreePick(el, cls) {
+	var list = document.querySelectorAll('.' + cls);
+	for (var i = 0; i < list.length; i++) if (list[i] !== el) list[i].checked = false;
+	moNolaTreeSync();
+}
+function moNolaTreeSync() {
+	var mode = document.getElementById('mo-nola-dep-mode').value;
+	var isAct = (mode === 'acting');
+	document.getElementById('mo-nola-fwd-box').style.display = isAct ? 'none' : '';
+	document.getElementById('mo-nola-act-box').style.display = isAct ? '' : 'none';
+	document.getElementById('mo-nola-dir-wrap').style.display = isAct ? 'none' : '';
+	document.getElementById('mo-nola-owner-note').style.display = isAct ? '' : 'none';
+	var dirSel = document.getElementById('mo-nola-dir-sel');
+	if (dirSel) dirSel.disabled = isAct;
+}
+function moNolaTreeCheck() {
+	var mode = document.getElementById('mo-nola-dep-mode').value;
+	if (mode === 'acting') {
+		if (!document.querySelector('.mo-nola-act:checked')) { alert('กรุณาติ๊กเลือก อนุญาต หรือ ไม่อนุญาต'); return false; }
+	} else {
+		if (!document.querySelector('.mo-nola-fwd:checked')) { alert('กรุณาติ๊กเลือก เห็นควรอนุญาต หรือ ไม่เห็นควรอนุญาต'); return false; }
+		var sel = document.getElementById('mo-nola-dir-sel');
+		if (!sel || !sel.value) { alert('กรุณาเลือกผู้อำนวยการสำนักงาน'); return false; }
+	}
+	return true;
+}
+document.addEventListener('DOMContentLoaded', moNolaTreeSync);
+</script>
+<div class="nola-review-wrap">
+	<div class="nola-toolbar noprint">
+		<div class="small text-muted">คำขอยกเลิกวันลา #<?= $doc_id; ?></div>
+		<div class="d-flex gap-2">
+			<button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="history.back();">&larr; ย้อนกลับ</button>
+			<button type="button" class="btn btn-primary btn-sm px-3" onclick="window.print();">พิมพ์เอกสาร</button>
+		</div>
+	</div>
+	<div class="nola-print-shell">
+		<div class="nola-doc-title">แบบใบขอยกเลิกวันลา</div>
+		<div class="nola-body-text" style="text-align:right;margin-bottom:1mm;"><span class="nola-label">เขียนที่</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($arr_n['address'] ?? '-'))); ?></div>
+		<div class="nola-body-text" style="display:flex;width:100%;margin-bottom:2mm;"><div style="width:50%;"></div><div style="width:50%;"><span class="nola-label">วันที่</span>&nbsp;&nbsp;<?= $esc($fmt_thai_date($arr_n['date'] ?? '')); ?></div></div>
+		<div class="nola-body-text" style="margin-bottom:1mm;"><span class="nola-label">เรื่อง</span>&nbsp;&nbsp;<?= $esc(thainumDigit((string)($arr_n['topic'] ?? 'ขอยกเลิกวันลา'))); ?></div>
+		<div class="nola-body-text" style="margin-bottom:2mm;"><span class="nola-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?></div>
+		<div class="nola-body-text">
+			<p class="nola-indent">ตามที่ข้าพเจ้า&nbsp;<?= $esc($arr_n['name'] ?? '-'); ?>&nbsp;<span class="nola-label">ตำแหน่ง</span>&nbsp;<?= $esc(trim((string)($arr_n['position'] ?? '') . ' ' . (string)($arr_n['kom'] ?? ''))); ?>&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>&nbsp;ได้รับอนุญาตให้ลา<?= $esc($la_word !== '' ? $la_word : '-'); ?>&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($arr_n['date1'] ?? '')); ?>&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($arr_n['date2'] ?? '')); ?>&nbsp;รวม&nbsp;<?= $esc($fmt_num($arr_n['numpoi'] ?? 0)); ?>&nbsp;วัน นั้น</p>
+			<p class="nola-indent">เนื่องจาก&nbsp;<?= $esc($arr_n['reason'] ?? '-'); ?>&nbsp;จึงขอยกเลิกวันลา<?= $esc($la_word !== '' ? $la_word : '-'); ?>&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($arr_n['date3'] ?? '')); ?>&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($arr_n['date4'] ?? '')); ?>&nbsp;จำนวน&nbsp;<?= $esc($fmt_num($arr_n['tel'] ?? 0)); ?>&nbsp;วัน</p>
+		</div>
+		<div class="nola-body-text" style="padding:3mm 0 4mm;">
+			<div style="display:flex;width:100%;"><div style="width:45%;"></div><div style="width:55%;text-align:center;">
+				<div class="nola-label" style="margin-bottom:2mm;">ขอแสดงความนับถือ</div>
+				<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?><div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="nola-sign-img"></div><?php endif; ?>
+				<div>(<?= $esc($applicant_user['category_name'] ?? ($arr_n['name'] ?? '-')); ?>)</div>
+				<?php if (!empty($applicant_user['posit'])): ?><div><?= $esc($applicant_user['posit']); ?></div><?php endif; ?>
+			</div></div>
+		</div>
+		<?php if (!empty($comments)): ?>
+		<div class="nola-body-text" style="border-top:1px solid #e2e8f0;padding-top:4mm;">
+			<div class="nola-label" style="margin-bottom:2mm;"><u>ความเห็นผู้บังคับบัญชา</u></div>
+			<?php foreach ($comments as $cmt):
+				$actor = is_array($cmt['_actor'] ?? null) ? $cmt['_actor'] : array();
+				$cl = trim((string)($actor['laysen'] ?? ''));
+				if ($cl === '' && !empty($cmt['laysen1'])) $cl = intval($cmt['laysen1']) . '.jpg';
+				$cd = !empty($cmt['post_date']) ? $clean_thai(ThaiTimeConvert($cmt['post_date'], '1', '')) : '';
+			?>
+				<div class="nola-comment-item">
+					<?php if (!empty($cmt['detail'])): ?><div class="nola-label"><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div><?php endif; ?>
+					<?php if ($cl !== '' && is_file('laysen/' . $cl)): ?><div><img src="laysen/<?= $esc($cl); ?>" alt="" class="nola-sign-img"></div><?php endif; ?>
+					<?php if (!empty($actor['name'])): ?><div class="nola-label">(<?= $esc($actor['name']); ?>)</div><?php endif; ?>
+					<?php if (!empty($actor['posit'])): ?><div><?= $esc($actor['posit']); ?></div><?php endif; ?>
+					<?php if ($cd !== ''): ?><div style="color:#1d4ed8;"><?= $esc(thainumDigit($cd)); ?></div><?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+		</div>
+		<?php endif; ?>
+		<form name="myform" method="post" action="?name=tkknola&amp;file=readtree&amp;op=tkknola_edit&amp;action=edit&amp;id=<?= $doc_id; ?>" enctype="multipart/form-data" onsubmit="return moNolaTreeCheck()" class="noprint">
+			<div class="nola-action-card">
+				<div class="nola-action-title text-primary">การพิจารณารองผู้อำนวยการสำนักงาน</div>
+				<div class="mb-3">
+					<label for="mo-nola-dep-mode" class="form-label fw-semibold mb-1">รูปแบบการดำเนินการ</label>
+					<select name="DEPUTY_MODE" id="mo-nola-dep-mode" class="form-select" onchange="moNolaTreeSync()">
+						<option value="forward">1. เสนอ ผอ.สำนักงาน</option>
+						<option value="acting">2. ปฏิบัติราชการแทน (อนุญาต / ไม่อนุญาต)</option>
+					</select>
+				</div>
+				<div id="mo-nola-fwd-box" class="nola-pick-group">
+					<label class="nola-pick-item"><input type="checkbox" name="OPINION" class="mo-nola-fwd" value="เห็นควรอนุญาต" onclick="moNolaTreePick(this,'mo-nola-fwd')"><span>เห็นควรอนุญาต</span></label>
+					<label class="nola-pick-item"><input type="checkbox" name="OPINION" class="mo-nola-fwd" value="ไม่เห็นควรอนุญาต" onclick="moNolaTreePick(this,'mo-nola-fwd')"><span>ไม่เห็นควรอนุญาต</span></label>
+				</div>
+				<div id="mo-nola-act-box" class="nola-pick-group" style="display:none;">
+					<label class="nola-pick-item"><input type="checkbox" name="ACTING_CMD" class="mo-nola-act" value="อนุญาต" onclick="moNolaTreePick(this,'mo-nola-act')"><span class="text-success">อนุญาต</span></label>
+					<label class="nola-pick-item"><input type="checkbox" name="ACTING_CMD" class="mo-nola-act" value="ไม่อนุญาต" onclick="moNolaTreePick(this,'mo-nola-act')"><span class="text-danger">ไม่อนุญาต</span></label>
+				</div>
+				<div class="mb-3">
+					<label for="DETAIL" class="form-label fw-semibold mb-1">ความเห็นเพิ่มเติม</label>
+					<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control" name="DETAIL"></textarea>
+				</div>
+				<div class="row g-2 align-items-end pt-2 border-top">
+					<div class="col-12 col-md-7 text-start">
+						<div id="mo-nola-dir-wrap">
+							<label for="mo-nola-dir-sel" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
+							<select name="DIRECTOR_TARGET" id="mo-nola-dir-sel" class="form-select">
+								<?php if (count($director_list) !== 1): ?><option value="">-- เลือกผู้อำนวยการสำนักงาน --</option><?php endif; ?>
+								<?php foreach ($director_list as $idx => $dr):
+									$is_d2 = ((string)($dr['odpr'] ?? '') === 'D2');
+									$code  = $is_d2 ? '10' : '9';
+									$suf   = $is_d2 ? ' (รักษาการ)' : '';
+								?>
+									<option value="<?= $code; ?>:<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : ''; ?>>ผอ.สำนักงาน — <?= $esc(trim((string)$dr['category_name']) . $suf); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div id="mo-nola-owner-note" class="text-success fw-semibold" style="display:none;">↩️ ปฏิบัติราชการแทน — ส่งกลับเจ้าของเรื่องอัตโนมัติ</div>
+					</div>
+					<div class="col-12 col-md-5 text-md-end">
+						<button type="submit" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกเอกสาร</button>
+					</div>
+				</div>
+			</div>
+		</form>
+	</div>
+</div>
+<?php
+		}
+	} else {
+		echo $PermissionFalse;
+	}
 }
 ?>
-					</TD>
-				</TR>
-			</TABLE>
-			<!-- Admin -->
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>

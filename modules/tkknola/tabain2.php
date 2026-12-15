@@ -53,7 +53,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 
 		if ($FILES['tmp_name'] != '' )
 {
-			   unlink($arr['tkknola']['full_text'] ,"tkknola/".$arr['tkknola']['full_text']);
+			if (!empty($arr['tkknola']['full_text'])) @unlink("tkknola/" . $arr['tkknola']['full_text']);
                 if ( $upload=copy( $FILES['tmp_name'], "tkknola/".TIMESTAMP."_$FILES[name]")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";

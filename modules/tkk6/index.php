@@ -43,10 +43,11 @@ if ($op === 'tkk6_read') {
 		$SQLwhere2 = '';
 		if ($cat_param !== '') {
 			$cat_esc = mysql_real_escape_string($cat_param);
+			$user_tbl_sql = TB_user;
 			if ($is_la_officer) {
-				$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1='3' AND category IN ('LA_POOL','0',''))) ";
+				$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1 IN ('3','4') AND (category IN ('LA_POOL','0','') OR category NOT IN (SELECT id FROM {$user_tbl_sql} WHERE (la='10' OR work='10') AND status='1')))) ";
 			} else {
-				$SQLwhere = " category='{$cat_esc}' ";
+				$SQLwhere = " (category='{$cat_esc}' AND comment1 NOT IN ('3','4')) ";
 			}
 			$SQLwhere2 = " WHERE " . $SQLwhere;
 		}
@@ -207,7 +208,7 @@ if ($op === 'tkk6_read') {
 				} elseif ($c1 === 'อนุญาต') {
 					$action_type = 'store_form';
 				} elseif ($c1 === 'ไม่อนุญาต' && !empty($_SESSION['user_user'])) {
-					$action_type = 'delete_btn';
+					$action_type = 'delete_and_store';
 					$action_label = 'ลบ';
 					$action_href = '?name=tkk6&file=index2&op=tkk6_del&id=' . $id . '&prefix=' . rawurlencode($post_date);
 					$action_confirm = 'กรณีไม่อนุญาตลบวันลาออกไป';
@@ -336,6 +337,12 @@ if ($op === 'tkk6_read') {
 										<input type="hidden" name="CATEGORY" value="o">
 										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-3 text-nowrap">จัดเก็บ</button>
 									</form>
+								<?php elseif ($it['action_type'] === 'delete_and_store'): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['action_href']) ?>','<?= mo_e($it['action_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-3 text-nowrap"><?= mo_e($it['action_label']) ?></a>
+									<form name="myform" method="post" action="?name=tkk6&amp;file=tabain2&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $it['id'] ?>" enctype="multipart/form-data" class="m-0 d-inline-block">
+										<input type="hidden" name="CATEGORY" value="o">
+										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-3 text-nowrap">จัดเก็บ</button>
+									</form>
 								<?php elseif ($it['action_type'] === 'delete_btn'): ?>
 									<a href="javascript:Confirm('<?= mo_e($it['action_href']) ?>','<?= mo_e($it['action_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-3 text-nowrap"><?= mo_e($it['action_label']) ?></a>
 								<?php endif; ?>
@@ -406,6 +413,12 @@ if ($op === 'tkk6_read') {
 								<?php if ($it['action_type'] === 'link'): ?>
 									<a href="<?= mo_e($it['action_href']) ?>" class="btn btn-primary btn-sm fw-semibold px-4"><?= mo_e($it['action_label']) ?></a>
 								<?php elseif ($it['action_type'] === 'store_form'): ?>
+									<form name="myform" method="post" action="?name=tkk6&amp;file=tabain2&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $it['id'] ?>" enctype="multipart/form-data" class="m-0 d-inline-block">
+										<input type="hidden" name="CATEGORY" value="o">
+										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-4">จัดเก็บ</button>
+									</form>
+								<?php elseif ($it['action_type'] === 'delete_and_store'): ?>
+									<a href="javascript:Confirm('<?= mo_e($it['action_href']) ?>','<?= mo_e($it['action_confirm']) ?>');" class="btn btn-outline-danger btn-sm fw-semibold px-4"><?= mo_e($it['action_label']) ?></a>
 									<form name="myform" method="post" action="?name=tkk6&amp;file=tabain2&amp;op=tkk6_edit&amp;action=edit&amp;id=<?= $it['id'] ?>" enctype="multipart/form-data" class="m-0 d-inline-block">
 										<input type="hidden" name="CATEGORY" value="o">
 										<button type="submit" name="submit" value="จัดเก็บ" class="btn btn-success btn-sm fw-semibold px-4">จัดเก็บ</button>

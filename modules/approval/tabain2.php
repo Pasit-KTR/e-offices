@@ -55,7 +55,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 
 		if ($FILES['tmp_name'] != '' )
 {
-			   unlink($arr['approval']['full_text'] ,"approval/".$arr['approval']['full_text']);
+			if (!empty($arr['approval']['full_text'])) @unlink("approval/" . $arr['approval']['full_text']);
                 if ( $upload=copy( $FILES['tmp_name'], "approval/".TIMESTAMP."_$FILES[name]")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";

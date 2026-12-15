@@ -134,7 +134,11 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 		$ProcessOutput = "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>".($is_return_edit ? "ได้ทำการส่งกลับไปแก้ไข เรียบร้อยแล้ว" : "ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว")."</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk1&op=tkk1_read&category=".$arr['user']['id']."\">";
+			if (basename($_SERVER['PHP_SELF'] ?? '') === 'popup2.php') {
+			$ProcessOutput .= "<script>setTimeout(function(){try{if(window.opener&&!window.opener.closed){window.opener.location.reload();}}catch(e){}window.close();},600);</script>";
+		} else {
+			$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=tkk1&op=tkk1_read&category=".$arr['user']['id']."\">";
+		}
 		$ProcessOutput .= "</CENTER><BR><BR>";
 	} else {
 		//กรณีไม่ผ่าน

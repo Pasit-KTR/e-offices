@@ -704,6 +704,38 @@ class DocumentFormController extends Controller
 		}
 
 		$restInfo = $cfg['is_rest'] ? $this->model->getRestEntitlement($uid, $yearla) : null;
+		$needDelegate = !empty($cfg['is_rest']) && empty($proxy['active']) && (($cfg['file'] ?? '') === 'addrest');
+		$handoverGroups = [];
+		if ($needDelegate) {
+			$actorWork = (int)($user['work'] ?? 0);
+			$actorWg   = (int)($user['working'] ?? 0);
+			$uOrd = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+			$wOrd = function_exists('mo_workgroup_order_sql') ? mo_workgroup_order_sql() : 'id ASC';
+			$pdo  = \App\Core\Database::connection();
+			if ($actorWork === 2) {
+				$st = $pdo->prepare("SELECT id, category_name, posit FROM " . TB_user . " WHERE work='3' AND status='1' AND id != ? ORDER BY " . $uOrd);
+				$st->execute([$uid]);
+				$rows = $st->fetchAll() ?: [];
+				if (!empty($rows)) {
+					$handoverGroups[] = ['label' => 'รองผู้อำนวยการสำนักงาน', 'members' => $rows];
+				}
+			} else {
+				$wgRows = $pdo->query("SELECT id, category_name FROM " . TB_WORKING_CAT . " WHERE status='1' OR status='2' ORDER BY (id=" . $actorWg . ") DESC, " . $wOrd)->fetchAll() ?: [];
+				$stMem = $pdo->prepare("SELECT id, category_name, posit FROM " . TB_user . " WHERE working = ? AND status='1' AND id != ? ORDER BY " . $uOrd);
+				foreach ($wgRows as $wg) {
+					$wgId   = (int)($wg['id'] ?? 0);
+					$wgName = trim((string)($wg['category_name'] ?? ''));
+					if ($wgId === $actorWg && $wgName !== '') {
+						$wgName .= ' (กลุ่มงานของท่าน)';
+					}
+					$stMem->execute([$wgId, $uid]);
+					$mems = $stMem->fetchAll() ?: [];
+					if (!empty($mems)) {
+						$handoverGroups[] = ['label' => $wgName, 'members' => $mems];
+					}
+				}
+			}
+		}
 		$error = '';
 
 		if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'add') {
@@ -712,17 +744,20 @@ class DocumentFormController extends Controller
 			} elseif (!Security::verifyCsrf()) {
 				$error = 'แบบฟอร์มหมดอายุ กรุณารีเฟรชแล้วลองใหม่อีกครั้ง';
 			} else {
-				$address = Security::safeStr($_POST['ADDRESS'] ?? '', 255);
-				$date    = Security::safeDate($_POST['DATE'] ?? '');
-				$reason  = Security::safeStr($_POST['REASON'] ?? '', 500);
-				$date1   = Security::safeDate($_POST['DATE1'] ?? '');
-				$date2   = Security::safeDate($_POST['DATE2'] ?? '');
-				$numpoi  = Security::safeStr($_POST['NUMPOI'] ?? '', 20);
-				$satanti = Security::safeStr($_POST['SATANTI'] ?? '', 300);
-				$tel     = Security::safeStr($_POST['TEL'] ?? '', 40);
+				$address    = Security::safeStr($_POST['ADDRESS'] ?? '', 255);
+				$date       = Security::safeDate($_POST['DATE'] ?? '');
+				$reason     = Security::safeStr($_POST['REASON'] ?? '', 500);
+				$delegateId = Security::safeInt($_POST['DELEGATE_ID'] ?? 0);
+				$date1      = Security::safeDate($_POST['DATE1'] ?? '');
+				$date2      = Security::safeDate($_POST['DATE2'] ?? '');
+				$numpoi     = Security::safeStr($_POST['NUMPOI'] ?? '', 20);
+				$satanti    = Security::safeStr($_POST['SATANTI'] ?? '', 300);
+				$tel        = Security::safeStr($_POST['TEL'] ?? '', 40);
 
 				if ($address === '' || ($cfg['reason_req'] && $reason === '') || $numpoi === '' || $satanti === '' || $tel === '') {
 					$error = 'กรุณากรอกข้อมูลให้ครบทุกช่องที่มีเครื่องหมาย *';
+				} elseif ($needDelegate && $delegateId <= 0) {
+					$error = 'กรุณาเลือกผู้รับมอบหมายงาน (ผู้ปฏิบัติงานแทน)';
 				} elseif (($date1 !== '' && $date2 !== '' && $date2 < $date1) || (float)$numpoi <= 0) {
 					$error = 'กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น (จำนวนวันต้องมากกว่า 0)';
 				} else {
@@ -732,8 +767,17 @@ class DocumentFormController extends Controller
 					} else {
 						$isProxy        = !empty($proxy['active']);
 						$isRestHandover = !empty($cfg['is_rest']) && !$isProxy;
-						$saveCategory   = $isRestHandover ? (string)$uid : 'LA_POOL';
-						$saveComment1   = $isRestHandover ? (string)($cfg['comment1'] ?? 'A') : '3';
+						if ($needDelegate) {
+							$saveCategory = (string)$delegateId;
+							$saveComment1 = 'B';
+							$reason       = (string)$delegateId;
+						} elseif ($isRestHandover) {
+							$saveCategory = (string)$uid;
+							$saveComment1 = (string)($cfg['comment1'] ?? '2');
+						} else {
+							$saveCategory = 'LA_POOL';
+							$saveComment1 = !empty($cfg['is_rest']) ? '4' : '3';
+						}
 
 						$this->model->createLeave([
 							'category'  => $saveCategory,
@@ -761,10 +805,11 @@ class DocumentFormController extends Controller
 						if ($isProxy) {
 							$resultMsg = 'บันทึก' . $cfg['topic'] . 'ในนาม ผอ.เขต เรียบร้อยแล้ว';
 							$resultUrl = '?name=tkk6&file=from&op=tkk6_add&for_director=1';
+						} elseif ($needDelegate) {
+							$resultMsg = 'บันทึกใบลาพักผ่อนและนำส่งผู้รับมอบหมายงานเรียบร้อยแล้ว';
+							$resultUrl = '?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid;
 						} elseif ($isRestHandover) {
-							$resultMsg = ($saveComment1 === 'A')
-								? 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาเลือกผู้รับมอบงานและส่งมอบงานก่อนนำส่งเจ้าหน้าที่วันลา'
-								: 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาดำเนินการเสนอแฟ้มการลา';
+							$resultMsg = 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาดำเนินการเสนอแฟ้มการลา';
 							$resultUrl = '?name=tkk6&op=tkk6_read&category=' . $uid;
 						} else {
 							$resultMsg = 'บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว';
@@ -784,12 +829,14 @@ class DocumentFormController extends Controller
 		}
 
 		$this->render('forms/tkk6_leave', [
-			'cfg'      => $cfg,
-			'user'     => $user,
-			'yearla'   => $yearla,
-			'restInfo' => $restInfo,
-			'proxy'    => $proxy,
-			'error'    => $error,
+			'cfg'            => $cfg,
+			'user'           => $user,
+			'yearla'         => $yearla,
+			'restInfo'       => $restInfo,
+			'needDelegate'   => $needDelegate,
+			'handoverGroups' => $handoverGroups,
+			'proxy'          => $proxy,
+			'error'          => $error,
 		]);
 	}
 

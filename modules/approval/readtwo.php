@@ -1,1023 +1,804 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-?>
-<link href="style_web.css" rel="stylesheet" type="text/css">
-<script type="text/javascript">
-function test(val, group_num)
-{
-if(val==true)
-{
-	document.getElementById("group"+group_num+"").style.display="";
-}
-else
-{
-	document.getElementById("group"+group_num+"").style.display="none";
-}
 
-}
-</script>
-<TABLE cellSpacing=0 cellPadding=0 width=100% height=500  border=0>
-      <TBODY>
-        <TR>
-          <TD vAlign=top>
-		  <!-- user -->
-				<TABLE width="75%" align=center cellSpacing=0 cellPadding=0 border=0 bgcolor=FFFFFF>				
-				<TR>
-					<TD>
+$op     = trim((string)($_GET['op'] ?? ''));
+$action = trim((string)($_GET['action'] ?? ''));
+$doc_id = intval($_GET['id'] ?? 0);
+$ProcessOutput = '';
 
-<?php 
-if($_GET['op'] == "approval_edit" AND $_GET['action'] == "edit"){
+if ($op === 'approval_edit' && $action === 'edit') {
 	//////////////////////////////////////////// กรณีแก้ไข Database Edit
-	if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
-	//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='".$_GET['id']."' ");
-		$arr['approval'] = $db->fetch($res['approval']);
-		$db->closedb ();
-	
-		if (!$_POST['CATEGORY'] OR !$_POST['LAYSEN1']  ){
-			echo "<script language='javascript'>" ;
-			echo "alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน')" ;
-			echo "</script>" ;
-			echo "<script language='javascript'>javascript:history.back()</script>";
+	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
+		$arr_u = $res_u ? ($db->fetch($res_u) ?: array()) : array();
+
+		$res_a = $db->select_query("SELECT * FROM " . TB_APPROVAL . " WHERE id='{$doc_id}' LIMIT 1");
+		$arr_a = $res_a ? ($db->fetch($res_a) ?: array()) : array();
+		$db->closedb();
+
+		$post_comm   = trim((string)($_POST['COMMENT'] ?? ''));
+		$post_cat    = trim((string)($_POST['CATEGORY'] ?? ''));
+		$post_work   = trim((string)($_POST['WORK'] ?? ''));
+		$post_laysen = trim((string)($_POST['LAYSEN1'] ?? ($arr_u['id'] ?? '')));
+		$post_namec  = trim((string)($_POST['NAMECOM'] ?? ($arr_u['category_name'] ?? '')));
+		$post_detail = trim((string)($_POST['DETAIL'] ?? ''));
+		$plain_detail = trim(strip_tags(str_replace('&nbsp;', ' ', $post_detail)));
+
+		// กรณี อนุมัติ / ไม่อนุมัติ / แก้ไข ส่งกลับเจ้าของเรื่องอัตโนมัติ
+		if ($post_cat === '' && in_array($post_comm, array('อนุมัติ', 'ไม่อนุมัติ', 'แก้ไข'), true)) {
+			$post_cat = (string)intval($arr_a['cat'] ?? 0);
+		}
+		// กรณี รอง ผอ. กำหนด WORK อัตโนมัติหากไม่ได้ส่งมา
+		if (($arr_u['work'] ?? '') == '3' && ($arr_u['odpr'] ?? '') !== 'D2') {
+			$post_work = in_array($post_comm, array('อนุมัติ', 'ไม่อนุมัติ'), true) ? '1' : '3';
+		} elseif (($arr_u['work'] ?? '') == '2') {
+			$post_work = '3';
+		} elseif (($arr_u['odpr'] ?? '') === 'D2') {
+			$post_work = '2';
+		}
+
+		if ($doc_id <= 0 || $post_comm === '' || $post_cat === '' || $post_laysen === '') {
+			echo "<script language='javascript'>alert('กรุณาเลือกรายการสั่งการและผู้รับให้ครบถ้วน');history.back();</script>";
 			exit();
-		$__comm = trim((string)($_POST['COMMENT'] ?? ''));
-		if (($__comm === 'ไม่อนุมัติ' || $__comm === 'แก้ไข' || $__comm === 'แก้ไช') && trim(strip_tags((string)($_POST['DETAIL'] ?? ''))) === '') {
+		}
+		if (($post_comm === 'ไม่อนุมัติ' || $post_comm === 'แก้ไข' || $post_comm === 'แก้ไช') && $plain_detail === '') {
 			echo "<script language='javascript'>alert('กรุณากรอกความคิดเห็นกรณีไม่อนุมัติหรือส่งแก้ไข');history.back();</script>";
 			exit();
 		}
 
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_APPROVAL,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment"=>"$_POST[COMMENT]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"edit"=>"",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$db->update_db(TB_APPROVAL, array(
+			"category"       => $post_cat,
+			"comment"        => htmlspecialchars($post_comm, ENT_QUOTES, 'UTF-8'),
+			"namecom"        => htmlspecialchars($post_namec, ENT_QUOTES, 'UTF-8'),
+			"edit"           => "",
+			"update_date"    => "" . TIMESTAMP . "",
+			"enable_comment" => "1"
+		), " id='{$doc_id}' ");
 
-} else {
-		//ทำการแก้ไขข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_APPROVAL,array(
-			"category"=>"$_POST[CATEGORY]",
-			"comment"=>"$_POST[COMMENT]",
-			"namecom"=>"$_POST[NAMECOM]",
-			"edit"=>"",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
-		$db->closedb ();
+		$db->add_db(TB_APPROVAL_COMMENT, array(
+			"approval_id" => "{$doc_id}",
+			"detail"      => $post_detail,
+			"comment"     => htmlspecialchars($post_comm, ENT_QUOTES, 'UTF-8'),
+			"work"        => $post_work,
+			"laysen1"     => $post_laysen,
+			"post_date"   => "" . TIMESTAMP . ""
+		));
+		$db->closedb();
 
-
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$db->add_db(TB_APPROVAL_COMMENT,array(
-	"approval_id"=>"$_GET[id]",
-	"detail"=>"".($_POST['DETAIL'])."",
-   	"comment"=>"$_POST[COMMENT]",
-   	"work"=>"$_POST[WORK]",
-    "laysen1"=>"$_POST[LAYSEN1]",
-	"post_date"=>"".TIMESTAMP.""
-));
-$db->closedb ();
-}		
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
-	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=?name=approval&op=approval_read&category=".$arr['user']['id']."\">";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "approval_edit"){
-	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(CheckLevelUser($_SESSION['user_user'], $_GET['op'])){
-		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='".$_GET['id']."' ");
-		$arr['approval'] = $db->fetch($res['approval']);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-		$db->closedb ();
-		?>
-
-<TABLE width="90%" align=center cellSpacing=0 cellPadding=0 border=0>
-<?php 
-$_GET['id'] = intval($_GET['id']);
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE  id='$_GET[id]' ");
-$arr['approval'] = $db->fetch($res['approval']);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['cat']."'  ");
-$arr['user'] = $db->fetch($res['user']);
-$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['approval']['working']."'  ");
-$arr['working'] = $db->fetch($res['working']);
-$db->closedb ();
-if(!$arr['approval']['id']){
-	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
-}else{
-	
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$q['Pageview'] = "UPDATE ".TB_APPROVAL." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";
-	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_APPROVAL_COMMENT." WHERE approval_id='".$arr['approval']['id']."'  ORDER BY id ");
-	$arr['comment'] = $db->fetch($res['comment']);
-	$__app_req = mo_approval_requester_info($arr['approval'], $arr['user']);
-	$db->closedb ();
-?>
- 		<TR>
-			<TD>
-<table width="100%" border="0" cellspacing="0" cellpadding="0">
-   <tr> 
-	<td align="center">
-<B>บันทึกการขออนุญาตไปราชการ</FONT></B></td>
-  </tr>
-  <tr> 
-    <td ><IMG SRC="images/crut.png">
-	<br>
-	<B>ส่วนราชการ  <?=WEB_TITLE;?>
-	<br>
-	ที่..............................................................................<?php echo thainumDigit("".ThaiTimeConvert($arr['approval']['post_date'],'1','')." " );?>
-	<br>
-	เรื่อง  <?=$arr['approval']['topic'];?>
-<BR>
-	เรียน ผู้อำนวยการ<?=WEB_TITLE;?>
-<BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ข้าพเจ้า <?=$__app_req['name'];?>   
-ตำแหน่ง <?php  echo $__app_req['posit'];?> 
-
-<?php 
-if  ($__app_req['work']=='2'){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-<?php 
-if  ($__app_req['work']=='3'){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-<?php 
-if  ($__app_req['working']=='12'){
- ?>
-<?php  echo $__app_req['school'];?>
-<?php  } ?>
-สังกัด     <?=WEB_TITLE;?> 
-<?php 
-if  ($arr['approval']['personal']){
- ?>
-พร้อมด้วย 
-<?php  } ?>
-<?php 
-if  ($arr['approval']['person']!=',0,'){
- ?>
-พร้อมด้วย 
-<?php  } ?>
-<?php 
-if ($__app_req['has_snap']) {
-	if ($__app_req['person_names'] !== '') {
-		echo $__app_req['person_names'];
-	}
-	if (!empty($arr['approval']['personal'])) {
-		echo '&nbsp;' . $arr['approval']['personal'];
-	}
-} else {
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE   status='1' ORDER BY work  ");
-while ($arr['user'] = $db->fetch($res['user'])){
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE person like '%,".$arr['user']['id'].",%'  and id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-
-?>
-	<?php  
-		if  ($arr['approval']['person']){  
-	?>
-<?=$arr['user']['category_name'];?>&nbsp;<?=$arr['approval']['personal'];?>
-<?php  } ?>
-<?php 
-	}
-	$db->closedb ();
-}
-?>		 
- 
- <?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-
-?>
- ขออนุญาตไปราชการเพื่อ <?=$arr['approval']['rachakan'];?>    ณ     <?=$arr['approval']['na'];?>
-ตั้งแต่วันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date']))."" );?>  ถึงวันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date1']))."" );?>
-  <?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		 $res['approval'] = $db->select_query("SELECT * FROM ".TB_APPROVAL." WHERE id='$_GET[id]' ");
-		$arr['approval'] = $db->fetch($res['approval']); 
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['approval']['cat']."'  ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-มีกำหนด  <?php echo thainumDigit("".$arr['approval']['day3']."");?>  วัน
-ในการเดินทางไปราชการครั้งนี้  ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ
-  <?=$arr['approval']['pahana'];?>    <?=$arr['approval']['tabain'];?><?=$arr['approval']['ao'];?>
-และมีความประสงค์    <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการจาก<?=$arr['approval']['praman'];?>
-<?php 
-if  ($arr['approval']['praman']==''){
- ?>
-<?=$arr['approval']['ao2'];?>
-<?php  } ?>
-<?php 
-if  ($arr['approval']['praman']){
- ?>
-และ<?=$arr['approval']['ao2'];?>
-<?php  } ?>
-<BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓  และ อื่น ๆ ที่เกี่ยวข้องทุกประการ
-<BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ
-</B>
-	</td>
-  </tr>
- 
-
-<tr>
-<td  bgcolor="#ffffff" colspan="3" align="left">
-<?php 
-					 if($arr['approval']['full_text']){ 	  
-?>
-<B><br><FONT COLOR="#990000">เอกสารแนบ</FONT></B>
-[<a href="data/approval/<?=$arr['approval']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>]  
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <?php 
-					 if($arr['approval']['full_texts']){ 	  
-?>
-[<a href="data/approval/<?=$arr['approval']['full_texts'];?>" target="_blank"><b>ไฟล์ที่ 2</b></A>]  
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 </td>
-	 </tr>
-<tr>
-    <td  bgcolor="#ffffff" colspan="3" align="center">
-   <IMG SRC="laysen/<?=htmlspecialchars($__app_req['laysen'], ENT_QUOTES, 'UTF-8');?>">
-	<BR>
-	(<?=$__app_req['name'];?>)
-	<BR>
-	<?=$__app_req['posit'];?>
-<?php 
-		if  (($__app_req['work']=='2') OR ($__app_req['work']=='3')){  
-?>
-<?=$__app_req['school'];?>
-<?php }?>
-</td>
-  </tr>
-<tr>
-    <td>
-	<TABLE cellSpacing=0 cellPadding=0 width=600 border=0 align="center" >
-<?php 
-if($arr['approval']['enable_comment']){
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-
-	
-	//Check Comment
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_APPROVAL_COMMENT." WHERE approval_id='".$arr['approval']['id']."' ORDER BY id ");
-	$count=0;
-	while($arr['comment'] = $db->fetch($res['comment'])){
-	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
-	$arr['user'] = $db->fetch($res['user']);
-	$__app_signer = mo_approval_signer_info($arr['comment'], $arr['user']);
-		$count  ++;
-	if(!$arr['comment']['id']){
-	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
-	
-?>
-<?php  } ?>			
-			<TR>
-			<TD align="center">
-			<B><?=($arr['comment']['detail']);?></B>
-			<Br>
-			<IMG SRC="laysen/<?=htmlspecialchars($__app_signer['laysen'], ENT_QUOTES, 'UTF-8');?>">
-			<BR>
-				(<?=($__app_signer['name']);?>)
-			<BR>
-			<?=$__app_signer['posit'];?>
-<?php 
-		if  ($__app_signer['work']=='3'){  
-?>
-<?=$__app_signer['school'];?>
-<?php 
-}
-?>
-		<BR>
-			<?php echo thainumDigit("".ThaiTimeConvert($arr['comment']['post_date'],'','')." " );?>
-			</TD>
-			</TR>
-			<TR>
-				<TD height="1" ></TD>
-			</TR>
-			
-<?php 
-}
-?>
-			</TABLE>
-<?php 
-	}
-	$db->closedb ();
-?>
-		<!-- Enable Comment -->
-</td>
-  </tr>
-<?php  } ?>
-</table>	
-					</TD>
-				</TR>				
-			</TABLE>
-<?php 
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<?php 
-		if  ($arr['user']['rad']=='11'){  // ตรวจสิทธิ์ผอกลุ่ม========================================== 
-?>
-<script language="JavaScript">
-//******************************************
-function checkregis1() { 
-if(document.myform1.chk1.checked == false && document.myform1.chk2.checked == false && document.myform1.chk3.checked == false && document.myform1.chk4.checked == false&& document.myform5.chk4.checked == false)   
-{        
-alert('คุณไม่ได้เลือกรายการเสนอ');       
-return false;    
-} 
-//********************************************
-}
-</script>
-<FORM NAME="myform1" METHOD=POST ACTION="?name=approval&file=readtwo&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis1()">
- <table align="center" width="500" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-    <tr> 
-<td valign="top" align="left">
-<center>ดำเนินการเสนอแฟ้ม</center><hr>
-<table width="600" align="center" border="0"  cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-เสนอ <input type="checkbox" name="COMMENT"  id="chk5" VALUE="ผู้อำนวยการกลุ่ม" onclick="test(this.checked, '5')" /><font color="blue">ผู้อำนวยการกลุ่ม.</font>
-<input type="checkbox" name="COMMENT"  id="chk1" VALUE="รองผู้อำนวยการ" onclick="test(this.checked, '1')" /><font color="blue">รอง ผอ.</font>
-<input type="checkbox" name="COMMENT"  id="chk2" VALUE="ผู้อำนวยการ"  onclick="test(this.checked, '2')" /><font color="green">ผู้อำนวยการ</font>
-<input type="checkbox" NAME="COMMENT" id="chk3" VALUE="รักษาการ"onclick="test(this.checked, '3')" /><font color="red">รักษาการ ผอ.</font>
-<input type="checkbox" NAME="COMMENT" id="chk4" VALUE="แก้ไข"  onclick="test(this.checked, '4')" /> <font color="000000">แก้ไข</font>
-</TD>
-</TR>
-</table>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group5" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odgroup='4'  and odpr!='D2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="50%"  valign="top">
-<input type="radio" name="CATEGORY"value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group1" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='3'  and odpr!='D2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="50%"  valign="top">
-<input type="radio" name="CATEGORY"value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group2" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1'");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="100%"  valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><br>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-
-<div id="group3" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="100%"  valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><br>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-
-<!--กำหนดเมนูย่อยของเมนู2-->
-<div id="group4" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="radio" name="CATEGORY" value="<?=$arr['approval']['cat'];?>"><b> เจ้าของเรื่อง </b>
-</td></tr>
-  </table>
-</div>
-</td></tr>
-	  <tr> 
-      <td colspan="4"><div align="center">
-<B><font color="#FF0000"  face="MS Sans Serif">ความคิดเห็น</FONT> </B>
-<BR>
-<textarea cols="60" id="DETAIL"  class="ckeditor"  name="DETAIL" ></textarea>
-</strong></p>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="WORK" VALUE="" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit"id=myfrom1 style="background-color:#FFFF99">
-	</div></td>
-    </tr>
-  </table>
-</FORM>
-<?php  }  ?>	
-<?php 
-		if  ($arr['user']['odgroup']=='4'){  // ตรวจสิทธิ์ผอกลุ่ม========================================== 
-?>
-<script language="JavaScript">
-//******************************************
-function checkregis1() { 
-if(document.myform1.chk1.checked == false && document.myform1.chk2.checked == false && document.myform1.chk3.checked == false && document.myform1.chk4.checked == false)   
-{        
-alert('คุณไม่ได้เลือกรายการเสนอ');       
-return false;    
-} 
-//********************************************
-}
-</script>
-<FORM NAME="myform1" METHOD=POST ACTION="?name=approval&file=readtwo&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis1()">
- <table align="center" width="500" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-    <tr> 
-<td valign="top" align="left">
-<center>ดำเนินการเสนอแฟ้ม</center><hr>
-<table width="500" align="center" border="0"  cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="checkbox" name="COMMENT"  id="chk1" VALUE="รองผู้อำนวยการ" onclick="test(this.checked, '1')" /><font color="blue">เสนอ รอง ผอ.</font>
-<input type="checkbox" name="COMMENT"  id="chk2" VALUE="ผู้อำนวยการ"  onclick="test(this.checked, '2')" /><font color="green">เสนอผู้อำนวยการ</font>
-<input type="checkbox" NAME="COMMENT" id="chk3" VALUE="รักษาการ"onclick="test(this.checked, '3')" /><font color="red">เสนอรักษาการ ผอ.</font>
-<input type="checkbox" NAME="COMMENT" id="chk4" VALUE="แก้ไข"  onclick="test(this.checked, '4')" /> <font color="000000">แก้ไข</font>
-</TD>
-</TR>
-</table>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group1" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='3'  and odpr!='D2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="50%"  valign="top">
-<input type="radio" name="CATEGORY"value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group2" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1'");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="100%"  valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><br>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-
-<div id="group3" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="100%"  valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b><br>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-
-<!--กำหนดเมนูย่อยของเมนู2-->
-<div id="group4" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="radio" name="CATEGORY" value="<?=$arr['approval']['cat'];?>"><b> เจ้าของเรื่อง </b>
-</td></tr>
-  </table>
-</div>
-</td></tr>
-	  <tr> 
-      <td colspan="4"><div align="center">
-<B><font color="#FF0000"  face="MS Sans Serif">ความคิดเห็น</FONT> </B>
-<BR>
-<textarea cols="60" id="DETAIL"  class="ckeditor"  name="DETAIL" ></textarea>
-</strong></p>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="WORK" VALUE="" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit"id=myfrom1 style="background-color:#FFFF99">
-	</div></td>
-    </tr>
-  </table>
-</FORM>
-<?php  }  ?>	
-
-	
-<?php 
-		if  (($arr['user']['work']=='3')AND($arr['user']['odpr']!='D2')){  // ตรวจสิทธิ์รองผอ.========================================= 
-?>
-<script language="JavaScript">
-//******************************************
-function checkregis2() { 
-if(document.myform2.chk1.checked == false && document.myform2.chk2.checked == false && document.myform2.chk3.checked == false && document.myform2.chk4.checked == false&& document.myform2.chk5.checked == false       )   
-{        
-alert('คุณไม่ได้เลือกการปฏิบัติหน้าที่ ');       
-return false;    
-} 
-if(document.myform2.rdo1.checked == false && document.myform2.rdo2.checked == false && document.myform2.rdo3.checked == false&& document.myform2.rdo4.checked == false)   
-{        
-alert('กรุณาเช็คลายเซ็น...... ');       
-return false;    
-}     
-//********************************************
-}
-</script>
-<FORM NAME="myform2" METHOD=POST ACTION="?name=approval&file=readtwo&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis2()">
- <table align="center" width="500" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-    <tr> 
-<td valign="top" align="left"><strong> <font color="#0000FF"  face="Microsoft Sans Serif" dir="ltr" lang="th"> 
-<font color="#FF0099"  face="MS Sans Serif"><center>รอง ผอ. ดำเนินการ</center></font><hr>
-<table width="500" align="center" border="0" cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="checkbox" NAME="COMMENT"  id="chk1" VALUE="ผู้อำนวยการ"  onclick="test(this.checked, '1')" /><font color="green">เสนอ ผอ.</font>
-<input type="checkbox" NAME="COMMENT" id="chk2" VALUE="รักษาการ"onclick="test(this.checked, '2')" /><font color="blue">เสนอรักษาการ ผอ.</font>
-<input type="checkbox" NAME="COMMENT" id="chk3" VALUE="อนุมัติ"  onclick="test(this.checked, '3')" /><font color="red">อนุมัติ (ป)</font>
-<INPUT TYPE="checkbox" NAME="COMMENT" id="chk4" VALUE="ไม่อนุมัติ"  onclick="test(this.checked, '3')" /><font color="red">ไม่อนุมัติ(ป)</font>
-<input type="checkbox" NAME="COMMENT" id="chk5" VALUE="แก้ไข"  onclick="test(this.checked, '4')" /> <font color="red">แก้ไข</font>
-
-
-
-</TD>
-</TR>
-</table>
-<!--แสดงการขออนุญาตไปราชการ-->
-<div id="group1" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td width="100%"  valign="top">
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['dir_list'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1' ORDER BY id ");
-while ($arr['dir_item'] = $db->fetch($res['dir_list'])){
-?>
-<input type="radio" name="CATEGORY" value="<?=$arr['dir_item']['id'];?>"><b> <?=$arr['dir_item']['category_name'];?></b><BR>
-<?php 
-}
-$db->closedb ();
-?>
-<INPUT TYPE="radio" NAME="WORK" VALUE="3" id='rdo1' readonly style="color: #FF0000">	<b>	<font color=red><B>ลายเซ็นผู้ผ่านเรื่อง</b></font>
-</td></tr>
-  </table>
-</div>
-<div id="group2" style="display:none;">
-
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr>
-<td width="100%"  valign="top">
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['act_list'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' and status='1' ORDER BY id ");
-while ($arr['act_item'] = $db->fetch($res['act_list'])){
-?>
-<input type="radio" name="CATEGORY" value="<?=$arr['act_item']['id'];?>"><b> <?=$arr['act_item']['category_name'];?></b><BR>
-<?php 
-}
-$db->closedb ();
-?>
-<INPUT TYPE="radio" NAME="WORK" VALUE="3"  id='rdo2' readonly style="color: #FF0000">	<b>	ลายเซ็นผู้ผ่านเรื่อง</b>
-</td></tr>
-  </table>
-</div>
-
-<!--กำหนดเมนูย่อยของเมนู4-->
-<div id="group3" style="display:none;">
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
-?>
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="radio" name="CATEGORY" value="<?=$arr['approval']['cat'];?>"><b> เจ้าของเรื่อง </b><BR>
-<INPUT TYPE="radio" NAME="WORK" VALUE="1"  id='rdo3' readonly style=\"color: #FF0000">	<b>	ลายเซ็นผู้ลงนาม</b>
-</td></tr>
-  </table>
-</div>
-
-<!--กำหนดเมนูย่อยของเมนู2-->
-<div id="group4" style="display:none;">
-<table "width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="radio" name="CATEGORY" value="<?=$arr['approval']['cat'];?>"><b> เจ้าของเรื่อง </b>
-<BR>
-<INPUT TYPE="radio" NAME="WORK" VALUE="3"  id='rdo4' readonly style=\"color: #FF0000">	<b>	ลายเซ็น</b>
-</td></tr>
-  </table>
-</div>
-</td></tr>
-	  <tr> 
-      <td colspan="4"><div align="center">
-<B><font color="#FF0000" face="MS Sans Serif">ความคิดเห็น</FONT> </B>
-<BR>
-<textarea cols="60" id="DETAIL" class="ckeditor"  name="DETAIL" ></textarea>
-</strong></p>	
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-$arr['user'] = $db->fetch($res['user']);
-?>
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit"style="background-color:#FFFF99"> 
-	</div></td>
-    </tr>
-  </table>
-</FORM>
-<?php  }  ?>	
-
-<?php 
-		if  (($arr['user']['work']=='2')){
-  // ตรวจสิทธิ์ผอ.เขต========================================== 
-?>
-<script language="JavaScript">
-//******************************************
-function checkregis4() { 
-if(document.myform4.rdo1.checked == false && document.myform4.rdo2.checked == false && document.myform4.rdo3.checked == false  )   
-{        
-alert('คุณไม่ได้เลือกสั่งการ');       
-return false;    
-}   
-//********************************************
-}
-</script>
-	<FORM NAME="myform4" METHOD=POST ACTION="?name=approval&file=readtwo&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis4()">
- <table align="center" width="500" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-    <tr> 
-<td  valign="top" align="left"><strong> <font color="#0000FF"  face="Microsoft Sans Serif" dir="ltr" lang="th"> 
-<font color="#FF0099"  face="MS Sans Serif"><center> ผอ. ดำเนินการ</center></font><hr>
-<table width="500" align="center" border="0"  cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="radio" NAME="COMMENT" id="rdo1" VALUE="อนุมัติ"  onclick="test(this.checked, '6')" />อนุมัติ
-<INPUT TYPE="radio" NAME="COMMENT" id="rdo2" VALUE="ไม่อนุมัติ"  onclick="test(this.checked, '6')" />ไม่อนุมัติ
-<input type="radio" NAME="COMMENT" id="rdo3" VALUE="แก้ไข"  onclick="test(this.checked, '7')" /> แก้ไข
-</TD>
-</TR>
-</table>
-
-<!--แสดงการขออนุญาตไปราชการ-->
-
-
-<!--กำหนดเมนูย่อยของเมนู4-->
-<div id="group6" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="hidden" name="CATEGORY" value="<?=$arr['approval']['cat'];?>">
-</td></tr>
-  </table>
-</div>
-</td>
-</tr>
-	  <tr> 
-      <td colspan="4"><div align="center">
-<B><font color="#FF0000"  face="MS Sans Serif">ความคิดเห็น</FONT> </B>
-<BR>
-<textarea cols="60" id="DETAIL"  class="ckeditor"  name="DETAIL" ></textarea>
-</strong></p>
-	<INPUT TYPE="hidden" NAME="WORK" VALUE="3" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit"style="background-color:#FFFF99"> 
-	</div></td>
-    </tr>
-  </table>
-</FORM>
-<?php  }  ?>	
-
-<?php 
-		if  ($arr['user']['odpr']=='D2'){
-  // ตรวจสิทธิ์ผอ.เขต========================================== 
-?>
-<script language="JavaScript">
-//******************************************
-function checkregis6() { 
-if(document.myform6.rdo1.checked == false && document.myform6.rdo2.checked == false && document.myform6.rdo3.checked == false  )   
-{        
-alert('คุณไม่ได้เลือกสั่งการ');       
-return false;    
-}   
-//********************************************
-}
-</script>
-	<FORM NAME="myform6" METHOD=POST ACTION="?name=approval&file=readtwo&op=approval_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
- <table align="center" width="500" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">
-  <tr> 
-<td  valign="top" align="left"><strong> <font color="#0000FF" face="Microsoft Sans Serif" dir="ltr" lang="th"> 
-<font color="#FF0099"  face="MS Sans Serif"><center> ดำเนินการ</center></font><hr>
-<table width="500" align="center" border="0"  cellspacing="0" cellpadding="0">
-<TR>
-<TD>
-<input type="radio" NAME="COMMENT" id="rdo1" VALUE="อนุมัติ"  onclick="test(this.checked, '6')" />อนุมัติ
-<INPUT TYPE="radio" NAME="COMMENT" id="rdo2" VALUE="ไม่อนุมัติ"  onclick="test(this.checked, '6')" />ไม่อนุมัติ
-<input type="radio" NAME="COMMENT" id="rdo3" VALUE="แก้ไช"  onclick="test(this.checked, '7')" /> แก้ไข
-
-
-</TD>
-</TR>
-</table>
-
-<!--แสดงการขออนุญาตไปราชการ-->
-
-
-<!--กำหนดเมนูย่อยของเมนู4-->
-<div id="group6" style="display:none;">
-<table width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
-<tr><td>
-<input type="hidden" name="CATEGORY" value="<?=$arr['approval']['cat'];?>">
-</td></tr>
-  </table>
-</div>
-</td></tr>
-	  <tr> 
-      <td colspan="4"><div align="center">
-<B><font color="#FF0000"  face="MS Sans Serif">ความคิดเห็น</FONT> </B>
-<BR>
-<textarea cols="60" id="DETAIL" rows="5" class="ckeditor"  name="DETAIL" ></textarea>
-</strong></p>
-	<INPUT TYPE="hidden" NAME="WORK" VALUE="2" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="LAYSEN1" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="hidden" NAME="NAMECOM" VALUE="<?=$arr['user']['category_name'];?>" readonly style=\"color: #FF0000">
-	<INPUT TYPE="submit" value=" บันทึกเอกสาร" name="submit">
-	</div></td>
-    </tr>
-  </table>
-</FORM>
-<?php  }  ?>	
-
-
-<?php 
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
-}
-else if($_GET['op'] == "approval_del" AND $_GET['action'] == "multidel"){
-	//////////////////////////////////////////// กรณีลบ Multi
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		foreach ((array)($_POST['list'] ?? []) as $key => $value){
-			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-			$res['approval'] = $db->select_query("SELECT * FROM ".TB_approval." WHERE id='".$value."' ");
-			$arr['approval'] = $db->fetch($res['approval']);
-			$db->del(TB_approval," id='".$value."' "); 
-
-			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
-			$db->closedb ();
+		$next_url = '?name=approval&op=approval_read&category=' . intval($arr_u['id'] ?? 0);
+		if (function_exists('mo_ui_result_card')) {
+			mo_ui_result_card('บันทึกการพิจารณาขออนุญาตไปราชการเรียบร้อยแล้ว', $next_url, 'success', 1);
+		} else {
+			$ProcessOutput .= "<BR><BR><CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
+			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว</B></FONT><BR><BR>";
+			$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . htmlspecialchars($next_url, ENT_QUOTES, 'UTF-8') . "\">";
+			$ProcessOutput .= "</CENTER><BR><BR>";
+			echo $ProcessOutput;
 		}
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=user&file=approval\"><B>กลับหน้า จัดการ</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+	} else {
+		echo $PermissionFalse;
 	}
-	echo $ProcessOutput ;
-?>
-<script type="text/javascript">
-(function () {
-	var ta = document.querySelector('textarea[name="DETAIL"]');
-	if (!ta) return;
-	var form = ta.closest('form') || document.querySelector('form[name^="myform"]');
-	var btn = form ? form.querySelector('input[type="submit"][name="submit"], button[type="submit"]') : null;
-	var note = document.getElementById('mo-app-detail-req');
-	if (!note && ta.parentNode) {
-		note = document.createElement('div');
-		note.id = 'mo-app-detail-req';
-		note.style.cssText = 'display:none;color:#dc2626;font-weight:bold;margin:4px 0;';
-		note.textContent = '* (บังคับกรอกความคิดเห็นกรณีไม่อนุมัติหรือแก้ไข)';
-		ta.parentNode.insertBefore(note, ta);
-	}
-	function getDetail() {
-		if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
-			return String(CKEDITOR.instances.DETAIL.getData() || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
-		}
-		return String(ta.value || '').trim();
-	}
-	function needsDetail() {
-		var opts = document.querySelectorAll('input[name="COMMENT"]:checked');
-		for (var i = 0; i < opts.length; i++) {
-			var v = String(opts[i].value || '').trim();
-			if (v === 'ไม่อนุมัติ' || v === 'แก้ไข' || v === 'แก้ไช') return true;
-		}
-		return false;
-	}
-	function sync() {
-		var req = needsDetail();
-		var ok = !req || getDetail() !== '';
-		if (note) note.style.display = req ? '' : 'none';
-		if (btn) btn.disabled = !ok;
-	}
-	var allOpts = document.querySelectorAll('input[name="COMMENT"]');
-	for (var i = 0; i < allOpts.length; i++) {
-		allOpts[i].addEventListener('change', sync);
-		allOpts[i].addEventListener('click', sync);
-	}
-	ta.addEventListener('input', sync);
-	ta.addEventListener('change', sync);
-	if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
-		CKEDITOR.instances.DETAIL.on('change', sync);
-		CKEDITOR.instances.DETAIL.on('key', function () { setTimeout(sync, 0); });
-	} else if (window.CKEDITOR) {
-		CKEDITOR.on('instanceReady', function (ev) {
-			if (ev && ev.editor && ev.editor.name === 'DETAIL') {
-				ev.editor.on('change', sync);
-				ev.editor.on('key', function () { setTimeout(sync, 0); });
-				sync();
+} elseif ($op === 'approval_edit') {
+	//////////////////////////////////////////// กรณีแสดงฟอร์มพิจารณาไปราชการ
+	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+		$res_cu = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
+		$current_user = $res_cu ? ($db->fetch($res_cu) ?: array()) : array();
+
+		$res_a = $db->select_query("SELECT * FROM " . TB_APPROVAL . " WHERE id='{$doc_id}' LIMIT 1");
+		$arr_a = $res_a ? ($db->fetch($res_a) ?: array()) : array();
+
+		if (empty($arr_a) || empty($arr_a['id'])) {
+			$db->closedb();
+			echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\"><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
+		} else {
+			@mysql_query("UPDATE " . TB_APPROVAL . " SET pageview = pageview+1 WHERE id = '{$doc_id}'");
+
+			$req_uid = intval($arr_a['cat'] ?? 0);
+			$res_req = $req_uid > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$req_uid}' LIMIT 1") : false;
+			$req_user = $res_req ? ($db->fetch($res_req) ?: array()) : array();
+			$__app_req = mo_approval_requester_info($arr_a, $req_user);
+
+			// รายชื่อผู้ร่วมเดินทาง (fallback กรณีไม่มี snapshot)
+			$companion_names = array();
+			if (!empty($__app_req['has_snap'])) {
+				if (trim((string)($__app_req['person_names'] ?? '')) !== '') {
+					$companion_names[] = trim((string)$__app_req['person_names']);
+				}
+			} elseif (!empty($arr_a['person']) && $arr_a['person'] !== ',0,') {
+				$pids = array_filter(array_map('intval', explode(',', (string)$arr_a['person'])), function ($v) { return $v > 0; });
+				if (!empty($pids)) {
+					$in_sql = implode(',', $pids);
+					$user_ord_c = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'work ASC, id ASC';
+					$q_comp = $db->select_query("SELECT category_name FROM " . TB_user . " WHERE id IN ({$in_sql}) ORDER BY " . $user_ord_c);
+					while ($q_comp && ($cr = $db->fetch($q_comp))) {
+						$companion_names[] = trim((string)$cr['category_name']);
+					}
+				}
 			}
-		});
-	}
-	document.addEventListener('submit', function (e) {
-		if (needsDetail() && getDetail() === '') {
-			e.preventDefault();
-			e.stopImmediatePropagation();
-			alert('กรุณากรอกความคิดเห็นกรณีไม่อนุมัติหรือส่งแก้ไข');
-			ta.focus();
-		}
-	}, true);
-	sync();
-})();
-</script>
-<?php
-}
-else if($_GET['op'] == "approval_del"){
-	//////////////////////////////////////////// กรณีลบ Form
-	if(CheckLevel($_SESSION['user_user'],$_GET['op'])){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-//		$db->del(TB_approval," id='".$_GET[id]."' ");
-			$res['approval'] = $db->select_query("SELECT * FROM ".TB_approval." WHERE id='".$_GET['id']."' ");
-			$arr['approval'] = $db->fetch($res['approval']);
-			$db->del(TB_approval," id='".$_GET['id']."' "); 
+			if (!empty($arr_a['personal'])) {
+				$companion_names[] = trim((string)$arr_a['personal']);
+			}
 
-			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
-		$db->closedb ();
-		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=admin&file=approval\"><B>กลับหน้า จัดการขุมความรู้</B></A>";
-		$ProcessOutput .= "</CENTER>";
-		$ProcessOutput .= "<BR><BR>";
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
+			// ประวัติความเห็นผู้บังคับบัญชา
+			$comments = array();
+			if (!empty($arr_a['enable_comment'])) {
+				$res_c = $db->select_query("SELECT * FROM " . TB_APPROVAL_COMMENT . " WHERE approval_id='{$doc_id}' ORDER BY id ASC");
+				while ($res_c && ($cmt_row = $db->fetch($res_c))) {
+					$c_uid = intval($cmt_row['laysen1'] ?? 0);
+					$c_user = false;
+					if ($c_uid > 0) {
+						$res_cu2 = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$c_uid}' LIMIT 1");
+						$c_user = $res_cu2 ? $db->fetch($res_cu2) : false;
+					}
+					$cmt_row['_signer'] = mo_approval_signer_info($cmt_row, $c_user);
+					$comments[] = $cmt_row;
+				}
+			}
+
+			// รายชื่อผู้รับตามตำแหน่ง (เรียงตาม mo_user_order_sql)
+			$user_ord_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+
+			$group_dir_list = array();
+			$q_gd = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND odpr!='D2' AND status='1' ORDER BY working ASC, " . $user_ord_sql);
+			while ($q_gd && ($r = $db->fetch($q_gd))) $group_dir_list[] = $r;
+
+			$director_list = array();
+			$q_dir = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='2' AND status='1' ORDER BY " . $user_ord_sql);
+			while ($q_dir && ($r = $db->fetch($q_dir))) $director_list[] = $r;
+
+			$deputy_list = array();
+			$q_dep = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND odpr!='D2' AND status='1' ORDER BY " . $user_ord_sql);
+			while ($q_dep && ($r = $db->fetch($q_dep))) $deputy_list[] = $r;
+
+			$acting_list = array();
+			$q_act = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE odpr='D2' AND status='1' ORDER BY " . $user_ord_sql);
+			while ($q_act && ($r = $db->fetch($q_act))) $acting_list[] = $r;
+
+			$db->closedb();
+
+			// กำหนดบทบาทของผู้ลงนามปัจจุบัน
+			$role_mode = '';
+			$role_title = 'การพิจารณา / สั่งการ';
+			if ((string)($current_user['work'] ?? '') === '2') {
+				$role_mode  = 'director';
+				$role_title = 'ผู้อำนวยการสำนักงานพิจารณา';
+			} elseif ((string)($current_user['odpr'] ?? '') === 'D2') {
+				$role_mode  = 'acting_director';
+				$role_title = 'รักษาราชการแทนผู้อำนวยการพิจารณา';
+			} elseif ((string)($current_user['work'] ?? '') === '3') {
+				$role_mode  = 'deputy';
+				$role_title = 'รองผู้อำนวยการสำนักงานพิจารณา';
+			} elseif ((string)($current_user['odgroup'] ?? '') === '4') {
+				$role_mode  = 'group_dir';
+				$role_title = 'ผู้อำนวยการกลุ่มดำเนินการเสนอแฟ้ม';
+			} elseif ((string)($current_user['rad'] ?? '') === '11') {
+				$role_mode  = 'saraban';
+				$role_title = 'เจ้าหน้าที่ดำเนินการเสนอแฟ้ม';
+			}
+
+			$__font_cfg  = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+			$__memo_font = trim((string)($__font_cfg['default_font'] ?? ''));
+			$__memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__memo_font);
+			$__font_stack = ($__memo_font !== '' ? "'{$__memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+			$__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top_css'=>'2cm','right_css'=>'2cm','bottom_css'=>'2cm','left_css'=>'3cm');
+
+			$esc = function ($v) {
+				return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+			};
+			$clean_thai = function ($s) {
+				$raw = html_entity_decode((string)$s, ENT_QUOTES, 'UTF-8');
+				$raw = str_replace(array('&nbsp;', "\xC2\xA0"), ' ', $raw);
+				return trim(preg_replace('/\s+/u', ' ', $raw));
+			};
+			$fmt_thai_date = function ($val) use ($clean_thai) {
+				$s = trim((string)$val);
+				if ($s === '' || $s === '0000-00-00') return '-';
+				$ts = strtotime($s);
+				if ($ts === false) return '-';
+				return thainumDigit($clean_thai(thai_date_fullmonth($ts)));
+			};
+
+			$post_dt_raw = !empty($arr_a['post_date']) ? $clean_thai(ThaiTimeConvert($arr_a['post_date'], '1', '')) : '-';
+			$post_dt_raw = trim(preg_replace('/^\s*วันที่\s*/u', '', $post_dt_raw));
+			$post_dt_str = thainumDigit($post_dt_raw !== '' ? $post_dt_raw : '-');
+			$web_addr_thai = thainumDigit(defined('WEB_ADDRESS') && trim((string)WEB_ADDRESS) !== '' ? (string)WEB_ADDRESS : 'ศธ 04292/');
+			$data_dir = defined('DATA_DIR') ? rtrim((string)DATA_DIR, '/\\') : 'data';
+			$att1 = trim((string)($arr_a['full_text'] ?? ''));
+			$att2 = trim((string)($arr_a['full_texts'] ?? ''));
+			$att1_href = ($att1 !== '') ? (is_file($data_dir . '/approval/' . $att1) ? ($data_dir . '/approval/' . $att1) : ('data/approval/' . $att1)) : '';
+			$att2_href = ($att2 !== '') ? (is_file($data_dir . '/approval/' . $att2) ? ($data_dir . '/approval/' . $att2) : ('data/approval/' . $att2)) : '';
+?>
+<link href="style_web.css" rel="stylesheet" type="text/css">
+<style type="text/css">
+.app-review-wrap {
+	width: 100%;
+	max-width: 960px;
+	margin: 0 auto 24px;
+	text-align: left !important;
+}
+.app-toolbar {
+	margin: 12px 0 10px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+.app-print-shell {
+	width: 100%;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+	padding: 1.2cm 1.4cm;
+	box-sizing: border-box;
+	font-family: <?= $__font_stack; ?> !important;
+	color: #000000;
+	text-align: left !important;
+}
+.app-print-shell td,
+.app-print-shell th,
+.app-print-shell div,
+.app-print-shell p,
+.app-print-shell span {
+	font-family: <?= $__font_stack; ?> !important;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.app-head-wrap {
+	position: relative;
+	min-height: 1.5cm;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	text-align: center;
+	margin-bottom: 3mm;
+}
+.app-head-wrap .app-head-left {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	display: flex;
+	align-items: flex-end;
+}
+.app-head-wrap .app-crut-img {
+	max-width: none !important;
+	width: auto !important;
+	height: 1.5cm !important;
+	display: block !important;
+}
+.app-head-wrap .app-head-title {
+	font-size: 29pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+	line-height: 1.05;
+}
+.app-label-lg {
+	font-size: 20pt !important;
+	font-weight: 700 !important;
+	font-synthesis: weight;
+	color: #000000;
+}
+.app-body-text {
+	font-size: 16pt !important;
+	font-weight: 400;
+	line-height: 1.3 !important;
+	color: #000000;
+	text-align: left;
+}
+.app-label {
+	font-size: 16pt !important;
+	font-weight: 700 !important;
+	color: #000000;
+}
+.app-indent {
+	text-indent: 2.5cm;
+	text-align: justify;
+	margin: 2mm 0;
+}
+.app-sign-img {
+	max-height: 60px;
+	max-width: 160px;
+	width: auto;
+	object-fit: contain;
+	display: inline-block;
+}
+.app-comment-item {
+	padding: 3mm 0;
+	border-bottom: 1px dotted #999999;
+	font-size: 16pt !important;
+	line-height: 1.3 !important;
+	text-align: center;
+}
+.app-comment-item:last-child {
+	border-bottom: none;
+}
+.app-action-card {
+	background: #f8fafc;
+	border: 1px solid #cbd5e1;
+	border-radius: 10px;
+	padding: 16px 18px;
+	margin-top: 16px;
+	font-size: 16pt !important;
+	line-height: 1.35 !important;
+	color: #1e293b;
+	text-align: left;
+}
+.app-action-card .app-action-title {
+	font-weight: 700;
+	font-size: 16pt !important;
+	padding-bottom: 8px;
+	margin-bottom: 12px;
+	border-bottom: 1px solid #e2e8f0;
+}
+.app-action-card .app-pick-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 18px;
+	margin-bottom: 12px;
+}
+.app-action-card .app-pick-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 16pt !important;
+	font-weight: 600;
+	cursor: pointer;
+	margin: 0;
+}
+.app-action-card .app-pick-item input[type="radio"] {
+	width: 18px;
+	height: 18px;
+}
+.app-action-card label,
+.app-action-card select,
+.app-action-card textarea,
+.app-action-card button,
+.app-action-card .btn {
+	font-size: 16pt !important;
+	line-height: 1.35 !important;
+}
+.app-recipient-box {
+	background: #ffffff;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	padding: 10px 14px;
+	margin-bottom: 12px;
+}
+@media (max-width: 767.98px) {
+	.app-print-shell { padding: 16px 14px; }
+}
+@media print {
+	@page {
+		size: A4;
+		margin: <?= $__pm['top_css']; ?> 0 0 0;
+		@top-left { content: none; }
+		@top-center { content: none; }
+		@top-right {
+			content: counter(page, thai) "/" counter(pages, thai);
+			font-family: 'Sarabun', Tahoma, sans-serif;
+			font-size: 10pt;
+			color: #000000;
+			vertical-align: bottom;
+			padding-right: <?= $__pm['right_css']; ?>;
+			padding-bottom: <?= $__pm['top_right_pb_css'] ?? '0.4cm'; ?>;
+		}
+		@bottom-left { content: none; }
+		@bottom-center { content: none; }
+		@bottom-right { content: none; }
 	}
-	echo $ProcessOutput ;
+	html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+	.noprint, .mo-footer, .mo-header, .mo-topbar, .mo-sidebar, .navbar, .sidebar, aside, nav, header, footer, .app-action-card { display: none !important; }
+	.app-review-wrap { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+	.app-print-shell { border: none !important; box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; padding: 0 <?= $__pm['right_css']; ?> <?= $__pm['bottom_css']; ?> <?= $__pm['left_css']; ?> !important; }
+}
+</style>
+
+<div class="app-review-wrap">
+	<div class="app-toolbar noprint">
+		<div class="small text-muted">บันทึกขออนุญาตไปราชการ #<?= $doc_id; ?></div>
+		<div class="d-flex gap-2">
+			<button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="history.back();">&larr; ย้อนกลับ</button>
+			<button type="button" class="btn btn-primary btn-sm px-3" onclick="window.print();">พิมพ์เอกสาร</button>
+		</div>
+	</div>
+
+	<div class="app-print-shell">
+		<div class="app-head-wrap">
+			<div class="app-head-left">
+				<img src="images/crut.png" alt="ตราครุฑ" class="app-crut-img">
+			</div>
+			<span class="app-head-title">บันทึกการขออนุญาตไปราชการ</span>
+		</div>
+
+		<div class="app-body-text" style="margin-bottom: 2mm;">
+			<div><span class="app-label-lg">ส่วนราชการ</span>&nbsp;&nbsp;<?= $esc(WEB_TITLE); ?></div>
+			<div style="display: flex; width: 100%; align-items: baseline;">
+				<div style="width: 50%;"><span class="app-label-lg">ที่</span>&nbsp;&nbsp;<?= $esc($web_addr_thai); ?></div>
+				<div style="width: 50%;"><span class="app-label-lg">วันที่</span>&nbsp;&nbsp;<?= $esc($post_dt_str); ?></div>
+			</div>
+			<div><span class="app-label-lg">เรื่อง</span>&nbsp;&nbsp;<?= $esc($arr_a['topic'] ?? '-'); ?></div>
+			<div style="margin-top: 1mm;"><span class="app-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?></div>
+		</div>
+
+		<div class="app-body-text">
+			<p class="app-indent">
+				ข้าพเจ้า&nbsp;<?= $esc($__app_req['name'] ?? '-'); ?>
+				&nbsp;ตำแหน่ง&nbsp;<?= $esc($__app_req['posit'] ?? ''); ?>
+				<?php if (in_array((string)($__app_req['work'] ?? ''), array('2', '3'), true) || (string)($__app_req['working'] ?? '') === '12'): ?>
+					&nbsp;<?= $esc($__app_req['school'] ?? ''); ?>
+				<?php endif; ?>
+				&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
+				<?php if (!empty($companion_names)): ?>
+					&nbsp;พร้อมด้วย&nbsp;<?= $esc(implode(' ', $companion_names)); ?>
+				<?php endif; ?>
+				&nbsp;ขออนุญาตไปราชการเพื่อ&nbsp;<?= $esc($arr_a['rachakan'] ?? '-'); ?>
+				&nbsp;ณ&nbsp;<?= $esc($arr_a['na'] ?? '-'); ?>
+				&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($arr_a['date'] ?? '')); ?>
+				&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($arr_a['date1'] ?? '')); ?>
+				&nbsp;มีกำหนด&nbsp;<?= $esc(thainumDigit((string)($arr_a['day3'] ?? '-'))); ?>&nbsp;วัน
+				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ&nbsp;<?= $esc(trim((string)($arr_a['pahana'] ?? '') . ' ' . (string)($arr_a['tabain'] ?? '') . ' ' . (string)($arr_a['ao'] ?? ''))); ?>
+				&nbsp;และมีความประสงค์&nbsp;<?= $esc($arr_a['money'] ?? ''); ?>&nbsp;ค่าใช้จ่ายในการเดินทางไปราชการจาก&nbsp;<?= $esc($arr_a['praman'] ?? ''); ?>
+				<?php if (trim((string)($arr_a['ao2'] ?? '')) !== ''): ?>
+					<?= trim((string)($arr_a['praman'] ?? '')) !== '' ? ' และ' : ' '; ?><?= $esc($arr_a['ao2']); ?>
+				<?php endif; ?>
+			</p>
+			<p class="app-indent">ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓ และ อื่น ๆ ที่เกี่ยวข้องทุกประการ</p>
+			<p class="app-indent">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</p>
+		</div>
+
+		<?php if ($att1_href !== '' || $att2_href !== ''): ?>
+		<div class="app-body-text noprint" style="margin: 3mm 0;">
+			<span class="app-label" style="color: #990000;">เอกสารแนบ</span>
+			<?php if ($att1_href !== ''): ?>
+				[<a href="<?= $esc($att1_href); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+			<?php endif; ?>
+			<?php if ($att2_href !== ''): ?>
+				[<a href="<?= $esc($att2_href); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 2</b></a>]
+			<?php endif; ?>
+		</div>
+		<?php endif; ?>
+
+		<!-- ลงชื่อผู้ขออนุญาตไปราชการ -->
+		<div class="app-body-text" style="padding: 3mm 0 4mm;">
+			<div style="display: flex; width: 100%;">
+				<div style="width: 45%;"></div>
+				<div style="width: 55%; text-align: center;">
+					<?php if (!empty($__app_req['laysen']) && is_file('laysen/' . $__app_req['laysen'])): ?>
+						<div><img src="laysen/<?= $esc($__app_req['laysen']); ?>" alt="" class="app-sign-img"></div>
+					<?php endif; ?>
+					<div>(<?= $esc($__app_req['name'] ?? '-'); ?>)</div>
+					<div>
+						<?= $esc($__app_req['posit'] ?? ''); ?>
+						<?php if (in_array((string)($__app_req['work'] ?? ''), array('2', '3'), true)): ?>
+							&nbsp;<?= $esc($__app_req['school'] ?? ''); ?>
+						<?php endif; ?>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ประวัติความเห็นผู้บังคับบัญชา -->
+		<div class="app-body-text" style="border-top: 1px solid #e2e8f0; padding-top: 4mm;">
+			<div class="app-label" style="margin-bottom: 2mm;"><u>ความเห็นผู้บังคับบัญชา</u></div>
+			<?php if (!empty($comments)): ?>
+				<?php foreach ($comments as $cmt):
+					$signer = is_array($cmt['_signer'] ?? null) ? $cmt['_signer'] : array();
+					$s_laysen = trim((string)($signer['laysen'] ?? ''));
+					if ($s_laysen === '' && !empty($cmt['laysen1'])) {
+						$s_laysen = intval($cmt['laysen1']) . '.jpg';
+					}
+					$c_dt = !empty($cmt['post_date']) ? $clean_thai(ThaiTimeConvert($cmt['post_date'], '1', '')) : '';
+				?>
+					<div class="app-comment-item">
+						<?php if (!empty($cmt['comment'])): ?>
+							<div class="app-label"><?= $esc($cmt['comment']); ?></div>
+						<?php endif; ?>
+						<?php if (!empty($cmt['detail'])): ?>
+							<div class="app-label"><?= $esc(thainumDigit($clean_thai(strip_tags((string)$cmt['detail'])))); ?></div>
+						<?php endif; ?>
+						<?php if ($s_laysen !== '' && is_file('laysen/' . $s_laysen)): ?>
+							<div style="margin: 2px 0;"><img src="laysen/<?= $esc($s_laysen); ?>" alt="" class="app-sign-img"></div>
+						<?php endif; ?>
+						<?php if (!empty($signer['name'])): ?>
+							<div class="app-label">(<?= $esc($signer['name']); ?>)</div>
+						<?php endif; ?>
+						<?php if (!empty($signer['posit'])): ?>
+							<div>
+								<?= $esc($signer['posit']); ?>
+								<?php if ((string)($signer['work'] ?? '') === '3' && !empty($signer['school'])): ?>
+									&nbsp;<?= $esc($signer['school']); ?>
+								<?php endif; ?>
+							</div>
+						<?php endif; ?>
+						<?php if ($c_dt !== ''): ?>
+							<div style="color: #1d4ed8;"><?= $esc(thainumDigit($c_dt)); ?></div>
+						<?php endif; ?>
+					</div>
+				<?php endforeach; ?>
+			<?php else: ?>
+				<div style="color: #64748b; margin-bottom: 3mm;">ยังไม่มีความเห็นผู้บังคับบัญชา</div>
+			<?php endif; ?>
+		</div>
+
+		<!-- กล่องดำเนินการตามบทบาท -->
+		<?php if ($role_mode !== ''): ?>
+		<form name="myform" id="mo-app-form" method="post" action="?name=approval&amp;file=readtwo&amp;op=approval_edit&amp;action=edit&amp;id=<?= $doc_id; ?>" enctype="multipart/form-data" onsubmit="return moAppValidate()" class="noprint">
+			<input type="hidden" name="LAYSEN1" value="<?= intval($current_user['id'] ?? 0); ?>">
+			<input type="hidden" name="NAMECOM" value="<?= $esc($current_user['category_name'] ?? ''); ?>">
+			<input type="hidden" name="WORK" id="mo-app-work" value="<?= ($role_mode === 'director') ? '3' : (($role_mode === 'acting_director') ? '2' : ''); ?>">
+			<input type="hidden" name="CATEGORY" id="mo-app-auto-cat" value="<?= $req_uid; ?>" disabled>
+
+			<div class="app-action-card">
+				<div class="app-action-title text-primary"><?= $esc($role_title); ?></div>
+
+				<div class="app-pick-group">
+					<?php if ($role_mode === 'director' || $role_mode === 'acting_director'): ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="อนุมัติ" data-target="owner" data-work="<?= $role_mode === 'director' ? '3' : '2'; ?>" onchange="moAppSync()">
+							<span class="text-success">อนุมัติ</span>
+						</label>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="ไม่อนุมัติ" data-target="owner" data-work="<?= $role_mode === 'director' ? '3' : '2'; ?>" onchange="moAppSync()">
+							<span class="text-danger">ไม่อนุมัติ</span>
+						</label>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="แก้ไข" data-target="owner" data-work="<?= $role_mode === 'director' ? '3' : '2'; ?>" onchange="moAppSync()">
+							<span class="text-warning-emphasis">แก้ไข</span>
+						</label>
+					<?php elseif ($role_mode === 'deputy'): ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="ผู้อำนวยการ" data-target="director" data-work="3" onchange="moAppSync()">
+							<span class="text-success">เสนอ ผอ.สำนักงาน</span>
+						</label>
+						<?php if (!empty($acting_list)): ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="รักษาการ" data-target="acting" data-work="3" onchange="moAppSync()">
+							<span class="text-primary">เสนอรักษาการ ผอ.</span>
+						</label>
+						<?php endif; ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="อนุมัติ" data-target="owner" data-work="1" onchange="moAppSync()">
+							<span class="text-success">อนุมัติ (ป)</span>
+						</label>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="ไม่อนุมัติ" data-target="owner" data-work="1" onchange="moAppSync()">
+							<span class="text-danger">ไม่อนุมัติ (ป)</span>
+						</label>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="แก้ไข" data-target="owner" data-work="3" onchange="moAppSync()">
+							<span class="text-warning-emphasis">แก้ไข</span>
+						</label>
+					<?php elseif ($role_mode === 'group_dir' || $role_mode === 'saraban'): ?>
+						<?php if ($role_mode === 'saraban'): ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="ผู้อำนวยการกลุ่ม" data-target="group_dir" data-work="" onchange="moAppSync()">
+							<span class="text-primary">เสนอ ผอ.กลุ่ม</span>
+						</label>
+						<?php endif; ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="ผู้อำนวยการ" data-target="director" data-work="" onchange="moAppSync()">
+							<span class="text-success">เสนอ ผอ.สำนักงาน</span>
+						</label>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="รองผู้อำนวยการ" data-target="deputy" data-work="" onchange="moAppSync()">
+							<span class="text-primary">เสนอ รอง ผอ.</span>
+						</label>
+						<?php if (!empty($acting_list)): ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="รักษาการ" data-target="acting" data-work="" onchange="moAppSync()">
+							<span class="text-danger">เสนอรักษาการ ผอ.</span>
+						</label>
+						<?php endif; ?>
+						<label class="app-pick-item">
+							<input type="radio" name="COMMENT" value="แก้ไข" data-target="owner" data-work="" onchange="moAppSync()">
+							<span class="text-warning-emphasis">แก้ไข</span>
+						</label>
+					<?php endif; ?>
+				</div>
+
+				<!-- กล่องเลือกผู้รับตามหัวข้อที่เลือก -->
+				<div id="mo-box-director" class="app-recipient-box" style="display:none;">
+					<label for="mo-sel-director" class="form-label fw-semibold text-secondary mb-1">เลือกผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
+					<select name="CATEGORY" id="mo-sel-director" class="form-select" disabled>
+						<?php if (count($director_list) !== 1): ?><option value="">-- เลือกผู้อำนวยการสำนักงาน --</option><?php endif; ?>
+						<?php foreach ($director_list as $idx => $dr): ?>
+							<option value="<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : ''; ?>><?= $esc($dr['category_name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div id="mo-box-deputy" class="app-recipient-box" style="display:none;">
+					<label for="mo-sel-deputy" class="form-label fw-semibold text-secondary mb-1">เลือกรองผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
+					<select name="CATEGORY" id="mo-sel-deputy" class="form-select" disabled>
+						<option value="">-- เลือกรองผู้อำนวยการสำนักงาน --</option>
+						<?php foreach ($deputy_list as $dp): ?>
+							<option value="<?= intval($dp['id']); ?>"><?= $esc($dp['category_name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div id="mo-box-group_dir" class="app-recipient-box" style="display:none;">
+					<label for="mo-sel-group_dir" class="form-label fw-semibold text-secondary mb-1">เลือกผู้อำนวยการกลุ่ม <span class="text-danger">*</span></label>
+					<select name="CATEGORY" id="mo-sel-group_dir" class="form-select" disabled>
+						<option value="">-- เลือกผู้อำนวยการกลุ่ม --</option>
+						<?php foreach ($group_dir_list as $gd): ?>
+							<option value="<?= intval($gd['id']); ?>"><?= $esc($gd['category_name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div id="mo-box-acting" class="app-recipient-box" style="display:none;">
+					<label for="mo-sel-acting" class="form-label fw-semibold text-secondary mb-1">เลือกรักษาการ ผอ. <span class="text-danger">*</span></label>
+					<select name="CATEGORY" id="mo-sel-acting" class="form-select" disabled>
+						<?php if (count($acting_list) !== 1): ?><option value="">-- เลือกรักษาการ ผอ. --</option><?php endif; ?>
+						<?php foreach ($acting_list as $idx => $ac): ?>
+							<option value="<?= intval($ac['id']); ?>" <?= (count($acting_list) === 1 && $idx === 0) ? 'selected' : ''; ?>><?= $esc($ac['category_name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div id="mo-box-owner" class="app-recipient-box text-success fw-semibold" style="display:none;">
+					↩️ ระบบจะส่งผลการพิจารณากลับไปยังเจ้าของเรื่องโดยอัตโนมัติ
+				</div>
+
+				<div class="mb-3">
+					<label for="DETAIL" class="form-label fw-semibold mb-1">
+						ความคิดเห็น
+						<span id="mo-app-detail-req" style="display:none;color:#dc2626;font-weight:bold;">* (บังคับกรอกกรณีไม่อนุมัติหรือส่งแก้ไข)</span>
+					</label>
+					<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control" name="DETAIL"></textarea>
+				</div>
+
+				<div class="text-center pt-2">
+					<button type="submit" id="mo-app-save-btn" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกเอกสาร</button>
+				</div>
+			</div>
+		</form>
+
+		<script type="text/javascript">
+		function moAppGetDetail() {
+			if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+				return String(CKEDITOR.instances.DETAIL.getData() || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+			}
+			var ta = document.getElementById('DETAIL');
+			return ta ? String(ta.value || '').trim() : '';
+		}
+
+		function moAppSync() {
+			var checked = document.querySelector('#mo-app-form input[name="COMMENT"]:checked');
+			var target = checked ? String(checked.getAttribute('data-target') || '') : '';
+			var workVal = checked ? String(checked.getAttribute('data-work') || '') : '';
+			var commVal = checked ? String(checked.value || '') : '';
+
+			var workEl = document.getElementById('mo-app-work');
+			if (workEl) workEl.value = workVal;
+
+			var autoCat = document.getElementById('mo-app-auto-cat');
+			if (autoCat) autoCat.disabled = (target !== 'owner');
+
+			var boxes = ['director', 'deputy', 'group_dir', 'acting', 'owner'];
+			for (var i = 0; i < boxes.length; i++) {
+				var b = document.getElementById('mo-box-' + boxes[i]);
+				var s = document.getElementById('mo-sel-' + boxes[i]);
+				var show = (target === boxes[i]);
+				if (b) b.style.display = show ? '' : 'none';
+				if (s) s.disabled = !show;
+			}
+
+			var needsDetail = (commVal === 'ไม่อนุมัติ' || commVal === 'แก้ไข');
+			var reqNote = document.getElementById('mo-app-detail-req');
+			var btn = document.getElementById('mo-app-save-btn');
+			if (reqNote) reqNote.style.display = needsDetail ? '' : 'none';
+			if (btn) btn.disabled = needsDetail && moAppGetDetail() === '';
+		}
+
+		function moAppValidate() {
+			var checked = document.querySelector('#mo-app-form input[name="COMMENT"]:checked');
+			if (!checked) {
+				alert('กรุณาเลือกรายการดำเนินการ / สั่งการ');
+				return false;
+			}
+			var target = String(checked.getAttribute('data-target') || '');
+			if (target !== 'owner') {
+				var sel = document.getElementById('mo-sel-' + target);
+				if (sel && !sel.value) {
+					alert('กรุณาเลือกผู้รับเพื่อเสนอพิจารณา');
+					sel.focus();
+					return false;
+				}
+			}
+			var commVal = String(checked.value || '');
+			if ((commVal === 'ไม่อนุมัติ' || commVal === 'แก้ไข') && moAppGetDetail() === '') {
+				alert('กรุณากรอกความคิดเห็นกรณีไม่อนุมัติหรือส่งแก้ไข');
+				var ta = document.getElementById('DETAIL');
+				if (ta) ta.focus();
+				return false;
+			}
+			return true;
+		}
+
+		document.addEventListener('DOMContentLoaded', function () {
+			var ta = document.getElementById('DETAIL');
+			if (ta) {
+				ta.addEventListener('input', moAppSync);
+				ta.addEventListener('change', moAppSync);
+			}
+			if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+				CKEDITOR.instances.DETAIL.on('change', moAppSync);
+				CKEDITOR.instances.DETAIL.on('key', function () { setTimeout(moAppSync, 0); });
+			} else if (window.CKEDITOR) {
+				CKEDITOR.on('instanceReady', function (ev) {
+					if (ev && ev.editor && ev.editor.name === 'DETAIL') {
+						ev.editor.on('change', moAppSync);
+						ev.editor.on('key', function () { setTimeout(moAppSync, 0); });
+						moAppSync();
+					}
+				});
+			}
+			moAppSync();
+		});
+		</script>
+		<?php endif; ?>
+	</div>
+</div>
+<?php
+		}
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif ($op === 'approval_del' && $action === 'multidel') {
+	//////////////////////////////////////////// กรณีลบ Multi
+	if (CheckLevel($_SESSION['user_user'], $op)) {
+		foreach ((array)($_POST['list'] ?? array()) as $value) {
+			$vid = intval($value);
+			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			$res_d = $db->select_query("SELECT * FROM " . TB_APPROVAL . " WHERE id='{$vid}'");
+			$arr_d = $res_d ? $db->fetch($res_d) : array();
+			$db->del(TB_APPROVAL, " id='{$vid}' ");
+			if (!empty($arr_d['post_date'])) {
+				@unlink("approvaldata/" . $arr_d['post_date'] . ".txt");
+				@unlink("approvalicon/" . $arr_d['post_date'] . ".jpg");
+			}
+			if (!empty($arr_d['full_text'])) {
+				@unlink("approval/" . $arr_d['full_text']);
+			}
+			$db->closedb();
+		}
+		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<A HREF=\"?name=user&file=approval\"><B>กลับหน้า จัดการ</B></A></CENTER><BR><BR>";
+		echo $ProcessOutput;
+	} else {
+		echo $PermissionFalse;
+	}
+} elseif ($op === 'approval_del') {
+	//////////////////////////////////////////// กรณีลบ Form
+	if (CheckLevel($_SESSION['user_user'], $op)) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$res_d = $db->select_query("SELECT * FROM " . TB_APPROVAL . " WHERE id='{$doc_id}'");
+		$arr_d = $res_d ? $db->fetch($res_d) : array();
+		$db->del(TB_APPROVAL, " id='{$doc_id}' ");
+		if (!empty($arr_d['post_date'])) {
+			@unlink("approvaldata/" . $arr_d['post_date'] . ".txt");
+			@unlink("approvalicon/" . $arr_d['post_date'] . ".jpg");
+		}
+		if (!empty($arr_d['full_text'])) {
+			@unlink("approval/" . $arr_d['full_text']);
+		}
+		$db->closedb();
+		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
+		$ProcessOutput .= "<A HREF=\"?name=admin&file=approval\"><B>กลับหน้า จัดการขุมความรู้</B></A></CENTER><BR><BR>";
+		echo $ProcessOutput;
+	} else {
+		echo $PermissionFalse;
+	}
 }
 ?>
-					</TD>
-				</TR>
-			</TABLE>
-			<!-- Admin -->
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>

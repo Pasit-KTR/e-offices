@@ -16,9 +16,9 @@ function tkk6_count_unread($u_id){
 	}
 
 	if ($is_la_officer) {
-		$sql = "SELECT id FROM {$tkk6_tbl} WHERE (category='{$u_esc}' OR category='LA_POOL' OR (comment1='3' AND category IN ('LA_POOL','0',''))) AND comment1!=''";
+		$sql = "SELECT id FROM {$tkk6_tbl} WHERE (category='{$u_esc}' OR category='LA_POOL' OR (comment1 IN ('3','4') AND (category IN ('LA_POOL','0','') OR category NOT IN (SELECT id FROM {$user_tbl} WHERE (la='10' OR work='10') AND status='1')))) AND comment1!=''";
 	} else {
-		$sql = "SELECT id FROM {$tkk6_tbl} WHERE category='{$u_esc}' AND comment1!=''";
+		$sql = "SELECT id FROM {$tkk6_tbl} WHERE category='{$u_esc}' AND comment1!='' AND comment1 NOT IN ('3','4')";
 	}
 
 	$result = @mysql_query($sql);

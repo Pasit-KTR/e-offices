@@ -273,10 +273,10 @@ function CheckAdmin($user = "", $pwd =""){
 		}
 	}
 	if(!$arr['user'] || empty($arr['user']['id'])){
-		echo "<script language='javascript'>" ;
-		echo "alert('ท่านไม่ใช่ผู้ดูแลระบบ')" ;
-		echo "</script>" ;
-		echo "<script language='javascript'>javascript:history.go(-1)</script>";
+		echo "<script language='javascript'>";
+		echo "alert('ท่านไม่ใช่ผู้ดูแลระบบ');";
+		echo "window.location.href='index.php';";
+		echo "</script>";
 		exit();
 	}
 	//SEC-050: ทุกหน้าที่ใช้สิทธิ์ผู้ดูแลต้องผ่าน PIN ที่ตรวจฝั่งเซิร์ฟเวอร์ (ยกเว้นหน้ากรอก PIN เอง)

@@ -2,29 +2,120 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 ?>
 <script type="text/javascript">
-function myoffice(val, group_num) {
-	var groups = ['1', '2', '3'];
-	for (var i = 0; i < groups.length; i++) {
-		var el = document.getElementById("group" + groups[i]);
-		if (el && groups[i] !== String(group_num)) {
-			el.style.display = "none";
+function moGetReadtwoRestDetail() {
+	if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances.DETAIL) {
+		return String(CKEDITOR.instances.DETAIL.getData() || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+	}
+	var ta = document.getElementById('DETAIL');
+	return ta ? String(ta.value || '').trim() : '';
+}
+
+function moPickRestCheckbox(el, groupClass) {
+	var list = document.querySelectorAll('.' + groupClass);
+	for (var i = 0; i < list.length; i++) {
+		if (list[i] !== el) list[i].checked = false;
+	}
+	moSyncReadtwoRestState();
+}
+
+function moSyncReadtwoRestState() {
+	var modeSel = document.getElementById('mo-deputy-mode');
+	if (!modeSel) return;
+
+	var mode = modeSel.value;
+	var boxFwd = document.getElementById('mo-deputy-pick-forward');
+	var boxAct = document.getElementById('mo-deputy-pick-acting');
+	var dirWrap = document.getElementById('mo-director-select-wrap');
+	var ownerNote = document.getElementById('mo-owner-return-note');
+	var reqNote = document.getElementById('mo-detail-req-note');
+	var btn = document.getElementById('mo-btn-save-readtworest');
+
+	var isActing = (mode === 'acting');
+	if (boxFwd) boxFwd.style.display = isActing ? 'none' : '';
+	if (boxAct) boxAct.style.display = isActing ? '' : 'none';
+	if (dirWrap) dirWrap.style.display = isActing ? 'none' : '';
+	if (ownerNote) ownerNote.style.display = isActing ? '' : 'none';
+
+	var fwdInputs = boxFwd ? boxFwd.querySelectorAll('input[type="checkbox"]') : [];
+	var actInputs = boxAct ? boxAct.querySelectorAll('input[type="checkbox"]') : [];
+	for (var i = 0; i < fwdInputs.length; i++) {
+		fwdInputs[i].disabled = isActing;
+		if (isActing) fwdInputs[i].checked = false;
+	}
+	for (var j = 0; j < actInputs.length; j++) {
+		actInputs[j].disabled = !isActing;
+		if (!isActing) actInputs[j].checked = false;
+	}
+
+	var dirSel = document.getElementById('mo-director-select');
+	if (dirSel) dirSel.disabled = isActing;
+
+	var denyChk = document.getElementById('chk-act-deny');
+	var isDeny = isActing && !!(denyChk && denyChk.checked);
+	if (reqNote) reqNote.style.display = isDeny ? '' : 'none';
+	if (btn) {
+		btn.textContent = isActing ? 'บันทึกคำสั่ง (ปฏิบัติราชการแทน)' : 'บันทึกความเห็นและเสนอ ผอ.สำนักงาน';
+	}
+}
+
+function checkregis() {
+	var stageEl = document.getElementById('mo-review-stage');
+	var stage = stageEl ? stageEl.value : '';
+
+	if (stage === 'group_dir') {
+		var opChk = document.querySelectorAll('.mo-gd-opinion:checked');
+		if (!opChk || opChk.length === 0) {
+			alert('กรุณาติ๊กเลือก เห็นควรอนุญาต หรือ ไม่เห็นควรอนุญาต');
+			return false;
+		}
+		var rtSel = document.getElementById('mo-route-target');
+		if (!rtSel || !rtSel.value) {
+			alert('กรุณาเลือกผู้รับเพื่อเสนอ (ผอ.สำนักงาน หรือ รอง ผอ.)');
+			if (rtSel) rtSel.focus();
+			return false;
+		}
+		return true;
+	}
+
+	if (stage === 'deputy') {
+		var modeSel = document.getElementById('mo-deputy-mode');
+		var mode = modeSel ? modeSel.value : 'forward';
+		if (mode === 'acting') {
+			var actChk = document.querySelectorAll('.mo-dep-acting:checked');
+			if (!actChk || actChk.length === 0) {
+				alert('กรุณาติ๊กเลือก อนุญาต หรือ ไม่อนุญาต');
+				return false;
+			}
+			var denyChk = document.getElementById('chk-act-deny');
+			if (denyChk && denyChk.checked && moGetReadtwoRestDetail() === '') {
+				alert('กรุณากรอกความเห็นเพิ่มเติมกรณีไม่อนุญาต');
+				var ta = document.getElementById('DETAIL');
+				if (ta) ta.focus();
+				return false;
+			}
+			return true;
+		} else {
+			var fwdChk = document.querySelectorAll('.mo-dep-forward:checked');
+			if (!fwdChk || fwdChk.length === 0) {
+				alert('กรุณาติ๊กเลือก เห็นควรอนุญาต หรือ ไม่เห็นควรอนุญาต');
+				return false;
+			}
+			var dirSel = document.getElementById('mo-director-select');
+			if (!dirSel || !dirSel.value) {
+				alert('กรุณาเลือกผู้อำนวยการสำนักงาน');
+				if (dirSel) dirSel.focus();
+				return false;
+			}
+			return true;
 		}
 	}
-	var target = document.getElementById("group" + group_num);
-	if (target) {
-		target.style.display = val ? "" : "none";
-	}
-}
-</script>
-<script language="JavaScript">
-function checkregis() {
-	var checked = document.querySelectorAll('form[name="myform"] input[name="COMMENT1"]:checked');
-	if (!checked || checked.length === 0) {
-		alert('กรุณาเช็คเลือก 1 หัวข้อ ');
-		return false;
-	}
+
 	return true;
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+	moSyncReadtwoRestState();
+});
 </script>
 <?php
 $ProcessOutput = '';
@@ -38,9 +129,61 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 		$db->closedb();
 
 		$FILES = $_FILES['filesw'] ?? null;
-		if (!$_POST['CATEGORY']) {
-			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลต่างๆให้ครบถ้วน');</script>";
-			echo "<script language='javascript'>javascript:history.back()</script>";
+		$review_stage = trim((string)($_POST['REVIEW_STAGE'] ?? ''));
+		$deputy_mode  = trim((string)($_POST['DEPUTY_MODE'] ?? 'forward'));
+		$opinion_val  = trim((string)($_POST['OPINION'] ?? ''));
+		$raw_detail   = trim((string)($_POST['DETAIL'] ?? ''));
+		$plain_detail = trim(strip_tags(str_replace('&nbsp;', ' ', $raw_detail)));
+
+		$next_cat   = trim((string)($_POST['CATEGORY'] ?? ''));
+		$next_c1    = trim((string)($_POST['COMMENT1'] ?? ''));
+		$cmt_c1     = '';
+		$cmt_work   = trim((string)($_POST['WORK'] ?? ''));
+		$cmt_detail = $raw_detail;
+
+		if ($review_stage === 'group_dir') {
+			$route_target = trim((string)($_POST['ROUTE_TARGET'] ?? ''));
+			if ($route_target !== '' && strpos($route_target, ':') !== false) {
+				list($rt_c1, $rt_cat) = explode(':', $route_target, 2);
+				$rt_c1  = trim($rt_c1);
+				$rt_cat = trim($rt_cat);
+				if (in_array($rt_c1, array('8', '10'), true) && $rt_cat !== '') {
+					$next_c1  = $rt_c1;
+					$next_cat = $rt_cat;
+				}
+			}
+			if ($opinion_val !== '') {
+				$cmt_detail = ($plain_detail !== '') ? ($opinion_val . ' — ' . $plain_detail) : $opinion_val;
+			}
+			$cmt_work = '';
+		} elseif ($review_stage === 'deputy') {
+			if ($deputy_mode === 'acting') {
+				$act_cmd = trim((string)($_POST['ACTING_CMD'] ?? ''));
+				if (!in_array($act_cmd, array('อนุญาต', 'ไม่อนุญาต'), true)) {
+					echo "<script language='javascript'>alert('กรุณาติ๊กเลือก อนุญาต หรือ ไม่อนุญาต');history.back();</script>";
+					exit();
+				}
+				if ($act_cmd === 'ไม่อนุญาต' && $plain_detail === '') {
+					echo "<script language='javascript'>alert('กรุณากรอกความเห็นเพิ่มเติมกรณีไม่อนุญาต');history.back();</script>";
+					exit();
+				}
+				$next_cat   = (string)intval($arr['tkk6']['cat'] ?? 0);
+				$next_c1    = $act_cmd;
+				$cmt_c1     = $act_cmd;
+				$cmt_work   = '1';
+				$cmt_detail = $plain_detail;
+			} else {
+				$next_c1  = '10';
+				$next_cat = trim((string)($_POST['DIRECTOR_ID'] ?? $next_cat));
+				if ($opinion_val !== '') {
+					$cmt_detail = ($plain_detail !== '') ? ($opinion_val . ' — ' . $plain_detail) : $opinion_val;
+				}
+				$cmt_work = '3';
+			}
+		}
+
+		if ($next_cat === '' || $next_c1 === '') {
+			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลและเลือกผู้รับให้ครบถ้วน');history.back();</script>";
 			exit();
 		}
 
@@ -49,36 +192,31 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 			if (!@copy($FILES['tmp_name'], "tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
 				print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ {$FILES['name']} ได้</font></center><br>";
 			}
-			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-			$db->update_db(TB_TKK6, array(
-				"category"       => "$_POST[CATEGORY]",
-				"comment1"       => "$_POST[COMMENT1]",
-				"namecom"        => "$_POST[NAMECOM]",
-				"update_date"    => "" . TIMESTAMP . "",
-				"enable_comment" => "1"
-			), " id=" . intval($_GET['id']) . " ");
-			$db->closedb();
-		} else {
-			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-			$db->update_db(TB_TKK6, array(
-				"category"       => "$_POST[CATEGORY]",
-				"comment1"       => "$_POST[COMMENT1]",
-				"namecom"        => "$_POST[NAMECOM]",
-				"update_date"    => "" . TIMESTAMP . "",
-				"enable_comment" => "1"
-			), " id=" . intval($_GET['id']) . " ");
-			$db->closedb();
 		}
+
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		$db->update_db(TB_TKK6, array(
+			"category"       => $next_cat,
+			"comment1"       => htmlspecialchars($next_c1, ENT_QUOTES, 'UTF-8'),
+			"namecom"        => htmlspecialchars((string)($_POST['NAMECOM'] ?? ($arr['user']['category_name'] ?? '')), ENT_QUOTES, 'UTF-8'),
+			"update_date"    => "" . TIMESTAMP . "",
+			"enable_comment" => "1"
+		), " id=" . intval($_GET['id']) . " ");
+		$db->closedb();
 
 		$_GET['id'] = intval($_GET['id']);
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$db->add_db(TB_TKK6_COMMENT, array(
+		$cmt_row_data = array(
 			"tkk6_id"   => "$_GET[id]",
-			"detail"    => "" . ($_POST['DETAIL']) . "",
-			"work"      => "$_POST[WORK]",
-			"laysen1"   => "$_POST[LAYSEN1]",
+			"detail"    => $cmt_detail,
+			"work"      => $cmt_work,
+			"laysen1"   => "" . htmlspecialchars((string)($_POST['LAYSEN1'] ?? ($arr['user']['id'] ?? '')), ENT_QUOTES, 'UTF-8') . "",
 			"post_date" => "" . TIMESTAMP . ""
-		));
+		);
+		if ($cmt_c1 !== '') {
+			$cmt_row_data['comment1'] = $cmt_c1;
+		}
+		$db->add_db(TB_TKK6_COMMENT, $cmt_row_data);
 		$db->closedb();
 
 		$ProcessOutput .= "<BR><BR><CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"><BR><BR>";
@@ -156,88 +294,143 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 				}
 			}
 
-			$g1_list = array();
-			$res_g1 = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND odpr!='D2' AND status='1' ");
-			while ($res_g1 && ($r1 = $db->fetch($res_g1))) $g1_list[] = $r1;
+			$user_ord_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
 
-			$g2_list = array();
-			$res_g2 = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE la='10' AND status='1' ");
-			while ($res_g2 && ($r2 = $db->fetch($res_g2))) $g2_list[] = $r2;
+			$deputy_list = array();
+			$res_dep = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND status='1' ORDER BY " . $user_ord_sql);
+			while ($res_dep && ($r_dep = $db->fetch($res_dep))) $deputy_list[] = $r_dep;
+
+			$director_list = array();
+			$res_dir = $db->select_query("SELECT id, category_name, odpr FROM " . TB_user . " WHERE (work='2' AND status='1') OR (odpr='D2' AND status='1') ORDER BY work ASC, " . $user_ord_sql);
+			while ($res_dir && ($r_dir = $db->fetch($res_dir))) $director_list[] = $r_dir;
+
+			$cur_c1_val = trim((string)($arr_tkk6['comment1'] ?? ''));
+			$is_deputy_stage = ($cur_c1_val === '8' || ($cur_c1_val === '' && (string)($current_user['work'] ?? '') === '3'));
+			$review_stage_val = $is_deputy_stage ? 'deputy' : 'group_dir';
 
 			$db->closedb();
 
 			ob_start();
 			?>
 			<form name="myform" method="post" action="?name=tkk6&file=readtworest&op=tkk6_edit&action=edit&id=<?= $doc_id; ?>" enctype="multipart/form-data" onsubmit="return checkregis()">
+				<input type="hidden" name="REVIEW_STAGE" id="mo-review-stage" value="<?= htmlspecialchars($review_stage_val, ENT_QUOTES, 'UTF-8'); ?>">
 				<div class="tkk6-action-card">
-					<div class="tkk6-action-title">การดำเนินการ / ส่งต่อ</div>
-					<div class="tkk6-pick-group">
-						<?php if (($arr_tkk6['comment1'] ?? '') == 8 || (($current_user['work'] ?? '') == 3 && ($arr_tkk6['comment1'] ?? '') == '')): ?>
-							<label class="tkk6-pick-item">
-								<input type="checkbox" name="COMMENT1" id="chk1" value="4" onclick="myoffice(this.checked, '2')">
-								<span>นำส่งเจ้าหน้าที่วันลา</span>
-							</label>
-							<label class="tkk6-pick-item">
-								<input type="checkbox" name="COMMENT1" id="chk2" value="13" onclick="myoffice(this.checked, '3')">
-								<span>แก้ไข</span>
-							</label>
-							<input type="hidden" name="WORK" value="3">
-						<?php endif; ?>
-						<?php if (($arr_tkk6['comment1'] ?? '') == 6 || (($current_user['odgroup'] ?? '') == 4 && ($arr_tkk6['comment1'] ?? '') == '')): ?>
-							<label class="tkk6-pick-item">
-								<input type="checkbox" name="COMMENT1" id="chk3" value="8" onclick="myoffice(this.checked, '1')">
-								<span>เสนอรองผู้อำนวยการ</span>
-							</label>
-							<label class="tkk6-pick-item">
-								<input type="checkbox" name="COMMENT1" id="chk4" value="4" onclick="myoffice(this.checked, '2')">
-								<span>นำส่งเจ้าหน้าที่วันลา</span>
-							</label>
-							<label class="tkk6-pick-item">
-								<input type="checkbox" name="COMMENT1" id="chk5" value="13" onclick="myoffice(this.checked, '3')">
-								<span>แก้ไข</span>
-							</label>
-							<input type="hidden" name="WORK" value="">
-						<?php endif; ?>
-					</div>
+					<?php if ($is_deputy_stage): ?>
+						<div class="tkk6-action-title text-primary">การพิจารณารองผู้อำนวยการสำนักงาน</div>
 
-					<div id="group1" class="tkk6-recipient-box" style="display:none;">
-						<div class="fw-semibold mb-1 small text-secondary">เลือกรองผู้อำนวยการ</div>
-						<?php foreach ($g1_list as $r1): ?>
-							<label class="tkk6-recipient-row" style="cursor:pointer;">
-								<input type="radio" name="CATEGORY" value="<?= intval($r1['id']); ?>">
-								<span><?= htmlspecialchars((string)$r1['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
+						<div class="mb-3">
+							<label for="mo-deputy-mode" class="form-label fw-semibold mb-1">รูปแบบการดำเนินการ</label>
+							<select name="DEPUTY_MODE" id="mo-deputy-mode" class="form-select" onchange="moSyncReadtwoRestState()">
+								<option value="forward">1. เสนอ ผอ.สำนักงาน</option>
+								<option value="acting">2. ปฏิบัติราชการแทน (อนุญาต / ไม่อนุญาต)</option>
+							</select>
+						</div>
+
+						<div id="mo-deputy-pick-forward" class="tkk6-pick-group">
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="OPINION" class="mo-dep-forward" value="เห็นควรอนุญาต" onclick="moPickRestCheckbox(this, 'mo-dep-forward')">
+								<span>เห็นควรอนุญาต</span>
 							</label>
-						<?php endforeach; ?>
-					</div>
-
-					<div id="group2" class="tkk6-recipient-box" style="display:none;">
-						<div class="fw-semibold mb-1 small text-secondary">เลือกเจ้าหน้าที่วันลา</div>
-						<?php foreach ($g2_list as $r2): ?>
-							<label class="tkk6-recipient-row" style="cursor:pointer;">
-								<input type="radio" name="CATEGORY" value="<?= intval($r2['id']); ?>">
-								<span><?= htmlspecialchars((string)$r2['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="OPINION" class="mo-dep-forward" value="ไม่เห็นควรอนุญาต" onclick="moPickRestCheckbox(this, 'mo-dep-forward')">
+								<span>ไม่เห็นควรอนุญาต</span>
 							</label>
-						<?php endforeach; ?>
-					</div>
+						</div>
 
-					<div id="group3" class="tkk6-recipient-box" style="display:none;">
-						<label class="tkk6-recipient-row" style="cursor:pointer;">
-							<input type="radio" name="CATEGORY" value="<?= intval($arr_tkk6['cat'] ?? 0); ?>">
-							<span>เจ้าของเรื่อง</span>
-						</label>
-					</div>
+						<div id="mo-deputy-pick-acting" class="tkk6-pick-group" style="display:none;">
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="ACTING_CMD" id="chk-act-allow" class="mo-dep-acting" value="อนุญาต" onclick="moPickRestCheckbox(this, 'mo-dep-acting')" disabled>
+								<span class="text-success">อนุญาต</span>
+							</label>
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="ACTING_CMD" id="chk-act-deny" class="mo-dep-acting" value="ไม่อนุญาต" onclick="moPickRestCheckbox(this, 'mo-dep-acting')" disabled>
+								<span class="text-danger">ไม่อนุญาต</span>
+							</label>
+						</div>
 
-					<div class="mb-2">
-						<label for="DETAIL" class="form-label fw-semibold mb-1">ความเห็นผู้บังคับบัญชา</label>
-						<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control form-control-sm" name="DETAIL"></textarea>
-					</div>
+						<div class="mb-3">
+							<label for="DETAIL" class="form-label fw-semibold mb-1">
+								ความเห็นเพิ่มเติม
+								<span id="mo-detail-req-note" style="display:none;color:#dc2626;font-weight:bold;">* (บังคับกรอกกรณีไม่อนุญาต)</span>
+							</label>
+							<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control" name="DETAIL"></textarea>
+						</div>
+
+						<div class="row g-2 align-items-end pt-2 border-top">
+							<div class="col-12 col-md-7 text-start">
+								<div id="mo-director-select-wrap">
+									<label for="mo-director-select" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
+									<select name="DIRECTOR_ID" id="mo-director-select" class="form-select">
+										<?php if (count($director_list) !== 1): ?>
+											<option value="">-- เลือกผู้อำนวยการสำนักงาน --</option>
+										<?php endif; ?>
+										<?php foreach ($director_list as $idx => $dr):
+											$suf = ((string)($dr['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+										?>
+											<option value="<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : '' ?>>
+												ผอ.สำนักงาน — <?= htmlspecialchars(trim((string)$dr['category_name']) . $suf, ENT_QUOTES, 'UTF-8'); ?>
+											</option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div id="mo-owner-return-note" class="text-success fw-semibold" style="display:none;">
+									↩️ ปฏิบัติราชการแทน — ระบบจะส่งผลการพิจารณากลับไปยังเจ้าของเรื่องโดยอัตโนมัติ
+								</div>
+							</div>
+							<div class="col-12 col-md-5 text-md-end">
+								<button type="submit" id="mo-btn-save-readtworest" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกความเห็นและเสนอ ผอ.สำนักงาน</button>
+							</div>
+						</div>
+					<?php else: ?>
+						<div class="tkk6-action-title text-primary">การพิจารณาผู้อำนวยการกลุ่ม</div>
+
+						<div class="tkk6-pick-group">
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="OPINION" class="mo-gd-opinion" value="เห็นควรอนุญาต" onclick="moPickRestCheckbox(this, 'mo-gd-opinion')">
+								<span>เห็นควรอนุญาต</span>
+							</label>
+							<label class="tkk6-pick-item">
+								<input type="checkbox" name="OPINION" class="mo-gd-opinion" value="ไม่เห็นควรอนุญาต" onclick="moPickRestCheckbox(this, 'mo-gd-opinion')">
+								<span>ไม่เห็นควรอนุญาต</span>
+							</label>
+						</div>
+
+						<div class="mb-3">
+							<label for="DETAIL" class="form-label fw-semibold mb-1">ความเห็นเพิ่มเติม (ถ้ามี)</label>
+							<textarea cols="60" id="DETAIL" rows="3" class="ckeditor form-control" name="DETAIL"></textarea>
+						</div>
+
+						<div class="row g-2 align-items-end pt-2 border-top">
+							<div class="col-12 col-md-7 text-start">
+								<label for="mo-route-target" class="form-label fw-semibold text-secondary mb-1">เลือกเสนอต่อ <span class="text-danger">*</span></label>
+								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
+									<option value="">-- เลือกเสนอ ผอ.สำนักงาน หรือ รอง ผอ. --</option>
+									<?php if (!empty($director_list)): ?>
+									<optgroup label="ผู้อำนวยการสำนักงาน">
+										<?php foreach ($director_list as $dr):
+											$suf = ((string)($dr['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+										?>
+											<option value="10:<?= intval($dr['id']); ?>">ผอ.สำนักงาน — <?= htmlspecialchars(trim((string)$dr['category_name']) . $suf, ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php endif; ?>
+									<?php if (!empty($deputy_list)): ?>
+									<optgroup label="รองผู้อำนวยการสำนักงาน">
+										<?php foreach ($deputy_list as $dp): ?>
+											<option value="8:<?= intval($dp['id']); ?>">รอง ผอ. — <?= htmlspecialchars(trim((string)$dp['category_name']), ENT_QUOTES, 'UTF-8'); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+									<?php endif; ?>
+								</select>
+							</div>
+							<div class="col-12 col-md-5 text-md-end">
+								<button type="submit" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกความเห็นและเสนอต่อ</button>
+							</div>
+						</div>
+					<?php endif; ?>
 
 					<input type="hidden" name="LAYSEN1" value="<?= intval($current_user['id'] ?? 0); ?>">
 					<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($current_user['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
-
-					<div class="text-center mt-3">
-						<button type="submit" name="submit" class="btn btn-primary btn-sm px-4 fw-semibold">บันทึกความเห็น</button>
-					</div>
 				</div>
 			</form>
 			<?php

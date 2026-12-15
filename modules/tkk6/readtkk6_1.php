@@ -504,7 +504,7 @@ function printPage() {
 									$a_wg     = trim((string)($actor['working'] ?? ''));
 								?>
 									<div class="tkk6-comment-item tkk6-no-break" style="text-align: center;">
-										<?php if ($c_status === 'อนุญาต'): ?>
+										<?php if ($c_status === 'อนุญาต' || $c_status === 'ไม่อนุญาต'): ?>
 											<div style="text-align: left;"><span class="tkk6-label">คำสั่ง</span></div>
 										<?php endif; ?>
 
@@ -515,6 +515,10 @@ function printPage() {
 										<?php if ($c_status === 'อนุญาต'): ?>
 											<div style="text-align: left; margin-bottom: 1mm;">
 												<span class="tkk6-label"><img src="images/tick.png" alt="" style="vertical-align: middle;"> <?= mo_e($c_status); ?></span>
+											</div>
+										<?php elseif ($c_status === 'ไม่อนุญาต'): ?>
+											<div style="text-align: left; margin-bottom: 1mm;">
+												<span class="tkk6-label" style="color: #cc0000;">✗ <?= mo_e($c_status); ?></span>
 											</div>
 										<?php elseif ($c_status === 'ส่งคืน'): ?>
 											<div class="tkk6-label" style="color: #cc0000;"><?= mo_e($c_status); ?></div>
@@ -529,7 +533,7 @@ function printPage() {
 												<div>(<?= mo_e($actor['name']); ?>)</div>
 											<?php endif; ?>
 											<?php
-											if ($c_status === 'อนุญาต') {
+											if ($c_status === 'อนุญาต' || $c_status === 'ไม่อนุญาต') {
 												if ($c_work === '1') {
 													echo '<div>' . $fmt_pos(WEB_D_DIRECTOR . ' ' . WEB_P_DIRECTOR . WEB_TITLE) . '</div>';
 												} elseif ($c_work === '2' && $a_wg === '2') {
