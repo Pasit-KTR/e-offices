@@ -70,6 +70,28 @@ CREATE TABLE IF NOT EXISTS `web_comment_snapshot` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `web_doc_snapshot` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `doc_table` varchar(64) NOT NULL DEFAULT '',
+  `doc_id` int(11) NOT NULL DEFAULT 0,
+  `role_key` varchar(32) NOT NULL DEFAULT '',
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `actor_name` varchar(255) NOT NULL DEFAULT '',
+  `actor_posit` varchar(255) NOT NULL DEFAULT '',
+  `actor_school` varchar(255) NOT NULL DEFAULT '',
+  `actor_working` varchar(50) NOT NULL DEFAULT '',
+  `actor_work` varchar(50) NOT NULL DEFAULT '',
+  `actor_level` varchar(50) NOT NULL DEFAULT '',
+  `laysen_file` varchar(120) NOT NULL DEFAULT '',
+  `snapped_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_doc_role` (`doc_table`,`doc_id`,`role_key`),
+  KEY `idx_doc_lookup` (`doc_table`,`doc_id`),
+  KEY `idx_doc_user` (`user_id`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `web_holidays` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `holiday_date` date NOT NULL,

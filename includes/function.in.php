@@ -3391,5 +3391,6 @@ if (!function_exists('mo_tkk4_format_tabain')) {
 	}
 }
 
+require_once(dirname(__FILE__) . '/doc_snapshot.in.php');
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>

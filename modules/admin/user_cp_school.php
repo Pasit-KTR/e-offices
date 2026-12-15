@@ -20,6 +20,7 @@ if (!function_exists('mo_admin_save_user_photo')) {
 			if (function_exists('mo_tkk1_backfill_user_snapshots')) mo_tkk1_backfill_user_snapshots($uid);
 			if (function_exists('mo_approval_backfill_user_snapshots')) mo_approval_backfill_user_snapshots($uid);
 			if (function_exists('mo_comment_backfill_user_snapshots')) mo_comment_backfill_user_snapshots($uid);
+if (function_exists('mo_doc_backfill_user_snapshots')) mo_doc_backfill_user_snapshots($uid);
 			$dir = 'laysen';
 			if (!is_dir($dir)) @mkdir($dir, 0755, true);
 			$dest = $dir . '/' . $uid . '.jpg';

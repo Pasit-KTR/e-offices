@@ -301,14 +301,19 @@ $la_word = preg_replace('/^ลา/u', '', $la_raw);
 					<div style="width: 45%;"></div>
 					<div style="width: 55%; text-align: center;">
 						<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
-						<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
-							<div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php
+						$__nola_app = function_exists('mo_doc_actor_info')
+							? mo_doc_actor_info('web_tkknola', $doc_id, 'applicant', $applicant_user)
+							: array('name' => ($applicant_user['category_name'] ?? ($arr['tkknola']['name'] ?? '-')), 'posit' => ($applicant_user['posit'] ?? ''), 'school' => ($applicant_user['school'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'level' => ($applicant_user['level'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
+						?>
+						<?php if (!empty($__nola_app['laysen']) && is_file('laysen/' . $__nola_app['laysen'])): ?>
+							<div><img src="laysen/<?= $esc($__nola_app['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 						<?php endif; ?>
-						<div>(<?= $esc($applicant_user['category_name'] ?? ($arr['tkknola']['name'] ?? '-')); ?>)</div>
+						<div>(<?= $esc($__nola_app['name'] !== '' ? $__nola_app['name'] : ($arr['tkknola']['name'] ?? '-')); ?>)</div>
 						<div>
-							<?= $esc($applicant_user['posit'] ?? ''); ?>
-							<?php if ($applicant_user && ((string)($applicant_user['work'] ?? '') === '2' || (string)($applicant_user['work'] ?? '') === '3' || (string)($applicant_user['level'] ?? '') === '3')): ?>
-								&nbsp;<?= $esc($applicant_user['school'] ?? ''); ?>
+							<?= $esc($__nola_app['posit'] ?? ''); ?>
+							<?php if ((string)($__nola_app['work'] ?? '') === '2' || (string)($__nola_app['work'] ?? '') === '3' || (string)($__nola_app['level'] ?? '') === '3'): ?>
+								&nbsp;<?= $esc($__nola_app['school'] ?? ''); ?>
 							<?php endif; ?>
 						</div>
 					</div>

@@ -98,6 +98,9 @@ class Database
 		$stmt = $pdo->prepare($sql);
 		$stmt->execute(array_values($data));
 		$insId = (int)$pdo->lastInsertId();
+		if ($insId > 0 && function_exists('mo_doc_capture_row_snapshots')) {
+			mo_doc_capture_row_snapshots($table, $insId, $data, false);
+		}
 		if (function_exists('mo_telegram_dispatch_db_event')) {
 			mo_telegram_dispatch_db_event('insert', $table, $data, $insId, '');
 		}

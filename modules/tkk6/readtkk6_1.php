@@ -415,14 +415,19 @@ function printPage() {
 					<div style="width: 45%;"></div>
 					<div style="width: 55%; text-align: center;">
 						<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
-						<?php if ($cat_uid > 0 && is_file('laysen/' . $cat_uid . '.jpg')): ?>
-							<div><img src="laysen/<?= $cat_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php
+						$__app_info = function_exists('mo_doc_actor_info')
+							? mo_doc_actor_info('web_tkk6', $doc_id, 'applicant', $arr_applicant)
+							: array('name' => ($arr_tkk6['name'] ?? '-'), 'posit' => ($arr_applicant['posit'] ?? ''), 'school' => ($arr_applicant['school'] ?? ''), 'work' => ($arr_applicant['work'] ?? ''), 'level' => ($arr_applicant['level'] ?? ''), 'laysen' => ($cat_uid > 0 && is_file('laysen/' . $cat_uid . '.jpg') ? ($cat_uid . '.jpg') : ''));
+						?>
+						<?php if (!empty($__app_info['laysen']) && is_file('laysen/' . $__app_info['laysen'])): ?>
+							<div><img src="laysen/<?= mo_e((string)$__app_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 						<?php endif; ?>
-						<div>(<?= mo_e((string)($arr_tkk6['name'] ?? '-')); ?>)</div>
-						<?php if (!empty($arr_applicant['posit'])): ?>
-							<div><?= mo_e((string)$arr_applicant['posit']); ?><?php
-								if ($arr_applicant && ((string)($arr_applicant['level'] ?? '') === '3' || (string)($arr_applicant['work'] ?? '') === '3') && !empty($arr_applicant['school'])) {
-									echo ' ' . mo_e((string)$arr_applicant['school']);
+						<div>(<?= mo_e((string)($__app_info['name'] !== '' ? $__app_info['name'] : ($arr_tkk6['name'] ?? '-'))); ?>)</div>
+						<?php if (!empty($__app_info['posit'])): ?>
+							<div><?= mo_e((string)$__app_info['posit']); ?><?php
+								if (((string)($__app_info['level'] ?? '') === '3' || (string)($__app_info['work'] ?? '') === '3') && !empty($__app_info['school'])) {
+									echo ' ' . mo_e((string)$__app_info['school']);
 								}
 							?></div>
 						<?php endif; ?>
@@ -478,14 +483,19 @@ function printPage() {
 							</div>
 
 							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
-								<?php if ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg')): ?>
-									<div><img src="laysen/<?= $verifier_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php
+								$__ver_info = ($verifier_id > 0 && function_exists('mo_doc_actor_info'))
+									? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $arr_verifier)
+									: array('name' => ($arr_verifier['category_name'] ?? ''), 'posit' => ($arr_verifier['posit'] ?? ''), 'laysen' => ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg') ? ($verifier_id . '.jpg') : ''));
+								?>
+								<?php if (!empty($__ver_info['laysen']) && is_file('laysen/' . $__ver_info['laysen'])): ?>
+									<div><img src="laysen/<?= mo_e((string)$__ver_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 								<?php endif; ?>
 								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-								<?php if ($arr_verifier): ?>
-									<div>(<?= mo_e((string)($arr_verifier['category_name'] ?? '')); ?>)</div>
-									<?php if (!empty($arr_verifier['posit'])): ?>
-										<div><?= mo_e((string)$arr_verifier['posit']); ?></div>
+								<?php if ($verifier_id > 0 || $arr_verifier): ?>
+									<?php if (!empty($__ver_info['name'])): ?><div>(<?= mo_e((string)$__ver_info['name']); ?>)</div><?php endif; ?>
+									<?php if (!empty($__ver_info['posit'])): ?>
+										<div><?= mo_e((string)$__ver_info['posit']); ?></div>
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>

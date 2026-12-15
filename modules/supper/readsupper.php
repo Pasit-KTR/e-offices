@@ -174,16 +174,22 @@ if(!$arr['supper']['id']){
 	<tr class="tkk1-no-break">
 		<td bgcolor="#ffffff" align="center">
 			<BR>
-			<IMG SRC="laysen/<?=$arr['supper']['laysen'];?>">
-			<BR>
 <?php 
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['supper']['posted']."'  ");
 	$arr['user'] = $db->fetch($res['user']);
+	$__sup_actor = function_exists('mo_doc_actor_info')
+		? mo_doc_actor_info('web_supper', intval($arr['supper']['id']), 'author', $arr['user'])
+		: array('name' => ($arr['user']['category_name'] ?? ''), 'posit' => ($arr['user']['posit'] ?? ''), 'laysen' => ($arr['supper']['laysen'] ?? ''));
+	$__sup_laysen = !empty($__sup_actor['laysen']) ? $__sup_actor['laysen'] : ($arr['supper']['laysen'] ?? '');
 ?>
-			(<?=$arr['user']['category_name'];?>)
+			<?php if ($__sup_laysen !== '' && is_file('laysen/' . $__sup_laysen)): ?>
+			<IMG SRC="laysen/<?= htmlspecialchars($__sup_laysen, ENT_QUOTES, 'UTF-8'); ?>">
 			<BR>
-			<?=$arr['user']['posit'];?>
+			<?php endif; ?>
+			(<?= htmlspecialchars((string)($__sup_actor['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>)
+			<BR>
+			<?= htmlspecialchars((string)($__sup_actor['posit'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
 			<BR>
 			<?php echo thainumDigit(ThaiTimeConvert($arr['supper']['post_date'],'2','1'));?>
 			<BR>

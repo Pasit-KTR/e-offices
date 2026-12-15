@@ -366,13 +366,18 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 					<div style="width: 45%;"></div>
 					<div style="width: 55%; text-align: center;">
 						<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
-						<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
-							<div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php
+						$__app_info = function_exists('mo_doc_actor_info')
+							? mo_doc_actor_info('web_tkk6', $doc_id, 'applicant', $applicant_user)
+							: array('name' => ($arr['tkk6']['name'] ?? ''), 'posit' => ($applicant_user['posit'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
+						?>
+						<?php if (!empty($__app_info['laysen']) && is_file('laysen/' . $__app_info['laysen'])): ?>
+							<div><img src="laysen/<?= $esc($__app_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 						<?php endif; ?>
-						<div>(<?= $esc($arr['tkk6']['name'] ?? ''); ?>)</div>
+						<div>(<?= $esc($__app_info['name'] !== '' ? $__app_info['name'] : ($arr['tkk6']['name'] ?? '')); ?>)</div>
 						<div>
-							<?= $esc($applicant_user['posit'] ?? ''); ?>
-							<?php if (($applicant_user['work'] ?? '') == '2' || ($applicant_user['work'] ?? '') == '3'): ?>
+							<?= $esc($__app_info['posit'] ?? ''); ?>
+							<?php if (($__app_info['work'] ?? '') == '2' || ($__app_info['work'] ?? '') == '3'): ?>
 								&nbsp;<?= $esc(WEB_AREA); ?>
 							<?php endif; ?>
 						</div>
@@ -416,38 +421,48 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 							</div>
 
 							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
-								<?php if ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg')): ?>
-									<div><img src="laysen/<?= $checker_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php
+								$__chk_info = ($checker_id > 0 && function_exists('mo_doc_actor_info'))
+									? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $checker_user)
+									: array('name' => ($checker_user['category_name'] ?? ''), 'posit' => ($checker_user['posit'] ?? ''), 'laysen' => ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg') ? ($checker_id . '.jpg') : ''));
+								?>
+								<?php if (!empty($__chk_info['laysen']) && is_file('laysen/' . $__chk_info['laysen'])): ?>
+									<div><img src="laysen/<?= $esc($__chk_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 								<?php endif; ?>
 								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-								<?php if ($checker_user): ?>
-									<div>(<?= $esc($checker_user['category_name'] ?? ''); ?>)</div>
-									<?php if (!empty($checker_user['posit'])): ?>
-										<div><?= $esc($checker_user['posit']); ?></div>
+								<?php if ($checker_id > 0 || $checker_user): ?>
+									<?php if (!empty($__chk_info['name'])): ?><div>(<?= $esc($__chk_info['name']); ?>)</div><?php endif; ?>
+									<?php if (!empty($__chk_info['posit'])): ?>
+										<div><?= $esc($__chk_info['posit']); ?></div>
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>
 
 							<div class="tkk6-no-break" style="margin-top: 4mm;">
+								<?php
+								$__del_info = ($delegate_id > 0 && function_exists('mo_doc_actor_info'))
+									? mo_doc_actor_info('web_tkk6', $doc_id, 'delegate', $delegate_user)
+									: array('name' => ($delegate_user['category_name'] ?? ''), 'posit' => ($delegate_user['posit'] ?? ''), 'work' => ($delegate_user['work'] ?? ''), 'laysen' => ($delegate_id > 0 && is_file('laysen/' . $delegate_id . '.jpg') ? ($delegate_id . '.jpg') : ''));
+								?>
 								<div style="text-align: left;">
 									<u>หมายเหตุ</u> ในการลาพักผ่อนครั้งนี้ข้าพเจ้าได้มอบหมายงานในหน้าที่ให้
-									<?= $esc($delegate_user['category_name'] ?? ''); ?>
+									<?= $esc($__del_info['name'] ?? ''); ?>
 									ปฏิบัติหน้าที่แทน
 								</div>
 								<div style="text-align: center; margin-top: 3mm;">
 									<div>
 										ลงชื่อ
-										<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
-											<img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+										<?php if (!empty($__app_info['laysen']) && is_file('laysen/' . $__app_info['laysen'])): ?>
+											<img src="laysen/<?= $esc($__app_info['laysen']); ?>" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
 										<?php else: ?>
 											........................
 										<?php endif; ?>
 										ผู้มอบ
 									</div>
-									<div>(<?= $esc($arr['tkk6']['name'] ?? ''); ?>)</div>
+									<div>(<?= $esc($__app_info['name'] !== '' ? $__app_info['name'] : ($arr['tkk6']['name'] ?? '')); ?>)</div>
 									<div>
-										<?= $esc($arr['tkk6']['position'] ?? ''); ?>
-										<?php if (($delegate_user['work'] ?? '') == '2' || ($delegate_user['work'] ?? '') == '3'): ?>
+										<?= $esc($__app_info['posit'] !== '' ? $__app_info['posit'] : ($arr['tkk6']['position'] ?? '')); ?>
+										<?php if (($__del_info['work'] ?? '') == '2' || ($__del_info['work'] ?? '') == '3'): ?>
 											&nbsp;<?= $esc(WEB_AREA); ?>
 										<?php endif; ?>
 									</div>
@@ -455,17 +470,17 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 								<div style="text-align: center; margin-top: 3mm;">
 									<div>
 										ลงชื่อ
-										<?php if ($delegate_id > 0 && is_file('laysen/' . $delegate_id . '.jpg')): ?>
-											<img src="laysen/<?= $delegate_id; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+										<?php if (!empty($__del_info['laysen']) && is_file('laysen/' . $__del_info['laysen'])): ?>
+											<img src="laysen/<?= $esc($__del_info['laysen']); ?>" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
 										<?php else: ?>
 											........................
 										<?php endif; ?>
 										ผู้รับมอบ
 									</div>
-									<div>(<?= $esc($delegate_user['category_name'] ?? ''); ?>)</div>
+									<div>(<?= $esc($__del_info['name'] ?? ''); ?>)</div>
 									<div>
-										<?= $esc($delegate_user['posit'] ?? ''); ?>
-										<?php if ($delegate_user && intval($delegate_user['work'] ?? 99) < 4): ?>
+										<?= $esc($__del_info['posit'] ?? ''); ?>
+										<?php if (($delegate_id > 0 || $delegate_user) && intval($__del_info['work'] !== '' ? $__del_info['work'] : 99) < 4): ?>
 											&nbsp;<?= $esc(WEB_AREA); ?>
 										<?php endif; ?>
 									</div>

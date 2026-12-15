@@ -49,10 +49,15 @@ $hasLaysen = is_file(dirname(__DIR__, 3) . '/' . $laysenPath);
 						<label class="form-label fw-semibold small" for="APPROVAL_ID">อ้างถึงหนังสือขออนุญาตไปราชการ</label>
 						<select class="form-select" id="APPROVAL_ID" name="APPROVAL_ID">
 							<option value="">-- เลือกเอกสารขอไปราชการ (ถ้ามี) --</option>
-							<?php foreach ($approvals as $ap):
+							<?php
+							$cleanDate = static function ($raw): string {
+								$s = html_entity_decode((string)$raw, ENT_QUOTES, 'UTF-8');
+								return trim((string)preg_replace('/\s+/u', ' ', str_replace(["&nbsp;", "\xC2\xA0"], ' ', $s)));
+							};
+							foreach ($approvals as $ap):
 								$aid = (int)($ap['id'] ?? 0);
-								$d1 = !empty($ap['date']) ? thai_date_short(strtotime((string)$ap['date'])) : '';
-								$d2 = !empty($ap['date1']) ? thai_date_short(strtotime((string)$ap['date1'])) : '';
+								$d1 = !empty($ap['date']) ? $cleanDate(thai_date_short(strtotime((string)$ap['date']))) : '';
+								$d2 = !empty($ap['date1']) ? $cleanDate(thai_date_short(strtotime((string)$ap['date1']))) : '';
 								$label = trim((string)($ap['rachakan'] ?: ($ap['topic'] ?? 'ขอไปราชการ')));
 								if (mb_strlen($label, 'UTF-8') > 45) {
 									$label = mb_substr($label, 0, 45, 'UTF-8') . '…';

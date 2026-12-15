@@ -31,6 +31,7 @@ if ($post_update === '1') {
 			if (function_exists('mo_tkk1_backfill_user_snapshots')) mo_tkk1_backfill_user_snapshots($filesw_name);
 			if (function_exists('mo_approval_backfill_user_snapshots')) mo_approval_backfill_user_snapshots($filesw_name);
 			if (function_exists('mo_comment_backfill_user_snapshots')) mo_comment_backfill_user_snapshots($filesw_name);
+if (function_exists('mo_doc_backfill_user_snapshots')) mo_doc_backfill_user_snapshots($filesw_name);
 
 			$dest_path = "laysen/" . $filesw_name . ".jpg";
 			if (@move_uploaded_file($_FILES['filesw']['tmp_name'], $dest_path)) {

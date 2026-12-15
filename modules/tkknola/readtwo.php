@@ -204,9 +204,10 @@ function moNolaTwoCheck() {
 		<div class="nola-body-text" style="padding:3mm 0 4mm;">
 			<div style="display:flex;width:100%;"><div style="width:45%;"></div><div style="width:55%;text-align:center;">
 				<div class="nola-label" style="margin-bottom:2mm;">ขอแสดงความนับถือ</div>
-				<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?><div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="nola-sign-img"></div><?php endif; ?>
-				<div>(<?= $esc($applicant_user['category_name'] ?? ($arr_n['name'] ?? '-')); ?>)</div>
-				<?php if (!empty($applicant_user['posit'])): ?><div><?= $esc($applicant_user['posit']); ?></div><?php endif; ?>
+				<?php $__nola_app = function_exists('mo_doc_actor_info') ? mo_doc_actor_info('web_tkknola', $doc_id, 'applicant', $applicant_user) : array('name' => ($applicant_user['category_name'] ?? ($arr_n['name'] ?? '-')), 'posit' => ($applicant_user['posit'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : '')); ?>
+				<?php if (!empty($__nola_app['laysen']) && is_file('laysen/' . $__nola_app['laysen'])): ?><div><img src="laysen/<?= $esc($__nola_app['laysen']); ?>" alt="" class="nola-sign-img"></div><?php endif; ?>
+				<div>(<?= $esc($__nola_app['name'] !== '' ? $__nola_app['name'] : ($arr_n['name'] ?? '-')); ?>)</div>
+				<?php if (!empty($__nola_app['posit'])): ?><div><?= $esc($__nola_app['posit']); ?></div><?php endif; ?>
 			</div></div>
 		</div>
 		<?php if (!empty($comments)): ?>

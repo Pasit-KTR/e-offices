@@ -114,6 +114,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_unified_snapshot_
 			$errs[] = '_comment อื่น: ' . (!empty($r3['error']) ? $r3['error'] : 'ไม่สำเร็จ');
 		}
 
+		// 5) ล็อก Snapshot เอกสารหลักอื่นทั้งหมด (tkk6, tkknola, car, supper)
+		if (function_exists('mo_doc_backfill_all_snapshots')) {
+			$r4 = mo_doc_backfill_all_snapshots();
+			if ($r4['ok']) {
+				$parts[] = 'เอกสารหลัก (ลา/ยกเลิกลา/จองรถ/นิเทศ) ' . intval($r4['created']) . ' รายการ';
+			} else {
+				$errs[] = 'เอกสารหลักอื่น: ' . (!empty($r4['error']) ? $r4['error'] : 'ไม่สำเร็จ');
+			}
+		}
+
 		if (empty($errs)) {
 			$mo_msg = 'ดำเนินการล็อก Snapshot ทั้งหมดของปี พ.ศ. ' . MO_ACTIVE_YEAR . ' เรียบร้อยแล้ว! — ' . implode(' · ', $parts);
 			if (function_exists('mo_sec_audit_log')) {
@@ -131,6 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_unified_snapshot_
 $tkk1_snap_stats     = mo_tkk1_snapshot_stats();
 $approval_snap_stats = mo_approval_snapshot_stats();
 $all_cmt_snap_stats  = mo_comment_snapshot_stats();
+$doc_snap_stats      = function_exists('mo_doc_snapshot_stats') ? mo_doc_snapshot_stats() : array('total' => 0, 'snapped' => 0, 'missing' => 0, 'tables' => array());
 $laysen_src_dirs     = mo_snap_find_year_laysen_dirs($mo_root);
 $unified_csrf        = mo_form_token_new('unified_snapshot_backfill');
 
@@ -138,12 +149,21 @@ $total_pending = intval($tkk1_snap_stats['tkk1_pending'])
 	+ intval($tkk1_snap_stats['comment_pending'])
 	+ intval($approval_snap_stats['approval_pending'])
 	+ intval($approval_snap_stats['comment_pending'])
-	+ intval($all_cmt_snap_stats['pending']);
+	+ intval($all_cmt_snap_stats['pending'])
+	+ intval($doc_snap_stats['missing']);
 
 $all_done = $tkk1_snap_stats['schema_ready']
 	&& $approval_snap_stats['schema_ready']
 	&& $all_cmt_snap_stats['schema_ready']
 	&& ($total_pending === 0);
+
+$__doc_parts = array();
+if (!empty($doc_snap_stats['tables']) && is_array($doc_snap_stats['tables'])) {
+	foreach ($doc_snap_stats['tables'] as $__dtbl => $__dinfo) {
+		$__short_d = preg_replace('/^web_/', '', $__dtbl);
+		$__doc_parts[] = $__short_d . ': ' . intval($__dinfo['snapped']) . '/' . intval($__dinfo['total']);
+	}
+}
 
 $__cmt_parts = array();
 if (!empty($all_cmt_snap_stats['by_table']) && is_array($all_cmt_snap_stats['by_table'])) {
@@ -214,6 +234,18 @@ mo_ui_alert($mo_err, 'danger');
 							<td class="text-center"><?=number_format(intval($all_cmt_snap_stats['locked']));?>/<?=number_format(intval($all_cmt_snap_stats['total']));?> รายการ</td>
 							<td class="text-center fw-bold <?=intval($all_cmt_snap_stats['pending']) === 0 ? 'text-success' : 'text-warning';?>">
 								<?=number_format(intval($all_cmt_snap_stats['pending']));?>
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>เอกสารหลักระบบลา / จองรถ / นิเทศ</strong> (<code>web_doc_snapshot</code>: <code>tkk6</code>, <code>tkknola</code>, <code>car</code>, <code>supper</code>)
+								<?php if (!empty($__doc_parts)) { ?>
+									<div class="text-muted mt-1" style="font-size:11.5px;"><?=mo_e(implode(' | ', $__doc_parts));?></div>
+								<?php } ?>
+							</td>
+							<td class="text-center"><?=number_format(intval($doc_snap_stats['snapped']));?>/<?=number_format(intval($doc_snap_stats['total']));?> รายการ</td>
+							<td class="text-center fw-bold <?=intval($doc_snap_stats['missing']) === 0 ? 'text-success' : 'text-warning';?>">
+								<?=number_format(intval($doc_snap_stats['missing']));?>
 							</td>
 						</tr>
 						<tr>

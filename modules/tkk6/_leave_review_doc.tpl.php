@@ -70,6 +70,20 @@ if ($la_raw === '') {
 $applicant_uid = intval($review_tkk6['cat'] ?? 0);
 $checker_uid   = intval($review_tkk6['laysen2'] ?? 0);
 $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
+
+$snap_applicant = function_exists('mo_doc_actor_info')
+	? mo_doc_actor_info('web_tkk6', $review_doc_id, 'applicant', $review_applicant)
+	: array('name' => (string)($review_tkk6['name'] ?? ''), 'posit' => (string)($review_applicant['posit'] ?? ''), 'school' => (string)($review_applicant['school'] ?? ''), 'work' => (string)($review_applicant['work'] ?? ''), 'level' => (string)($review_applicant['level'] ?? ''), 'laysen' => ($applicant_uid > 0 && is_file('laysen/' . $applicant_uid . '.jpg') ? ($applicant_uid . '.jpg') : ''));
+$snap_checker = ($checker_uid > 0 || $review_checker)
+	? (function_exists('mo_doc_actor_info')
+		? mo_doc_actor_info('web_tkk6', $review_doc_id, 'checker', $review_checker)
+		: array('name' => (string)($review_checker['category_name'] ?? ''), 'posit' => (string)($review_checker['posit'] ?? ''), 'laysen' => ($checker_uid > 0 && is_file('laysen/' . $checker_uid . '.jpg') ? ($checker_uid . '.jpg') : '')))
+	: null;
+$snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_delegate))
+	? (function_exists('mo_doc_actor_info')
+		? mo_doc_actor_info('web_tkk6', $review_doc_id, 'delegate', $review_delegate)
+		: array('name' => (string)($review_delegate['category_name'] ?? ''), 'posit' => (string)($review_delegate['posit'] ?? ''), 'school' => (string)($review_delegate['school'] ?? ''), 'work' => (string)($review_delegate['work'] ?? ''), 'level' => (string)($review_delegate['level'] ?? ''), 'laysen' => ($delegate_uid > 0 && is_file('laysen/' . $delegate_uid . '.jpg') ? ($delegate_uid . '.jpg') : '')))
+	: null;
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <style type="text/css">
@@ -404,21 +418,21 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 				<div style="width: 45%;"></div>
 				<div style="width: 55%; text-align: center;">
 					<div class="tkk6-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
-					<?php if ($applicant_uid > 0 && is_file('laysen/' . $applicant_uid . '.jpg')): ?>
-						<div><img src="laysen/<?= $applicant_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+					<?php if (!empty($snap_applicant['laysen']) && is_file('laysen/' . $snap_applicant['laysen'])): ?>
+						<div><img src="laysen/<?= $esc($snap_applicant['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 					<?php endif; ?>
-					<div>(<?= $esc($review_tkk6['name'] ?? '-'); ?>)</div>
-					<?php if ($review_applicant && !empty($review_applicant['posit'])): ?>
+					<div>(<?= $esc(($snap_applicant['name'] ?? '') !== '' ? $snap_applicant['name'] : ($review_tkk6['name'] ?? '-')); ?>)</div>
+					<?php if (!empty($snap_applicant['posit'])): ?>
 						<div>
-							<?= $esc($review_applicant['posit']); ?>
+							<?= $esc($snap_applicant['posit']); ?>
 							<?php
 							if ($review_mode === 'rest') {
-								if (($review_applicant['work'] ?? '') == '2' || ($review_applicant['work'] ?? '') == '3') {
-									echo ' ' . $esc($review_applicant['school'] ?? '');
+								if (($snap_applicant['work'] ?? '') == '2' || ($snap_applicant['work'] ?? '') == '3') {
+									echo ' ' . $esc($snap_applicant['school'] ?? '');
 								}
 							} else {
-								if (($review_applicant['level'] ?? '') == '3' || ($review_applicant['level'] ?? '') == '6' || ($review_applicant['work'] ?? '') == '3') {
-									echo ' ' . $esc($review_applicant['school'] ?? '');
+								if (($snap_applicant['level'] ?? '') == '3' || ($snap_applicant['level'] ?? '') == '6' || ($snap_applicant['work'] ?? '') == '3') {
+									echo ' ' . $esc($snap_applicant['school'] ?? '');
 								}
 							}
 							?>
@@ -488,61 +502,61 @@ $delegate_uid  = intval($review_tkk6['reason'] ?? 0);
 						</tbody>
 					</table>
 
-					<?php if ($checker_uid > 0 || $review_checker): ?>
+					<?php if ($snap_checker): ?>
 						<div style="text-align: center; margin: 4mm 0;">
-							<?php if ($checker_uid > 0 && is_file('laysen/' . $checker_uid . '.jpg')): ?>
-								<div><img src="laysen/<?= $checker_uid; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+							<?php if (!empty($snap_checker['laysen']) && is_file('laysen/' . $snap_checker['laysen'])): ?>
+								<div><img src="laysen/<?= $esc($snap_checker['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 							<?php endif; ?>
 							<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-							<?php if ($review_checker): ?>
-								<div>(<?= $esc($review_checker['category_name'] ?? ''); ?>)</div>
-								<?php if (!empty($review_checker['posit'])): ?>
-									<div><?= $esc($review_checker['posit']); ?></div>
+							<?php if (!empty($snap_checker['name'])): ?>
+								<div>(<?= $esc($snap_checker['name']); ?>)</div>
+								<?php if (!empty($snap_checker['posit'])): ?>
+									<div><?= $esc($snap_checker['posit']); ?></div>
 								<?php endif; ?>
 							<?php endif; ?>
 						</div>
 					<?php endif; ?>
 
-					<?php if ($review_mode === 'rest' && $review_delegate && intval($review_delegate['work'] ?? 0) > 2): ?>
+					<?php if ($review_mode === 'rest' && $snap_delegate && intval($snap_delegate['work'] ?? 0) > 2): ?>
 						<div style="margin-top: 4mm;">
 							<div style="text-align: left;">
 								<u>หมายเหตุ</u> ในการลาพักผ่อนครั้งนี้ข้าพเจ้าได้มอบหมายงานในหน้าที่ให้
-								<?= $esc($review_delegate['category_name'] ?? ''); ?>
+								<?= $esc($snap_delegate['name'] ?? ''); ?>
 								ปฏิบัติหน้าที่แทน
 							</div>
 							<div style="text-align: center; margin-top: 3mm;">
 								<div>
 									ลงชื่อ
-									<?php if ($applicant_uid > 0 && is_file('laysen/' . $applicant_uid . '.jpg')): ?>
-										<img src="laysen/<?= $applicant_uid; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+									<?php if (!empty($snap_applicant['laysen']) && is_file('laysen/' . $snap_applicant['laysen'])): ?>
+										<img src="laysen/<?= $esc($snap_applicant['laysen']); ?>" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
 									<?php else: ?>
 										........................
 									<?php endif; ?>
 									ผู้มอบ
 								</div>
-								<div>(<?= $esc($review_tkk6['name'] ?? ''); ?>)</div>
+								<div>(<?= $esc(($snap_applicant['name'] ?? '') !== '' ? $snap_applicant['name'] : ($review_tkk6['name'] ?? '')); ?>)</div>
 								<div>
-									<?= $esc($review_tkk6['position'] ?? ''); ?>
-									<?php if (($review_delegate['level'] ?? '') == '5' || ($review_delegate['level'] ?? '') == '6'): ?>
-										&nbsp;<?= $esc($review_delegate['school'] ?? ''); ?>
+									<?= $esc(($snap_applicant['posit'] ?? '') !== '' ? $snap_applicant['posit'] : ($review_tkk6['position'] ?? '')); ?>
+									<?php if (($snap_delegate['level'] ?? '') == '5' || ($snap_delegate['level'] ?? '') == '6'): ?>
+										&nbsp;<?= $esc($snap_delegate['school'] ?? ''); ?>
 									<?php endif; ?>
 								</div>
 							</div>
 							<div style="text-align: center; margin-top: 3mm;">
 								<div>
 									ลงชื่อ
-									<?php if ($delegate_uid > 0 && is_file('laysen/' . $delegate_uid . '.jpg')): ?>
-										<img src="laysen/<?= $delegate_uid; ?>.jpg" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
+									<?php if (!empty($snap_delegate['laysen']) && is_file('laysen/' . $snap_delegate['laysen'])): ?>
+										<img src="laysen/<?= $esc($snap_delegate['laysen']); ?>" alt="" class="tkk6-sign-img" style="vertical-align: middle;">
 									<?php else: ?>
 										........................
 									<?php endif; ?>
 									ผู้รับมอบ
 								</div>
-								<div>(<?= $esc($review_delegate['category_name'] ?? ''); ?>)</div>
+								<div>(<?= $esc($snap_delegate['name'] ?? ''); ?>)</div>
 								<div>
-									<?= $esc($review_delegate['posit'] ?? ''); ?>
-									<?php if (($review_delegate['level'] ?? '') == '5' || ($review_delegate['level'] ?? '') == '6'): ?>
-										&nbsp;<?= $esc($review_delegate['school'] ?? ''); ?>
+									<?= $esc($snap_delegate['posit'] ?? ''); ?>
+									<?php if (($snap_delegate['level'] ?? '') == '5' || ($snap_delegate['level'] ?? '') == '6'): ?>
+										&nbsp;<?= $esc($snap_delegate['school'] ?? ''); ?>
 									<?php endif; ?>
 								</div>
 							</div>

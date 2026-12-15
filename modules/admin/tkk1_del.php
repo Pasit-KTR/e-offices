@@ -12,7 +12,7 @@ $mo_wipe_tables = array(
 	'web_tkk7_comment', 'web_tkk8_comment', 'web_tkk9_comment', 'web_publish', 'web_kamsang', 'web_calendar', 'web_calendars',
 	'web_supper', 'web_supperfile', 'web_news', 'web_news_comment', 'web_report', 'web_report_comment', 'web_reportfile',
 	'web_report_category', 'web_car', 'web_car_comment', 'web_calendarcar', 'web_lab', 'web_sent', 'web_sang', 'web_years_category', 'web_tkk2_history',
-	'web_tkk1_snapshot', 'web_tkk1_comment_snapshot', 'web_approval_snapshot', 'web_approval_comment_snapshot', 'web_comment_snapshot'
+	'web_tkk1_snapshot', 'web_tkk1_comment_snapshot', 'web_approval_snapshot', 'web_approval_comment_snapshot', 'web_comment_snapshot', 'web_doc_snapshot'
 );
 $mo_phrase = 'ล้างข้อมูลทั้งหมด';
 $mo_msg = '';

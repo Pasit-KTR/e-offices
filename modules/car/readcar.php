@@ -310,24 +310,33 @@ $fmt_thai_date = function ($val) {
 				<div style="display: flex; width: 100%;">
 					<div style="width: 45%;"></div>
 					<div style="width: 55%; text-align: center;">
-						<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
-							<div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+						<?php
+						$__car_req = function_exists('mo_doc_actor_info')
+							? mo_doc_actor_info('web_car', $doc_id, 'requester', $applicant_user)
+							: array('name' => ($applicant_user['category_name'] ?? ($arr['car']['name'] ?? '-')), 'posit' => ($applicant_user['posit'] ?? ''), 'school' => ($applicant_user['school'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
+						?>
+						<?php if (!empty($__car_req['laysen']) && is_file('laysen/' . $__car_req['laysen'])): ?>
+							<div><img src="laysen/<?= $esc($__car_req['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 						<?php endif; ?>
-						<div>(<?= $esc($applicant_user['category_name'] ?? ($arr['car']['name'] ?? '-')); ?>)</div>
+						<div>(<?= $esc($__car_req['name'] !== '' ? $__car_req['name'] : ($arr['car']['name'] ?? '-')); ?>)</div>
 						<div>
-							<?= $esc($applicant_user['posit'] ?? ''); ?>
-							<?php if ($applicant_user && ((string)($applicant_user['work'] ?? '') === '2' || (string)($applicant_user['work'] ?? '') === '3')): ?>
-								&nbsp;<?= $esc($applicant_user['school'] ?? ''); ?>
+							<?= $esc($__car_req['posit'] ?? ''); ?>
+							<?php if ((string)($__car_req['work'] ?? '') === '2' || (string)($__car_req['work'] ?? '') === '3'): ?>
+								&nbsp;<?= $esc($__car_req['school'] ?? ''); ?>
 							<?php endif; ?>
 						</div>
 						<div>ผู้ขออนุญาต</div>
 
-						<?php if ($group_head_id > 0): ?>
+						<?php if ($group_head_id > 0):
+							$__car_gh = function_exists('mo_doc_actor_info')
+								? mo_doc_actor_info('web_car', $doc_id, 'group_head', $group_head_user)
+								: array('name' => ($group_head_user['category_name'] ?? ''), 'laysen' => (is_file('laysen/' . $group_head_id . '.jpg') ? ($group_head_id . '.jpg') : ''));
+						?>
 							<div style="margin-top: 4mm;">
-								<?php if (is_file('laysen/' . $group_head_id . '.jpg')): ?>
-									<div><img src="laysen/<?= $group_head_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php if (!empty($__car_gh['laysen']) && is_file('laysen/' . $__car_gh['laysen'])): ?>
+									<div><img src="laysen/<?= $esc($__car_gh['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 								<?php endif; ?>
-								<div>(<?= $esc($group_head_user['category_name'] ?? ''); ?>)</div>
+								<div>(<?= $esc($__car_gh['name'] ?? ''); ?>)</div>
 								<div>ผู้อำนวยการ<?= $esc($arr['car']['kom'] ?? ''); ?></div>
 							</div>
 						<?php endif; ?>
@@ -367,14 +376,19 @@ $fmt_thai_date = function ($val) {
 							</div>
 
 							<div class="tkk6-no-break" style="text-align: center; margin-top: 4mm;">
-								<?php if ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg')): ?>
-									<div><img src="laysen/<?= $checker_id; ?>.jpg" alt="" class="tkk6-sign-img"></div>
+								<?php
+								$__car_chk = ($checker_id > 0 && function_exists('mo_doc_actor_info'))
+									? mo_doc_actor_info('web_car', $doc_id, 'checker', $checker_user)
+									: array('name' => ($checker_user['category_name'] ?? ''), 'posit' => ($checker_user['posit'] ?? ''), 'laysen' => ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg') ? ($checker_id . '.jpg') : ''));
+								?>
+								<?php if (!empty($__car_chk['laysen']) && is_file('laysen/' . $__car_chk['laysen'])): ?>
+									<div><img src="laysen/<?= $esc($__car_chk['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 								<?php endif; ?>
 								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-								<?php if ($checker_user): ?>
-									<div>(<?= $esc($checker_user['category_name'] ?? ''); ?>)</div>
-									<?php if (!empty($checker_user['posit'])): ?>
-										<div><?= $esc($checker_user['posit']); ?></div>
+								<?php if ($checker_id > 0 || $checker_user): ?>
+									<?php if (!empty($__car_chk['name'])): ?><div>(<?= $esc($__car_chk['name']); ?>)</div><?php endif; ?>
+									<?php if (!empty($__car_chk['posit'])): ?>
+										<div><?= $esc($__car_chk['posit']); ?></div>
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>

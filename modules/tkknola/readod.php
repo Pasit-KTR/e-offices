@@ -466,15 +466,17 @@ document.addEventListener('DOMContentLoaded', function () {
 				<div style="width: 45%;"></div>
 				<div style="width: 55%; text-align: center;">
 					<div class="nola-label" style="margin-bottom: 2mm;">ขอแสดงความนับถือ</div>
-					<?php if ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg')): ?>
-						<div><img src="laysen/<?= $applicant_id; ?>.jpg" alt="" class="nola-sign-img"></div>
+					<?php
+					$__nola_app = function_exists('mo_doc_actor_info') ? mo_doc_actor_info('web_tkknola', $doc_id, 'applicant', $applicant_user) : array('name' => ($applicant_user['category_name'] ?? ($arr_n['name'] ?? '-')), 'posit' => ($applicant_user['posit'] ?? ''), 'school' => ($applicant_user['school'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'level' => ($applicant_user['level'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
+					if (!empty($__nola_app['laysen']) && is_file('laysen/' . $__nola_app['laysen'])): ?>
+						<div><img src="laysen/<?= $esc($__nola_app['laysen']); ?>" alt="" class="nola-sign-img"></div>
 					<?php endif; ?>
-					<div>(<?= $esc($applicant_user['category_name'] ?? ($arr_n['name'] ?? '-')); ?>)</div>
-					<?php if (!empty($applicant_user['posit'])): ?>
+					<div>(<?= $esc(($__nola_app['name'] ?? '') !== '' ? $__nola_app['name'] : ($arr_n['name'] ?? '-')); ?>)</div>
+					<?php if (!empty($__nola_app['posit'])): ?>
 						<div>
-							<?= $esc($applicant_user['posit']); ?>
-							<?php if (in_array((string)($applicant_user['work'] ?? ''), array('2', '3'), true) || (string)($applicant_user['level'] ?? '') === '3'): ?>
-								&nbsp;<?= $esc($applicant_user['school'] ?? ''); ?>
+							<?= $esc($__nola_app['posit']); ?>
+							<?php if (in_array((string)($__nola_app['work'] ?? ''), array('2', '3'), true) || (string)($__nola_app['level'] ?? '') === '3'): ?>
+								&nbsp;<?= $esc($__nola_app['school'] ?? ''); ?>
 							<?php endif; ?>
 						</div>
 					<?php endif; ?>

@@ -320,6 +320,9 @@ class DB {
                         mo_comment_save_snapshot($__tbl_lc, $__ins_id, isset($data[$__ccfg['parent_col']]) ? $data[$__ccfg['parent_col']] : 0, isset($data[$__ccfg['actor_col']]) ? $data[$__ccfg['actor_col']] : 0, true);
                     }
                 }
+                if (function_exists('mo_doc_capture_row_snapshots')) {
+                    mo_doc_capture_row_snapshots($__tbl_lc, $__ins_id, $data, false);
+                }
             }
             if (empty($GLOBALS['MO_SKIP_TELEGRAM_DISPATCH']) && function_exists('mo_telegram_dispatch_db_event')) {
                 mo_telegram_dispatch_db_event('insert', $table, $data, $__ins_id, '');
@@ -354,6 +357,9 @@ class DB {
                             }
                             if (function_exists('mo_comment_backfill_user_snapshots')) {
                                 mo_comment_backfill_user_snapshots($__ru['id']);
+                            }
+                            if (function_exists('mo_doc_backfill_user_snapshots')) {
+                                mo_doc_backfill_user_snapshots($__ru['id']);
                             }
                         }
                     }
@@ -415,6 +421,10 @@ class DB {
             } elseif (is_array($data) && ($__tbl_lc === $__app_tbl || $__tbl_lc === 'web_approval') && (isset($data['cat']) || array_key_exists('person', $data) || isset($data['topic'])) && function_exists('mo_approval_save_requester_snapshot')) {
                 if (preg_match('/\bid\s*=\s*[\'"]?(\d+)[\'"]?/i', (string)$where, $__am)) {
                     mo_approval_save_requester_snapshot(intval($__am[1]), isset($data['cat']) ? $data['cat'] : 0, array_key_exists('person', $data) ? $data['person'] : null, isset($data['name']) ? $data['name'] : '', true);
+                }
+            } elseif (is_array($data) && function_exists('mo_doc_capture_row_snapshots')) {
+                if (preg_match('/\bid\s*=\s*[\'"]?(\d+)[\'"]?/i', (string)$where, $__dm)) {
+                    mo_doc_capture_row_snapshots($__tbl_lc, intval($__dm[1]), $data, false);
                 }
             }
             if (function_exists('mo_telegram_dispatch_db_event')) {
