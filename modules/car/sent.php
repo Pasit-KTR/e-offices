@@ -81,7 +81,7 @@ return false;
 		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุญาตใช้รถยนต์ราชการในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุญาตใช้รถยนต์ราชการในนามผู้บริหารเรียบร้อยแล้ว' : 'ได้ทำการบันทึกเสนอ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
 		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=car&op=car_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "";
 		$ProcessOutput .= "</CENTER>";
@@ -110,7 +110,7 @@ else if($_GET['op'] == "car_edit"){
 
 <?php if ($__proxy['active']) { mo_proxy_render_banner($__proxy, 'เสนอแฟ้มขออนุญาตใช้รถยนต์ราชการ'); } ?>
 <FORM NAME="myform" METHOD=POST ACTION="?name=car&file=sent&op=car_edit&action=edit&id=<?=$_GET['id'];?><?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
-<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
+<?php if ($__proxy['active']) { echo $__proxy['hidden_fields']; } ?>
 <TABLE width="750" align=center cellSpacing=0 cellPadding=0 border=0>
 <?php 
 $_GET['id'] = intval($_GET['id']);

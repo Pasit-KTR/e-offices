@@ -594,10 +594,10 @@ class DocumentFormController extends Controller
 							mo_proxy_audit($proxy, 'proxy_approval_add', 'ขออนุมัติไปราชการ: ' . $rachakan);
 						}
 						$nextUrl = (!empty($proxy['active']) && $newApprovalId > 0)
-							? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . '&for_director=1')
+							? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . ($proxy['qs_raw'] ?? '&for_director=1'))
 							: ('?name=approval&op=approval_read&category=' . $uid);
 						$this->renderResult(
-							!empty($proxy['active']) ? 'บันทึกคำขอไปราชการในนาม ผอ.เขต แล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว',
+							!empty($proxy['active']) ? 'บันทึกคำขอไปราชการในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว',
 							$nextUrl,
 							'success',
 							1,
@@ -803,8 +803,8 @@ class DocumentFormController extends Controller
 							mo_proxy_audit($proxy, 'proxy_leave_add', $cfg['topic'] . ' (' . $date1 . ' - ' . $date2 . ')');
 						}
 						if ($isProxy) {
-							$resultMsg = 'บันทึก' . $cfg['topic'] . 'ในนาม ผอ.เขต เรียบร้อยแล้ว';
-							$resultUrl = '?name=tkk6&file=from&op=tkk6_add&for_director=1';
+							$resultMsg = 'บันทึก' . $cfg['topic'] . 'ในนามผู้บริหารเรียบร้อยแล้ว';
+							$resultUrl = '?name=tkk6&file=from&op=tkk6_add' . ($proxy['qs_raw'] ?? '&for_director=1');
 						} elseif ($needDelegate) {
 							$resultMsg = 'บันทึกใบลาพักผ่อนและนำส่งผู้รับมอบหมายงานเรียบร้อยแล้ว';
 							$resultUrl = '?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid;
@@ -991,10 +991,10 @@ class DocumentFormController extends Controller
 								mo_proxy_audit($proxy, 'proxy_car_add', 'จองรถยนต์: ' . $topic);
 							}
 							$nextCarUrl = (!empty($proxy['active']) && $newCarId > 0)
-								? ('?name=car&file=sent&op=car_edit&id=' . $newCarId . '&for_director=1')
+								? ('?name=car&file=sent&op=car_edit&id=' . $newCarId . ($proxy['qs_raw'] ?? '&for_director=1'))
 								: ('?name=car&op=car_read&category=' . $uid);
 							$this->renderResult(
-								!empty($proxy['active']) ? 'บันทึกคำขอจองรถยนต์ในนาม ผอ.เขต แล้ว — กำลังพาไปหน้าเสนอแฟ้ม' : 'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
+								!empty($proxy['active']) ? 'บันทึกคำขอจองรถยนต์ในนามผู้บริหารแล้ว — กำลังพาไปหน้าเสนอแฟ้ม' : 'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
 								$nextCarUrl,
 								'success',
 								1,

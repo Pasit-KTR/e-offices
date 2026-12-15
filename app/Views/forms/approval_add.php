@@ -11,7 +11,7 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 	<?php if (!empty($proxy['active']) && function_exists('mo_proxy_render_banner')) mo_proxy_render_banner($proxy, 'ไปราชการ'); ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
-			<h4 class="mb-0 fw-bold text-dark">✈️ บันทึกการขออนุญาตไปราชการ<?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?></h4>
+			<h4 class="mb-0 fw-bold text-dark">✈️ บันทึกการขออนุญาตไปราชการ<?= !empty($proxy['active']) ? ' (ในนามผู้บริหาร)' : '' ?></h4>
 			<div class="text-muted small">ผู้ขออนุญาต: <?= Security::e($user['category_name'] ?? '') ?> · ปี พ.ศ. <?= Security::e($year) ?></div>
 		</div>
 		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
@@ -25,7 +25,7 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 		<div class="card-body p-3 p-md-4">
 			<form method="post" action="?name=approval&amp;file=add&amp;op=approval_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
 				<?= Security::csrfField() ?>
-				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
+				<?php if (!empty($proxy['active'])): ?><?= $proxy['hidden_fields'] ?? '<input type="hidden" name="for_director" value="1">' ?><?php endif; ?>
 
 				<!-- ผู้ร่วมเดินทาง -->
 				<div class="col-12">

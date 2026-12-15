@@ -105,7 +105,7 @@ if ($__proxy['active']) {
 	mo_proxy_render_banner($__proxy, 'ขออนุญาตลา');
 }
 mo_ui_page_header(
-	$__proxy['active'] ? 'ขออนุญาตลาในนาม ผอ.เขต และสถิติการลา' : 'ขออนุญาตลาและสถิติการลา',
+	$__proxy['active'] ? 'ขออนุญาตลาในนามผู้บริหาร และสถิติการลา' : 'ขออนุญาตลาและสถิติการลา',
 	($u['category_name'] ?? '') . ($yearla !== '' ? (' · ปีงบประมาณการลา ' . $yearla) : ''),
 	array(
 		array('label' => 'ขอยกเลิกวันลา', 'href' => '?name=tkk6&file=checkone&op=tkk6_read&category=' . $uid, 'class' => 'btn-outline-danger'),

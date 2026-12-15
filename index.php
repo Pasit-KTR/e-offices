@@ -1525,9 +1525,9 @@ if  ((($arr['user']['work']=='9') || ($arr['user']['raekha']=='9')) AND ($arr['u
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=add&amp;op=car_add&amp;for_director=1">&raquo; จองรถยนต์ในนาม ผอ.เขต</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนาม ผอ.เขต</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนาม ผอ.เขต</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=add&amp;op=car_add&amp;for_director=1">&raquo; จองรถยนต์ในนามผู้บริหาร</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนามผู้บริหาร</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนามผู้บริหาร</a>
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
 		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
 	</div>

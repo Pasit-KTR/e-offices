@@ -97,7 +97,7 @@ if($_GET['op'] == "approval_edit" AND $_GET['action'] == "edit"){
 		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุมัติไปราชการในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการเสนอแฟ้มขออนุมัติไปราชการในนามผู้บริหารเรียบร้อยแล้ว' : 'ได้ทำการผ่านหนังสือ เรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
 	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=approval&file=myline&op=approval_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
@@ -130,7 +130,7 @@ $db->closedb ();
 		<TD>
 	<?php if ($__proxy['active']) { mo_proxy_render_banner($__proxy, 'เลือกผู้พิจารณาอนุมัติไปราชการ'); } ?>
 	<FORM NAME="myform" METHOD=POST ACTION="?name=approval&file=sent&op=approval_edit&action=edit&id=<?=$_GET['id'];?><?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">
-	<?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
+	<?php if ($__proxy['active']) { echo $__proxy['hidden_fields']; } ?>
 	<BR>
 	<BR>
  <table align="center" width="550" border="0" cellpadding="0" cellspacing="0" background="images/1234.jpg">

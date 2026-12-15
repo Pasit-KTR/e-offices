@@ -14,7 +14,7 @@ $valPay   = (string)($_POST['PAY'] ?? 'ส่วนกลาง');
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
 			<h4 class="mb-0 fw-bold text-dark">
-				🚗 บันทึกขอจองรถยนต์ส่วนกลาง<?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?>
+				🚗 บันทึกขอจองรถยนต์ส่วนกลาง<?= !empty($proxy['active']) ? ' (ในนามผู้บริหาร)' : '' ?>
 				<span class="badge rounded-pill text-bg-light border text-secondary align-middle ms-1">ปี <?= $e($year) ?></span>
 			</h4>
 			<div class="text-muted small">ผู้ขอใช้รถ: <?= $e($user['category_name'] ?? '') ?><?= !empty($user['posit']) ? ' · ' . $e($user['posit']) : '' ?></div>
@@ -30,7 +30,7 @@ $valPay   = (string)($_POST['PAY'] ?? 'ส่วนกลาง');
 		<div class="card-body p-3 p-md-4">
 			<form method="post" action="?name=car&amp;file=add&amp;op=car_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" id="moCarForm">
 				<?= Security::csrfField() ?>
-				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
+				<?php if (!empty($proxy['active'])): ?><?= $proxy['hidden_fields'] ?? '<input type="hidden" name="for_director" value="1">' ?><?php endif; ?>
 
 				<div class="row g-3 mb-3">
 					<div class="col-12 col-md-7">

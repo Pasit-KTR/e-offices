@@ -11,7 +11,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 	<?php if (!empty($proxy['active']) && function_exists('mo_proxy_render_banner')) mo_proxy_render_banner($proxy, (string)($cfg['topic'] ?? 'ขออนุญาตลา')); ?>
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
 		<div>
-			<h4 class="mb-0 fw-bold text-dark"><?= Security::e($cfg['title']) ?><?= !empty($proxy['active']) ? ' (ในนาม ผอ.เขต)' : '' ?></h4>
+			<h4 class="mb-0 fw-bold text-dark"><?= Security::e($cfg['title']) ?><?= !empty($proxy['active']) ? ' (ในนามผู้บริหาร)' : '' ?></h4>
 			<div class="text-muted small">ผู้ลา: <?= Security::e($user['category_name'] ?? '') ?> · ปีงบประมาณ <?= Security::e($yearla) ?></div>
 		</div>
 		<a href="?name=tkk6&amp;file=from<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าเลือกประเภทการลา</a>
@@ -40,7 +40,7 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 		<div class="card-body p-3 p-md-4">
 			<form method="post" action="?name=tkk6&amp;file=<?= Security::e($cfg['file']) ?>&amp;op=tkk6_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
 				<?= Security::csrfField() ?>
-				<?php if (!empty($proxy['active'])): ?><input type="hidden" name="for_director" value="1"><?php endif; ?>
+				<?php if (!empty($proxy['active'])): ?><?= $proxy['hidden_fields'] ?? '<input type="hidden" name="for_director" value="1">' ?><?php endif; ?>
 
 				<div class="col-12 col-sm-7">
 					<label for="mo-lv-addr" class="form-label fw-semibold small mb-1">เขียนที่ <span class="text-danger">*</span></label>
