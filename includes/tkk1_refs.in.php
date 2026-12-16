@@ -314,3 +314,84 @@ function mo_tkk1_refs_render($tkk1_id, $thai_digits = false) {
 	$html .= '</div></div>';
 	return $html;
 }
+
+// =========================================================================
+// ระบบ "อ้างถึงเอกสารในระบบ" สำหรับหนังสือเวียนภายใน (tkk3)
+// ใช้ตารางแยก web_tkk3_refs เพื่อไม่ชนกับ web_tkk1_refs และใช้ lookup ร่วมกันได้ 100%
+// =========================================================================
+function mo_tkk3_refs_ensure_table() {
+	static $ready_db = '';
+	mo_tkk1_refs_select_active_db();
+	$cur_db = defined('DB_NAME') ? (string)DB_NAME : '';
+	if ($ready_db !== '' && $ready_db === $cur_db) return true;
+	$ok = @mysql_query("CREATE TABLE IF NOT EXISTS `web_tkk3_refs` (
+		`id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+		`tkk3_id` INT(11) NOT NULL DEFAULT 0,
+		`ref_type` VARCHAR(24) NOT NULL DEFAULT '',
+		`ref_doc_id` INT(11) NOT NULL DEFAULT 0,
+		`ref_no` VARCHAR(120) NOT NULL DEFAULT '',
+		`ref_topic` VARCHAR(500) NOT NULL DEFAULT '',
+		`ref_files_json` TEXT NULL,
+		`created_at` INT(11) NOT NULL DEFAULT 0,
+		KEY `idx_tkk3_id` (`tkk3_id`)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8");
+	if ($ok) $ready_db = $cur_db;
+	return (bool)$ok;
+}
+
+function mo_tkk3_refs_save($tkk3_id, $ref_items_post) {
+	$tid = intval($tkk3_id);
+	if ($tid <= 0 || !is_array($ref_items_post) || empty($ref_items_post)) return 0;
+	if (!mo_tkk3_refs_ensure_table()) return 0;
+
+	$saved = 0;
+	$seen = array();
+	$now = time();
+	foreach ($ref_items_post as $raw_spec) {
+		$spec = trim((string)$raw_spec);
+		if (!preg_match('/^([a-z0-9_]+):(\d+)$/i', $spec, $m)) continue;
+		$rtype = strtolower($m[1]);
+		$did   = intval($m[2]);
+		$dk    = $rtype . ':' . $did;
+		if ($did <= 0 || isset($seen[$dk])) continue;
+		$seen[$dk] = true;
+
+		$info = mo_tkk1_ref_lookup_by_id($rtype, $did);
+		if (empty($info['ok'])) continue;
+
+		mo_tkk1_refs_select_active_db();
+		$rt_esc = mysql_real_escape_string($rtype);
+		$dup_q = @mysql_query("SELECT id FROM `web_tkk3_refs` WHERE `tkk3_id`={$tid} AND `ref_type`='{$rt_esc}' AND `ref_doc_id`={$did} LIMIT 1");
+		if ($dup_q && @mysql_num_rows($dup_q) > 0) continue;
+
+		$files_json = json_encode($info['files'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		$sql = "INSERT INTO `web_tkk3_refs` (`tkk3_id`,`ref_type`,`ref_doc_id`,`ref_no`,`ref_topic`,`ref_files_json`,`created_at`) VALUES ("
+			. "{$tid},'{$rt_esc}',{$did},'"
+			. mysql_real_escape_string($info['ref_no']) . "','"
+			. mysql_real_escape_string($info['topic']) . "','"
+			. mysql_real_escape_string((string)$files_json) . "',{$now})";
+		if (@mysql_query($sql)) $saved++;
+	}
+	return $saved;
+}
+
+function mo_tkk3_refs_get($tkk3_id) {
+	$tid = intval($tkk3_id);
+	if ($tid <= 0) return array();
+	if (!mo_tkk3_refs_ensure_table()) return array();
+	mo_tkk1_refs_select_active_db();
+	$res = @mysql_query("SELECT * FROM `web_tkk3_refs` WHERE tkk3_id='{$tid}' ORDER BY id ASC");
+	$out = array();
+	$seen = array();
+	if ($res) {
+		while ($r = @mysql_fetch_assoc($res)) {
+			$dk = strtolower((string)($r['ref_type'] ?? '')) . ':' . intval($r['ref_doc_id'] ?? 0);
+			if (isset($seen[$dk])) continue;
+			$seen[$dk] = true;
+			$files = @json_decode((string)($r['ref_files_json'] ?? '[]'), true);
+			$r['files'] = is_array($files) ? $files : array();
+			$out[] = $r;
+		}
+	}
+	return $out;
+}

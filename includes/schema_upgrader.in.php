@@ -24,6 +24,7 @@ function mo_schema_upgrade_expected_tables() {
         'web_tkk1_refs',
         'web_tkk1_snapshot',
         'web_tkk2_history',
+        'web_tkk3_refs',
         'web_user_telegram',
     );
 }

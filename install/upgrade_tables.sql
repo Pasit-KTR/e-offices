@@ -198,6 +198,21 @@ CREATE TABLE IF NOT EXISTS `web_tkk1_refs` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `web_tkk3_refs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tkk3_id` int(11) NOT NULL DEFAULT 0,
+  `ref_type` varchar(24) NOT NULL DEFAULT '',
+  `ref_doc_id` int(11) NOT NULL DEFAULT 0,
+  `ref_no` varchar(120) NOT NULL DEFAULT '',
+  `ref_topic` varchar(500) NOT NULL DEFAULT '',
+  `ref_files_json` text DEFAULT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_tkk3_id` (`tkk3_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `web_tkk1_snapshot` (
   `tkk1_id` int(11) NOT NULL,
   `posted_id` int(11) NOT NULL DEFAULT 0,

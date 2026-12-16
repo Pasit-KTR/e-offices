@@ -483,7 +483,7 @@ class DocumentFormController extends Controller
 						}
 					}
 					if ($error === '') {
-						$this->model->createCircularDoc($table, $textSub, [
+						$newId = $this->model->createCircularDoc($table, $textSub, [
 							'year'       => $year,
 							'recipients' => array_values($recipients),
 							'cat'        => $uid,
@@ -496,6 +496,9 @@ class DocumentFormController extends Controller
 							'full_textu' => $u3['filename'],
 							'full_texto' => $u4['filename'],
 						]);
+						if ($mod === 'tkk3' && $newId > 0 && !empty($_POST['ref_items']) && is_array($_POST['ref_items']) && function_exists('mo_tkk3_refs_save')) {
+							mo_tkk3_refs_save($newId, $_POST['ref_items']);
+						}
 						$this->renderResult('ส่งเอกสารเรียบร้อยแล้ว (' . count($recipients) . ' คน)', $afterUrl . '&category=' . $uid, 'success', 1, $topic);
 						return;
 					}

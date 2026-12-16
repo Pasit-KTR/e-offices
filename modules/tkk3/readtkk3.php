@@ -17,6 +17,7 @@ $detail_html = '';
 $received_list = array();
 $unreceived_list = array();
 $attachments = array();
+$tkk3_refs = array();
 
 if (!empty($doc) && !empty($doc['id'])) {
 	// เพิ่มจำนวนผู้เข้าชม
@@ -56,15 +57,20 @@ if (!empty($doc) && !empty($doc['id'])) {
 		'full_textu' => array('label' => '📎 เอกสารแนบฉบับที่ 3', 'class' => 'btn-outline-secondary'),
 		'full_texto' => array('label' => '📎 เอกสารแนบฉบับที่ 4', 'class' => 'btn-outline-secondary'),
 	);
+	$data_prefix = (defined('DATA_DIR') && DATA_DIR !== '') ? DATA_DIR : 'data';
 	foreach ($file_fields as $col => $meta) {
 		$fname = trim((string)($doc[$col] ?? ''));
 		if ($fname !== '') {
 			$attachments[] = array(
 				'label' => $meta['label'],
-				'href'  => 'data/tkk3/' . $fname,
+				'href'  => $data_prefix . '/tkk3/' . $fname,
 				'class' => $meta['class'],
 			);
 		}
+	}
+
+	if (function_exists('mo_tkk3_refs_get')) {
+		$tkk3_refs = mo_tkk3_refs_get($doc_id);
 	}
 
 	// ดึงรายชื่อบุคลากรที่รับหนังสือแล้ว (ลด N+1 query)
@@ -194,6 +200,54 @@ $total_targets = $total_received + $total_unreceived;
 						</div>
 					<?php endif; ?>
 				</div>
+
+				<?php if (!empty($tkk3_refs)):
+					$__ref_types = function_exists('mo_tkk1_ref_types') ? mo_tkk1_ref_types() : array();
+				?>
+				<!-- อ้างถึงเอกสารในระบบ -->
+				<div class="p-3 bg-light rounded-3 border mb-3">
+					<div class="small fw-bold text-dark mb-2">🔗 อ้างถึงเอกสารในระบบ</div>
+					<div class="d-flex flex-column gap-2">
+						<?php foreach ($tkk3_refs as $__ridx => $__ref):
+							$__rt = (string)($__ref['ref_type'] ?? '');
+							$__tlbl = isset($__ref_types[$__rt]['label']) ? $__ref_types[$__rt]['label'] : $__rt;
+							$__rno = trim((string)($__ref['ref_no'] ?? ''));
+							$__rtop = trim((string)($__ref['ref_topic'] ?? ''));
+							$__pop = function_exists('mo_tkk1_ref_popup_url') ? mo_tkk1_ref_popup_url($__rt, $__ref['ref_doc_id'] ?? 0) : '';
+							$__rfiles = isset($__ref['files']) && is_array($__ref['files']) ? $__ref['files'] : array();
+						?>
+						<div class="p-2 px-3 bg-white rounded border">
+							<div class="small fw-bold text-dark">
+								<?= ($__ridx + 1) ?>.
+								<?php if ($__pop !== ''): ?>
+									<a href="<?= htmlspecialchars($__pop, ENT_QUOTES, 'UTF-8') ?>" onclick="window.open(this.href,'moRefPopup','width=1024,height=740,scrollbars=yes,resizable=yes');return false;" class="text-primary text-decoration-underline" title="คลิกเพื่อเปิดดูรายละเอียดหนังสือ">
+										<?= htmlspecialchars($__tlbl . ' เลขที่ ' . $__rno, ENT_QUOTES, 'UTF-8') ?>
+									</a>
+								<?php else: ?>
+									<?= htmlspecialchars($__tlbl . ' เลขที่ ' . $__rno, ENT_QUOTES, 'UTF-8') ?>
+								<?php endif; ?>
+							</div>
+							<?php if ($__rtop !== ''): ?>
+								<div class="small text-secondary mt-1" style="word-break:break-word;">เรื่อง <?= htmlspecialchars($__rtop, ENT_QUOTES, 'UTF-8') ?></div>
+							<?php endif; ?>
+							<?php if (!empty($__rfiles)): ?>
+								<div class="d-flex flex-wrap gap-1 mt-2">
+									<?php foreach ($__rfiles as $__rf):
+										$__rfu = (string)($__rf['url'] ?? '');
+										$__rfl = (string)($__rf['label'] ?? 'ไฟล์แนบ');
+										if ($__rfu === '') continue;
+									?>
+										<a href="<?= htmlspecialchars($__rfu, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:0.8rem;">
+											📄 <?= htmlspecialchars($__rfl, ENT_QUOTES, 'UTF-8') ?>
+										</a>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+						</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+				<?php endif; ?>
 
 				<!-- สถานะการรับหนังสือเวียน -->
 				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">

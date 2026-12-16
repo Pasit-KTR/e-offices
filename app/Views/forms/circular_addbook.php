@@ -29,6 +29,142 @@ use App\Core\Security;
 					<textarea id="mo-circ-detail" name="DETAIL" rows="4" class="form-control" placeholder="ระบุรายละเอียดหรือข้อความถึงผู้รับ (ถ้ามี)..."><?= Security::e($_POST['DETAIL'] ?? '') ?></textarea>
 				</div>
 
+				<?php if ($mod === 'tkk3' && function_exists('mo_tkk1_ref_types')):
+					$__prevRefs = [];
+					if (!empty($_POST['ref_items']) && is_array($_POST['ref_items']) && function_exists('mo_tkk1_ref_lookup_by_id')) {
+						$__seenPrev = [];
+						foreach ($_POST['ref_items'] as $__rawSpec) {
+							$__spec = trim((string)$__rawSpec);
+							if (!preg_match('/^([a-z0-9_]+):(\d+)$/i', $__spec, $__m)) continue;
+							$__rt = strtolower($__m[1]);
+							$__di = (int)$__m[2];
+							$__dk = $__rt . ':' . $__di;
+							if ($__di <= 0 || isset($__seenPrev[$__dk])) continue;
+							$__seenPrev[$__dk] = true;
+							$__info = mo_tkk1_ref_lookup_by_id($__rt, $__di);
+							if (!empty($__info['ok'])) $__prevRefs[] = $__info;
+						}
+					}
+				?>
+				<div class="col-12">
+					<div class="card border shadow-sm" id="mo-ref-widget">
+						<div class="card-header bg-light py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+							<span class="fw-bold small text-dark">📎 อ้างถึงเอกสารในระบบ (ดึงไฟล์แนบอัตโนมัติ ไม่ต้องอัปโหลด PDF ซ้ำ)</span>
+							<span class="small text-muted">เพิ่มได้หลายรายการ</span>
+						</div>
+						<div class="card-body p-3">
+							<div class="row g-2 align-items-center">
+								<div class="col-12 col-md-5">
+									<select id="mo-ref-type" class="form-select form-select-sm" aria-label="เลือกทะเบียนเอกสาร">
+										<?php foreach (mo_tkk1_ref_types() as $rk => $rcfg): ?>
+											<option value="<?= Security::e($rk) ?>"><?= Security::e($rcfg['label']) ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div class="col-7 col-md-4">
+									<input type="text" id="mo-ref-no" class="form-control form-control-sm" placeholder="กรอกเลขทะเบียน เช่น 515" autocomplete="off">
+								</div>
+								<div class="col-5 col-md-3">
+									<button type="button" id="mo-ref-add-btn" class="btn btn-primary btn-sm fw-semibold w-100">+ เพิ่มอ้างถึง</button>
+								</div>
+							</div>
+							<div id="mo-ref-err" class="small text-danger fw-semibold mt-2 d-none"></div>
+							<div id="mo-ref-list" class="mt-2 d-flex flex-column gap-2"></div>
+						</div>
+					</div>
+				</div>
+				<script>
+				(function(){
+					var selType = document.getElementById('mo-ref-type');
+					var inpNo   = document.getElementById('mo-ref-no');
+					var btnAdd  = document.getElementById('mo-ref-add-btn');
+					var errBox  = document.getElementById('mo-ref-err');
+					var listBox = document.getElementById('mo-ref-list');
+					if (!selType || !inpNo || !btnAdd || !listBox) return;
+
+					var addedKeys = {};
+
+					function showErr(msg) {
+						if (!msg) { errBox.classList.add('d-none'); errBox.textContent = ''; }
+						else { errBox.classList.remove('d-none'); errBox.textContent = '⚠️ ' + msg; }
+					}
+					function esc(s) {
+						var d = document.createElement('div');
+						d.textContent = s == null ? '' : String(s);
+						return d.innerHTML;
+					}
+					function appendRefItem(res) {
+						var key = res.ref_type + ':' + res.doc_id;
+						if (addedKeys[key]) return false;
+						addedKeys[key] = true;
+						var filesHtml = '';
+						if (res.files && res.files.length) {
+							var parts = [];
+							for (var i = 0; i < res.files.length; i++) {
+								parts.push('<a href="' + esc(res.files[i].url) + '" target="_blank" rel="noopener" class="fw-semibold text-primary text-decoration-underline">' + esc(res.files[i].label) + '</a>');
+							}
+							filesHtml = '<div class="small mt-1">รายการเอกสาร : | ' + parts.join(' | ') + ' |</div>';
+						} else {
+							filesHtml = '<div class="small text-muted mt-1">รายการเอกสาร : ไม่มีไฟล์แนบ</div>';
+						}
+						var item = document.createElement('div');
+						item.className = 'p-2 px-3 rounded border bg-light d-flex align-items-start justify-content-between gap-2';
+						item.innerHTML =
+							'<div class="flex-grow-1 min-w-0" style="overflow-wrap:anywhere;word-break:break-word;">'
+							+ '<div class="small fw-bold text-dark">' + esc(res.type_label) + ' เลขที่ ' + esc(res.ref_no) + '</div>'
+							+ (res.topic ? '<div class="small text-secondary text-break">เรื่อง ' + esc(res.topic) + '</div>' : '')
+							+ filesHtml
+							+ '<input type="hidden" name="ref_items[]" value="' + esc(key) + '">'
+							+ '</div>'
+							+ '<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 flex-shrink-0" title="ลบรายการนี้">✕</button>';
+						item.querySelector('button').addEventListener('click', function(){
+							delete addedKeys[key];
+							item.remove();
+						});
+						listBox.appendChild(item);
+						return true;
+					}
+					function doLookup() {
+						var t = selType.value;
+						var n = inpNo.value.trim();
+						showErr('');
+						if (!n) { showErr('กรุณากรอกเลขทะเบียนที่ต้องการอ้างถึง'); inpNo.focus(); return; }
+						btnAdd.disabled = true;
+						btnAdd.textContent = 'กำลังค้นหา...';
+						fetch('tkk1_ref_lookup.php?type=' + encodeURIComponent(t) + '&no=' + encodeURIComponent(n), { credentials: 'same-origin' })
+							.then(function(r){ return r.json(); })
+							.then(function(res){
+								btnAdd.disabled = false;
+								btnAdd.textContent = '+ เพิ่มอ้างถึง';
+								if (!res || !res.ok) {
+									showErr((res && res.error) ? res.error : 'ไม่พบเอกสารที่ค้นหา');
+									return;
+								}
+								if (!appendRefItem(res)) {
+									showErr('เอกสารถูกเพิ่มในรายการอ้างถึงแล้ว');
+									return;
+								}
+								inpNo.value = '';
+								inpNo.focus();
+							})
+							.catch(function(){
+								btnAdd.disabled = false;
+								btnAdd.textContent = '+ เพิ่มอ้างถึง';
+								showErr('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อค้นหาเอกสารได้');
+							});
+					}
+					btnAdd.addEventListener('click', doLookup);
+					inpNo.addEventListener('keydown', function(e){
+						if (e.key === 'Enter') { e.preventDefault(); doLookup(); }
+					});
+					var prevRefs = <?= json_encode($__prevRefs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+					if (Array.isArray(prevRefs)) {
+						prevRefs.forEach(function(r){ appendRefItem(r); });
+					}
+				})();
+				</script>
+				<?php endif; ?>
+
 				<div class="col-12">
 					<div class="fw-semibold small text-secondary mb-2">📎 แนบเอกสาร (สูงสุด 4 ไฟล์ · PDF, Word, Excel, ZIP, รูปภาพ)</div>
 					<div class="row g-2">
