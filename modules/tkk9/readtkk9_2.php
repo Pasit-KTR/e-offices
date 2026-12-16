@@ -1,5 +1,5 @@
 <?php
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+mo_require_any_login();
 
 $doc_id = intval($_GET['id'] ?? 0);
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);

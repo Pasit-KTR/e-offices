@@ -1,3 +1,3 @@
 <?php
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+mo_require_any_login();
 include __DIR__ . '/_readtkk4_card.php';

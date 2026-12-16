@@ -1,5 +1,5 @@
 <?php 
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+mo_require_any_login();
 $__tkk1_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
 $__tkk1_memo_font = trim((string)($__tkk1_font_cfg['default_font'] ?? ''));
 $__tkk1_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__tkk1_memo_font);

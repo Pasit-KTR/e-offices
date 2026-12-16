@@ -1,5 +1,5 @@
 <?php 
-CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
+mo_require_any_login();
 ?>
 <script type="text/javascript">
 function showemotion() {

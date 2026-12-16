@@ -1,7 +1,5 @@
 <?php
-if (empty($_SESSION['user_user']) && empty($_SESSION['usersch_user']) && empty($_SESSION['admin_user'])) {
-	CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-}
+mo_require_any_login();
 
 $years_all = function_exists('mo_years_list') ? mo_years_list() : array(MO_ACTIVE_YEAR => array('db' => DB_NAME, 'data_dir' => DATA_DIR));
 $q_text = trim((string)($_REQUEST['q'] ?? ''));
@@ -90,7 +88,7 @@ if ($q_text !== '' && mb_strlen($q_text, 'UTF-8') >= 2) {
 					'ref'   => trim((string)($r['tabain'] ?? '') . ' ' . (string)($r['group_ska'] ?? '')),
 					'topic' => (string)($r['topic'] ?? ''),
 					'date'  => intval($r['post_date'] ?? 0),
-					'url'   => 'popup.php?name=tkk4&file=readtkk4&id=' . intval($r['id']) . $sw,
+					'url'   => 'popup.php?name=tkk4&file=' . ((!empty($_SESSION['usersch_user']) && empty($_SESSION['user_user']) && empty($_SESSION['admin_user'])) ? 'readtkk4_2' : 'readtkk4_1') . '&id=' . intval($r['id']) . $sw,
 				);
 			}
 		}
