@@ -83,6 +83,19 @@ function mo_schema_upgrade_widen_columns() {
 }
 
 /**
+ * รายชื่อตารางเก่าที่ไม่ได้ถูกเรียกใช้งานในระบบแล้ว (Whitelist เพื่อความปลอดภัยในการลบ)
+ */
+function mo_schema_unused_tables_catalog() {
+    return array(
+        'web_admin23'       => 'ตารางสำรองผู้ดูแลระบบรุ่นเก่า (ระบบใช้ web_admin)',
+        'web_ampp_category' => 'ตารางอำเภอเก่าจากเทมเพลตเดิม (ระบบใช้ web_amp_category)',
+        'web_nitad'         => 'ตารางนิเทศรุ่นเก่า (ระบบใช้ web_supper)',
+        'web_page55'        => 'ตารางเมนู/ลิงก์รุ่นเก่า (ระบบใช้ web_page)',
+        'web_tkk5_category' => 'หมวดข่าวด่วนเก่าที่ระบบไม่ได้เรียกใช้งานแล้ว',
+    );
+}
+
+/**
  * ตรวจสอบความแตกต่างของโครงสร้างฐานข้อมูล (Read-only ไม่แก้ไขข้อมูล)
  */
 function mo_schema_inspect($conn, $db_name) {
@@ -138,13 +151,48 @@ function mo_schema_inspect($conn, $db_name) {
         }
     }
 
+    $myisam_tables = array();
+    $unused_tables = array();
+    $unused_catalog = mo_schema_unused_tables_catalog();
+
+    $qt = @mysqli_query($conn, "SELECT TABLE_NAME, ENGINE, TABLE_ROWS, ROUND((IFNULL(DATA_LENGTH,0) + IFNULL(INDEX_LENGTH,0)) / 1024, 2) AS SIZE_KB FROM information_schema.TABLES WHERE TABLE_SCHEMA='{$esc_db}' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME ASC");
+    if ($qt) {
+        while ($rt = mysqli_fetch_assoc($qt)) {
+            $tname = (string)$rt['TABLE_NAME'];
+            $eng   = (string)$rt['ENGINE'];
+            $rows  = (int)$rt['TABLE_ROWS'];
+            $kb    = (float)$rt['SIZE_KB'];
+            if (strcasecmp($eng, 'MyISAM') === 0) {
+                $myisam_tables[] = array(
+                    'table'   => $tname,
+                    'rows'    => $rows,
+                    'size_kb' => $kb,
+                );
+            }
+            if (isset($unused_catalog[$tname])) {
+                $unused_tables[] = array(
+                    'table'   => $tname,
+                    'engine'  => $eng,
+                    'rows'    => $rows,
+                    'size_kb' => $kb,
+                    'reason'  => $unused_catalog[$tname],
+                );
+            }
+        }
+        mysqli_free_result($qt);
+    }
+
     $total_changes = count($missing_tables) + count($missing_cols) + count($widen_cols);
+    $needs_attention = ($total_changes > 0 || !empty($myisam_tables) || !empty($unused_tables));
     return array(
-        'up_to_date'     => ($total_changes === 0),
-        'total_changes'  => $total_changes,
-        'missing_tables' => $missing_tables,
-        'missing_cols'   => $missing_cols,
-        'widen_cols'     => $widen_cols,
+        'up_to_date'      => ($total_changes === 0),
+        'needs_attention' => $needs_attention,
+        'total_changes'   => $total_changes,
+        'missing_tables'  => $missing_tables,
+        'missing_cols'    => $missing_cols,
+        'widen_cols'      => $widen_cols,
+        'myisam_tables'   => $myisam_tables,
+        'unused_tables'   => $unused_tables,
     );
 }
 
@@ -217,5 +265,117 @@ function mo_schema_upgrade_apply($conn, $db_name) {
         'cols_widened' => $cols_widened,
         'errors'       => $errors,
         'message'      => "อัปเกรดฐานข้อมูล {$db_name} สำเร็จ: เพิ่มตารางใหม่ {$tables_added} ตาราง, เพิ่มคอลัมน์ {$cols_added} คอลัมน์, ขยายคอลัมน์ {$cols_widened} คอลัมน์ (ระบบ myoffices เดิมยังคงใช้งานร่วมได้ปกติ)",
+    );
+}
+
+/**
+ * แปลงตาราง MyISAM ทั้งหมดในฐานข้อมูลที่เลือกให้เป็น InnoDB (ROW_FORMAT=DYNAMIC)
+ */
+function mo_schema_convert_to_innodb($conn, $db_name) {
+    @set_time_limit(300);
+    $esc_db = mysqli_real_escape_string($conn, (string)$db_name);
+    @mysqli_query($conn, "SET SESSION sql_mode=''");
+
+    $targets = array();
+    $q = @mysqli_query($conn, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='{$esc_db}' AND TABLE_TYPE='BASE TABLE' AND LOWER(ENGINE)='myisam' ORDER BY TABLE_NAME ASC");
+    if ($q) {
+        while ($r = mysqli_fetch_assoc($q)) {
+            $targets[] = (string)$r['TABLE_NAME'];
+        }
+        mysqli_free_result($q);
+    }
+
+    if (empty($targets)) {
+        return array(
+            'ok'        => true,
+            'converted' => 0,
+            'errors'    => array(),
+            'message'   => "ฐานข้อมูล {$db_name} เป็น InnoDB ครบทุกตารางอยู่แล้ว",
+        );
+    }
+
+    $converted = 0;
+    $errors = array();
+    foreach ($targets as $tbl) {
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $tbl)) continue;
+        $ok = @mysqli_query($conn, "ALTER TABLE `{$tbl}` ENGINE=InnoDB ROW_FORMAT=DYNAMIC");
+        if (!$ok) {
+            // Fallback กรณี MySQL รุ่นเก่าที่ไม่รองรับ ROW_FORMAT=DYNAMIC
+            $ok = @mysqli_query($conn, "ALTER TABLE `{$tbl}` ENGINE=InnoDB");
+        }
+        if ($ok) {
+            $converted++;
+        } else {
+            $errors[] = "{$tbl}: " . mysqli_error($conn);
+        }
+    }
+
+    return array(
+        'ok'        => empty($errors),
+        'converted' => $converted,
+        'errors'    => $errors,
+        'message'   => "แปลง Storage Engine ฐานข้อมูล {$db_name} เป็น InnoDB สำเร็จ {$converted}/" . count($targets) . " ตาราง",
+    );
+}
+
+/**
+ * ลบตารางเก่าที่ไม่ได้ใช้งานแล้ว (อนุญาตเฉพาะตารางใน Whitelist เท่านั้น)
+ */
+function mo_schema_drop_unused_tables($conn, $db_name, $selected_tables = null) {
+    $catalog = mo_schema_unused_tables_catalog();
+    $esc_db = mysqli_real_escape_string($conn, (string)$db_name);
+
+    $existing = array();
+    $q = @mysqli_query($conn, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='{$esc_db}' AND TABLE_TYPE='BASE TABLE'");
+    if ($q) {
+        while ($r = mysqli_fetch_assoc($q)) {
+            $existing[(string)$r['TABLE_NAME']] = true;
+        }
+        mysqli_free_result($q);
+    }
+
+    $want = array();
+    if (is_array($selected_tables)) {
+        foreach ($selected_tables as $st) {
+            $st = trim((string)$st);
+            if (isset($catalog[$st]) && isset($existing[$st])) {
+                $want[] = $st;
+            }
+        }
+    } else {
+        foreach (array_keys($catalog) as $tname) {
+            if (isset($existing[$tname])) {
+                $want[] = $tname;
+            }
+        }
+    }
+    $want = array_values(array_unique($want));
+
+    if (empty($want)) {
+        return array(
+            'ok'           => true,
+            'dropped'      => 0,
+            'dropped_list' => array(),
+            'errors'       => array(),
+            'message'      => "ไม่พบตารางเก่าที่ไม่ได้ใช้งานในฐานข้อมูล {$db_name}",
+        );
+    }
+
+    $dropped_list = array();
+    $errors = array();
+    foreach ($want as $tbl) {
+        if (@mysqli_query($conn, "DROP TABLE IF EXISTS `{$tbl}`")) {
+            $dropped_list[] = $tbl;
+        } else {
+            $errors[] = "{$tbl}: " . mysqli_error($conn);
+        }
+    }
+
+    return array(
+        'ok'           => empty($errors),
+        'dropped'      => count($dropped_list),
+        'dropped_list' => $dropped_list,
+        'errors'       => $errors,
+        'message'      => "ลบตารางที่ไม่ได้ใช้งานใน {$db_name} เรียบร้อยแล้ว " . count($dropped_list) . " ตาราง (" . implode(', ', $dropped_list) . ")",
     );
 }

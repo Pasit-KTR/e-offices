@@ -288,8 +288,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 			}
 		}
 
-		// 8) ตรวจสอบหรืออัปเกรดโครงสร้างฐานข้อมูลเก่า (myoffices) -> ใหม่ (new-myoffices-MVC / e-offices) แบบไม่กระทบระบบเดิม
-		elseif ($act === 'check_schema' || $act === 'upgrade_schema') {
+		// 8) ตรวจสอบหรืออัปเกรดโครงสร้างฐานข้อมูลเก่า (myoffices) -> ใหม่ + แปลง MyISAM -> InnoDB + ลบตารางที่ไม่ได้ใช้งาน
+		elseif (in_array($act, array('check_schema', 'upgrade_schema', 'convert_innodb', 'drop_unused_tables'), true)) {
 			$target_yr = trim((string)($_POST['target_year'] ?? ''));
 			if (!isset($years[$target_yr])) {
 				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการตรวจสอบโครงสร้าง';
@@ -307,10 +307,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 							'db'   => $yinfo['db'],
 							'plan' => $insp,
 						);
-						if ($insp['up_to_date']) {
-							$mo_msg = "ตรวจสอบฐานข้อมูลปี พ.ศ. {$target_yr} ({$yinfo['db']}): โครงสร้างครบถ้วนตามเวอร์ชันใหม่แล้ว ✅";
+						if (empty($insp['needs_attention'])) {
+							$mo_msg = "ตรวจสอบฐานข้อมูลปี พ.ศ. {$target_yr} ({$yinfo['db']}): โครงสร้างครบถ้วน เป็น InnoDB ทุกตาราง และไม่พบตารางค้างที่ไม่ได้ใช้งานแล้ว ✅";
 						}
-					} else {
+					} elseif ($act === 'upgrade_schema') {
 						$res_up = mo_schema_upgrade_apply($conn, $yinfo['db']);
 						if ($res_up['ok']) {
 							$mo_msg = $res_up['message'];
@@ -319,6 +319,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 							}
 						} else {
 							$mo_err = "อัปเกรดฐานข้อมูล {$yinfo['db']} พบข้อผิดพลาดบางส่วน: " . implode(' | ', $res_up['errors']);
+						}
+						$insp_after = mo_schema_inspect($conn, $yinfo['db']);
+						if (!empty($insp_after['needs_attention'])) {
+							$mo_schema_report = array('year' => $target_yr, 'db' => $yinfo['db'], 'plan' => $insp_after);
+						}
+					} elseif ($act === 'convert_innodb') {
+						$res_cv = mo_schema_convert_to_innodb($conn, $yinfo['db']);
+						if ($res_cv['ok']) {
+							$mo_msg = $res_cv['message'] . ' ✅';
+							if (function_exists('mo_sec_audit_log')) {
+								mo_sec_audit_log('convert_innodb', (string)($_SESSION['admin_user'] ?? 'admin'), "แปลง MyISAM เป็น InnoDB พ.ศ. {$target_yr} (DB: {$yinfo['db']}, แปลง {$res_cv['converted']} ตาราง)", 'admin');
+							}
+						} else {
+							$mo_err = "แปลง InnoDB ในฐานข้อมูล {$yinfo['db']} สำเร็จ {$res_cv['converted']} ตาราง แต่พบข้อผิดพลาด: " . implode(' | ', $res_cv['errors']);
+						}
+						$insp_after = mo_schema_inspect($conn, $yinfo['db']);
+						if (!empty($insp_after['needs_attention'])) {
+							$mo_schema_report = array('year' => $target_yr, 'db' => $yinfo['db'], 'plan' => $insp_after);
+						}
+					} elseif ($act === 'drop_unused_tables') {
+						$sel_tbls = isset($_POST['unused_tables']) && is_array($_POST['unused_tables']) ? $_POST['unused_tables'] : array();
+						if (empty($sel_tbls)) {
+							$mo_err = 'กรุณาเลือกอย่างน้อย 1 ตารางที่ต้องการลบ';
+						} else {
+							$res_dr = mo_schema_drop_unused_tables($conn, $yinfo['db'], $sel_tbls);
+							if ($res_dr['ok']) {
+								$mo_msg = $res_dr['message'] . ' ✅';
+								if (function_exists('mo_sec_audit_log')) {
+									mo_sec_audit_log('drop_unused_tables', (string)($_SESSION['admin_user'] ?? 'admin'), "ลบตารางไม่ได้ใช้งาน พ.ศ. {$target_yr} (DB: {$yinfo['db']}, ลบ " . implode(', ', $res_dr['dropped_list']) . ")", 'admin');
+								}
+							} else {
+								$mo_err = "ลบตารางไม่ได้ใช้งานใน {$yinfo['db']} พบข้อผิดพลาด: " . implode(' | ', $res_dr['errors']);
+							}
+						}
+						$insp_after = mo_schema_inspect($conn, $yinfo['db']);
+						if (!empty($insp_after['needs_attention'])) {
+							$mo_schema_report = array('year' => $target_yr, 'db' => $yinfo['db'], 'plan' => $insp_after);
 						}
 					}
 					@mysqli_close($conn);
@@ -418,36 +455,133 @@ mo_ui_page_header(
 mo_ui_alert($mo_msg, 'success');
 mo_ui_alert($mo_err, 'danger');
 
-if (!empty($mo_schema_report) && !$mo_schema_report['plan']['up_to_date']) {
+if (!empty($mo_schema_report) && !empty($mo_schema_report['plan']['needs_attention'])) {
 	$sr_yr = $mo_schema_report['year'];
 	$sr_db = $mo_schema_report['db'];
 	$sr_p  = $mo_schema_report['plan'];
+	$sr_myisam = !empty($sr_p['myisam_tables']) ? $sr_p['myisam_tables'] : array();
+	$sr_unused = !empty($sr_p['unused_tables']) ? $sr_p['unused_tables'] : array();
 ?>
 <div class="card border-info shadow-sm mb-3">
 	<div class="card-header bg-info bg-opacity-10 fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
-		<span>🔍 ผลตรวจสอบโครงสร้างฐานข้อมูลเก่า ปี พ.ศ. <?=mo_e($sr_yr);?> (<code><?=mo_e($sr_db);?></code>) — พบ <?=intval($sr_p['total_changes']);?> รายการที่ต้องเพิ่ม</span>
-		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
-			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
-			<input type="hidden" name="mo_year_action" value="upgrade_schema">
-			<input type="hidden" name="target_year" value="<?=mo_e($sr_yr);?>">
-			<button type="submit" class="btn btn-primary btn-sm fw-bold" onclick="return confirm('ยืนยันอัปเกรดโครงสร้างฐานข้อมูล <?=mo_e($sr_db);?> ?\n\n(ระบบจะเพิ่มเฉพาะตาราง/คอลัมน์ที่ขาด ไม่ลบข้อมูลเดิม และ myoffices เดิมยังคงใช้งานร่วมได้ปกติ)');">
-				⚡ อัปเกรดโครงสร้างทันที (ปลอดภัยกับ myoffices เดิม)
-			</button>
-		</form>
+		<span>🔍 ผลตรวจสอบฐานข้อมูล ปี พ.ศ. <?=mo_e($sr_yr);?> (<code><?=mo_e($sr_db);?></code>)</span>
+		<div class="d-flex flex-wrap gap-1">
+			<?php if ($sr_p['up_to_date']) { ?>
+				<span class="badge bg-success">โครงสร้างครบถ้วน</span>
+			<?php } else { ?>
+				<span class="badge bg-primary">ต้องเพิ่มโครงสร้าง <?=intval($sr_p['total_changes']);?> รายการ</span>
+			<?php } ?>
+			<?php if (!empty($sr_myisam)) { ?>
+				<span class="badge bg-warning text-dark">MyISAM <?=count($sr_myisam);?> ตาราง</span>
+			<?php } else { ?>
+				<span class="badge bg-success">InnoDB ครบแล้ว</span>
+			<?php } ?>
+			<?php if (!empty($sr_unused)) { ?>
+				<span class="badge bg-danger">ตารางไม่ใช้งาน <?=count($sr_unused);?> ตาราง</span>
+			<?php } else { ?>
+				<span class="badge bg-success">ไม่มีตารางค้าง</span>
+			<?php } ?>
+		</div>
 	</div>
 	<div class="card-body small">
-		<?php if (!empty($sr_p['missing_tables'])) { ?>
-			<div class="mb-2"><strong>ตารางใหม่ที่จะสร้างเพิ่ม (<?=count($sr_p['missing_tables']);?> ตาราง):</strong> <code><?=mo_e(implode(', ', $sr_p['missing_tables']));?></code></div>
-		<?php } ?>
-		<?php if (!empty($sr_p['missing_cols'])) { ?>
-			<div class="mb-2"><strong>คอลัมน์ใหม่ที่จะเพิ่ม (<?=count($sr_p['missing_cols']);?> คอลัมน์):</strong>
-				<?php foreach ($sr_p['missing_cols'] as $mc) { echo '<code class="me-1">' . mo_e($mc['table'] . '.' . $mc['col']) . '</code>'; } ?>
+		<?php if (!$sr_p['up_to_date']) { ?>
+		<div class="p-3 mb-3 rounded border bg-light">
+			<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+				<strong class="text-primary">1) อัปเกรดโครงสร้างตาราง/คอลัมน์ (พบ <?=intval($sr_p['total_changes']);?> รายการที่ขาด)</strong>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="upgrade_schema">
+					<input type="hidden" name="target_year" value="<?=mo_e($sr_yr);?>">
+					<button type="submit" class="btn btn-primary btn-sm fw-bold" onclick="return confirm('ยืนยันอัปเกรดโครงสร้างฐานข้อมูล <?=mo_e($sr_db);?> ?\n\n(ระบบจะเพิ่มเฉพาะตาราง/คอลัมน์ที่ขาด ไม่ลบข้อมูลเดิม และ myoffices เดิมยังคงใช้งานร่วมได้ปกติ)');">
+						⚡ อัปเกรดโครงสร้างทันที
+					</button>
+				</form>
 			</div>
+			<?php if (!empty($sr_p['missing_tables'])) { ?>
+				<div class="mb-2"><strong>ตารางใหม่ที่จะสร้างเพิ่ม (<?=count($sr_p['missing_tables']);?> ตาราง):</strong> <code><?=mo_e(implode(', ', $sr_p['missing_tables']));?></code></div>
+			<?php } ?>
+			<?php if (!empty($sr_p['missing_cols'])) { ?>
+				<div class="mb-2"><strong>คอลัมน์ใหม่ที่จะเพิ่ม (<?=count($sr_p['missing_cols']);?> คอลัมน์):</strong>
+					<?php foreach ($sr_p['missing_cols'] as $mc) { echo '<code class="me-1">' . mo_e($mc['table'] . '.' . $mc['col']) . '</code>'; } ?>
+				</div>
+			<?php } ?>
+			<?php if (!empty($sr_p['widen_cols'])) { ?>
+				<div class="mb-0"><strong>คอลัมน์ที่จะขยายขนาด (<?=count($sr_p['widen_cols']);?> คอลัมน์):</strong>
+					<?php foreach ($sr_p['widen_cols'] as $wc) { echo '<code class="me-1">' . mo_e($wc['table'] . '.' . $wc['col'] . ' (' . $wc['from'] . ')') . '</code>'; } ?>
+				</div>
+			<?php } ?>
+		</div>
 		<?php } ?>
-		<?php if (!empty($sr_p['widen_cols'])) { ?>
-			<div class="mb-0"><strong>คอลัมน์ที่จะขยายขนาด (<?=count($sr_p['widen_cols']);?> คอลัมน์):</strong>
-				<?php foreach ($sr_p['widen_cols'] as $wc) { echo '<code class="me-1">' . mo_e($wc['table'] . '.' . $wc['col'] . ' (' . $wc['from'] . ')') . '</code>'; } ?>
+
+		<?php if (!empty($sr_unused)) { ?>
+		<div class="p-3 mb-3 rounded border border-danger border-opacity-50 bg-danger bg-opacity-10">
+			<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+				<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+				<input type="hidden" name="mo_year_action" value="drop_unused_tables">
+				<input type="hidden" name="target_year" value="<?=mo_e($sr_yr);?>">
+				<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+					<strong class="text-danger">🗑️ ตารางเก่าที่ไม่ได้ใช้งานในระบบแล้ว (พบ <?=count($sr_unused);?> ตาราง)</strong>
+					<button type="submit" class="btn btn-danger btn-sm fw-bold" onclick="return confirm('ยืนยันลบตารางเก่าที่เลือกออกจากฐานข้อมูล <?=mo_e($sr_db);?> ?\n\n(การลบตารางไม่สามารถย้อนกลับได้ แนะนำให้สำรองฐานข้อมูลก่อนดำเนินการ)');">
+						🗑️ ลบตารางที่เลือก
+					</button>
+				</div>
+				<div class="table-responsive bg-white rounded border">
+					<table class="table table-sm table-hover mb-0 align-middle">
+						<thead class="table-light">
+							<tr>
+								<th style="width:36px;" class="text-center">เลือก</th>
+								<th>ชื่อตาราง</th>
+								<th class="text-center">Engine</th>
+								<th class="text-end">แถว</th>
+								<th class="text-end">ขนาด (KB)</th>
+								<th>หมายเหตุ</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ($sr_unused as $ut) { ?>
+							<tr>
+								<td class="text-center">
+									<input type="checkbox" class="form-check-input" name="unused_tables[]" value="<?=mo_e($ut['table']);?>" checked>
+								</td>
+								<td class="font-monospace fw-semibold"><?=mo_e($ut['table']);?></td>
+								<td class="text-center"><span class="badge bg-secondary"><?=mo_e($ut['engine']);?></span></td>
+								<td class="text-end"><?=number_format($ut['rows']);?></td>
+								<td class="text-end"><?=number_format($ut['size_kb'], 2);?></td>
+								<td class="text-muted"><?=mo_e($ut['reason']);?></td>
+							</tr>
+							<?php } ?>
+						</tbody>
+					</table>
+				</div>
+			</form>
+		</div>
+		<?php } ?>
+
+		<?php if (!empty($sr_myisam)) { ?>
+		<div class="p-3 mb-0 rounded border border-warning border-opacity-75 bg-warning bg-opacity-10">
+			<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+				<div>
+					<strong class="text-dark">🔄 แปลง Storage Engine (MyISAM → InnoDB) — พบตาราง MyISAM <?=count($sr_myisam);?> ตาราง</strong>
+					<div class="text-muted mt-1">InnoDB รองรับผู้ใช้งานพร้อมกันได้ดีกว่า ไม่ล็อกทั้งตาราง และมีระบบกู้คืนอัตโนมัติเมื่อเซิร์ฟเวอร์ดับ (แนะนำให้ลบตารางที่ไม่ได้ใช้งานก่อนแปลง)</div>
+				</div>
+				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+					<input type="hidden" name="mo_year_action" value="convert_innodb">
+					<input type="hidden" name="target_year" value="<?=mo_e($sr_yr);?>">
+					<button type="submit" class="btn btn-warning btn-sm fw-bold text-dark" onclick="return confirm('ยืนยันแปลงตาราง MyISAM ทั้งหมด (<?=count($sr_myisam);?> ตาราง) ในฐานข้อมูล <?=mo_e($sr_db);?> เป็น InnoDB ?\n\n(อาจใช้เวลาสักครู่ตามขนาดข้อมูล แนะนำให้สำรองฐานข้อมูลไว้ก่อน)');">
+						🔄 แปลงทั้งหมดเป็น InnoDB (<?=count($sr_myisam);?> ตาราง)
+					</button>
+				</form>
 			</div>
+			<details class="mt-2">
+				<summary class="text-secondary" style="cursor:pointer;">ดูรายชื่อตาราง MyISAM ทั้งหมด (<?=count($sr_myisam);?> ตาราง)</summary>
+				<div class="mt-2 p-2 bg-white rounded border font-monospace" style="max-height:160px;overflow-y:auto;line-height:1.8;">
+					<?php foreach ($sr_myisam as $mt) {
+						echo '<span class="badge bg-light text-dark border me-1 mb-1">' . mo_e($mt['table']) . ' (' . number_format($mt['rows']) . ')</span>';
+					} ?>
+				</div>
+			</details>
+		</div>
 		<?php } ?>
 	</div>
 </div>
@@ -533,7 +667,7 @@ foreach ($years as $yr => $ycfg) {
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="check_schema">
 					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
-					<button type="submit" class="btn btn-outline-info btn-sm" title="ตรวจสอบและอัปเกรดโครงสร้างฐานข้อมูลเก่า (myoffices) ให้รองรับระบบใหม่โดยไม่กระทบระบบเดิม">🔧 ตรวจ/อัปเกรดฐานเก่า</button>
+					<button type="submit" class="btn btn-outline-info btn-sm" title="ตรวจสอบและอัปเกรดโครงสร้างฐานข้อมูลเก่า แปลง MyISAM เป็น InnoDB และลบตารางที่ไม่ได้ใช้งาน">🔧 ตรวจ/อัปเกรดฐานเก่า</button>
 				</form>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
