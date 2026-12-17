@@ -23,16 +23,23 @@ CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
 //แสดงบทความ
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$limit = 10 ;
-		$SUMPAGE = $db->num_rows(TB_TKK2,"id","$SQLwhere posted='".$arr['usersch']['id']."'");
-		$page=$_GET['page'];
-		if (empty($page)){
+		$__sch_uid = intval($arr['usersch']['id'] ?? 0);
+		$__s_val = trim((string)($_REQUEST['search'] ?? ($search ?? "")));
+		$__s_esc = mysql_real_escape_string($__s_val);
+		$__where_chk = "posted='{$__sch_uid}' and status='2' and (category is null or category!='DEL')";
+		if ($__s_esc !== "") {
+			$__where_chk .= " and (tabain like '%{$__s_esc}%' or topic like '%{$__s_esc}%')";
+		}
+		$SUMPAGE = $db->num_rows(TB_TKK2,"id",$__where_chk);
+		$page=intval($_GET['page'] ?? 1);
+		if ($page < 1){
 		$page=1;
 }
 $rt = $SUMPAGE%$limit ;
 $totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
 $goto = ($page-1)*$limit ;
 
-$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE tabain like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' and posted='".$arr['usersch']['id']."' and status='2' or topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' and posted='".$arr['usersch']['id']."' and status='2' ORDER BY id DESC LIMIT $goto, $limit ");
+$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE {$__where_chk} ORDER BY id DESC LIMIT $goto, $limit ");
 
 while($arr['tkk2'] = $db->fetch($res['tkk2']))
 	{

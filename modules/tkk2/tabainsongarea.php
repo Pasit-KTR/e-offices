@@ -15,7 +15,7 @@ $limit = 20;
 $page = max(1, intval($_GET['page'] ?? 1));
 $goto = ($page - 1) * $limit;
 
-$where = "posted='{$sch_id}' AND status='2'";
+$where = "posted='{$sch_id}' AND status='2' AND (category IS NULL OR category!='DEL')";
 if ($search !== '') {
 	$where .= " AND (tabain LIKE '%{$s_esc}%' OR topic LIKE '%{$s_esc}%')";
 }

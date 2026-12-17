@@ -135,8 +135,10 @@ $stepMetaMap = array(
 	'register'    => array('icon' => '📥', 'badge' => 'ลงรับหนังสือ',   'color' => 'primary'),
 	'receive'     => array('icon' => '✅', 'badge' => 'รับเรื่องแล้ว',   'color' => 'success'),
 	'forward'     => array('icon' => '➡️', 'badge' => 'ส่งต่อเอกสาร',   'color' => 'secondary'),
-	'return'      => array('icon' => '↩️', 'badge' => 'ส่งคืนเอกสาร',   'color' => 'warning'),
-	'done'        => array('icon' => '🏁', 'badge' => 'ดำเนินการแล้ว',   'color' => 'success'),
+	'return'         => array('icon' => '↩️', 'badge' => 'ส่งคืนเอกสาร',      'color' => 'warning'),
+	'done'           => array('icon' => '🏁', 'badge' => 'ดำเนินการแล้ว',      'color' => 'success'),
+	'school_archive' => array('icon' => '💾', 'badge' => 'จัดเก็บโดยโรงเรียน', 'color' => 'success'),
+	'school_delete'  => array('icon' => '🗑️', 'badge' => 'ลบ (ซ่อนรายการ)',   'color' => 'secondary'),
 );
 
 $cleanHistText = function ($s) {

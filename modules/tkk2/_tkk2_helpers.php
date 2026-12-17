@@ -194,6 +194,7 @@ if (!function_exists('mo_tkk2_format_category_label')) {
 		if ($cat === '' || $cat === '0') return '-';
 		if ($cat === 'o') return 'ทะเบียนรับ (ดำเนินการแล้ว)';
 		if ($cat === 'B1') return 'สารบรรณกลาง';
+		if ($cat === 'DEL') return 'ลบแล้ว (ซ่อนโดยโรงเรียน)';
 
 		if (preg_match('/(?:^|,)G(\d+)(?:,|$)/', $cat, $m)) {
 			return mo_tkk2_workgroup_name(intval($m[1]));
