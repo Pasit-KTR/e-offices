@@ -141,7 +141,7 @@ if ($op === 'usersch_add' && $action === 'add') {
 						<input type="text" name="NAME" id="NAME" class="form-control" required placeholder="เช่น โรงเรียนกาญจนานุเคราะห์">
 					</div>
 					<div class="col-12">
-						<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงาน)</span></label>
+						<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงานและส่งหนังสือถึงโรงเรียน)</span></label>
 						<input type="text" name="BOOK_PREFIX" id="BOOK_PREFIX" class="form-control" maxlength="50" placeholder="เช่น ศธ 04292.01/">
 					</div>
 					<div class="col-12 col-md-6">
@@ -323,7 +323,7 @@ function moPreviewSchLogo(inp) {
 							<input name="NAME" type="text" id="NAME" class="form-control" value="<?= htmlspecialchars((string)($arr['usersch']['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
 						</div>
 						<div class="col-12">
-							<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงาน)</span></label>
+							<label class="form-label fw-semibold small">เลขที่หนังสือตั้งต้น <span class="text-muted fw-normal">(ขึ้นรอในหน้าส่งหนังสือถึงสำนักงานและส่งหนังสือถึงโรงเรียน)</span></label>
 							<input name="BOOK_PREFIX" type="text" id="BOOK_PREFIX" class="form-control" maxlength="50" placeholder="เช่น ศธ 04292.01/" value="<?= htmlspecialchars((string)($arr['usersch']['book_prefix'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 						</div>
 						<div class="col-12 col-md-6">

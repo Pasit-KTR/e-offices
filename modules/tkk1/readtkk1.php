@@ -10,7 +10,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 <style type="text/css">
 .tkk1-print-footer, .tkk1-print-head, .tkk1-print-foot { display: none; }
 .tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; table-layout: fixed; font-family: <?=$__tkk1_font_stack;?> !important; }
-.tkk1-print-shell td { overflow-wrap: anywhere; word-break: break-word; }
+.tkk1-print-shell > tbody > tr > td { overflow-wrap: anywhere; word-break: break-word; }
 .tkk1-head-wrap {
 	position: relative;
 	min-height: 1.5cm;
@@ -92,6 +92,33 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	margin-bottom: 0 !important;
 	line-height: 1.15 !important;
 }
+.tkk1-print-shell .mo-memo-body table {
+	border-collapse: collapse;
+	max-width: 100% !important;
+	margin: 6px 0;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: 1.15;
+	color: #000000;
+}
+.tkk1-print-shell .mo-memo-body table[border]:not([border="0"]) th,
+.tkk1-print-shell .mo-memo-body table[border]:not([border="0"]) td {
+	border: 1px solid #000000;
+}
+.tkk1-print-shell .mo-memo-body th,
+.tkk1-print-shell .mo-memo-body td {
+	padding: 3px 6px;
+	vertical-align: top;
+	word-break: normal;
+	overflow-wrap: break-word;
+}
+.tkk1-print-shell .mo-memo-body th p,
+.tkk1-print-shell .mo-memo-body td p {
+	margin: 0 !important;
+	line-height: 1.15 !important;
+}
+.tkk1-print-shell .mo-memo-body thead { display: table-header-group; }
+.tkk1-print-shell .mo-memo-body tr { page-break-inside: avoid; break-inside: avoid; }
 .tkk1-print-shell .mo-memo-body.tkk1-center {
 	text-align: center !important;
 }
@@ -233,6 +260,54 @@ if(!$arr['tkk1']['id']){
 	if (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
 		$__splitHtml = preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml);
 		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
+	} elseif (stripos($detailHtml, '<table') !== false && class_exists('DOMDocument')) {
+		$detailBlocks = array();
+		$__prevLibxml = libxml_use_internal_errors(true);
+		$__dom = new DOMDocument('1.0', 'UTF-8');
+		$__wrapped = '<?xml encoding="utf-8" ?><div id="__mo_split_root__">' . $detailHtml . '</div>';
+		$__loaded = @$__dom->loadHTML($__wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+		libxml_clear_errors();
+		libxml_use_internal_errors($__prevLibxml);
+		$__root = $__loaded ? $__dom->getElementById('__mo_split_root__') : null;
+		if ($__root) {
+			$__blockTags = array('p', 'div', 'table', 'ul', 'ol', 'blockquote', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6');
+			$__collectBlocks = function (DOMNode $container) use (&$__collectBlocks, $__dom, $__blockTags, &$detailBlocks) {
+				$__buf = '';
+				foreach ($container->childNodes as $__ch) {
+					if ($__ch instanceof DOMElement) {
+						$__tag = strtolower($__ch->nodeName);
+						if ($__tag === 'br') {
+							$detailBlocks[] = $__buf . $__dom->saveHTML($__ch);
+							$__buf = '';
+							continue;
+						}
+						if (in_array($__tag, $__blockTags, true)) {
+							if (trim($__buf) !== '') {
+								$detailBlocks[] = $__buf;
+							}
+							$__buf = '';
+							if ($__tag === 'div' && $__ch->getElementsByTagName('table')->length > 0) {
+								$__st = (string)$__ch->getAttribute('style');
+								if (!preg_match('/\b(border|background)\b/i', $__st)) {
+									$__collectBlocks($__ch);
+									continue;
+								}
+							}
+							$detailBlocks[] = $__dom->saveHTML($__ch);
+							continue;
+						}
+					}
+					$__buf .= $__dom->saveHTML($__ch);
+				}
+				if (trim($__buf) !== '') {
+					$detailBlocks[] = $__buf;
+				}
+			};
+			$__collectBlocks($__root);
+		}
+		if (empty($detailBlocks)) {
+			$detailBlocks = array($detailHtml);
+		}
 	} else {
 		$detailBlocks = array($detailHtml);
 	}

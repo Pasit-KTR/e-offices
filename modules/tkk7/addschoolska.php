@@ -53,8 +53,23 @@ if ($op === 'tkk7_add' && $action === 'add') {
 		$cat_ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['CATEGORY'] ?? array())), function($v) { return $v > 0; })));
 		$topic_val  = trim((string)($_POST['TOPIC'] ?? ''));
 		$tabain_val = trim((string)($_POST['TABAIN'] ?? ''));
+		if ($tabain_val !== '') {
+			$tabain_val = str_replace(
+				array('๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'),
+				array('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'),
+				$tabain_val
+			);
+			$tabain_val = preg_replace('/[oO](?=\d)/', '0', $tabain_val);
+			$tabain_val = preg_replace('/(?<=\d)[oO]/', '0', $tabain_val);
+		}
 		$date_val   = trim((string)($_POST['DATE'] ?? ''));
+		$__sch_book_prefix = trim((string)($cur_sch['book_prefix'] ?? ''));
 
+		if ($__sch_book_prefix !== '' && $tabain_val === $__sch_book_prefix) {
+			$db->closedb();
+			echo "<script>alert('กรุณากรอกเลขที่หนังสือต่อท้ายให้ครบถ้วน');history.back();</script>";
+			exit();
+		}
 		if (empty($cat_ids) || $topic_val === '' || $tabain_val === '' || $date_val === '') {
 			$db->closedb();
 			echo "<script>alert('กรุณากรอกข้อมูลและเลือกโรงเรียนปลายทางอย่างน้อย 1 แห่ง');history.back();</script>";
@@ -152,6 +167,7 @@ if ($op === 'tkk7_add' && $action === 'add') {
 		$db->closedb();
 
 		$today = !empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d');
+		$__book_prefix = trim((string)($cur_sch['book_prefix'] ?? ''));
 		$priorities = array('1' => 'ปกติ', '2' => 'ด่วน', '3' => 'ด่วนมาก', '4' => 'ด่วนที่สุด');
 		?>
 <style>
@@ -214,8 +230,9 @@ if ($op === 'tkk7_add' && $action === 'add') {
 				<!-- เลขหนังสือ + ลงวันที่ -->
 				<div class="row g-3 mb-3">
 					<div class="col-12 col-md-7">
-						<label for="mo-tkk7-tabain" class="form-label fw-semibold small text-secondary">เลขหนังสือ <span class="text-danger">*</span></label>
-						<input type="text" id="mo-tkk7-tabain" name="TABAIN" class="form-control" value="<?= htmlspecialchars(defined('WEB_ADDRESS2') ? WEB_ADDRESS2 : '', ENT_QUOTES, 'UTF-8') ?>" required>
+						<label for="mo-tkk7-tabain" class="form-label fw-semibold small text-secondary">เลขที่หนังสือ <span class="text-danger">*</span></label>
+						<input type="text" id="mo-tkk7-tabain" name="TABAIN" class="form-control" value="<?= htmlspecialchars($__book_prefix, ENT_QUOTES, 'UTF-8') ?>" data-prefix="<?= htmlspecialchars($__book_prefix, ENT_QUOTES, 'UTF-8') ?>" placeholder="<?= $__book_prefix !== '' ? htmlspecialchars($__book_prefix . '...', ENT_QUOTES, 'UTF-8') : 'เช่น ศธ 04292.01/...' ?>" oninput="moTkk7SanitizeTabain(this)" required>
+						<div id="mo-tkk7-tabain-thai-note" class="form-text text-primary small" style="display:none;">🔄 แปลงเลขไทยเป็นเลขอารบิกอัตโนมัติแล้ว</div>
 					</div>
 					<div class="col-12 col-md-5">
 						<label for="mo-tkk7-date" class="form-label fw-semibold small text-secondary">ลงวันที่ <span class="text-danger">*</span></label>
@@ -371,7 +388,53 @@ function moTkk7FilterSchools(q) {
 		grp.style.display = visible > 0 ? '' : 'none';
 	});
 }
+function moTkk7ThaiToArabicDigits(str) {
+	var s = String(str || '').replace(/[๐-๙]/g, function(ch) {
+		return String(ch.charCodeAt(0) - 0x0E50);
+	});
+	return s.replace(/[oO](?=\d)/g, '0').replace(/(\d)[oO]/g, '$10');
+}
+function moTkk7SanitizeTabain(inp) {
+	if (!inp || inp.readOnly) return;
+	var orig = inp.value;
+	var conv = moTkk7ThaiToArabicDigits(orig);
+	if (conv !== orig) {
+		var start = inp.selectionStart;
+		var end = inp.selectionEnd;
+		inp.value = conv;
+		if (typeof start === 'number' && typeof end === 'number') {
+			try { inp.setSelectionRange(start, end); } catch (e) {}
+		}
+		var note = document.getElementById('mo-tkk7-tabain-thai-note');
+		if (note) {
+			note.style.display = '';
+			clearTimeout(inp._thaiNoteTimer);
+			inp._thaiNoteTimer = setTimeout(function() {
+				note.style.display = 'none';
+			}, 3000);
+		}
+	}
+}
 function moTkk7Validate() {
+	var tabInp = document.getElementById('mo-tkk7-tabain');
+	if (tabInp) {
+		if (!tabInp.readOnly) {
+			tabInp.value = moTkk7ThaiToArabicDigits(tabInp.value);
+		}
+		var tabVal = tabInp.value.trim();
+		var tabPrefix = (tabInp.getAttribute('data-prefix') || '').trim();
+		if (!tabVal) {
+			alert('กรุณาใส่เลขที่หนังสือ');
+			tabInp.focus();
+			return false;
+		}
+		if (tabPrefix !== '' && tabVal === tabPrefix) {
+			alert('กรุณากรอกเลขที่หนังสือต่อท้าย');
+			tabInp.focus();
+			try { var len = tabInp.value.length; tabInp.setSelectionRange(len, len); } catch (e) {}
+			return false;
+		}
+	}
 	if (!document.querySelector('.mo-tkk7-sch-cb:checked')) {
 		alert('กรุณาเลือกโรงเรียนปลายทางอย่างน้อย 1 แห่ง');
 		return false;

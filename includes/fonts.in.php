@@ -309,6 +309,13 @@ function mo_fonts_render_css() {
 
 	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}\n";
 	$css .= ".mo-memo-body p{margin:0 0 4px 0;}\n";
+	$css .= ".mo-memo-body table{border-collapse:collapse;max-width:100% !important;margin:6px 0;font-family:inherit;font-size:inherit;line-height:1.25;color:#000;}\n";
+	$css .= ".mo-memo-body table[border]:not([border=\"0\"]) th,.mo-memo-body table[border]:not([border=\"0\"]) td{border:1px solid #000;}\n";
+	$css .= ".mo-memo-body th,.mo-memo-body td{padding:3px 6px;vertical-align:top;word-break:normal;overflow-wrap:break-word;}\n";
+	$css .= ".mo-memo-body th p,.mo-memo-body td p{margin:0;}\n";
+	$css .= ".mo-memo-body thead{display:table-header-group;}\n";
+	$css .= ".mo-memo-body tr{break-inside:avoid;page-break-inside:avoid;}\n";
+	$css .= "@media screen{div.mo-memo-body{overflow-x:auto;}}\n";
 	$pm = mo_print_margins();
 	$css .= "@media print{@page{size:A4;margin:{$pm['top_css']} {$pm['right_css']} {$pm['bottom_css']} {$pm['left_css']};}}\n";
 	return "<style id=\"mo-custom-fonts\">\n" . $css . "</style>\n";

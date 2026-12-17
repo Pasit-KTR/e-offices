@@ -257,6 +257,7 @@ $oFCKeditor->BasePath	= 'FCKeditor/' ;
 $oFCKeditor->Width	= '100%' ;
 $oFCKeditor->Height	= '300' ;
 $oFCKeditor->Value		= $TextContent ;
+$oFCKeditor->AllowPasteTable = true ;
 $oFCKeditor->Create() ;
 ?>
 	</div>

@@ -246,14 +246,19 @@ if (!function_exists('mo_tkk2_get_received_map')) {
 		if (empty($clean)) return $map;
 		mo_tkk2_ensure_schema();
 		$in = implode(',', $clean);
-		$res = @mysql_query("SELECT tkk2_id, actor_id, actor_name, created_at, send_date FROM `web_tkk2_history` WHERE tkk2_id IN ({$in}) AND step_type='receive' ORDER BY history_id ASC");
+		$res = @mysql_query("SELECT tkk2_id, step_type, actor_id, actor_name, created_at, send_date FROM `web_tkk2_history` WHERE tkk2_id IN ({$in}) AND step_type IN ('receive', 'forward', 'return') ORDER BY history_id ASC");
 		while ($res && ($row = @mysql_fetch_assoc($res))) {
 			$tid = intval($row['tkk2_id']);
-			$map[$tid] = array(
-				'actor_id'   => intval($row['actor_id']),
-				'actor_name' => (string)($row['actor_name'] ?? ''),
-				'created_at' => intval($row['created_at'] ?: $row['send_date']),
-			);
+			$st = trim((string)($row['step_type'] ?? ''));
+			if ($st === 'receive') {
+				$map[$tid] = array(
+					'actor_id'   => intval($row['actor_id']),
+					'actor_name' => (string)($row['actor_name'] ?? ''),
+					'created_at' => intval($row['created_at'] ?: $row['send_date']),
+				);
+			} else {
+				unset($map[$tid]);
+			}
 		}
 		return $map;
 	}
