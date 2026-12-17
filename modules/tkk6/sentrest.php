@@ -9,13 +9,39 @@ $ProcessOutput = '';
 if ($op === 'tkk6_edit' && $action === 'edit') {
 	if (CheckLevelUser($_SESSION['user_user'], $op)) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (function_exists('mo_ensure_la_school_column')) {
+			mo_ensure_la_school_column($db);
+		}
 		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 		$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
 		$arr_u = $res_u ? ($db->fetch($res_u) ?: array()) : array();
+		if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+			$arr_u = mo_tkk6_merge_auth_role_flags($arr_u);
+		}
 
 		$res_t = $db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$doc_id}' LIMIT 1");
 		$arr_t = $res_t ? ($db->fetch($res_t) ?: array()) : array();
+		$owner_post_id = intval($arr_t['cat'] ?? 0);
+		$owner_post_u = $owner_post_id > 0
+			? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_post_id}' LIMIT 1")) ?: array())
+			: array();
 		$db->closedb();
+
+		$post_owner_is_school_dir = ((string)($arr_t['category'] ?? '') === 'LA_SCH') || (function_exists('mo_is_school_director_user')
+			? mo_is_school_director_user($owner_post_u)
+			: (intval($owner_post_u['status'] ?? 0) === 4 || (string)($owner_post_u['level'] ?? '') === '3'));
+		if (empty($_SESSION['admin_user'])) {
+			$can_handle_la = $post_owner_is_school_dir
+				? (function_exists('mo_is_school_leave_officer') ? mo_is_school_leave_officer($arr_u) : ((string)($arr_u['la_school'] ?? '') === '22' || (string)($arr_u['work'] ?? '') === '22'))
+				: (function_exists('mo_is_office_leave_officer') ? mo_is_office_leave_officer($arr_u) : ((string)($arr_u['la'] ?? '') === '10' || (string)($arr_u['work'] ?? '') === '10'));
+			if (!$can_handle_la) {
+				$deny_msg = $post_owner_is_school_dir
+					? 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เท่านั้น'
+					: 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (เจ้าหน้าที่สำนักงาน) เท่านั้น';
+				echo '<div class="container py-5 text-center"><div class="alert alert-danger">' . htmlspecialchars($deny_msg, ENT_QUOTES, 'UTF-8') . '</div><a href="javascript:history.back()" class="btn btn-outline-secondary">ย้อนกลับ</a></div>';
+				exit();
+			}
+		}
 
 		$FILES     = $_FILES['filesw'] ?? null;
 		$post_cat  = trim((string)($_POST['CATEGORY'] ?? ''));
@@ -30,6 +56,9 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				$post_c1  = $rt_c1;
 				$post_cat = $rt_cat;
 			}
+		}
+		if ($post_c1 === '4') {
+			$post_cat = $post_owner_is_school_dir ? 'LA_SCH' : 'LA_POOL';
 		}
 		if ($doc_id <= 0 || $post_cat === '' || $post_c1 === '' || $post_yr === '') {
 			echo "<script language='javascript'>alert('กรุณากรอกข้อมูลและเลือกผู้รับให้ครบถ้วน');history.back();</script>";
@@ -80,9 +109,15 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 } elseif ($op === 'tkk6_edit') {
 	if (CheckLevelUser($_SESSION['user_user'], $op)) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (function_exists('mo_ensure_la_school_column')) {
+			mo_ensure_la_school_column($db);
+		}
 		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 		$res_cu = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1");
 		$current_user = $res_cu ? ($db->fetch($res_cu) ?: array()) : array();
+		if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+			$current_user = mo_tkk6_merge_auth_role_flags($current_user);
+		}
 
 		$res_yl = $db->select_query("SELECT * FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
 		$arr_yl = $res_yl ? $db->fetch($res_yl) : false;
@@ -100,6 +135,23 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			$applicant_id = intval($arr_tkk6['cat'] ?? 0);
 			$res_app = $applicant_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$applicant_id}' LIMIT 1") : false;
 			$applicant_user = $res_app ? ($db->fetch($res_app) ?: array()) : array();
+
+			$owner_is_school_dir = ((string)($arr_tkk6['category'] ?? '') === 'LA_SCH') || (function_exists('mo_is_school_director_user')
+				? mo_is_school_director_user($applicant_user)
+				: (intval($applicant_user['status'] ?? 0) === 4 || (string)($applicant_user['level'] ?? '') === '3'));
+			if (empty($_SESSION['admin_user'])) {
+				$can_handle_la = $owner_is_school_dir
+					? (function_exists('mo_is_school_leave_officer') ? mo_is_school_leave_officer($current_user) : ((string)($current_user['la_school'] ?? '') === '22' || (string)($current_user['work'] ?? '') === '22'))
+					: (function_exists('mo_is_office_leave_officer') ? mo_is_office_leave_officer($current_user) : ((string)($current_user['la'] ?? '') === '10' || (string)($current_user['work'] ?? '') === '10'));
+				if (!$can_handle_la) {
+					$db->closedb();
+					$deny_msg = $owner_is_school_dir
+						? 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เท่านั้น'
+						: 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (เจ้าหน้าที่สำนักงาน) เท่านั้น';
+					echo '<div class="container py-5 text-center"><div class="alert alert-danger">' . htmlspecialchars($deny_msg, ENT_QUOTES, 'UTF-8') . '</div><a href="javascript:history.back()" class="btn btn-outline-secondary">ย้อนกลับ</a></div>';
+					return;
+				}
+			}
 
 			if (!empty($arr_tkk6['yearla'])) {
 				$yearla_val = trim((string)$arr_tkk6['yearla']);
@@ -171,7 +223,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 					if (!in_array(intval($r_ogd['id']), $same_ids, true)) $other_gds[] = $r_ogd;
 				}
 			} else {
-				$q_dr = $db->select_query("SELECT id, category_name, odpr FROM " . TB_user . " WHERE ((work='2' AND status='1') OR (odpr='D2' AND status='1')) AND id!='{$applicant_id}' ORDER BY work ASC, " . $user_ord_sql);
+				$q_dr = $db->select_query("SELECT id, category_name, work, odpr FROM " . TB_user . " WHERE ((work='2' AND status='1') OR (odpr='D2' AND status='1')) AND id!='{$applicant_id}' ORDER BY work ASC, " . $user_ord_sql);
 				while ($q_dr && ($r_dr = $db->fetch($q_dr))) $dirs_list[] = $r_dr;
 				$q_dp = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND status='1' AND id!='{$applicant_id}' ORDER BY " . $user_ord_sql);
 				while ($q_dp && ($r_dp = $db->fetch($q_dp))) $deps_list[] = $r_dp;
@@ -188,7 +240,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				var gd = document.getElementById('mo-rest-gd-select');
 				if (gd && !gd.value) { alert('กรุณาเลือกผู้อำนวยการกลุ่ม'); gd.focus(); return false; }
 				var rt = document.getElementById('mo-rest-route-target');
-				if (rt && !rt.value) { alert('กรุณาเลือกเสนอ ผอ.สำนักงาน หรือ รอง ผอ.'); rt.focus(); return false; }
+				if (rt && !rt.value) { alert('กรุณาเลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ'); rt.focus(); return false; }
 				return true;
 			}
 			</script>
@@ -196,7 +248,13 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				<input type="hidden" name="LAYSEN2" value="<?= intval($current_user['id'] ?? 0); ?>">
 				<div class="tkk6-action-card">
 					<div class="tkk6-action-title text-danger">
-						<?= $route_to_gd ? 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้อำนวยการกลุ่ม' : 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ.)' ?>
+						<?php if ($route_to_gd): ?>
+							สำหรับเจ้าหน้าที่วันลา — เสนอผู้อำนวยการกลุ่ม
+						<?php elseif ($owner_is_school_dir): ?>
+							สำหรับเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ. / รักษาการ)
+						<?php else: ?>
+							สำหรับเจ้าหน้าที่วันลา — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ. / รักษาการ)
+						<?php endif; ?>
 					</div>
 
 					<div class="mb-3">
@@ -229,15 +287,16 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 						</div>
 					<?php else: ?>
 						<div class="mb-3">
-							<label for="mo-rest-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. <span class="text-danger">*</span></label>
+							<label for="mo-rest-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ <span class="text-danger">*</span></label>
 							<select name="ROUTE_TARGET" id="mo-rest-route-target" class="form-select" required>
 								<option value="">-- เลือกผู้รับเพื่อเสนอพิจารณา --</option>
 								<?php if (!empty($dirs_list)): ?>
-								<optgroup label="ผู้อำนวยการสำนักงาน">
+								<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ">
 									<?php foreach ($dirs_list as $dr):
-										$suf = ((string)($dr['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+										$is_act = ((string)($dr['work'] ?? '') !== '2' && (string)($dr['odpr'] ?? '') === 'D2');
+										$dr_prefix = $is_act ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
 									?>
-										<option value="10:<?= intval($dr['id']); ?>">ผอ.สำนักงาน — <?= htmlspecialchars(trim((string)$dr['category_name']) . $suf, ENT_QUOTES, 'UTF-8'); ?></option>
+										<option value="10:<?= intval($dr['id']); ?>"><?= $dr_prefix; ?> — <?= htmlspecialchars(trim((string)$dr['category_name']), ENT_QUOTES, 'UTF-8'); ?></option>
 									<?php endforeach; ?>
 								</optgroup>
 								<?php endif; ?>

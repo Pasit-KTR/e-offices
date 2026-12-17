@@ -13,13 +13,21 @@ if (!$is_admin) {
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 mo_tkk6_ensure_holidays_table($db);
 
+if (function_exists('mo_ensure_la_school_column')) {
+	mo_ensure_la_school_column($db);
+}
 $me = array();
 if (!empty($_SESSION['user_user'])) {
 	$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 	$me = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+	if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+		$me = mo_tkk6_merge_auth_role_flags($me);
+	}
 }
 
-$is_leave_officer = ((string)($me['la'] ?? '') === '10' || (string)($me['work'] ?? '') === '10');
+$is_leave_officer = (function_exists('mo_is_office_leave_officer') && mo_is_office_leave_officer($me))
+	|| (function_exists('mo_is_school_leave_officer') && mo_is_school_leave_officer($me))
+	|| ((string)($me['la'] ?? '') === '10' || (string)($me['work'] ?? '') === '10' || (string)($me['la_school'] ?? '') === '22' || (string)($me['work'] ?? '') === '22');
 $is_level_admin   = ((string)($me['level'] ?? '') === '1');
 $can_manage       = ($is_admin || $is_leave_officer || $is_level_admin);
 

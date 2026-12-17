@@ -202,6 +202,7 @@ CREATE TABLE IF NOT EXISTS `web_user` (
   `raekha` varchar(5) NOT NULL,
   `turakan` varchar(5) NOT NULL DEFAULT '1',
   `la` varchar(5) NOT NULL DEFAULT '1',
+  `la_school` varchar(5) NOT NULL DEFAULT '',
   `rad` varchar(5) NOT NULL DEFAULT '1',
   `odpr` varchar(5) NOT NULL DEFAULT '1',
   `finance` varchar(5) NOT NULL,

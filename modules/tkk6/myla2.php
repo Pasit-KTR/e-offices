@@ -70,7 +70,11 @@ if ($uid > 0) {
 		} elseif ($c1 === '1' || $c1 === '2') {
 			$st_txt = 'เสนอแฟ้มลา'; $st_cls = 'text-bg-info text-dark';
 		} elseif ($c1 === '3' || $c1 === '4') {
-			$st_txt = 'เจ้าหน้าที่วันลา'; $st_cls = 'text-bg-info text-dark';
+			$is_sd_me = function_exists('mo_is_school_director_user')
+				? mo_is_school_director_user($cur_u)
+				: (intval($cur_u['status'] ?? 0) === 4 || (string)($cur_u['level'] ?? '') === '3');
+			$st_txt = $is_sd_me ? 'จนท.วันลา (ผอ.สถานศึกษา)' : 'เจ้าหน้าที่วันลา';
+			$st_cls = 'text-bg-info text-dark';
 		} elseif ($c1 === '5' || $c1 === '6') {
 			$st_txt = 'เสนอผู้อำนวยการกลุ่ม'; $st_cls = 'text-bg-primary';
 		} elseif ($c1 === '7' || $c1 === '8') {

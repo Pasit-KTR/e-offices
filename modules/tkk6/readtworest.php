@@ -54,7 +54,7 @@ function moSyncReadtwoRestState() {
 	var isDeny = isActing && !!(denyChk && denyChk.checked);
 	if (reqNote) reqNote.style.display = isDeny ? '' : 'none';
 	if (btn) {
-		btn.textContent = isActing ? 'บันทึกคำสั่ง (ปฏิบัติราชการแทน)' : 'บันทึกความเห็นและเสนอ ผอ.สำนักงาน';
+		btn.textContent = isActing ? 'บันทึกคำสั่ง (ปฏิบัติราชการแทน)' : 'บันทึกความเห็นและเสนอ ผอ.สำนักงาน / รักษาการ';
 	}
 }
 
@@ -70,7 +70,7 @@ function checkregis() {
 		}
 		var rtSel = document.getElementById('mo-route-target');
 		if (!rtSel || !rtSel.value) {
-			alert('กรุณาเลือกผู้รับเพื่อเสนอ (ผอ.สำนักงาน หรือ รอง ผอ.)');
+			alert('กรุณาเลือกผู้รับเพื่อเสนอ (ผอ.สำนักงาน / รอง ผอ. / รักษาการ)');
 			if (rtSel) rtSel.focus();
 			return false;
 		}
@@ -301,8 +301,17 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 			while ($res_dep && ($r_dep = $db->fetch($res_dep))) $deputy_list[] = $r_dep;
 
 			$director_list = array();
-			$res_dir = $db->select_query("SELECT id, category_name, odpr FROM " . TB_user . " WHERE (work='2' AND status='1') OR (odpr='D2' AND status='1') ORDER BY work ASC, " . $user_ord_sql);
+			$res_dir = $db->select_query("SELECT id, category_name, work, odpr FROM " . TB_user . " WHERE (work='2' AND status='1') OR (odpr='D2' AND status='1') ORDER BY work ASC, " . $user_ord_sql);
 			while ($res_dir && ($r_dir = $db->fetch($res_dir))) $director_list[] = $r_dir;
+			if (count($director_list) > 1) {
+				$cur_uid_f = intval($current_user['id'] ?? 0);
+				$filtered_dirs = array_values(array_filter($director_list, function ($d) use ($cur_uid_f) {
+					return intval($d['id'] ?? 0) !== $cur_uid_f;
+				}));
+				if (!empty($filtered_dirs)) {
+					$director_list = $filtered_dirs;
+				}
+			}
 
 			$cur_c1_val = trim((string)($arr_tkk6['comment1'] ?? ''));
 			$is_deputy_stage = ($cur_c1_val === '8' || ($cur_c1_val === '' && (string)($current_user['work'] ?? '') === '3'));
@@ -321,7 +330,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 						<div class="mb-3">
 							<label for="mo-deputy-mode" class="form-label fw-semibold mb-1">รูปแบบการดำเนินการ</label>
 							<select name="DEPUTY_MODE" id="mo-deputy-mode" class="form-select" onchange="moSyncReadtwoRestState()">
-								<option value="forward">1. เสนอ ผอ.สำนักงาน</option>
+								<option value="forward">1. เสนอ ผอ.สำนักงาน / รักษาการ</option>
 								<option value="acting">2. ปฏิบัติราชการแทน (อนุญาต / ไม่อนุญาต)</option>
 							</select>
 						</div>
@@ -359,16 +368,17 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 						<div class="row g-2 align-items-end pt-2 border-top">
 							<div class="col-12 col-md-7 text-start">
 								<div id="mo-director-select-wrap">
-									<label for="mo-director-select" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
+									<label for="mo-director-select" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน / รักษาการ <span class="text-danger">*</span></label>
 									<select name="DIRECTOR_ID" id="mo-director-select" class="form-select">
 										<?php if (count($director_list) !== 1): ?>
-											<option value="">-- เลือกผู้อำนวยการสำนักงาน --</option>
+											<option value="">-- เลือกผู้อำนวยการสำนักงาน / รักษาการ --</option>
 										<?php endif; ?>
 										<?php foreach ($director_list as $idx => $dr):
-											$suf = ((string)($dr['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+											$is_act = ((string)($dr['work'] ?? '') !== '2' && (string)($dr['odpr'] ?? '') === 'D2');
+											$dr_prefix = $is_act ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
 										?>
 											<option value="<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : '' ?>>
-												ผอ.สำนักงาน — <?= htmlspecialchars(trim((string)$dr['category_name']) . $suf, ENT_QUOTES, 'UTF-8'); ?>
+												<?= $dr_prefix; ?> — <?= htmlspecialchars(trim((string)$dr['category_name']), ENT_QUOTES, 'UTF-8'); ?>
 											</option>
 										<?php endforeach; ?>
 									</select>
@@ -378,7 +388,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 								</div>
 							</div>
 							<div class="col-12 col-md-5 text-md-end">
-								<button type="submit" id="mo-btn-save-readtworest" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกความเห็นและเสนอ ผอ.สำนักงาน</button>
+								<button type="submit" id="mo-btn-save-readtworest" name="submit" class="btn btn-primary px-4 fw-semibold">บันทึกความเห็นและเสนอ ผอ.สำนักงาน / รักษาการ</button>
 							</div>
 						</div>
 					<?php else: ?>
@@ -404,13 +414,14 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 							<div class="col-12 col-md-7 text-start">
 								<label for="mo-route-target" class="form-label fw-semibold text-secondary mb-1">เลือกเสนอต่อ <span class="text-danger">*</span></label>
 								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
-									<option value="">-- เลือกเสนอ ผอ.สำนักงาน หรือ รอง ผอ. --</option>
+									<option value="">-- เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ --</option>
 									<?php if (!empty($director_list)): ?>
-									<optgroup label="ผู้อำนวยการสำนักงาน">
+									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ">
 										<?php foreach ($director_list as $dr):
-											$suf = ((string)($dr['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
+											$is_act = ((string)($dr['work'] ?? '') !== '2' && (string)($dr['odpr'] ?? '') === 'D2');
+											$dr_prefix = $is_act ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
 										?>
-											<option value="10:<?= intval($dr['id']); ?>">ผอ.สำนักงาน — <?= htmlspecialchars(trim((string)$dr['category_name']) . $suf, ENT_QUOTES, 'UTF-8'); ?></option>
+											<option value="10:<?= intval($dr['id']); ?>"><?= $dr_prefix; ?> — <?= htmlspecialchars(trim((string)$dr['category_name']), ENT_QUOTES, 'UTF-8'); ?></option>
 										<?php endforeach; ?>
 									</optgroup>
 									<?php endif; ?>

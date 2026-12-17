@@ -236,7 +236,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 			?>
 			<form name="myform" method="post" action="?name=tkk6&file=readodrest&op=tkk6_edit&action=edit&id=<?= $doc_id; ?>" enctype="multipart/form-data" onsubmit="return checkregis()">
 				<div class="tkk6-action-card">
-					<div class="tkk6-action-title text-danger">คำสั่ง / การพิจารณา</div>
+					<div class="tkk6-action-title text-danger">คำสั่ง / การพิจารณา (ผู้อำนวยการสำนักงาน / รักษาการ)</div>
 					<div class="tkk6-pick-group">
 						<label class="tkk6-pick-item">
 							<input type="checkbox" name="COMMENT1" id="chk1" value="อนุญาต" onclick="moPickCommand(this)">
@@ -289,6 +289,8 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 						<input type="hidden" name="WORK" value="2">
 					<?php elseif (($current_user['work'] ?? '') == 3 && ($current_user['odpr'] ?? '') != 'D2'): ?>
 						<input type="hidden" name="WORK" value="1">
+					<?php else: ?>
+						<input type="hidden" name="WORK" value="2">
 					<?php endif; ?>
 					<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($current_user['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 					<input type="hidden" name="LAYSEN1" value="<?= intval($current_user['id'] ?? 0); ?>">

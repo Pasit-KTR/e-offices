@@ -4,7 +4,10 @@ $today   = date('Y-m-d');
 $defDate = Security::safeDate($_POST['DATE'] ?? ($_GET['dates'] ?? $today), $today);
 $defD1   = Security::safeDate($_POST['DATE1'] ?? ($_GET['dates'] ?? $today), $today);
 $defD2   = Security::safeDate($_POST['DATE2'] ?? ($_GET['dates'] ?? $today), $today);
-$defAddr = Security::safeStr($_POST['ADDRESS'] ?? (defined('WEB_TITLE') ? strip_tags((string)WEB_TITLE) : ''));
+$defaultPlace = (!empty($isSchoolDir) && !empty($user['school']))
+	? (string)$user['school']
+	: (defined('WEB_TITLE') ? strip_tags((string)WEB_TITLE) : '');
+$defAddr = Security::safeStr($_POST['ADDRESS'] ?? $defaultPlace);
 $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 ?>
 <div class="container-md px-0" style="max-width:740px;">
@@ -131,7 +134,9 @@ $defTel  = Security::safeStr($_POST['TEL'] ?? ($user['tel'] ?? ''));
 				<?php else: ?>
 				<div class="col-12 pt-2 d-grid d-sm-flex justify-content-sm-end gap-2">
 					<a href="?name=tkk6&amp;file=from" class="btn btn-outline-secondary">ยกเลิก</a>
-					<?php if (!empty($cfg['is_rest']) && empty($proxy['active'])): ?>
+					<?php if (!empty($isSchoolDir)): ?>
+						<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)</button>
+					<?php elseif (!empty($cfg['is_rest']) && empty($proxy['active'])): ?>
 						<button type="submit" class="btn btn-primary fw-semibold px-4">💾 บันทึกการลา</button>
 					<?php else: ?>
 						<button type="submit" class="btn btn-primary fw-semibold px-4">📤 นำส่งเจ้าหน้าที่วันลา</button>

@@ -44,6 +44,7 @@ function mo_schema_upgrade_expected_columns() {
         ),
         'web_user' => array(
             'sort_order' => "INT(11) NOT NULL DEFAULT 0",
+            'la_school'  => "VARCHAR(5) NOT NULL DEFAULT ''",
             'worktime'   => "VARCHAR(5) NOT NULL DEFAULT ''",
             'lab'        => "VARCHAR(5) NOT NULL DEFAULT ''",
         ),

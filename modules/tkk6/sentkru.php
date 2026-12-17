@@ -16,7 +16,9 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$comm_val = trim((string)($_POST['COMMENT1'] ?? '3'));
 		$cat_val  = trim((string)($_POST['CATEGORY'] ?? ''));
 		if ($comm_val === '3') {
-			$cat_val = 'LA_POOL';
+			$owner_id = intval($old_row['cat'] ?? 0);
+			$owner_u = $owner_id > 0 ? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array()) : $cur_u;
+			$cat_val = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner_u) : 'LA_POOL';
 		}
 
 		if ($rec_id <= 0 || $cat_val === '') {
@@ -149,6 +151,8 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 					);
 				}
 			}
+			$owner_u = $owner_id > 0 ? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array()) : $me;
+			$pool_cat_val = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner_u) : 'LA_POOL';
 			$db->closedb();
 
 			$cur_status = (string)($tkk6['status'] ?? '');
@@ -352,21 +356,21 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				</div>
 			<?php else: ?>
 				<div class="card-header bg-white border-bottom py-3 px-3 px-md-4">
-					<h6 class="mb-0 fw-bold text-primary">📨 นำส่งเจ้าหน้าที่วันลา</h6>
+					<h6 class="mb-0 fw-bold text-primary">📨 <?= ($pool_cat_val === 'LA_SCH') ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่วันลา' ?></h6>
 				</div>
 				<div class="card-body p-3 p-md-4">
-					<input type="hidden" name="CATEGORY" value="LA_POOL">
+					<input type="hidden" name="CATEGORY" value="<?= htmlspecialchars($pool_cat_val, ENT_QUOTES, 'UTF-8') ?>">
 					<input type="hidden" name="COMMENT1" value="3">
 					<input type="hidden" name="YEARLA" value="<?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8') ?>">
 					<input type="hidden" name="STATUS" value="<?= htmlspecialchars($cur_status !== '' ? $cur_status : '1', ENT_QUOTES, 'UTF-8') ?>">
 
 					<div class="alert alert-info py-2 px-3 small mb-3">
-						📋 กดปุ่ม <strong>นำส่งเจ้าหน้าที่วันลา</strong> ด้านล่างเพื่อส่งใบลาเข้าระบบกลางโดยตรง — <strong>เจ้าหน้าที่วันลาทุกคนในสำนักงาน</strong>จะมองเห็นและดำเนินการรับเรื่องต่อได้ทันทีโดยไม่ต้องระบุชื่อรายบุคคล
+						📋 กดปุ่ม <strong><?= ($pool_cat_val === 'LA_SCH') ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่วันลา' ?></strong> ด้านล่างเพื่อส่งใบลาเข้าระบบกลางโดยตรง — <strong><?= ($pool_cat_val === 'LA_SCH') ? 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'เจ้าหน้าที่วันลาทุกคนในสำนักงาน' ?></strong>จะมองเห็นและดำเนินการรับเรื่องต่อได้ทันทีโดยไม่ต้องระบุชื่อรายบุคคล
 					</div>
 
 					<div class="d-flex justify-content-end gap-2 pt-2">
 						<button type="button" class="btn btn-outline-secondary px-4" onclick="history.back();">&larr; ย้อนกลับ</button>
-						<button type="submit" class="btn btn-primary fw-semibold px-5 py-2">📨 นำส่งเจ้าหน้าที่วันลา</button>
+						<button type="submit" class="btn btn-primary fw-semibold px-5 py-2">📨 <?= ($pool_cat_val === 'LA_SCH') ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่วันลา' ?></button>
 					</div>
 				</div>
 			<?php endif; ?>

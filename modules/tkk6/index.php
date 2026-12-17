@@ -37,17 +37,33 @@ if ($op === 'tkk6_read') {
 			$yearla_name = trim((string)($yl['name'] ?? ''));
 		}
 
+		if (function_exists('mo_ensure_la_school_column')) {
+			mo_ensure_la_school_column($db);
+		}
+		if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+			$arr['user'] = mo_tkk6_merge_auth_role_flags($arr['user']);
+		}
 		$cat_param = trim((string)($_GET['category'] ?? ''));
-		$is_la_officer = ((string)($arr['user']['la'] ?? '') === '10' || (string)($arr['user']['work'] ?? '') === '10');
+		$is_office_la = function_exists('mo_is_office_leave_officer')
+			? mo_is_office_leave_officer($arr['user'])
+			: ((string)($arr['user']['la'] ?? '') === '10' || (string)($arr['user']['work'] ?? '') === '10');
+		$is_school_la = function_exists('mo_is_school_leave_officer')
+			? mo_is_school_leave_officer($arr['user'])
+			: ((string)($arr['user']['la_school'] ?? '') === '22' || (string)($arr['user']['work'] ?? '') === '22');
+		$is_la_officer = ($is_office_la || $is_school_la);
 		$SQLwhere = '';
 		$SQLwhere2 = '';
 		if ($cat_param !== '') {
-			$cat_esc = mysql_real_escape_string($cat_param);
-			$user_tbl_sql = TB_user;
-			if ($is_la_officer) {
-				$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1 IN ('3','4') AND (category IN ('LA_POOL','0','') OR category NOT IN (SELECT id FROM {$user_tbl_sql} WHERE (la='10' OR work='10') AND status='1')))) ";
+			if (function_exists('mo_tkk6_inbox_where_sql')) {
+				$SQLwhere = " (" . mo_tkk6_inbox_where_sql($cat_param, $arr['user'], TB_user) . ") ";
 			} else {
-				$SQLwhere = " (category='{$cat_esc}' AND comment1 NOT IN ('3','4')) ";
+				$cat_esc = mysql_real_escape_string($cat_param);
+				$user_tbl_sql = TB_user;
+				if ($is_la_officer) {
+					$SQLwhere = " (category='{$cat_esc}' OR category='LA_POOL' OR (comment1 IN ('3','4') AND (category IN ('LA_POOL','0','') OR category NOT IN (SELECT id FROM {$user_tbl_sql} WHERE (la='10' OR work='10') AND status='1')))) ";
+				} else {
+					$SQLwhere = " (category='{$cat_esc}' AND comment1 NOT IN ('3','4')) ";
+				}
 			}
 			$SQLwhere2 = " WHERE " . $SQLwhere;
 		}
@@ -64,14 +80,36 @@ if ($op === 'tkk6_read') {
 		$items = array();
 		$has_any_cancel = false;
 		$res_rows = $db->select_query("SELECT * FROM " . TB_TKK6 . " {$SQLwhere2} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+		$raw_rows = array();
+		$owner_ids_map = array();
 		if ($res_rows) {
 			while ($row = $db->fetch($res_rows)) {
-				$id = intval($row['id'] ?? 0);
-				$la = trim((string)($row['la'] ?? ''));
-				$topic = trim((string)($row['topic'] ?? ''));
-				$c1 = trim((string)($row['comment1'] ?? ''));
-				$row_cat = trim((string)($row['category'] ?? ''));
-				$post_date = trim((string)($row['post_date'] ?? ''));
+				$raw_rows[] = $row;
+				$oid = intval($row['cat'] ?? 0);
+				if ($oid > 0) {
+					$owner_ids_map[$oid] = $oid;
+				}
+			}
+		}
+		$owners_map = array();
+		if (!empty($owner_ids_map)) {
+			$oid_in = implode(',', array_values($owner_ids_map));
+			$q_owners = $db->select_query("SELECT id, status, level, school FROM " . TB_user . " WHERE id IN ({$oid_in})");
+			while ($q_owners && ($orow = $db->fetch($q_owners))) {
+				$owners_map[intval($orow['id'] ?? 0)] = $orow;
+			}
+		}
+		foreach ($raw_rows as $row) {
+			$id = intval($row['id'] ?? 0);
+			$la = trim((string)($row['la'] ?? ''));
+			$topic = trim((string)($row['topic'] ?? ''));
+			$c1 = trim((string)($row['comment1'] ?? ''));
+			$row_cat = trim((string)($row['category'] ?? ''));
+			$post_date = trim((string)($row['post_date'] ?? ''));
+			$owner_id_row = intval($row['cat'] ?? 0);
+			$owner_row = ($owner_id_row > 0 && isset($owners_map[$owner_id_row])) ? $owners_map[$owner_id_row] : array();
+			$row_is_school_dir = ($row_cat === 'LA_SCH') || (function_exists('mo_is_school_director_user') ? mo_is_school_director_user($owner_row) : (intval($owner_row['status'] ?? 0) === 4 || (string)($owner_row['level'] ?? '') === '3'));
+			$sender_school = $row_is_school_dir ? trim((string)($owner_row['school'] ?? '')) : '';
 
 				// ประเภทการลา (Zero-image badge)
 				$type_label = ($la !== '') ? ('ลา' . $la) : 'การลา';
@@ -117,8 +155,13 @@ if ($op === 'tkk6_read') {
 					$status_label = 'เสนอแฟ้มลา';
 					$status_cls = 'text-bg-secondary';
 				} elseif ($c1 === '3' || $c1 === '4') {
-					$status_label = 'เจ้าหน้าที่วันลา';
-					$status_cls = 'text-bg-warning text-dark';
+					if ($row_is_school_dir) {
+						$status_label = 'จนท.วันลา (ผอ.สถานศึกษา)';
+						$status_cls = 'text-bg-info text-dark';
+					} else {
+						$status_label = 'จนท.วันลา (สำนักงาน)';
+						$status_cls = 'text-bg-warning text-dark';
+					}
 				} elseif ($c1 === '5' || $c1 === '6') {
 					$status_label = 'เสนอผู้อำนวยการกลุ่ม';
 					$status_cls = 'text-bg-primary';
@@ -242,6 +285,7 @@ if ($op === 'tkk6_read') {
 					'popup_url'      => $popup_url,
 					'topic_text'     => $topic_text,
 					'sender_name'    => $sender_name,
+					'sender_school'  => $sender_school,
 					'sender_time'    => $sender_time,
 					'passer_name'    => $passer_name,
 					'passer_time'    => $passer_time,
@@ -255,7 +299,6 @@ if ($op === 'tkk6_read') {
 					'cancel_href'    => $cancel_href,
 					'cancel_confirm' => $cancel_confirm,
 				);
-			}
 		}
 		$db->closedb();
 
@@ -309,6 +352,9 @@ if ($op === 'tkk6_read') {
 							</td>
 							<td class="text-center">
 								<div class="fw-semibold text-dark"><?= mo_e($it['sender_name'] !== '' ? $it['sender_name'] : '-') ?></div>
+								<?php if (!empty($it['sender_school'])): ?>
+									<div class="text-primary" style="font-size:11.5px;">🏫 <?= mo_e($it['sender_school']) ?></div>
+								<?php endif; ?>
 								<?php if ($it['sender_time'] !== ''): ?>
 									<div class="text-muted" style="font-size:11.5px;"><?= mo_e($it['sender_time']) ?></div>
 								<?php endif; ?>
@@ -389,6 +435,9 @@ if ($op === 'tkk6_read') {
 							<div class="mb-1">
 								<span class="text-muted">ผู้ส่งเรื่อง:</span>
 								<span class="fw-semibold text-dark"><?= mo_e($it['sender_name'] !== '' ? $it['sender_name'] : '-') ?></span>
+								<?php if (!empty($it['sender_school'])): ?>
+									<span class="text-primary ms-1">(🏫 <?= mo_e($it['sender_school']) ?>)</span>
+								<?php endif; ?>
 								<?php if ($it['sender_time'] !== ''): ?>
 									<span class="text-muted ms-1">(<?= mo_e($it['sender_time']) ?>)</span>
 								<?php endif; ?>

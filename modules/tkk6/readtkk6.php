@@ -369,7 +369,18 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 						<?php
 						$__app_info = function_exists('mo_doc_actor_info')
 							? mo_doc_actor_info('web_tkk6', $doc_id, 'applicant', $applicant_user)
-							: array('name' => ($arr['tkk6']['name'] ?? ''), 'posit' => ($applicant_user['posit'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
+							: array(
+								'name'   => ($arr['tkk6']['name'] ?? ''),
+								'posit'  => ($applicant_user['posit'] ?? ''),
+								'work'   => ($applicant_user['work'] ?? ''),
+								'level'  => ($applicant_user['level'] ?? ''),
+								'status' => ($applicant_user['status'] ?? ''),
+								'school' => ($applicant_user['school'] ?? ''),
+								'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''),
+							);
+						$__app_school = trim((string)($__app_info['school'] ?? ($applicant_user['school'] ?? '')));
+						$__app_level  = (string)($__app_info['level'] ?? ($applicant_user['level'] ?? ''));
+						$__app_status = intval($__app_info['status'] ?? ($applicant_user['status'] ?? 0));
 						?>
 						<?php if (!empty($__app_info['laysen']) && is_file('laysen/' . $__app_info['laysen'])): ?>
 							<div><img src="laysen/<?= $esc($__app_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
@@ -379,6 +390,8 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 							<?= $esc($__app_info['posit'] ?? ''); ?>
 							<?php if (($__app_info['work'] ?? '') == '2' || ($__app_info['work'] ?? '') == '3'): ?>
 								&nbsp;<?= $esc(WEB_AREA); ?>
+							<?php elseif (($__app_level === '3' || $__app_status === 4) && $__app_school !== ''): ?>
+								&nbsp;<?= $esc($__app_school); ?>
 							<?php endif; ?>
 						</div>
 					</div>
@@ -438,6 +451,7 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 								<?php endif; ?>
 							</div>
 
+							<?php if ($delegate_id > 0 || !empty($delegate_user)): ?>
 							<div class="tkk6-no-break" style="margin-top: 4mm;">
 								<?php
 								$__del_info = ($delegate_id > 0 && function_exists('mo_doc_actor_info'))
@@ -486,6 +500,7 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 									</div>
 								</div>
 							</div>
+							<?php endif; ?>
 						</td>
 
 						<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->
@@ -521,14 +536,20 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 											<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
 												<div><img src="laysen/<?= $esc($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 											<?php endif; ?>
-										<?php elseif ($c_status === 'อนุญาต'): ?>
+										<?php elseif ($c_status === 'อนุญาต' || $c_status === 'ไม่อนุญาต'): ?>
 											<div style="text-align: left;"><span class="tkk6-label">คำสั่ง</span></div>
 											<?php if (!empty($cmt['detail'])): ?>
 												<div class="tkk6-label"><?= $esc(thainumDigit((string)$cmt['detail'])); ?></div>
 											<?php endif; ?>
-											<div style="text-align: left; margin-bottom: 1mm;">
-												<span class="tkk6-label"><img src="images/tick.png" alt="" style="vertical-align: middle;"> <?= $esc($c_status); ?></span>
-											</div>
+											<?php if ($c_status === 'อนุญาต'): ?>
+												<div style="text-align: left; margin-bottom: 1mm;">
+													<span class="tkk6-label"><img src="images/tick.png" alt="" style="vertical-align: middle;"> <?= $esc($c_status); ?></span>
+												</div>
+											<?php else: ?>
+												<div style="text-align: left; margin-bottom: 1mm;">
+													<span class="tkk6-label" style="color: #cc0000;">✗ <?= $esc($c_status); ?></span>
+												</div>
+											<?php endif; ?>
 											<?php if (!empty($actor['laysen']) && is_file('laysen/' . $actor['laysen'])): ?>
 												<div><img src="laysen/<?= $esc($actor['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
 											<?php endif; ?>
@@ -542,6 +563,8 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
 											} elseif ($c_work === '2' && $a_wg === '12') {
 												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ($actor['school'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
+											} elseif ($c_work === '2') {
+												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . ' ' . WEB_R_DIRECTOR . WEB_TITLE) . '</div>';
 											} elseif ($c_work === '3') {
 												echo '<div>' . $fmt_pos(($actor['posit'] ?? '') . WEB_TITLE) . '</div>';
 											}

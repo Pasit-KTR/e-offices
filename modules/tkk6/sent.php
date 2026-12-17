@@ -15,7 +15,10 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$cat_val  = trim((string)($_POST['CATEGORY'] ?? ''));
 		$comm_val = trim((string)($_POST['COMMENT1'] ?? ''));
 		if ($comm_val === '3') {
-			$cat_val = 'LA_POOL';
+			$old_row = $db->fetch($db->select_query("SELECT cat FROM " . TB_TKK6 . " WHERE id='{$rec_id}' LIMIT 1")) ?: array();
+			$owner_id = intval($old_row['cat'] ?? 0);
+			$owner_u = $owner_id > 0 ? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array()) : $cur_u;
+			$cat_val = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner_u) : 'LA_POOL';
 		}
 		if ($cat_val === '' || $comm_val === '') {
 			echo "<script>alert('กรุณาเลือกขั้นตอนการเสนอและผู้รับให้ครบถ้วน');history.back();</script>";
@@ -328,11 +331,12 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 						<?php endforeach; ?>
 
 						<!-- กลุ่ม 3: เจ้าหน้าที่วันลา (Pool กลาง ไม่ต้องเลือกรายบุคคล) -->
+						<?php $__sent_pool = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner) : 'LA_POOL'; ?>
 						<div id="mo-tkk6-grp-3" class="mo-tkk6-grp" style="<?= $first_grp === '3' ? '' : 'display:none;' ?>">
-							<input type="hidden" id="mo-tkk6-pool-cat" name="CATEGORY" value="LA_POOL"<?= $first_grp === '3' ? '' : ' disabled' ?>>
+							<input type="hidden" id="mo-tkk6-pool-cat" name="CATEGORY" value="<?= htmlspecialchars($__sent_pool, ENT_QUOTES, 'UTF-8') ?>"<?= $first_grp === '3' ? '' : ' disabled' ?>>
 							<div class="alert alert-info border-0 bg-info bg-opacity-10 text-dark small py-2 px-3 mb-0 d-flex flex-wrap align-items-center gap-2">
-								<span class="badge bg-info text-dark">👥 เจ้าหน้าที่วันลา</span>
-								<span>ส่งถึงเจ้าหน้าที่วันลาทุกคนในระบบ สามารถดำเนินการต่อได้ทุกคน</span>
+								<span class="badge bg-info text-dark">👥 <?= $__sent_pool === 'LA_SCH' ? 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'เจ้าหน้าที่วันลา' ?></span>
+								<span><?= $__sent_pool === 'LA_SCH' ? 'ส่งถึงเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) ทุกคนในระบบ' : 'ส่งถึงเจ้าหน้าที่วันลาทุกคนในระบบ สามารถดำเนินการต่อได้ทุกคน' ?></span>
 							</div>
 						</div>
 

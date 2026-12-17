@@ -175,9 +175,10 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 //==========================================================================================
 
 //ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"LA_POOL",
+			"category"=>$__pool_cat,
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
@@ -200,9 +201,10 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 		$db->closedb ();
 } else {
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->add_db(TB_TKK6,array(
-			"category"=>"LA_POOL",
+			"category"=>$__pool_cat,
 			"yearla"=>"$_POST[YEARLA]",
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",

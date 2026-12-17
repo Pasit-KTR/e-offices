@@ -697,6 +697,7 @@ class DocumentFormController extends Controller
 		$uid    = (int)($user['id'] ?? 0);
 		$yearla = $this->model->getLatestLeaveYear();
 		$level  = (int)($user['level'] ?? 0);
+		$isSchoolDir = ((int)($user['status'] ?? 0) === 4 || $level === 3);
 
 		$kom = '';
 		if ($level === 3) {
@@ -707,7 +708,7 @@ class DocumentFormController extends Controller
 		}
 
 		$restInfo = $cfg['is_rest'] ? $this->model->getRestEntitlement($uid, $yearla) : null;
-		$needDelegate = !empty($cfg['is_rest']) && empty($proxy['active']) && (($cfg['file'] ?? '') === 'addrest');
+		$needDelegate = !empty($cfg['is_rest']) && empty($proxy['active']) && !$isSchoolDir && (($cfg['file'] ?? '') === 'addrest');
 		$handoverGroups = [];
 		if ($needDelegate) {
 			$actorWork = (int)($user['work'] ?? 0);
@@ -774,11 +775,11 @@ class DocumentFormController extends Controller
 							$saveCategory = (string)$delegateId;
 							$saveComment1 = 'B';
 							$reason       = (string)$delegateId;
-						} elseif ($isRestHandover) {
+						} elseif ($isRestHandover && !$isSchoolDir) {
 							$saveCategory = (string)$uid;
 							$saveComment1 = (string)($cfg['comment1'] ?? '2');
 						} else {
-							$saveCategory = 'LA_POOL';
+							$saveCategory = $isSchoolDir ? 'LA_SCH' : 'LA_POOL';
 							$saveComment1 = !empty($cfg['is_rest']) ? '4' : '3';
 						}
 
@@ -811,9 +812,12 @@ class DocumentFormController extends Controller
 						} elseif ($needDelegate) {
 							$resultMsg = 'บันทึกใบลาพักผ่อนและนำส่งผู้รับมอบหมายงานเรียบร้อยแล้ว';
 							$resultUrl = '?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid;
-						} elseif ($isRestHandover) {
+						} elseif ($isRestHandover && !$isSchoolDir) {
 							$resultMsg = 'บันทึกใบลาพักผ่อนเรียบร้อยแล้ว กรุณาดำเนินการเสนอแฟ้มการลา';
 							$resultUrl = '?name=tkk6&op=tkk6_read&category=' . $uid;
+						} elseif ($isSchoolDir) {
+							$resultMsg = 'บันทึกและนำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) (' . $cfg['topic'] . ') เรียบร้อยแล้ว';
+							$resultUrl = '?name=tkk6&file=myla2&category=' . $uid;
 						} else {
 							$resultMsg = 'บันทึกและนำส่งเจ้าหน้าที่วันลา (' . $cfg['topic'] . ') เรียบร้อยแล้ว';
 							$resultUrl = '?name=tkk6&file=sentline&op=tkk6_read&category=' . $uid;
@@ -838,6 +842,7 @@ class DocumentFormController extends Controller
 			'restInfo'       => $restInfo,
 			'needDelegate'   => $needDelegate,
 			'handoverGroups' => $handoverGroups,
+			'isSchoolDir'    => $isSchoolDir,
 			'proxy'          => $proxy,
 			'error'          => $error,
 		]);

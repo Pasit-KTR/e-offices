@@ -139,12 +139,36 @@ else if($_GET['op'] == "tkknola_edit"){
 <INPUT TYPE="hidden" NAME="COMMENT1"  VALUE="3" >
 <?php 
 $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE  la='10' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<center><input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"><font color=blue><?=$arr['user']['category_name'];?></font></center>
-<?php 
+if (function_exists('mo_ensure_la_school_column')) {
+	mo_ensure_la_school_column($db);
 }
+$nola_cat_uid = intval($arr['tkknola']['cat'] ?? ($arr['tkknola']['posted'] ?? 0));
+$nola_owner = array();
+if ($nola_cat_uid > 0) {
+	$res_no = $db->select_query("SELECT id, status, level FROM " . TB_user . " WHERE id='{$nola_cat_uid}' LIMIT 1");
+	$nola_owner = $res_no ? ($db->fetch($res_no) ?: array()) : array();
+}
+$is_nola_school = function_exists('mo_is_school_director_user')
+	? mo_is_school_director_user($nola_owner)
+	: (intval($nola_owner['status'] ?? 0) === 4 || (string)($nola_owner['level'] ?? '') === '3');
+$nola_officers = array();
+if ($is_nola_school) {
+	$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE (la_school='22' OR work='22') AND status='1' ");
+	while ($res['user'] && ($u_row = $db->fetch($res['user']))) {
+		$nola_officers[] = $u_row;
+	}
+}
+if (empty($nola_officers)) {
+	$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE (la='10' OR work='10') AND status='1' ");
+	while ($res['user'] && ($u_row = $db->fetch($res['user']))) {
+		$nola_officers[] = $u_row;
+	}
+}
+?>
+<center style="margin-bottom:8px;"><b><?= $is_nola_school ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่รับเรื่องลา (เจ้าหน้าที่สำนักงาน)'; ?></b></center>
+<?php foreach ($nola_officers as $off_u) { ?>
+<center><input type="radio" name="CATEGORY" value="<?=$off_u['id'];?>"><font color=blue><?=$off_u['category_name'];?></font></center>
+<?php }
 $db->closedb ();
 ?>
 <tr> 

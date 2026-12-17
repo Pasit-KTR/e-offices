@@ -97,10 +97,29 @@ if(($_GET['op'] ?? '') == ""){
 	}
 
 	$search_val = trim((string)($_REQUEST['search'] ?? ''));
+	$auth_db_list = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+	$auth_roles_by_un = array();
+	if ($auth_db_list !== '' && $auth_db_list !== DB_NAME) {
+		$db->connectdb($auth_db_list, DB_USERNAME, DB_PASSWORD);
+		$q_ar = $db->select_query("SELECT * FROM `" . TB_user . "` WHERE level>3 AND status!='2'");
+		while ($q_ar && ($ar = $db->fetch($q_ar))) {
+			$un_k = (string)($ar['username'] ?? '');
+			if ($un_k !== '') $auth_roles_by_un[$un_k] = $ar;
+		}
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	}
 	$res_u = $db->select_query("SELECT * FROM `" . TB_user . "` WHERE level>3 AND status!='2' {$sort_order_sql}");
 	$by_wg = array();
 	$total_users = 0;
 	while ($res_u && ($u = $db->fetch($res_u))) {
+		$un_k = (string)($u['username'] ?? '');
+		if ($un_k !== '' && isset($auth_roles_by_un[$un_k])) {
+			foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
+				if (array_key_exists($rk, $auth_roles_by_un[$un_k])) {
+					$u[$rk] = $auth_roles_by_un[$un_k][$rk];
+				}
+			}
+		}
 		$wid = intval($u['working'] ?? 0);
 		$by_wg[$wid][] = $u;
 		$total_users++;
@@ -204,7 +223,8 @@ if(($_GET['op'] ?? '') == ""){
 					array('col' => 'odgroup',  'val' => '4',  'label' => 'ผอ.กลุ่ม'),
 					array('col' => 'saraban',  'val' => '8',  'label' => 'สารบรรณกลาง'),
 					array('col' => 'raekha',   'val' => '9',  'label' => 'เลขานุการ'),
-					array('col' => 'la',       'val' => '10', 'label' => 'จนท.วันลา / ลงเวลา', 'alt_col' => 'worktime', 'alt_val' => '18'),
+					array('col' => 'la',        'val' => '10', 'label' => 'จนท.วันลา (สำนักงาน) / ลงเวลา', 'alt_col' => 'worktime', 'alt_val' => '18'),
+					array('col' => 'la_school', 'val' => '22', 'label' => 'จนท.วันลา (ผอ.สถานศึกษา)'),
 					array('col' => 'rad',      'val' => '11', 'label' => 'จนท.ไปราชการ'),
 					array('col' => 'car',      'val' => '13', 'label' => 'จนท.จองรถ'),
 					array('col' => 'lab',        'val' => '17', 'label' => 'หนังสือลับ'),
@@ -561,11 +581,12 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			$val_saraban  = (string)($_POST['SARABAN'] ?? '');
 			$val_raekha   = (string)($_POST['RAEKHA'] ?? '');
 			$val_turakan  = ''; // ยกเลิกสิทธิ์เจ้าหน้าที่ธุรการ
-			$val_la       = (string)($_POST['LA'] ?? '');
-			$val_rad      = (string)($_POST['RAD'] ?? '');
-			$val_car      = (string)($_POST['CAR'] ?? '');
-			$val_plan     = (string)($_POST['PLAN'] ?? '');
-			$val_finance  = (string)($_POST['FINANCE'] ?? '');
+			$val_la        = (string)($_POST['LA'] ?? '');
+			$val_la_school = (string)($_POST['LA_SCHOOL'] ?? '');
+			$val_rad       = (string)($_POST['RAD'] ?? '');
+			$val_car       = (string)($_POST['CAR'] ?? '');
+			$val_plan      = (string)($_POST['PLAN'] ?? '');
+			$val_finance   = (string)($_POST['FINANCE'] ?? '');
 			$val_lab        = (string)($_POST['LAB'] ?? '');
 			$val_room_mgr   = (string)($_POST['ROOM_MGR'] ?? '');
 			$val_driver_mgr = (string)($_POST['DRIVER_MGR'] ?? '');
@@ -596,6 +617,7 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 				"raekha"        => $val_raekha,
 				"turakan"       => $val_turakan,
 				"la"            => $val_la,
+				"la_school"     => $val_la_school,
 				"rad"           => $val_rad,
 				"car"           => $val_car,
 				"plan"          => $val_plan,
@@ -613,11 +635,12 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			$uname_esc = mysql_real_escape_string($post_username);
 			foreach ($target_dbs as $tdb) {
 				$db->connectdb($tdb, DB_USERNAME, DB_PASSWORD);
-				// ตรวจสอบคอลัมน์ lab / worktime / room_mgr / driver_mgr อัตโนมัติ
-				foreach (array('lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
+				// ตรวจสอบคอลัมน์ la_school / lab / worktime / room_mgr / driver_mgr อัตโนมัติ
+				foreach (array('la_school', 'lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
 					$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__rc}'");
 					if (!$__chk || !$db->fetch($__chk)) {
-						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
+						$__after = ($__rc === 'la_school') ? 'la' : 'car';
+						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `{$__after}`");
 					}
 				}
 				$update_fields = $base_update_fields;
@@ -679,7 +702,7 @@ else if($_GET['op'] == "minepass_edit"){
 				: $db->select_query("SELECT * FROM `" . TB_user . "` WHERE id='{$edit_id}' LIMIT 1");
 			$au = $q_au ? $db->fetch($q_au) : null;
 			if ($au) {
-				foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
+				foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
 					if (array_key_exists($rk, $au)) {
 						$u[$rk] = $au[$rk];
 					}
@@ -712,7 +735,8 @@ else if($_GET['op'] == "minepass_edit"){
 		$role_defs = array(
 			array('col' => 'saraban',  'post' => 'SARABAN',  'val' => '8',  'label' => 'สารบรรณกลาง',                              'icon' => '📬'),
 			array('col' => 'raekha',   'post' => 'RAEKHA',   'val' => '9',  'label' => 'เลขานุการ (หน้าห้อง)',                       'icon' => '📋'),
-			array('col' => 'la',       'post' => 'LA',       'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา / ควบคุมสมุดลงเวลา', 'icon' => '🏖️', 'alt_col' => 'worktime', 'alt_val' => '18'),
+			array('col' => 'la',        'post' => 'LA',        'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา / ควบคุมสมุดลงเวลา (เจ้าหน้าที่สำนักงาน)', 'icon' => '🏖️', 'alt_col' => 'worktime', 'alt_val' => '18'),
+			array('col' => 'la_school', 'post' => 'LA_SCHOOL', 'val' => '22', 'label' => 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)',                'icon' => '🏖️'),
 			array('col' => 'rad',      'post' => 'RAD',      'val' => '11', 'label' => 'เจ้าหน้าที่รับเรื่องขอไปราชการ',              'icon' => '✈️'),
 			array('col' => 'car',      'post' => 'CAR',      'val' => '13', 'label' => 'เจ้าหน้าที่รับจองรถยนต์',                     'icon' => '🚗'),
 			array('col' => 'lab',        'post' => 'LAB',        'val' => '17', 'label' => 'จนท.หนังสือลับ',                            'icon' => '🔒'),

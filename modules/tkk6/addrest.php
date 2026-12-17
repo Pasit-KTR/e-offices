@@ -108,8 +108,9 @@ function IsNumeric(sText,obj)
 			$_POST['CAT'] = $arr['user']['id'];
 			$_POST['CATEGORY'] = $arr['user']['id'];
 		}
+		$is_school_dir = !$__proxy['active'] && function_exists('mo_is_school_director_user') && mo_is_school_director_user($arr['user']);
 		$delegate_id = intval($_POST['DELEGATE_ID'] ?? 0);
-		if (!$__proxy['active'] && $delegate_id <= 0) {
+		if (!$__proxy['active'] && !$is_school_dir && $delegate_id <= 0) {
 			echo "<script language='javascript'>alert('กรุณาเลือกผู้รับมอบงาน (ผู้ปฏิบัติงานแทน)');history.back();</script>";
 			exit();
 		}
@@ -120,9 +121,12 @@ function IsNumeric(sText,obj)
 
 		//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
+		$save_cat_rest = $__proxy['active'] ? "LA_POOL" : ($is_school_dir ? "LA_SCH" : (string)$delegate_id);
+		$save_c1_rest  = ($__proxy['active'] || $is_school_dir) ? "4" : "B";
+		$save_rs_rest  = ($__proxy['active'] || $is_school_dir) ? "" : (string)$delegate_id;
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 		$db->add_db(TB_TKK6, array(
-			"category"       => ($__proxy['active'] ? "LA_POOL" : (string)$delegate_id),
+			"category"       => $save_cat_rest,
 			"yearla"         => "$_POST[YEARLA]",
 			"address"        => "$_POST[ADDRESS]",
 			"date"           => "$_POST[DATE]",
@@ -132,12 +136,12 @@ function IsNumeric(sText,obj)
 			"kom"            => "$_POST[KOM]",
 			"la"             => "$_POST[LA]",
 			"numpoi"         => "$_POST[NUMPOI]",
-			"reason"         => ($__proxy['active'] ? "" : (string)$delegate_id),
+			"reason"         => $save_rs_rest,
 			"date1"          => "$_POST[DATE1]",
 			"date2"          => "$_POST[DATE2]",
 			"tel"            => "$_POST[TEL]",
 			"satanti"        => "$_POST[SATANTI]",
-			"comment1"       => ($__proxy['active'] ? "4" : "B"),
+			"comment1"       => $save_c1_rest,
 			"cat"            => "$_POST[CAT]",
 			"post_date"      => "" . TIMESTAMP . "",
 			"enable_comment" => "1"
@@ -149,8 +153,14 @@ function IsNumeric(sText,obj)
 		if ($__proxy['active']) {
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาพักผ่อน (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งผู้รับมอบงานเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
-		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
+		$done_msg_rest = $__proxy['active']
+			? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว'
+			: ($is_school_dir ? 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งผู้รับมอบงานเรียบร้อยแล้ว');
+		$done_url_rest = $__proxy['active']
+			? '?name=tkk6&file=from&op=tkk6_add&for_director=1'
+			: ($is_school_dir ? ('?name=tkk6&file=myla2&category=' . $arr['user']['id']) : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id']));
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . $done_msg_rest . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . $done_url_rest . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -298,7 +308,9 @@ if ($__proxy['active']) {
 	<INPUT TYPE="text" NAME="TEL" VALUE="<?=htmlspecialchars((string)($arr['tkk6']['tel'] ?? ($arr['user']['tel'] ?? '')), ENT_QUOTES, 'UTF-8');?>" size="20" onKeyUp="IsNumeric(this.value,this)" style="background-color:#FFFF99">
 	</td>
   </tr>
-<?php if (!$__proxy['active']):
+<?php
+$is_school_dir_form = function_exists('mo_is_school_director_user') && mo_is_school_director_user($arr['user']);
+if (!$__proxy['active'] && !$is_school_dir_form):
 	$cur_actor_id   = intval($arr['user']['id'] ?? 0);
 	$cur_actor_work = intval($arr['user']['work'] ?? 0);
 	$cur_actor_wg   = intval($arr['user']['working'] ?? 0);
@@ -370,7 +382,7 @@ if ($__proxy['active']) {
     <td height="24" colspan="2" align="right" valign="top">
       <INPUT TYPE="hidden" NAME="CAT" VALUE="<?=$arr['user']['id'];?>" readonly>
       <INPUT TYPE="hidden" NAME="CATEGORY" VALUE="<?=$arr['user']['id'];?>" readonly>
-      <div align="center" style="margin-top:10px;"><INPUT TYPE="submit" value="บันทึกการลา" name="submit" class="btn btn-primary px-4 fw-semibold"></div>
+      <div align="center" style="margin-top:10px;"><INPUT TYPE="submit" value="<?= $is_school_dir_form ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'บันทึกการลา'; ?>" name="submit" class="btn btn-primary px-4 fw-semibold"></div>
     </td>
   </tr>
 <?php endif; ?>

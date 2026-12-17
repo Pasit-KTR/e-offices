@@ -1369,10 +1369,21 @@ if ($_SESSION['user_user'] != "" && $__u_status_lv === 1 && mo_role_can($arr['us
 	mo_render_office_reports_fold();
 } ?>
 <?php 
-if  ((($arr['user']['work']=='10') || ($arr['user']['la']=='10')) AND ($arr['user']['status']==1)){  // ตรวจสิทธิ์ เจ้าหน้าที่วันลา (ยึดตาม user_cp) ============================================ 
+if (function_exists('mo_ensure_la_school_column')) {
+	mo_ensure_la_school_column();
+}
+$__u_leave = function_exists('mo_tkk6_merge_auth_role_flags') ? mo_tkk6_merge_auth_role_flags($arr['user']) : $arr['user'];
+$__is_office_la = function_exists('mo_is_office_leave_officer')
+	? mo_is_office_leave_officer($__u_leave)
+	: (intval($__u_leave['status'] ?? 0) === 1 && ((string)($__u_leave['work'] ?? '') === '10' || (string)($__u_leave['la'] ?? '') === '10'));
+$__is_school_la = function_exists('mo_is_school_leave_officer')
+	? mo_is_school_leave_officer($__u_leave)
+	: (intval($__u_leave['status'] ?? 0) === 1 && ((string)($__u_leave['la_school'] ?? '') === '22' || (string)($__u_leave['work'] ?? '') === '22'));
+
+if ($__is_office_la) {
 ?>
 <details class="mo-report-fold" open>
-<summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่วันลา</summary>
+<summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่วันลา (เจ้าหน้าที่สำนักงาน)</summary>
 <div class="mo-report-fold__body">
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=user&amp;file=user_la">&raquo; จัดการผู้ปฏิบัติงานแทน</a></div>
@@ -1388,7 +1399,26 @@ if  ((($arr['user']['work']=='10') || ($arr['user']['la']=='10')) AND ($arr['use
 	</div>
 </div>
 </details>
-<?php  } ?>	
+<?php
+}
+if ($__is_school_la) {
+?>
+<details class="mo-report-fold" open>
+<summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่วันลา (ผู้บริหารสถานศึกษา)</summary>
+<div class="mo-report-fold__body">
+	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=user&amp;file=user_la&amp;mode=school">&raquo; จัดการผู้ปฏิบัติงานแทน (ผอ.สถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=leaveupsch">&raquo; ทะเบียนลา (ผู้บริหารสถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userschool1">&raquo; สถิติการลา ครั้งที่ 1 (ผอ.สถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userschool2">&raquo; สถิติการลา ครั้งที่ 2 (ผอ.สถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userschool">&raquo; สถิติการลาทั้งปี (ผอ.สถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkknola&amp;file=tabainnola&amp;op=tkknola_read">&raquo; ทะเบียนยกเลิกวันลา</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary" href="?name=tkk6&amp;file=tkk6cat&amp;scope=school">&raquo; บันทึกวันลาสะสม (ผอ.สถานศึกษา)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary" href="?name=tkk6&amp;file=holidays">&raquo; ลงทะเบียนวันหยุดราชการ</a></div>
+	</div>
+</div>
+</details>
+<?php } ?>	
 <?php 
 if  ((($arr['user']['work']=='11') || ($arr['user']['rad']=='11')) AND ($arr['user']['status']==1)){  // ตรวจสิทธิ์ เจ้าหน้าที่ไปราชการ (ยึดตาม user_cp) ============================================ 
 ?>

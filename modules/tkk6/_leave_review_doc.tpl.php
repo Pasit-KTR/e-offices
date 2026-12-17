@@ -427,7 +427,7 @@ $snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_deleg
 							<?= $esc($snap_applicant['posit']); ?>
 							<?php
 							if ($review_mode === 'rest') {
-								if (($snap_applicant['work'] ?? '') == '2' || ($snap_applicant['work'] ?? '') == '3') {
+								if (($snap_applicant['work'] ?? '') == '2' || ($snap_applicant['work'] ?? '') == '3' || ($snap_applicant['level'] ?? '') == '3' || intval($snap_applicant['status'] ?? 0) === 4) {
 									echo ' ' . $esc($snap_applicant['school'] ?? '');
 								}
 							} else {

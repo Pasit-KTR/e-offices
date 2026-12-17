@@ -9,9 +9,36 @@ $rec_id = intval($_GET['id'] ?? 0);
 if ($op === 'tkk6_edit' && $action === 'edit') {
 	if (CheckLevelUser($_SESSION['user_user'], $op)) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (function_exists('mo_ensure_la_school_column')) {
+			mo_ensure_la_school_column($db);
+		}
 		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 		$cur_u = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+			$cur_u = mo_tkk6_merge_auth_role_flags($cur_u);
+		}
 		$old_row = $db->fetch($db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$rec_id}' LIMIT 1")) ?: array();
+		$owner_post_id = intval($old_row['cat'] ?? 0);
+		$owner_post_u = $owner_post_id > 0
+			? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_post_id}' LIMIT 1")) ?: array())
+			: array();
+		$post_owner_is_school_dir = ((string)($old_row['category'] ?? '') === 'LA_SCH') || (function_exists('mo_is_school_director_user')
+			? mo_is_school_director_user($owner_post_u)
+			: (intval($owner_post_u['status'] ?? 0) === 4 || (string)($owner_post_u['level'] ?? '') === '3'));
+		$was_la_officer_step = ((string)($old_row['comment1'] ?? '') === '3');
+		if ($was_la_officer_step && empty($_SESSION['admin_user'])) {
+			$can_handle_la = $post_owner_is_school_dir
+				? (function_exists('mo_is_school_leave_officer') ? mo_is_school_leave_officer($cur_u) : ((string)($cur_u['la_school'] ?? '') === '22' || (string)($cur_u['work'] ?? '') === '22'))
+				: (function_exists('mo_is_office_leave_officer') ? mo_is_office_leave_officer($cur_u) : ((string)($cur_u['la'] ?? '') === '10' || (string)($cur_u['work'] ?? '') === '10'));
+			if (!$can_handle_la) {
+				$db->closedb();
+				$deny_msg = $post_owner_is_school_dir
+					? 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เท่านั้น'
+					: 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (เจ้าหน้าที่สำนักงาน) เท่านั้น';
+				echo '<div class="container py-5 text-center"><div class="alert alert-danger">' . htmlspecialchars($deny_msg, ENT_QUOTES, 'UTF-8') . '</div><a href="javascript:history.back()" class="btn btn-outline-secondary">ย้อนกลับ</a></div>';
+				exit();
+			}
+		}
 
 		$comm_val = trim((string)($_POST['COMMENT1'] ?? '3'));
 		$cat_val  = trim((string)($_POST['CATEGORY'] ?? ''));
@@ -27,7 +54,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		}
 		$yr_val = trim((string)($_POST['YEARLA'] ?? ($old_row['yearla'] ?? '')));
 		if ($comm_val === '3') {
-			$cat_val = 'LA_POOL';
+			$cat_val = $post_owner_is_school_dir ? 'LA_SCH' : 'LA_POOL';
 		}
 
 		if ($rec_id <= 0 || $cat_val === '' || $yr_val === '') {
@@ -36,7 +63,6 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			exit();
 		}
 
-		$was_la_officer_step = ((string)($old_row['comment1'] ?? '') === '3');
 		$update_data = array(
 			'category'       => $cat_val,
 			'yearla'         => $yr_val,
@@ -77,8 +103,14 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 } elseif ($op === 'tkk6_edit') {
 	if (CheckLevelUser($_SESSION['user_user'], $op)) {
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+		if (function_exists('mo_ensure_la_school_column')) {
+			mo_ensure_la_school_column($db);
+		}
 		$u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 		$me    = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$u_esc}' LIMIT 1")) ?: array();
+		if (function_exists('mo_tkk6_merge_auth_role_flags')) {
+			$me = mo_tkk6_merge_auth_role_flags($me);
+		}
 		$tkk6  = $db->fetch($db->select_query("SELECT * FROM " . TB_TKK6 . " WHERE id='{$rec_id}' LIMIT 1")) ?: array();
 
 		if (empty($tkk6)) {
@@ -155,6 +187,22 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			}
 
 			$is_la_officer_step = ((string)($tkk6['comment1'] ?? '') === '3');
+			$owner_is_school_dir = ((string)($tkk6['category'] ?? '') === 'LA_SCH') || (function_exists('mo_is_school_director_user')
+				? mo_is_school_director_user($owner_u)
+				: (intval($owner_u['status'] ?? 0) === 4 || (string)($owner_u['level'] ?? '') === '3'));
+			if ($is_la_officer_step && empty($_SESSION['admin_user'])) {
+				$can_handle_la = $owner_is_school_dir
+					? (function_exists('mo_is_school_leave_officer') ? mo_is_school_leave_officer($me) : ((string)($me['la_school'] ?? '') === '22' || (string)($me['work'] ?? '') === '22'))
+					: (function_exists('mo_is_office_leave_officer') ? mo_is_office_leave_officer($me) : ((string)($me['la'] ?? '') === '10' || (string)($me['work'] ?? '') === '10'));
+				if (!$can_handle_la) {
+					$db->closedb();
+					$deny_msg = $owner_is_school_dir
+						? 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เท่านั้น'
+						: 'ไม่มีสิทธิ์ดำเนินการ — เฉพาะเจ้าหน้าที่รับเรื่องลา (เจ้าหน้าที่สำนักงาน) เท่านั้น';
+					echo '<div class="container py-5 text-center"><div class="alert alert-danger">' . htmlspecialchars($deny_msg, ENT_QUOTES, 'UTF-8') . '</div><a href="javascript:history.back()" class="btn btn-outline-secondary">ย้อนกลับ</a></div>';
+					return;
+				}
+			}
 			$owner_is_group_dir = ((string)($owner_u['odgroup'] ?? '') === '4' || (string)($owner_u['work'] ?? '') === '4');
 			$owner_is_exec      = in_array((string)($owner_u['work'] ?? ''), array('2', '3'), true);
 			$owner_working      = trim((string)($owner_u['working'] ?? ''));
@@ -188,8 +236,12 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				} else {
 					$qdir = $db->select_query("SELECT id, category_name, work, odpr FROM " . TB_user . " WHERE ((work='2' AND status='1') OR (odpr='D2' AND status='1')) AND id!='{$owner_id}' ORDER BY work ASC, " . $user_ord_sql);
 					while ($qdir && ($dir = $db->fetch($qdir))) {
-						$suffix = ((string)($dir['odpr'] ?? '') === 'D2') ? ' (รักษาการ)' : '';
-						$director_list[] = array('id' => intval($dir['id']), 'name' => trim((string)$dir['category_name']) . $suffix);
+						$is_acting_dir = ((string)($dir['work'] ?? '') !== '2' && (string)($dir['odpr'] ?? '') === 'D2');
+						$director_list[] = array(
+							'id'        => intval($dir['id']),
+							'name'      => trim((string)$dir['category_name']),
+							'is_acting' => $is_acting_dir,
+						);
 					}
 					$qd = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND status='1' AND id!='{$owner_id}' ORDER BY " . $user_ord_sql);
 					while ($qd && ($dr = $db->fetch($qd))) {
@@ -215,7 +267,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				if (selGd && !selGd.value) { alert('กรุณาเลือกผู้อำนวยการกลุ่ม'); selGd.focus(); return false; }
 				<?php elseif ($is_la_officer_step): ?>
 				var selRt = document.getElementById('mo-route-target');
-				if (selRt && !selRt.value) { alert('กรุณาเลือกเสนอ ผอ.สำนักงาน หรือ รอง ผอ.'); selRt.focus(); return false; }
+				if (selRt && !selRt.value) { alert('กรุณาเลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ'); selRt.focus(); return false; }
 				<?php endif; ?>
 				return true;
 			}
@@ -225,7 +277,13 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 				<div class="tkk6-action-card">
 					<?php if ($is_la_officer_step): ?>
 						<div class="tkk6-action-title text-danger">
-							<?= $route_to_group_dir ? 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้อำนวยการกลุ่ม' : 'สำหรับเจ้าหน้าที่วันลา — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ.)' ?>
+							<?php if ($route_to_group_dir): ?>
+								สำหรับเจ้าหน้าที่วันลา — เสนอผู้อำนวยการกลุ่ม
+							<?php elseif ($owner_is_school_dir): ?>
+								สำหรับเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ. / รักษาการ)
+							<?php else: ?>
+								สำหรับเจ้าหน้าที่วันลา — เสนอผู้บริหาร (ผอ.สำนักงาน / รอง ผอ. / รักษาการ)
+							<?php endif; ?>
 						</div>
 						<div class="mb-3">
 							<label for="YEARLA" class="form-label fw-semibold mb-1">ปีงบประมาณ <span class="text-danger">*</span></label>
@@ -256,13 +314,15 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 							</div>
 						<?php else: ?>
 							<div class="mb-3">
-								<label for="mo-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. <span class="text-danger">*</span></label>
+								<label for="mo-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ <span class="text-danger">*</span></label>
 								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
 									<option value="">-- เลือกผู้รับเพื่อเสนอพิจารณา --</option>
 									<?php if (!empty($director_list)): ?>
-									<optgroup label="ผู้อำนวยการสำนักงาน">
-										<?php foreach ($director_list as $dr): ?>
-											<option value="9:<?= $dr['id']; ?>">ผอ.สำนักงาน — <?= htmlspecialchars($dr['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ">
+										<?php foreach ($director_list as $dr):
+											$dr_prefix = !empty($dr['is_acting']) ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
+										?>
+											<option value="9:<?= $dr['id']; ?>"><?= $dr_prefix; ?> — <?= htmlspecialchars($dr['name'], ENT_QUOTES, 'UTF-8'); ?></option>
 										<?php endforeach; ?>
 									</optgroup>
 									<?php endif; ?>
@@ -282,12 +342,16 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 							</button>
 						</div>
 					<?php else: ?>
-						<div class="tkk6-action-title text-primary">นำส่งเจ้าหน้าที่วันลา</div>
-						<input type="hidden" name="CATEGORY" value="LA_POOL">
+						<div class="tkk6-action-title text-primary">
+							<?= $owner_is_school_dir ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่วันลา' ?>
+						</div>
+						<input type="hidden" name="CATEGORY" value="<?= $owner_is_school_dir ? 'LA_SCH' : 'LA_POOL'; ?>">
 						<input type="hidden" name="COMMENT1" value="3">
 						<input type="hidden" name="YEARLA" value="<?= htmlspecialchars($yearla, ENT_QUOTES, 'UTF-8'); ?>">
 						<div class="text-center pt-2">
-							<button type="submit" class="btn btn-primary px-4 fw-semibold">นำส่งเจ้าหน้าที่วันลา</button>
+							<button type="submit" class="btn btn-primary px-4 fw-semibold">
+								<?= $owner_is_school_dir ? 'นำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)' : 'นำส่งเจ้าหน้าที่วันลา' ?>
+							</button>
 						</div>
 					<?php endif; ?>
 				</div>

@@ -3165,6 +3165,109 @@ function mo_role_can($user, $perm_key) {
 }
 
 /**
+ * ตรวจสอบและเพิ่มคอลัมน์ la_school ในตาราง web_user อัตโนมัติ (แบบ cache ต่อฐานข้อมูล)
+ */
+function mo_ensure_la_school_column($db_obj = null) {
+	static $checked = array();
+	$tbl = defined('TB_user') ? TB_user : 'web_user';
+	$cur_db = '';
+	if (is_object($db_obj) && !empty($db_obj->database)) {
+		$cur_db = (string)$db_obj->database;
+	} elseif (!empty($GLOBALS['__MYSQL_LAST_LINK']) && ($GLOBALS['__MYSQL_LAST_LINK'] instanceof mysqli)) {
+		$lid = spl_object_id($GLOBALS['__MYSQL_LAST_LINK']);
+		if (!empty($GLOBALS['__MYSQL_SELECTED_DB'][$lid])) {
+			$cur_db = (string)$GLOBALS['__MYSQL_SELECTED_DB'][$lid];
+		}
+	}
+	if ($cur_db === '' && function_exists('mysql_query')) {
+		$qdb = @mysql_query("SELECT DATABASE() AS dbn");
+		if ($qdb && ($rdb = @mysql_fetch_assoc($qdb))) {
+			$cur_db = (string)($rdb['dbn'] ?? '');
+		}
+	}
+	$cache_key = ($cur_db !== '' ? $cur_db : '__default__') . ':' . $tbl;
+	if (array_key_exists($cache_key, $checked)) {
+		return $checked[$cache_key];
+	}
+	$exists = false;
+	if (is_object($db_obj) && method_exists($db_obj, 'select_query') && method_exists($db_obj, 'fetch')) {
+		$q = @$db_obj->select_query("SHOW COLUMNS FROM `{$tbl}` LIKE 'la_school'");
+		$exists = (bool)($q && $db_obj->fetch($q));
+		if (!$exists) {
+			@$db_obj->select_query("ALTER TABLE `{$tbl}` ADD COLUMN `la_school` VARCHAR(5) NOT NULL DEFAULT '' AFTER `la`");
+			$q2 = @$db_obj->select_query("SHOW COLUMNS FROM `{$tbl}` LIKE 'la_school'");
+			$exists = (bool)($q2 && $db_obj->fetch($q2));
+		}
+	} elseif (function_exists('mysql_query') && function_exists('mysql_fetch_assoc')) {
+		$q = @mysql_query("SHOW COLUMNS FROM `{$tbl}` LIKE 'la_school'");
+		$exists = (bool)($q && @mysql_fetch_assoc($q));
+		if (!$exists) {
+			@mysql_query("ALTER TABLE `{$tbl}` ADD COLUMN `la_school` VARCHAR(5) NOT NULL DEFAULT '' AFTER `la`");
+			$q2 = @mysql_query("SHOW COLUMNS FROM `{$tbl}` LIKE 'la_school'");
+			$exists = (bool)($q2 && @mysql_fetch_assoc($q2));
+		}
+	}
+	$checked[$cache_key] = $exists;
+	return $exists;
+}
+
+function mo_is_school_director_user($user) {
+	return is_array($user) && (intval($user['status'] ?? 0) === 4 || intval($user['level'] ?? 0) === 3);
+}
+
+function mo_is_office_leave_officer($user) {
+	return is_array($user) && intval($user['status'] ?? 0) === 1 && ((string)($user['la'] ?? '') === '10' || (string)($user['work'] ?? '') === '10');
+}
+
+function mo_is_school_leave_officer($user) {
+	return is_array($user) && intval($user['status'] ?? 0) === 1 && ((string)($user['la_school'] ?? '') === '22' || (string)($user['work'] ?? '') === '22');
+}
+
+function mo_tkk6_pool_for_user($user) {
+	return mo_is_school_director_user($user) ? 'LA_SCH' : 'LA_POOL';
+}
+
+function mo_tkk6_merge_auth_role_flags($user_row) {
+	if (!is_array($user_row)) return array();
+	$uname = trim((string)($user_row['username'] ?? ''));
+	if ($uname !== '' && function_exists('mo_current_staff_user')) {
+		$auth_u = mo_current_staff_user($uname);
+		if (is_array($auth_u) && !empty($auth_u)) {
+			foreach (array('la', 'la_school', 'work', 'status', 'worktime') as $k) {
+				if (array_key_exists($k, $auth_u)) {
+					$user_row[$k] = $auth_u[$k];
+				}
+			}
+		}
+	}
+	return $user_row;
+}
+
+function mo_tkk6_inbox_where_sql($u_id, $user_row, $user_tbl = null) {
+	$tbl = ($user_tbl !== null && $user_tbl !== '') ? $user_tbl : (defined('TB_user') ? TB_user : 'web_user');
+	$has_col = mo_ensure_la_school_column();
+	$u = mo_tkk6_merge_auth_role_flags($user_row);
+	$u_esc = function_exists('mysql_real_escape_string') ? mysql_real_escape_string((string)$u_id) : addslashes((string)$u_id);
+
+	$is_office = mo_is_office_leave_officer($u);
+	$is_school = mo_is_school_leave_officer($u);
+
+	$parts = array();
+	$parts[] = "(category='{$u_esc}' AND comment1 NOT IN ('3','4'))";
+
+	if ($is_office) {
+		$parts[] = "(comment1 IN ('3','4') AND category != 'LA_SCH' AND cat NOT IN (SELECT id FROM {$tbl} WHERE status='4' OR level='3') AND (category IN ('LA_POOL','0','') OR category='{$u_esc}' OR category NOT IN (SELECT id FROM {$tbl} WHERE (la='10' OR work='10') AND status='1')))";
+	}
+
+	if ($is_school) {
+		$sch_role_cond = $has_col ? "(la_school='22' OR work='22')" : "work='22'";
+		$parts[] = "(comment1 IN ('3','4') AND (category='LA_SCH' OR cat IN (SELECT id FROM {$tbl} WHERE status='4' OR level='3')) AND (category IN ('LA_SCH','LA_POOL','0','') OR category='{$u_esc}' OR category NOT IN (SELECT id FROM {$tbl} WHERE {$sch_role_cond} AND status='1')))";
+	}
+
+	return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
  * คืนค่า SQL ORDER BY มาตรฐานสำหรับการเรียงลำดับกลุ่มงาน (ยึดตาม sort_order ใน TB_WORKING_CAT)
  */
 function mo_workgroup_order_sql($alias = '', $refresh = false) {

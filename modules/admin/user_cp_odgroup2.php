@@ -10,7 +10,8 @@ $role_defs = array(
 	array('col' => 'saraban', 'post' => 'SARABAN', 'val' => '8',  'label' => 'สารบรรณกลาง',                  'icon' => '📬'),
 	array('col' => 'turakan', 'post' => 'TURAKAN', 'val' => '7',  'label' => 'เจ้าหน้าที่ธุรการ',              'icon' => '🗂️'),
 	array('col' => 'raekha',  'post' => 'RAEKHA',  'val' => '9',  'label' => 'เลขานุการ (หน้าห้อง)',           'icon' => '📋'),
-	array('col' => 'la',      'post' => 'LA',      'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา',          'icon' => '🏖️'),
+	array('col' => 'la',        'post' => 'LA',        'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา (สำนักงาน)',         'icon' => '🏖️'),
+	array('col' => 'la_school', 'post' => 'LA_SCHOOL', 'val' => '22', 'label' => 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)', 'icon' => '🏖️'),
 	array('col' => 'rad',     'post' => 'RAD',     'val' => '11', 'label' => 'เจ้าหน้าที่รับเรื่องขอไปราชการ',  'icon' => '✈️'),
 	array('col' => 'car',     'post' => 'CAR',     'val' => '13', 'label' => 'เจ้าหน้าที่รับจองรถยนต์',         'icon' => '🚗'),
 	array('col' => 'finance', 'post' => 'FINANCE', 'val' => '14', 'label' => 'เจ้าหน้าที่การเงิน',             'icon' => '💰'),
@@ -19,19 +20,54 @@ $role_defs = array(
 
 if ($op === 'minepass_edit' && $action === 'edit') {
 	if (CheckLevel($_SESSION['admin_user'], $op)) {
+		$auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+		$target_dbs = array_values(array_unique(array_filter(array(DB_NAME, $auth_db))));
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$db->update_db(TB_user, array(
+		$res_cur = $db->select_query("SELECT id, username FROM `" . TB_user . "` WHERE id='{$gid}' LIMIT 1");
+		$cur_row = $res_cur ? $db->fetch($res_cur) : null;
+		$uname_esc = $cur_row && !empty($cur_row['username']) ? mysql_real_escape_string((string)$cur_row['username']) : '';
+		$upd_fields = array(
 			'odgroup'     => (string)($_POST['ODGROUP'] ?? ''),
 			'saraban'     => (string)($_POST['SARABAN'] ?? ''),
 			'raekha'      => (string)($_POST['RAEKHA'] ?? ''),
 			'turakan'     => (string)($_POST['TURAKAN'] ?? ''),
 			'la'          => (string)($_POST['LA'] ?? ''),
+			'la_school'   => (string)($_POST['LA_SCHOOL'] ?? ''),
 			'rad'         => (string)($_POST['RAD'] ?? ''),
 			'car'         => (string)($_POST['CAR'] ?? ''),
 			'plan'        => (string)($_POST['PLAN'] ?? ''),
 			'finance'     => (string)($_POST['FINANCE'] ?? ''),
 			'update_date' => (string)TIMESTAMP,
-		), " id='{$gid}' ");
+		);
+		foreach ($target_dbs as $tdb) {
+			$db->connectdb($tdb, DB_USERNAME, DB_PASSWORD);
+			if (function_exists('mo_ensure_la_school_column')) {
+				mo_ensure_la_school_column($db);
+			}
+			$existing_cols = array();
+			$cq = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
+			while ($cq && ($cr = $db->fetch($cq))) {
+				if (!empty($cr['Field'])) $existing_cols[$cr['Field']] = true;
+			}
+			$row_fields = $upd_fields;
+			if (!empty($existing_cols)) {
+				foreach (array_keys($row_fields) as $rk) {
+					if (!isset($existing_cols[$rk])) unset($row_fields[$rk]);
+				}
+			}
+			$where = " id='{$gid}' ";
+			if ($tdb !== DB_NAME && $uname_esc !== '') {
+				$chk_id = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE id='{$gid}' AND username='{$uname_esc}' LIMIT 1");
+				if (!$chk_id || !$db->fetch($chk_id)) {
+					$by_un = $db->select_query("SELECT id FROM `" . TB_user . "` WHERE username='{$uname_esc}' LIMIT 1");
+					if ($by_un && ($ru = $db->fetch($by_un))) {
+						$where = " id='" . intval($ru['id']) . "' ";
+					}
+				}
+			}
+			$db->update_db(TB_user, $row_fields, $where);
+		}
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 		$db->closedb();
 		mo_ui_result_card(
 			'บันทึกสิทธิ์การทำงานเรียบร้อยแล้ว',
@@ -54,6 +90,21 @@ if ($op === 'minepass_edit') {
 	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$gid}' LIMIT 1");
 	$u = $res_u ? $db->fetch($res_u) : null;
+	$auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
+	if ($u && $auth_db !== '' && $auth_db !== DB_NAME) {
+		$db->connectdb($auth_db, DB_USERNAME, DB_PASSWORD);
+		$un_esc = mysql_real_escape_string((string)($u['username'] ?? ''));
+		$q_au = $un_esc !== ''
+			? $db->select_query("SELECT * FROM `" . TB_user . "` WHERE username='{$un_esc}' LIMIT 1")
+			: $db->select_query("SELECT * FROM `" . TB_user . "` WHERE id='{$gid}' LIMIT 1");
+		$au = $q_au ? $db->fetch($q_au) : null;
+		if ($au) {
+			foreach (array('odgroup', 'saraban', 'raekha', 'turakan', 'la', 'la_school', 'rad', 'car', 'plan', 'finance') as $rk) {
+				if (array_key_exists($rk, $au)) $u[$rk] = $au[$rk];
+			}
+		}
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	}
 	$wg_name = '';
 	if ($u && !empty($u['working']) && defined('TB_WORKING_CAT')) {
 		$res_wk = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id='" . intval($u['working']) . "' LIMIT 1");

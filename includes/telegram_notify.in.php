@@ -585,6 +585,7 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$topic = mo_tg_notify_clean_text($data['topic'] ?? ($row['topic'] ?? ($data['detail'] ?? ($row['detail'] ?? ''))));
 			$c1 = trim((string)($data['comment1'] ?? ($row['comment1'] ?? '')));
 			$req_id = intval($row['cat'] ?? ($row['posted'] ?? ($data['cat'] ?? ($data['posted'] ?? 0))));
+			$raw_cat = trim((string)($data['category'] ?? ''));
 			$target_cat = intval($data['category'] ?? 0);
 			$is_final_or_owner = ($target_cat > 0 && $req_id > 0 && $target_cat === $req_id)
 				|| in_array($c1, array('อนุญาต', 'ไม่อนุญาต', 'ส่งคืน', '11', '12', '13'), true);
@@ -601,8 +602,38 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 				$q_link = '';
 			}
 
-			// แจ้งผู้มีอำนาจพิจารณา/อนุมัติ (ไม่ยิงซ้ำเมื่อส่งกลับเจ้าของเรื่องหรือปิดเรื่องแล้ว)
-			if ($target_cat > 0 && !$is_final_or_owner && ($c1 !== '' || $is_cancel)) {
+			// แจ้งเจ้าหน้าที่รับเรื่องลา (แยก LA_POOL สำนักงาน และ LA_SCH ผู้บริหารสถานศึกษา) หรือผู้มีอำนาจพิจารณา/อนุมัติ
+			if (($raw_cat === 'LA_POOL' || $raw_cat === 'LA_SCH') && !$is_final_or_owner && ($c1 !== '' || $is_cancel)) {
+				$u_link = function_exists('mo_telegram_user_db_connect') ? mo_telegram_user_db_connect() : null;
+				$rec = array();
+				if ($raw_cat === 'LA_SCH') {
+					$col_q = $u_link
+						? @mysql_query("SHOW COLUMNS FROM " . TB_user . " LIKE 'la_school'", $u_link)
+						: @mysql_query("SHOW COLUMNS FROM " . TB_user . " LIKE 'la_school'");
+					$has_la_sch = (bool)($col_q && @mysql_fetch_assoc($col_q));
+					$sch_cond = $has_la_sch ? "(la_school='22' OR work='22')" : "work='22'";
+					$q = $u_link
+						? @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND {$sch_cond}", $u_link)
+						: @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND {$sch_cond}");
+					$pool_title = '🗓️ มี' . $label . ' (ผู้บริหารสถานศึกษา) ส่งมาถึงคุณ';
+				} else {
+					$q = $u_link
+						? @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (la='10' OR work='10')", $u_link)
+						: @mysql_query("SELECT id FROM " . TB_user . " WHERE status='1' AND (la='10' OR work='10')");
+					$pool_title = '🗓️ มี' . $label . 'เสนอมาถึงคุณ';
+				}
+				if ($q) {
+					while ($u = @mysql_fetch_assoc($q)) {
+						$uid_n = intval($u['id'] ?? 0);
+						if ($uid_n > 0) $rec[] = array('account_type' => 'user', 'user_id' => $uid_n);
+					}
+				}
+				if (!empty($rec)) {
+					mo_tg_notify_send_to('tkk6', $rec, $pool_title, array(
+						$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
+					), $q_link, true);
+				}
+			} elseif ($target_cat > 0 && !$is_final_or_owner && ($c1 !== '' || $is_cancel)) {
 				mo_tg_notify_send_to('tkk6', array(array('account_type' => 'user', 'user_id' => $target_cat)), '🗓️ มี' . $label . 'เสนอมาถึงคุณ', array(
 					$topic !== '' ? ('รายละเอียด: ' . $topic) : '',
 				), $q_link, true);

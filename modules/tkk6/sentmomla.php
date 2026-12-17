@@ -15,7 +15,18 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 	$post_c1   = trim((string)($_POST['COMMENT1'] ?? ''));
 	$is_accept = ($post_c1 === '4' || $post_c1 === '2');
 	$reason    = $is_accept ? (string)intval($arr_u['id'] ?? 0) : '';
-	$next_cat  = $is_accept ? 'LA_POOL' : trim((string)($_POST['CATEGORY'] ?? ''));
+	$pool_cat  = 'LA_POOL';
+	if ($is_accept && $doc_id > 0) {
+		$old_row = $db->fetch($db->select_query("SELECT cat FROM " . TB_TKK6 . " WHERE id='{$doc_id}' LIMIT 1")) ?: array();
+		$owner_id = intval($old_row['cat'] ?? 0);
+		if ($owner_id > 0) {
+			$owner_u = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array();
+			if (function_exists('mo_tkk6_pool_for_user')) {
+				$pool_cat = mo_tkk6_pool_for_user($owner_u);
+			}
+		}
+	}
+	$next_cat  = $is_accept ? $pool_cat : trim((string)($_POST['CATEGORY'] ?? ''));
 	$next_c1   = $is_accept ? '4' : 'A';
 
 	if ($doc_id <= 0 || $next_cat === '' || $post_c1 === '') {
