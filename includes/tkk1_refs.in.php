@@ -8,11 +8,54 @@ function mo_tkk1_ref_types() {
 	return array(
 		'tkk2'    => array('label' => 'ทะเบียนรับหนังสือราชการ', 'table' => 'web_tkk2',    'folder' => 'tkk2',    'num_cols' => array('idtabain', 'tabain', 'id')),
 		'tkk4'    => array('label' => 'ทะเบียนส่งหนังสือราชการ', 'table' => 'web_tkk4',    'folder' => 'tkk4',    'num_cols' => array('idtabain', 'tabain', 'id')),
+		'tkk1'    => array('label' => 'ทะเบียนบันทึกข้อความ',     'table' => 'web_tkk1',    'folder' => 'tkk1',    'num_cols' => array('id')),
 		'kamsang' => array('label' => 'ทะเบียนคำสั่ง',            'table' => 'web_kamsang', 'folder' => 'kamsang', 'num_cols' => array('idtabain', 'tabain', 'id')),
 		'tkk3'    => array('label' => 'ทะเบียนหนังสือเวียนภายใน', 'table' => 'web_tkk3',    'folder' => 'tkk3',    'num_cols' => array('idtabain', 'tabain', 'id')),
 		'publish' => array('label' => 'ทะเบียนประกาศ',            'table' => 'web_publish', 'folder' => 'publish', 'num_cols' => array('idtabain', 'tabain', 'id')),
-		'tkk1'    => array('label' => 'ทะเบียนบันทึกข้อความ',     'table' => 'web_tkk1',    'folder' => 'tkk1',    'num_cols' => array('id')),
 	);
+}
+
+function mo_tkk1_ref_display_title($ref_type, $ref_doc_id, $ref_no, $school = null) {
+	static $tkk2_school_cache = array();
+	$t = strtolower(trim((string)$ref_type));
+	$did = intval($ref_doc_id);
+	$no = trim((string)$ref_no);
+
+	if ($t === 'tkk2') {
+		if ($school === null && $did > 0) {
+			if (!array_key_exists($did, $tkk2_school_cache)) {
+				mo_tkk1_refs_select_active_db();
+				$r = @mysql_query("SELECT `school` FROM `web_tkk2` WHERE `id`={$did} LIMIT 1");
+				$f = $r ? @mysql_fetch_assoc($r) : null;
+				$tkk2_school_cache[$did] = trim((string)($f['school'] ?? ''));
+			}
+			$school = $tkk2_school_cache[$did];
+		}
+		$from = trim((string)$school);
+		$prefix = ($from !== '') ? ('หนังสือ ' . $from) : 'หนังสือ';
+		return $prefix . ($no !== '' ? ' เลขที่ ' . $no : '');
+	}
+	$area = (defined('WEB_AREA') && trim((string)WEB_AREA) !== '') ? trim((string)WEB_AREA) : 'สพม.กาญจนบุรี';
+	if ($t === 'tkk4') {
+		return 'หนังสือ ' . $area . ($no !== '' ? ' เลขที่ ' . $no : '');
+	}
+	if ($t === 'tkk1') {
+		return 'หนังสือภายใน ' . $area . ($no !== '' ? ' เลขที่ ' . $no : '');
+	}
+	if ($t === 'kamsang') {
+		$sys_yr = function_exists('mo_active_year')
+			? (string)mo_active_year()
+			: (defined('MO_ACTIVE_YEAR') ? (string)MO_ACTIVE_YEAR : (string)(intval(date('Y')) + 543));
+		$k_no = $no;
+		if ($k_no !== '' && strpos($k_no, '/') === false && $sys_yr !== '') {
+			$k_no .= '/' . $sys_yr;
+		}
+		return 'คำสั่ง ' . $area . ($k_no !== '' ? ' ที่ ' . $k_no : '');
+	}
+
+	$types = mo_tkk1_ref_types();
+	$tlbl = isset($types[$t]['label']) ? $types[$t]['label'] : $t;
+	return $tlbl . ($no !== '' ? ' เลขที่ ' . $no : '');
 }
 
 function mo_tkk1_ref_popup_url($ref_type, $doc_id) {
@@ -23,6 +66,8 @@ function mo_tkk1_ref_popup_url($ref_type, $doc_id) {
 	if ($t === 'tkk4') return 'popup.php?name=tkk4&file=readtkk4&id=' . $did;
 	if ($t === 'tkk3') return 'popup.php?name=tkk3&file=readtkk3&id=' . $did;
 	if ($t === 'tkk1') return 'popup2.php?name=tkk1&file=readtkk1&id=' . $did;
+	if ($t === 'kamsang') return 'popup.php?name=kamsang&file=readkamsang&id=' . $did;
+	if ($t === 'publish') return 'index.php?name=publish&file=readpublish&id=' . $did;
 	return '';
 }
 
@@ -155,13 +200,14 @@ function mo_tkk1_ref_lookup($type, $no_raw) {
 	}
 
 	return array(
-		'ok'         => true,
-		'ref_type'   => $type,
-		'type_label' => $cfg['label'],
-		'doc_id'     => $doc_id,
-		'ref_no'     => $ref_no,
-		'topic'      => $topic,
-		'files'      => $files,
+		'ok'            => true,
+		'ref_type'      => $type,
+		'type_label'    => $cfg['label'],
+		'doc_id'        => $doc_id,
+		'ref_no'        => $ref_no,
+		'display_title' => mo_tkk1_ref_display_title($type, $doc_id, $ref_no, $row['school'] ?? ''),
+		'topic'         => $topic,
+		'files'         => $files,
 	);
 }
 
@@ -203,7 +249,7 @@ function mo_tkk1_ref_lookup_by_id($type, $doc_id) {
 			}
 		}
 	}
-	return array('ok' => true, 'ref_type' => $type, 'type_label' => $cfg['label'], 'doc_id' => $did, 'ref_no' => $ref_no, 'topic' => $topic, 'files' => $files);
+	return array('ok' => true, 'ref_type' => $type, 'type_label' => $cfg['label'], 'doc_id' => $did, 'ref_no' => $ref_no, 'display_title' => mo_tkk1_ref_display_title($type, $did, $ref_no, $row['school'] ?? ''), 'topic' => $topic, 'files' => $files);
 }
 
 function mo_tkk1_refs_save($tkk1_id, $ref_items_post) {
@@ -285,11 +331,10 @@ function mo_tkk1_refs_render($tkk1_id, $thai_digits = false) {
 	$html .= '<div class="tkk1-ref-label" style="font-weight:bold; color:#0f172a; white-space:nowrap;">อ้างถึง :</div>';
 	$html .= '<div style="flex:1; min-width:0;">';
 	foreach ($rows as $idx => $r) {
-		$tlbl = isset($types[$r['ref_type']]['label']) ? $types[$r['ref_type']]['label'] : $r['ref_type'];
-		$no   = htmlspecialchars($to_num((string)($r['ref_no'] ?? '')), ENT_QUOTES, 'UTF-8');
 		$top  = htmlspecialchars($to_num((string)($r['ref_topic'] ?? '')), ENT_QUOTES, 'UTF-8');
 		$num_prefix = $to_num((string)($idx + 1)) . '. ';
-		$title_txt = htmlspecialchars($to_num($tlbl), ENT_QUOTES, 'UTF-8') . ' เลขที่ ' . $no;
+		$title_raw = mo_tkk1_ref_display_title($r['ref_type'] ?? '', $r['ref_doc_id'] ?? 0, $r['ref_no'] ?? '');
+		$title_txt = htmlspecialchars($to_num($title_raw), ENT_QUOTES, 'UTF-8');
 		$pop_url = mo_tkk1_ref_popup_url($r['ref_type'] ?? '', $r['ref_doc_id'] ?? 0);
 		$html .= '<div style="margin-bottom:' . ($idx < count($rows) - 1 ? '4px' : '0') . ';">';
 		if ($pop_url !== '') {

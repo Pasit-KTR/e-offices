@@ -1,10 +1,14 @@
 <?php 
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 ?>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+	<h4 class="mb-0 fw-bold text-dark">📨 จัดการกลุ่มส่งหนังสือ</h4>
+	<a href="?name=admin&amp;file=radab_cat" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าจัดการต้นสังกัด / กลุ่มส่งหนังสือ</a>
+</div>
 <TABLE width="100%" Valign=top align=center cellSpacing=0 cellPadding=0 border=0 height=420>
 		<TR>
 			<TD Valign=top>
-			<B><IMG SRC="images/icon/plus.gif" BORDER="0" ALIGN="absmiddle"> <A HREF="?name=admin&file=main">หน้าหลักผู้ดูแลระบบ</A> &nbsp;&nbsp;<A HREF="?name=admin&file=amp_cat"><IMG SRC="images/admin/open.gif"  BORDER="0" align="absmiddle"> รายการหน่วยงาน</A> &nbsp;&nbsp;&nbsp;<A HREF="?name=admin&file=amp_cat&op=workingcat_add"><IMG SRC="images/admin/book.gif"  BORDER="0" align="absmiddle"> เพิ่มกลุ่มของหน่วยงานที่ส่งหนังสือถึง</A> &nbsp;&nbsp;&nbsp;
+			<B><IMG SRC="images/icon/plus.gif" BORDER="0" ALIGN="absmiddle"> <A HREF="?name=admin&file=radab_cat">จัดการต้นสังกัด / กลุ่มส่งหนังสือ</A> &nbsp;&nbsp;<A HREF="?name=admin&file=amp_cat"><IMG SRC="images/admin/open.gif"  BORDER="0" align="absmiddle"> รายการหน่วยงาน</A> &nbsp;&nbsp;&nbsp;<A HREF="?name=admin&file=amp_cat&op=workingcat_add"><IMG SRC="images/admin/book.gif"  BORDER="0" align="absmiddle"> เพิ่มกลุ่มของหน่วยงานที่ส่งหนังสือถึง</A> &nbsp;&nbsp;&nbsp;
 <?php 
 //////////////////////////////////////////// แสดงรายการข่าวสาร / ประชาสัมพันธ์ 
 if($_GET['op'] == ""){
@@ -113,7 +117,7 @@ $db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการเพิ่มเมนู   เข้าสู่ระบบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=admin&file=amp_cat\"><B>กลับหน้า จัดการเมนู</B></A>";
+		$ProcessOutput .= "<A HREF=\"?name=admin&file=radab_cat\"><B>กลับหน้า จัดการต้นสังกัด / กลุ่มส่งหนังสือ</B></A>";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{

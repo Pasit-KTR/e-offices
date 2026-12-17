@@ -341,11 +341,12 @@ $oFCKeditor->Create() ;
 				} else {
 					filesHtml = '<div class="small text-muted mt-1">รายการเอกสาร : ไม่มีไฟล์แนบ</div>';
 				}
+				var titleTxt = res.display_title ? res.display_title : (res.type_label + ' เลขที่ ' + res.ref_no);
 				var item = document.createElement('div');
 				item.className = 'p-2 px-3 rounded border bg-light d-flex align-items-start justify-content-between gap-2';
 				item.innerHTML =
 					'<div class="flex-grow-1 min-w-0" style="overflow-wrap:anywhere;word-break:break-word;">'
-					+ '<div class="small fw-bold text-dark">' + esc(res.type_label) + ' เลขที่ ' + esc(res.ref_no) + '</div>'
+					+ '<div class="small fw-bold text-dark">' + esc(titleTxt) + '</div>'
 					+ (res.topic ? '<div class="small text-secondary text-break">เรื่อง ' + esc(res.topic) + '</div>' : '')
 					+ filesHtml
 					+ '<input type="hidden" name="ref_items[]" value="' + esc(key) + '">'

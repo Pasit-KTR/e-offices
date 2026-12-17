@@ -212,6 +212,9 @@ $total_targets = $total_received + $total_unreceived;
 							$__rt = (string)($__ref['ref_type'] ?? '');
 							$__tlbl = isset($__ref_types[$__rt]['label']) ? $__ref_types[$__rt]['label'] : $__rt;
 							$__rno = trim((string)($__ref['ref_no'] ?? ''));
+							$__rtitle = function_exists('mo_tkk1_ref_display_title')
+								? mo_tkk1_ref_display_title($__rt, $__ref['ref_doc_id'] ?? 0, $__rno)
+								: ($__tlbl . ' เลขที่ ' . $__rno);
 							$__rtop = trim((string)($__ref['ref_topic'] ?? ''));
 							$__pop = function_exists('mo_tkk1_ref_popup_url') ? mo_tkk1_ref_popup_url($__rt, $__ref['ref_doc_id'] ?? 0) : '';
 							$__rfiles = isset($__ref['files']) && is_array($__ref['files']) ? $__ref['files'] : array();
@@ -221,10 +224,10 @@ $total_targets = $total_received + $total_unreceived;
 								<?= ($__ridx + 1) ?>.
 								<?php if ($__pop !== ''): ?>
 									<a href="<?= htmlspecialchars($__pop, ENT_QUOTES, 'UTF-8') ?>" onclick="window.open(this.href,'moRefPopup','width=1024,height=740,scrollbars=yes,resizable=yes');return false;" class="text-primary text-decoration-underline" title="คลิกเพื่อเปิดดูรายละเอียดหนังสือ">
-										<?= htmlspecialchars($__tlbl . ' เลขที่ ' . $__rno, ENT_QUOTES, 'UTF-8') ?>
+										<?= htmlspecialchars($__rtitle, ENT_QUOTES, 'UTF-8') ?>
 									</a>
 								<?php else: ?>
-									<?= htmlspecialchars($__tlbl . ' เลขที่ ' . $__rno, ENT_QUOTES, 'UTF-8') ?>
+									<?= htmlspecialchars($__rtitle, ENT_QUOTES, 'UTF-8') ?>
 								<?php endif; ?>
 							</div>
 							<?php if ($__rtop !== ''): ?>

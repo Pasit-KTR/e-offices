@@ -2,10 +2,14 @@
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 ?>
 
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+	<h4 class="mb-0 fw-bold text-dark">🏢 จัดการต้นสังกัด และ 📨 จัดการกลุ่มส่งหนังสือ</h4>
+	<a href="?name=admin&amp;file=main" class="btn btn-outline-secondary btn-sm">&larr; หน้าหลักผู้ดูแลระบบ</a>
+</div>
 				<TABLE width="90%" Valign=top align=center cellSpacing=0 cellPadding=0 border=0 height=420>
 				<TR>
 					<TD Valign=top>
-					<B><IMG SRC="images/icon/plus.gif" BORDER="0" ALIGN="absmiddle"> <A HREF="?name=admin&file=main">หน้าหลักผู้ดูแลระบบ</A> &nbsp;&nbsp;<A HREF="?name=admin&file=radab_cat"><IMG SRC="images/admin/open.gif"  BORDER="0" align="absmiddle"> รายการหน่วยงาน</A> &nbsp;&nbsp;&nbsp;<A HREF="?name=admin&file=radab_cat&op=radabcat_add"><IMG SRC="images/admin/book.gif"  BORDER="0" align="absmiddle"> เพิ่มสังกัด</A> &nbsp;&nbsp;&nbsp;
+					<B><IMG SRC="images/icon/plus.gif" BORDER="0" ALIGN="absmiddle"> <A HREF="?name=admin&file=main">หน้าหลักผู้ดูแลระบบ</A> &nbsp;&nbsp;<A HREF="?name=admin&file=radab_cat"><IMG SRC="images/admin/open.gif"  BORDER="0" align="absmiddle"> รายการต้นสังกัด</A> &nbsp;&nbsp;&nbsp;<A HREF="?name=admin&file=radab_cat&op=radabcat_add"><IMG SRC="images/admin/book.gif"  BORDER="0" align="absmiddle"> เพิ่มสังกัด</A> &nbsp;&nbsp;&nbsp;
 <?php 
 //////////////////////////////////////////// แสดงรายการข่าวสาร / ประชาสัมพันธ์ 
 if($_GET['op'] == ""){
@@ -65,10 +69,56 @@ while ($arr['category'] = mysql_fetch_array($res['category'])){
  
  </form><BR><BR>
 <?php 
-	SplitPage($page,$totalpage,"?name=admin&file=radab_cat");
-	echo $ShowSumPages ;
-	echo "<BR>";
-	echo $ShowPages ;
+	if ($totalpage > 1) {
+		SplitPage($page,$totalpage,"?name=admin&file=radab_cat");
+		echo $ShowPages ;
+	}
+?>
+<HR style="margin:24px 0; border-top:2px solid #cbd5e1;">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+	<h5 class="mb-0 fw-bold text-dark">📨 จัดการกลุ่มส่งหนังสือ</h5>
+	<a href="?name=admin&amp;file=amp_cat&amp;op=workingcat_add" class="btn btn-primary btn-sm fw-semibold">+ เพิ่มกลุ่มของหน่วยงานที่ส่งหนังสือถึง</a>
+</div>
+<table width="100%" cellspacing="2" cellpadding="1">
+	<tr bgcolor="#990000" height="25">
+		<td width="100"><CENTER><font color="#FFFFFF"><B>แก้ไข/ลบ</B></font></CENTER></td>
+		<td><font color="#FFFFFF"><B>ชื่อหน่วยงาน</B></font></td>
+		<td><font color="#FFFFFF"><B>สถานะ</B></font></td>
+		<td width="45"><font color="#FFFFFF"><B>level</B></font></td>
+	</tr>
+<?php
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$res_amp = $db->select_query("SELECT * FROM ".TB_AMP_CAT." ORDER BY sort ASC");
+while ($arr_amp = mysql_fetch_array($res_amp)) {
+?>
+	<tr>
+		<td align="center">
+			<a href="?name=admin&file=amp_cat&op=workingcat_edit&id=<?php echo $arr_amp['id'];?>"><img src="images/admin/edit.gif" border="0" alt="แก้ไข"></a>
+			&nbsp;&nbsp;&nbsp;&nbsp;
+			<a href="javascript:Confirm('?name=admin&file=amp_cat&op=workingcat_del&id=<?php echo $arr_amp['id'];?>','คุณมั่นใจในการลบหมวดหมู่นี้ ?');"><img src="images/delete.gif" border="0" alt="ลบ"></a>
+		</td>
+		<td>
+			<?php if (($arr_amp['level'] ?? '') !== 'p1') { ?>
+				<?php echo htmlspecialchars((string)$arr_amp['category_name'], ENT_QUOTES, 'UTF-8'); ?>
+			<?php } else { ?>
+				<font color="red"><?php echo htmlspecialchars((string)$arr_amp['category_name'], ENT_QUOTES, 'UTF-8'); ?></font>
+			<?php } ?>
+		</td>
+		<td align="center">
+			<?php if (($arr_amp['level'] ?? '') !== 'p1') { ?>
+				ใช้งาน
+			<?php } else { ?>
+				<font color="red">ไม่ใช้งาน</font>
+			<?php } ?>
+		</td>
+		<td align="center"><?php echo htmlspecialchars((string)$arr_amp['level'], ENT_QUOTES, 'UTF-8'); ?></td>
+	</tr>
+	<TR><TD colspan="4" height="1" class="dotline"></TD></TR>
+<?php
+}
+?>
+</table>
+<?php
 }
 else if($_GET['op'] == "radabcat_add" AND $_GET['action'] == "add"){
 	//////////////////////////////////////////// กรณีเพิ่ม Database

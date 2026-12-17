@@ -223,6 +223,10 @@ $__ref_types_map = function_exists('mo_tkk1_ref_types') ? mo_tkk1_ref_types() : 
 				$__ekey = htmlspecialchars((string)$__er['ref_type'] . ':' . intval($__er['ref_doc_id']), ENT_QUOTES, 'UTF-8');
 				$__elbl = isset($__ref_types_map[$__er['ref_type']]['label']) ? $__ref_types_map[$__er['ref_type']]['label'] : $__er['ref_type'];
 				$__eno  = htmlspecialchars((string)($__er['ref_no'] ?? ''), ENT_QUOTES, 'UTF-8');
+				$__etitle_raw = function_exists('mo_tkk1_ref_display_title')
+					? mo_tkk1_ref_display_title($__er['ref_type'] ?? '', $__er['ref_doc_id'] ?? 0, $__er['ref_no'] ?? '')
+					: ($__elbl . ' เลขที่ ' . (string)($__er['ref_no'] ?? ''));
+				$__etitle = htmlspecialchars($__etitle_raw, ENT_QUOTES, 'UTF-8');
 				$__etop = htmlspecialchars((string)($__er['ref_topic'] ?? ''), ENT_QUOTES, 'UTF-8');
 				$__epop = function_exists('mo_tkk1_ref_popup_url') ? mo_tkk1_ref_popup_url($__er['ref_type'], $__er['ref_doc_id']) : '';
 			?>
@@ -230,9 +234,9 @@ $__ref_types_map = function_exists('mo_tkk1_ref_types') ? mo_tkk1_ref_types() : 
 					<div class="flex-grow-1 min-w-0" style="overflow-wrap:anywhere;word-break:break-word;">
 						<div class="small fw-bold text-dark">
 							<?php if ($__epop !== '') { ?>
-								<a href="<?=htmlspecialchars($__epop, ENT_QUOTES, 'UTF-8');?>" onclick="window.open(this.href,'moRefPopup','width=1024,height=740,scrollbars=yes,resizable=yes');return false;" class="text-primary text-decoration-underline"><?=htmlspecialchars($__elbl, ENT_QUOTES, 'UTF-8');?> เลขที่ <?=$__eno;?></a>
+								<a href="<?=htmlspecialchars($__epop, ENT_QUOTES, 'UTF-8');?>" onclick="window.open(this.href,'moRefPopup','width=1024,height=740,scrollbars=yes,resizable=yes');return false;" class="text-primary text-decoration-underline"><?=$__etitle;?></a>
 							<?php } else { ?>
-								<?=htmlspecialchars($__elbl, ENT_QUOTES, 'UTF-8');?> เลขที่ <?=$__eno;?>
+								<?=$__etitle;?>
 							<?php } ?>
 						</div>
 						<?php if ($__etop !== '') { ?>
@@ -317,11 +321,12 @@ $__ref_types_map = function_exists('mo_tkk1_ref_types') ? mo_tkk1_ref_types() : 
 				} else {
 					filesHtml = '<div class="small text-muted mt-1">รายการเอกสาร : ไม่มีไฟล์แนบ</div>';
 				}
+				var titleTxt = res.display_title ? res.display_title : (res.type_label + ' เลขที่ ' + res.ref_no);
 				var item = document.createElement('div');
 				item.className = 'p-2 px-3 rounded border bg-light d-flex align-items-start justify-content-between gap-2';
 				item.innerHTML =
 					'<div class="flex-grow-1 min-w-0" style="overflow-wrap:anywhere;word-break:break-word;">'
-					+ '<div class="small fw-bold text-dark">' + esc(res.type_label) + ' เลขที่ ' + esc(res.ref_no) + '</div>'
+					+ '<div class="small fw-bold text-dark">' + esc(titleTxt) + '</div>'
 					+ (res.topic ? '<div class="small text-secondary text-break">เรื่อง ' + esc(res.topic) + '</div>' : '')
 					+ filesHtml
 					+ '<input type="hidden" name="ref_items[]" value="' + esc(key) + '">'
