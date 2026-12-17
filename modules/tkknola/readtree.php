@@ -299,18 +299,19 @@ document.addEventListener('DOMContentLoaded', moNolaTreeSync);
 				</div>
 				<div class="row g-2 align-items-end pt-2 border-top">
 					<div class="col-12 col-md-7 text-start">
+						<?php $mo_dir_target = mo_active_director_target($db); ?>
 						<div id="mo-nola-dir-wrap">
-							<label for="mo-nola-dir-sel" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
-							<select name="DIRECTOR_TARGET" id="mo-nola-dir-sel" class="form-select">
-								<?php if (count($director_list) !== 1): ?><option value="">-- เลือกผู้อำนวยการสำนักงาน --</option><?php endif; ?>
-								<?php foreach ($director_list as $idx => $dr):
-									$is_d2 = ((string)($dr['odpr'] ?? '') === 'D2');
-									$code  = $is_d2 ? '10' : '9';
-									$suf   = $is_d2 ? ' (รักษาการ)' : '';
-								?>
-									<option value="<?= $code; ?>:<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : ''; ?>>ผอ.สำนักงาน — <?= $esc(trim((string)$dr['category_name']) . $suf); ?></option>
-								<?php endforeach; ?>
-							</select>
+							<?php if ($mo_dir_target['id'] > 0): ?>
+								<input type="hidden" name="DIRECTOR_TARGET" id="mo-nola-dir-sel" value="<?= $mo_dir_target['is_acting'] ? '10' : '9'; ?>:<?= intval($mo_dir_target['id']); ?>">
+								<div class="small">
+									<span class="text-muted">จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:</span>
+									<strong class="text-primary ms-1"><?= $esc($mo_dir_target['name']); ?></strong>
+									<span class="badge rounded-pill ms-1 <?= $mo_dir_target['is_acting'] ? 'text-bg-warning' : 'text-bg-primary' ?>"><?= $esc($mo_dir_target['role_text']); ?></span>
+								</div>
+							<?php else: ?>
+								<input type="hidden" name="DIRECTOR_TARGET" id="mo-nola-dir-sel" value="">
+								<div class="text-danger small">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+							<?php endif; ?>
 						</div>
 						<div id="mo-nola-owner-note" class="text-success fw-semibold" style="display:none;">↩️ ปฏิบัติราชการแทน — ส่งกลับเจ้าของเรื่องอัตโนมัติ</div>
 					</div>

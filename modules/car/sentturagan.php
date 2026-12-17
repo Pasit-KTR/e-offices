@@ -5,13 +5,22 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 <script type="text/javascript">
 function myoffice(val, group_num)
 {
+var g = document.getElementById("group"+group_num+"");
 if(val==true)
 {
-	document.getElementById("group"+group_num+"").style.display="";
+	if (g) {
+		g.style.display="";
+		var cats = g.querySelectorAll('input[name="CATEGORY"]');
+		if (cats.length === 1) cats[0].checked = true;
+	}
 }
 else
 {
-	document.getElementById("group"+group_num+"").style.display="none";
+	if (g) {
+		g.style.display="none";
+		var cats = g.querySelectorAll('input[name="CATEGORY"]');
+		for (var i = 0; i < cats.length; i++) cats[i].checked = false;
+	}
 }
 
 }
@@ -21,7 +30,7 @@ else
 //******************************************
 function checkregis() {
   
-if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false&& document.myform.rdo3.checked == false   )   
+if(!document.myform.querySelector('input[name="COMMENT1"]:checked')   )   
 {        
 alert('คุณไม่ได้เลือกรายการเสนอ');       
 return false;    
@@ -336,10 +345,14 @@ if(!$arr['car']['id']){
 	</script>
 	  <BR>
 <!--เมนู2-->
+<?php
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$mo_dir_target = mo_active_director_target($db);
+$db->closedb();
+?>
 <input type="checkbox" NAME="COMMENT1" id="rdo1" VALUE="5"  onclick="myoffice(this.checked, '1')" /><B>เสนอ ผอ.กลุ่ม </B> 
 <input type="checkbox" NAME="COMMENT1" id="rdo2" VALUE="7"  onclick="myoffice(this.checked, '3')" /><B>เสนอรองผู้บริหาร </B> 
-<input type="checkbox" NAME="COMMENT1" id="rdo2" VALUE="9"  onclick="myoffice(this.checked, '4')" /><B>เสนอผู้บริหาร </B> 
-<input type="checkbox" NAME="COMMENT1" id="rdo2" VALUE="9"  onclick="myoffice(this.checked, '5')" /><B>เสนอรักษาการ </B> 
+<input type="checkbox" NAME="COMMENT1" id="rdo_dir" VALUE="9"  onclick="myoffice(this.checked, '4')" /><B>เสนอผู้อำนวยการ/รักษาการ </B> 
 <BR>
 <?php 
 //รอง ผอ.
@@ -393,23 +406,13 @@ $db->closedb ();
 <div id="group4" style="display:none;">
 <table width="600" border="0" bgcolor="99CCCC"  cellspacing="3" cellpadding="0">
 <tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
+<td align="left" width="100%" valign="top" style="padding:6px 4px;">
+<?php if ($mo_dir_target['id'] > 0): ?>
+<input type="radio" name="CATEGORY" value="<?=intval($mo_dir_target['id']);?>" style="display:none;">
+<span>จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ: <b style="color:#0b5cad;"><?=htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8');?></b> (<?=htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8');?>)</span>
+<?php else: ?>
+<span style="color:#dc2626;">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</span>
+<?php endif; ?>
 </td></tr>
   </table>
 </div>

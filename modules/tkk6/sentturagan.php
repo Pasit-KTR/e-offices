@@ -317,13 +317,10 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 								<label for="mo-route-target" class="form-label fw-semibold mb-1">เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ <span class="text-danger">*</span></label>
 								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
 									<option value="">-- เลือกผู้รับเพื่อเสนอพิจารณา --</option>
-									<?php if (!empty($director_list)): ?>
-									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ">
-										<?php foreach ($director_list as $dr):
-											$dr_prefix = !empty($dr['is_acting']) ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
-										?>
-											<option value="9:<?= $dr['id']; ?>"><?= $dr_prefix; ?> — <?= htmlspecialchars($dr['name'], ENT_QUOTES, 'UTF-8'); ?></option>
-										<?php endforeach; ?>
+									<?php $mo_dir_target = mo_active_director_target($db); ?>
+									<?php if ($mo_dir_target['id'] > 0): ?>
+									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ (อัตโนมัติ)">
+										<option value="9:<?= intval($mo_dir_target['id']); ?>"><?= $mo_dir_target['is_acting'] ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน'; ?> — <?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8'); ?></option>
 									</optgroup>
 									<?php endif; ?>
 									<?php if (!empty($deputy_list)): ?>

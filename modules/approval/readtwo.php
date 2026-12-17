@@ -553,16 +553,11 @@ if ($op === 'approval_edit' && $action === 'edit') {
 							<span class="text-warning-emphasis">แก้ไข</span>
 						</label>
 					<?php elseif ($role_mode === 'deputy'): ?>
+						<?php $mo_dir_target = mo_active_director_target($db); ?>
 						<label class="app-pick-item">
-							<input type="radio" name="COMMENT" value="ผู้อำนวยการ" data-target="director" data-work="3" onchange="moAppSync()">
-							<span class="text-success">เสนอ ผอ.สำนักงาน</span>
+							<input type="radio" name="COMMENT" value="<?= $esc($mo_dir_target['label_type']); ?>" data-target="director" data-work="3" onchange="moAppSync()">
+							<span class="text-success">เสนอ ผอ.สำนักงาน / รักษาการ</span>
 						</label>
-						<?php if (!empty($acting_list)): ?>
-						<label class="app-pick-item">
-							<input type="radio" name="COMMENT" value="รักษาการ" data-target="acting" data-work="3" onchange="moAppSync()">
-							<span class="text-primary">เสนอรักษาการ ผอ.</span>
-						</label>
-						<?php endif; ?>
 						<label class="app-pick-item">
 							<input type="radio" name="COMMENT" value="อนุมัติ" data-target="owner" data-work="1" onchange="moAppSync()">
 							<span class="text-success">อนุมัติ (ป)</span>
@@ -576,6 +571,7 @@ if ($op === 'approval_edit' && $action === 'edit') {
 							<span class="text-warning-emphasis">แก้ไข</span>
 						</label>
 					<?php elseif ($role_mode === 'group_dir' || $role_mode === 'saraban'): ?>
+						<?php $mo_dir_target = mo_active_director_target($db); ?>
 						<?php if ($role_mode === 'saraban'): ?>
 						<label class="app-pick-item">
 							<input type="radio" name="COMMENT" value="ผู้อำนวยการกลุ่ม" data-target="group_dir" data-work="" onchange="moAppSync()">
@@ -583,19 +579,13 @@ if ($op === 'approval_edit' && $action === 'edit') {
 						</label>
 						<?php endif; ?>
 						<label class="app-pick-item">
-							<input type="radio" name="COMMENT" value="ผู้อำนวยการ" data-target="director" data-work="" onchange="moAppSync()">
-							<span class="text-success">เสนอ ผอ.สำนักงาน</span>
+							<input type="radio" name="COMMENT" value="<?= $esc($mo_dir_target['label_type']); ?>" data-target="director" data-work="" onchange="moAppSync()">
+							<span class="text-success">เสนอ ผอ.สำนักงาน / รักษาการ</span>
 						</label>
 						<label class="app-pick-item">
 							<input type="radio" name="COMMENT" value="รองผู้อำนวยการ" data-target="deputy" data-work="" onchange="moAppSync()">
 							<span class="text-primary">เสนอ รอง ผอ.</span>
 						</label>
-						<?php if (!empty($acting_list)): ?>
-						<label class="app-pick-item">
-							<input type="radio" name="COMMENT" value="รักษาการ" data-target="acting" data-work="" onchange="moAppSync()">
-							<span class="text-danger">เสนอรักษาการ ผอ.</span>
-						</label>
-						<?php endif; ?>
 						<label class="app-pick-item">
 							<input type="radio" name="COMMENT" value="แก้ไข" data-target="owner" data-work="" onchange="moAppSync()">
 							<span class="text-warning-emphasis">แก้ไข</span>
@@ -605,13 +595,21 @@ if ($op === 'approval_edit' && $action === 'edit') {
 
 				<!-- กล่องเลือกผู้รับตามหัวข้อที่เลือก -->
 				<div id="mo-box-director" class="app-recipient-box" style="display:none;">
-					<label for="mo-sel-director" class="form-label fw-semibold text-secondary mb-1">เลือกผู้อำนวยการสำนักงาน <span class="text-danger">*</span></label>
-					<select name="CATEGORY" id="mo-sel-director" class="form-select" disabled>
-						<?php if (count($director_list) !== 1): ?><option value="">-- เลือกผู้อำนวยการสำนักงาน --</option><?php endif; ?>
-						<?php foreach ($director_list as $idx => $dr): ?>
-							<option value="<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : ''; ?>><?= $esc($dr['category_name']); ?></option>
-						<?php endforeach; ?>
-					</select>
+					<?php if (!empty($mo_dir_target['id'])): ?>
+						<input type="hidden" name="CATEGORY" id="mo-sel-director" value="<?= intval($mo_dir_target['id']); ?>" disabled>
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+							<div>
+								<span class="text-muted">จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:</span>
+								<strong class="text-primary ms-1"><?= $esc($mo_dir_target['name']); ?></strong>
+							</div>
+							<span class="badge rounded-pill <?= $mo_dir_target['is_acting'] ? 'text-bg-warning' : 'text-bg-primary' ?>">
+								<?= $esc($mo_dir_target['role_text']); ?>
+							</span>
+						</div>
+					<?php else: ?>
+						<input type="hidden" name="CATEGORY" id="mo-sel-director" value="" disabled>
+						<div class="text-danger small">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+					<?php endif; ?>
 				</div>
 
 				<div id="mo-box-deputy" class="app-recipient-box" style="display:none;">

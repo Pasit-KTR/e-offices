@@ -7,12 +7,18 @@ var g = document.getElementById("group"+group_num+"");
 if(val==true)
 {
 	if (g) g.style.display="";
+	var cats = g ? g.querySelectorAll('input[name="CATEGORY"]') : [];
+	if (cats.length === 1) cats[0].checked = true;
 	var rdo = document.getElementById("rdo"+group_num);
 	if (rdo) rdo.checked = true;
 }
 else
 {
-	if (g) g.style.display="none";
+	if (g) {
+		g.style.display="none";
+		var cats = g.querySelectorAll('input[name="CATEGORY"]');
+		for (var i = 0; i < cats.length; i++) cats[i].checked = false;
+	}
 }
 var errBox = document.getElementById("mo-readtree-err");
 if (errBox) { errBox.style.display = "none"; errBox.textContent = ""; }
@@ -32,7 +38,7 @@ function showErr(msg) {
 	try { alert(msg); } catch (e) {}
 	return false;
 }
-if(document.myform.chk1.checked == false && document.myform.chk2.checked == false && document.myform.chk3.checked == false && document.myform.chk4.checked == false )   
+if(!document.myform.querySelector('input[name="COMMENT1"]:checked') && !document.myform.querySelector('input[name="COMMENT_B"]:checked'))   
 {        
 return showErr('กรุณาเลือกการดำเนินการอย่างน้อย 1 รายการ');
 }
@@ -317,8 +323,12 @@ if($arr['tkk1']['enable_comment']){
 <table width="650" align="center" border="0"  cellspacing="0" cellpadding="0">
 <tr>
 <td>
-<input type="checkbox" NAME="COMMENT1" id="chk1" VALUE="ผู้อำนวยการ"  onclick="myoffice(this.checked, '1')" /><font color=blue><b>ผู้อำนวยการ</b></font>
-<input type="checkbox" NAME="COMMENT1" id="chk2" VALUE="รักษาการ"  onclick="myoffice(this.checked, '2')" /><font color=blue><b>รักษาการ</b></font>
+<?php
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$mo_dir_target = mo_active_director_target($db);
+$db->closedb();
+?>
+<input type="checkbox" NAME="COMMENT1" id="chk1" VALUE="<?=htmlspecialchars($mo_dir_target['label_type'], ENT_QUOTES, 'UTF-8');?>"  onclick="myoffice(this.checked, '1')" /><font color=blue><b>ผู้อำนวยการ/รักษาการ</b></font>
 <input type="checkbox" NAME="COMMENT_B" id="chk3" VALUE="18"  onclick="myoffice(this.checked, '3')" /><font color=green><b> ลงนาม(ป)</b></font>
 <input type="checkbox" name="COMMENT1"  id="chk4" VALUE="แก้ไข" onclick="myoffice(this.checked, '4')" /><font color=red><b>กลับไปแก้ไข</b></font>
 </TD>
@@ -328,31 +338,16 @@ if($arr['tkk1']['enable_comment']){
 <div id="group1" style="display:none;">
 <table  width="100%" align="rigth" border="0" cellspacing="0" cellpadding="0">
 <tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='2'  and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td width="100%"  align="left" valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>" ><b><?=$arr['user']['category_name'];?></b>
-<?php 
-$count++;
-
-if (($count%1) == 0) { echo "<TR><TD></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
+<td width="100%"  align="left" valign="top" style="padding:6px 0;">
+<?php if ($mo_dir_target['id'] > 0): ?>
+<input type="radio" name="CATEGORY" value="<?=intval($mo_dir_target['id']);?>" style="display:none;">
+<span>จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ: <b style="color:#0b5cad;"><?=htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8');?></b> (<?=htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8');?>)</span>
+<?php else: ?>
+<span style="color:#dc2626;">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</span>
+<?php endif; ?>
 </td></tr>
 <tr><td align="left">
- <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-?>
-<INPUT TYPE="radio" NAME="WORK" id="rdo1" VALUE="3" readonly style=\"color: #FF0000">	<b>	ลายเซ็นรอง</b>
+<INPUT TYPE="radio" NAME="WORK" id="rdo1" VALUE="3" readonly style="color: #FF0000">	<b>	ลายเซ็นรอง</b>
 </td></tr>
   </table>
 </div>

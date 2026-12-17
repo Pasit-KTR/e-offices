@@ -467,16 +467,15 @@ if($arr['tkk1']['enable_comment']){
 							<span>รองผู้อำนวยการ</span>
 						</label>
 					</div>
+<?php
+					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+					$mo_dir_target = mo_active_director_target($db);
+					$db->closedb();
+					?>
 					<div class="col-6 col-md-4">
 						<label class="mo-step-pill" for="chk3">
-							<input type="checkbox" class="form-check-input m-0 mo-action-chk" name="COMMENT1" id="chk3" value="ผู้อำนวยการ" onclick="moSelectAction(this, '5')">
-							<span>ผู้อำนวยการ</span>
-						</label>
-					</div>
-					<div class="col-6 col-md-4">
-						<label class="mo-step-pill" for="chk4">
-							<input type="checkbox" class="form-check-input m-0 mo-action-chk" name="COMMENT1" id="chk4" value="รักษาการ" onclick="moSelectAction(this, '2')">
-							<span>รักษาการ</span>
+							<input type="checkbox" class="form-check-input m-0 mo-action-chk" name="COMMENT1" id="chk3" value="<?= htmlspecialchars($mo_dir_target['label_type'], ENT_QUOTES, 'UTF-8') ?>" onclick="moSelectAction(this, '5')">
+							<span>ผู้อำนวยการ/รักษาการ</span>
 						</label>
 					</div>
 					<div class="col-6 col-md-4">
@@ -493,30 +492,22 @@ if($arr['tkk1']['enable_comment']){
 					</div>
 				</div>
 
-				<!-- กลุ่ม 5: ผู้อำนวยการ -->
+				<!-- กลุ่ม 5: ผู้อำนวยการ / รักษาการ (อัตโนมัติตาม user_cpedit) -->
 				<div id="group5" class="mo-recipient-box" style="display:none;">
-					<div class="small fw-semibold text-primary mb-2">
-						เลือกรายชื่อผู้อำนวยการ
-					</div>
-					<div class="row g-2">
-					<?php
-					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-					$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE work='2' AND status='1'");
-					while ($arr['user'] = $db->fetch($res['user'])) {
-						$u_id = intval($arr['user']['id']);
-						$u_nm = htmlspecialchars((string)$arr['user']['category_name'], ENT_QUOTES, 'UTF-8');
-					?>
-						<div class="col-12 col-md-6">
-							<label class="mo-recipient-item">
-								<input type="radio" class="form-check-input m-0" name="CATEGORY" value="<?= $u_id ?>" onchange="moHighlightRecipient(this)">
-								<span><?= $u_nm ?></span>
-							</label>
+					<?php if ($mo_dir_target['id'] > 0): ?>
+						<input type="radio" class="d-none" name="CATEGORY" value="<?= intval($mo_dir_target['id']) ?>">
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+							<div>
+								<span class="text-muted">จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:</span>
+								<strong class="text-primary ms-1"><?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8') ?></strong>
+							</div>
+							<span class="badge rounded-pill <?= $mo_dir_target['is_acting'] ? 'text-bg-warning' : 'text-bg-primary' ?>">
+								<?= htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8') ?>
+							</span>
 						</div>
-					<?php
-					}
-					$db->closedb();
-					?>
-					</div>
+					<?php else: ?>
+						<div class="text-danger small py-1">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+					<?php endif; ?>
 				</div>
 
 				<!-- กลุ่ม 4: ผอ.กลุ่ม -->
@@ -571,31 +562,7 @@ if($arr['tkk1']['enable_comment']){
 					</div>
 				</div>
 
-				<!-- กลุ่ม 2: รักษาการ -->
-				<div id="group2" class="mo-recipient-box" style="display:none;">
-					<div class="small fw-semibold text-success mb-2">
-						เลือกรายชื่อผู้รักษาการ
-					</div>
-					<div class="row g-2">
-					<?php
-					$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-					$res['user'] = $db->select_query("SELECT * FROM " . TB_user . " WHERE odpr='D2' AND status!='2'");
-					while ($arr['user'] = $db->fetch($res['user'])) {
-						$u_id = intval($arr['user']['id']);
-						$u_nm = htmlspecialchars((string)$arr['user']['category_name'], ENT_QUOTES, 'UTF-8');
-					?>
-						<div class="col-12">
-							<label class="mo-recipient-item">
-								<input type="radio" class="form-check-input m-0" name="CATEGORY" value="<?= $u_id ?>" onchange="moHighlightRecipient(this)">
-								<span class="text-success"><?= $u_nm ?></span>
-							</label>
-						</div>
-					<?php
-					}
-					$db->closedb();
-					?>
-					</div>
-				</div>
+				<!-- กลุ่ม 2: (ยุบรวมเข้ากับกลุ่ม 5 แล้ว) -->
 
 				<!-- กลุ่ม 3: เจ้าของเรื่อง -->
 				<div id="group3" class="mo-recipient-box" style="display:none;">

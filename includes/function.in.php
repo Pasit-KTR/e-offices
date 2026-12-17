@@ -3494,6 +3494,59 @@ if (!function_exists('mo_tkk4_format_tabain')) {
 	}
 }
 
+if (!function_exists('mo_active_director_target')) {
+	/**
+	 * ดึงข้อมูลผู้ปฏิบัติหน้าที่ ผอ.สำนักงาน / รักษาราชการแทน ปัจจุบันจาก web_user (ตามที่ตั้งใน user_cpedit)
+	 * ลำดับความสำคัญ: odpr='D2' (รักษาราชการแทน) หรือ odpr='D1' (ปฏิบัติราชการ) -> fallback work='2' AND status='1'
+	 */
+	function mo_active_director_target($conn = null) {
+		global $db;
+		$dbc = ($conn && is_object($conn)) ? $conn : $db;
+		$user_tbl = defined('TB_user') ? TB_user : 'web_user';
+		$row = null;
+		if ($dbc && method_exists($dbc, 'select_query')) {
+			$q1 = $dbc->select_query(
+				"SELECT id, category_name, posit, work, odpr FROM `{$user_tbl}` "
+				. "WHERE odpr IN ('D1','D2') AND status!='2' "
+				. "ORDER BY (CASE WHEN odpr='D2' THEN 0 ELSE 1 END) ASC, id ASC LIMIT 1"
+			);
+			if ($q1) $row = $dbc->fetch($q1);
+			if (!$row || intval($row['id'] ?? 0) <= 0) {
+				$q2 = $dbc->select_query(
+					"SELECT id, category_name, posit, work, odpr FROM `{$user_tbl}` "
+					. "WHERE work='2' AND status='1' ORDER BY id ASC LIMIT 1"
+				);
+				if ($q2) $row = $dbc->fetch($q2);
+			}
+		}
+		if (!$row || intval($row['id'] ?? 0) <= 0) {
+			return array(
+				'id'         => 0,
+				'name'       => '',
+				'posit'      => '',
+				'work'       => '',
+				'odpr'       => '',
+				'is_acting'  => false,
+				'label_type' => 'ผู้อำนวยการ',
+				'role_text'  => 'ปฏิบัติราชการ',
+			);
+		}
+		$odpr = trim((string)($row['odpr'] ?? ''));
+		$work = trim((string)($row['work'] ?? ''));
+		$is_acting = ($odpr === 'D2' || ($odpr !== 'D1' && $work !== '2'));
+		return array(
+			'id'         => intval($row['id']),
+			'name'       => trim((string)($row['category_name'] ?? '')),
+			'posit'      => trim((string)($row['posit'] ?? '')),
+			'work'       => $work,
+			'odpr'       => $odpr,
+			'is_acting'  => $is_acting,
+			'label_type' => $is_acting ? 'รักษาการ' : 'ผู้อำนวยการ',
+			'role_text'  => $is_acting ? 'รักษาราชการแทน' : 'ปฏิบัติราชการ',
+		);
+	}
+}
+
 require_once(dirname(__FILE__) . '/doc_snapshot.in.php');
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>

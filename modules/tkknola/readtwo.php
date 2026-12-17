@@ -245,15 +245,10 @@ function moNolaTwoCheck() {
 						<label for="mo-nola-route" class="form-label fw-semibold text-secondary mb-1">เลือกเสนอต่อ <span class="text-danger">*</span></label>
 						<select name="ROUTE_TARGET" id="mo-nola-route" class="form-select" required>
 							<option value="">-- เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / ส่งคืน --</option>
-							<?php if (!empty($director_list)): ?>
-							<optgroup label="ผู้อำนวยการสำนักงาน">
-								<?php foreach ($director_list as $dr):
-									$is_d2 = ((string)($dr['odpr'] ?? '') === 'D2');
-									$code  = $is_d2 ? '10' : '9';
-									$suf   = $is_d2 ? ' (รักษาการ)' : '';
-								?>
-									<option value="<?= $code; ?>:<?= intval($dr['id']); ?>">ผอ.สำนักงาน — <?= $esc(trim((string)$dr['category_name']) . $suf); ?></option>
-								<?php endforeach; ?>
+							<?php $mo_dir_target = mo_active_director_target($db); ?>
+							<?php if ($mo_dir_target['id'] > 0): ?>
+							<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ (อัตโนมัติ)">
+								<option value="<?= $mo_dir_target['is_acting'] ? '10' : '9'; ?>:<?= intval($mo_dir_target['id']); ?>">ผอ.สำนักงาน / รักษาการ — <?= $esc($mo_dir_target['name'] . ' (' . $mo_dir_target['role_text'] . ')'); ?></option>
 							</optgroup>
 							<?php endif; ?>
 							<?php if (!empty($deputy_list)): ?>

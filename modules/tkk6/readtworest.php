@@ -367,21 +367,19 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 
 						<div class="row g-2 align-items-end pt-2 border-top">
 							<div class="col-12 col-md-7 text-start">
+								<?php $mo_dir_target = mo_active_director_target($db); ?>
 								<div id="mo-director-select-wrap">
-									<label for="mo-director-select" class="form-label fw-semibold text-secondary mb-1">เสนอผู้อำนวยการสำนักงาน / รักษาการ <span class="text-danger">*</span></label>
-									<select name="DIRECTOR_ID" id="mo-director-select" class="form-select">
-										<?php if (count($director_list) !== 1): ?>
-											<option value="">-- เลือกผู้อำนวยการสำนักงาน / รักษาการ --</option>
-										<?php endif; ?>
-										<?php foreach ($director_list as $idx => $dr):
-											$is_act = ((string)($dr['work'] ?? '') !== '2' && (string)($dr['odpr'] ?? '') === 'D2');
-											$dr_prefix = $is_act ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
-										?>
-											<option value="<?= intval($dr['id']); ?>" <?= (count($director_list) === 1 && $idx === 0) ? 'selected' : '' ?>>
-												<?= $dr_prefix; ?> — <?= htmlspecialchars(trim((string)$dr['category_name']), ENT_QUOTES, 'UTF-8'); ?>
-											</option>
-										<?php endforeach; ?>
-									</select>
+									<?php if ($mo_dir_target['id'] > 0): ?>
+										<input type="hidden" name="DIRECTOR_ID" id="mo-director-select" value="<?= intval($mo_dir_target['id']); ?>">
+										<div class="small">
+											<span class="text-muted">จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:</span>
+											<strong class="text-primary ms-1"><?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8'); ?></strong>
+											<span class="badge rounded-pill ms-1 <?= $mo_dir_target['is_acting'] ? 'text-bg-warning' : 'text-bg-primary' ?>"><?= htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8'); ?></span>
+										</div>
+									<?php else: ?>
+										<input type="hidden" name="DIRECTOR_ID" id="mo-director-select" value="">
+										<div class="text-danger small">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+									<?php endif; ?>
 								</div>
 								<div id="mo-owner-return-note" class="text-success fw-semibold" style="display:none;">
 									↩️ ปฏิบัติราชการแทน — ระบบจะส่งผลการพิจารณากลับไปยังเจ้าของเรื่องโดยอัตโนมัติ
@@ -415,14 +413,10 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 								<label for="mo-route-target" class="form-label fw-semibold text-secondary mb-1">เลือกเสนอต่อ <span class="text-danger">*</span></label>
 								<select name="ROUTE_TARGET" id="mo-route-target" class="form-select" required>
 									<option value="">-- เลือกเสนอ ผอ.สำนักงาน / รอง ผอ. / รักษาการ --</option>
-									<?php if (!empty($director_list)): ?>
-									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ">
-										<?php foreach ($director_list as $dr):
-											$is_act = ((string)($dr['work'] ?? '') !== '2' && (string)($dr['odpr'] ?? '') === 'D2');
-											$dr_prefix = $is_act ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน';
-										?>
-											<option value="10:<?= intval($dr['id']); ?>"><?= $dr_prefix; ?> — <?= htmlspecialchars(trim((string)$dr['category_name']), ENT_QUOTES, 'UTF-8'); ?></option>
-										<?php endforeach; ?>
+									<?php $mo_dir_target = mo_active_director_target($db); ?>
+									<?php if ($mo_dir_target['id'] > 0): ?>
+									<optgroup label="ผู้อำนวยการสำนักงาน / รักษาการ (อัตโนมัติ)">
+										<option value="10:<?= intval($mo_dir_target['id']); ?>"><?= $mo_dir_target['is_acting'] ? 'รักษาการ ผอ.สำนักงาน' : 'ผอ.สำนักงาน'; ?> — <?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8'); ?></option>
 									</optgroup>
 									<?php endif; ?>
 									<?php if (!empty($deputy_list)): ?>

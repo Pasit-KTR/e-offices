@@ -59,12 +59,11 @@ if (($_GET['op'] ?? '') == "tkk1_edit" && ($_GET['action'] ?? '') == "edit") {
 		$cur_u = $db->fetch($res['cur_u']);
 		$cur_uid = intval($cur_u['id'] ?? 0);
 
+		$mo_dir_target = mo_active_director_target($db);
 		$groups = array(
 			'1' => array('title' => 'หัวหน้างาน',      'val' => 'หัวหน้างาน',      'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='21' AND status='1' ORDER BY id"),
 			'2' => array('title' => 'ผอ.กลุ่ม',        'val' => 'ผู้อำนวยการกลุ่ม', 'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odgroup='4' AND status='1' ORDER BY id"),
 			'3' => array('title' => 'รองผู้อำนวยการ',  'val' => 'รองผู้อำนวยการ',  'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='3' AND odpr!='D2' AND status!='2' ORDER BY id"),
-			'5' => array('title' => 'ผู้อำนวยการ',     'val' => 'ผู้อำนวยการ',     'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE work='2' AND status='1' ORDER BY id"),
-			'4' => array('title' => 'รักษาการ',        'val' => 'รักษาการ',        'sql' => "SELECT id, category_name FROM " . TB_user . " WHERE odpr='D2' AND status!='2' ORDER BY id"),
 		);
 		foreach ($groups as $gk => $gcfg) {
 			$members = array();
@@ -221,7 +220,7 @@ if (($_GET['op'] ?? '') == "tkk1_edit" && ($_GET['action'] ?? '') == "edit") {
 				<div class="fw-semibold text-secondary small mb-2">1. เลือกตำแหน่งที่ต้องการเสนอ (เลือก 1 รายการ)</div>
 				<div class="row g-2">
 					<?php
-					$order_keys = array('1', '2', '3', '5', '4');
+					$order_keys = array('1', '2', '3');
 					foreach ($order_keys as $idx => $gk):
 						$g = $groups[$gk];
 					?>
@@ -233,11 +232,34 @@ if (($_GET['op'] ?? '') == "tkk1_edit" && ($_GET['action'] ?? '') == "edit") {
 						</div>
 					<?php endforeach; ?>
 					<div class="col-6 col-md-4">
+						<label class="mo-sent-pill" for="chk_gdir">
+							<input type="checkbox" class="form-check-input m-0 mo-sent-chk" name="COMMENT1" id="chk_gdir" value="<?= htmlspecialchars($mo_dir_target['label_type'], ENT_QUOTES, 'UTF-8') ?>" onclick="moSentSelectGroup(this, 'dir')">
+							<span>ผู้อำนวยการ/รักษาการ</span>
+						</label>
+					</div>
+					<div class="col-6 col-md-4">
 						<label class="mo-sent-pill" for="chk_g6">
 							<input type="checkbox" class="form-check-input m-0 mo-sent-chk" name="COMMENT1" id="chk_g6" value="บุคลากรในสำนักงาน" onclick="moSentSelectGroup(this, '6')">
 							<span>บุคลากรในสำนักงาน</span>
 						</label>
 					</div>
+				</div>
+
+				<div id="groupdir" class="mo-sent-box" style="display:none;">
+					<?php if ($mo_dir_target['id'] > 0): ?>
+						<input type="radio" class="d-none" name="CATEGORY" value="<?= intval($mo_dir_target['id']) ?>">
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+							<div>
+								<span class="text-muted">จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:</span>
+								<strong class="text-primary ms-1"><?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8') ?></strong>
+							</div>
+							<span class="badge rounded-pill <?= $mo_dir_target['is_acting'] ? 'text-bg-warning' : 'text-bg-primary' ?>">
+								<?= htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8') ?>
+							</span>
+						</div>
+					<?php else: ?>
+						<div class="text-danger small py-1">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+					<?php endif; ?>
 				</div>
 
 				<?php foreach ($order_keys as $gk): $g = $groups[$gk]; ?>
@@ -346,7 +368,7 @@ function moSentSelectGroup(checkboxEl, groupNum) {
 		}
 	}
 
-	var allGroups = ['group1', 'group2', 'group3', 'group4', 'group5', 'group6'];
+	var allGroups = ['group1', 'group2', 'group3', 'groupdir', 'group6'];
 	for (var g = 0; g < allGroups.length; g++) {
 		var box = document.getElementById(allGroups[g]);
 		if (!box) continue;
