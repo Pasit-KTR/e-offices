@@ -416,10 +416,35 @@ if($arr['tkk1']['enable_comment']){
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$arr['tkk1']['id']."'".mo_tkk1_cmt_visible()." ORDER BY id ");
 	$count=0;
+	$__prev_cmt_sig = null;
+	$__prev_cmt_ts  = 0;
+	$__seen_exec_cmts = array();
 	while($arr['comment'] = $db->fetch($res['comment'])){
+		$__cur_cmt_sig = implode('|', array(
+			trim((string)($arr['comment']['laysen1'] ?? '')),
+			trim((string)($arr['comment']['detail'] ?? '')),
+			trim((string)($arr['comment']['comment'] ?? '')),
+			trim((string)($arr['comment']['comment3'] ?? '')),
+		));
+		$__cur_cmt_ts = intval($arr['comment']['post_date'] ?? 0);
+		$__has_c3 = (trim((string)($arr['comment']['comment3'] ?? '')) !== '');
+		if ($__has_c3) {
+			if (isset($__seen_exec_cmts[$__cur_cmt_sig])) {
+				continue;
+			}
+			$__seen_exec_cmts[$__cur_cmt_sig] = true;
+		} elseif ($__prev_cmt_sig !== null && $__cur_cmt_sig === $__prev_cmt_sig && abs($__cur_cmt_ts - $__prev_cmt_ts) <= 30) {
+			continue;
+		}
+		$__prev_cmt_sig = $__cur_cmt_sig;
+		$__prev_cmt_ts  = $__cur_cmt_ts;
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['comment']['laysen1']."'  ");
 		$arr['user'] = $db->fetch($res['user']);
 		$__tkk1_signer = mo_tkk1_signer_info($arr['comment'], $arr['user']);
+		$__cmt_work = (string)($arr['comment']['work'] ?? '');
+		if ($__cmt_work === '' && trim((string)($arr['comment']['comment3'] ?? '')) !== '') {
+			$__cmt_work = ((string)($arr['user']['work'] ?? '') === '2') ? '4' : '2';
+		}
 ?>
 	<TR class="tkk1-no-break">
 		<TD colspan="2" align="center" class="mo-memo-body tkk1-center">
@@ -434,25 +459,25 @@ if($arr['tkk1']['enable_comment']){
 			<?php }?>
 			<IMG SRC="laysen/<?=htmlspecialchars($__tkk1_signer['laysen'], ENT_QUOTES, 'UTF-8');?>"><br>
 			(<?=($__tkk1_signer['name']);?>)<BR>
-			<?php if($arr['comment']['work']==''){ ?>
+			<?php if($__cmt_work==''){ ?>
 				<?=($__tkk1_signer['posit']);?><BR>
 			<?php }?>
-			<?php if($arr['comment']['work']=='3'){ ?>
+			<?php if($__cmt_work=='3'){ ?>
 				<?=($__tkk1_signer['posit']);?><?=WEB_TITLE;?><BR>
 			<?php }?>
-			<?php if($arr['comment']['work']=='1'){ ?>
+			<?php if($__cmt_work=='1'){ ?>
 				<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?><BR>
 			<?php }?>
-			<?php if(($arr['comment']['work']=='2')AND($__tkk1_signer['working']!='12')){ ?>
+			<?php if(($__cmt_work=='2')AND($__tkk1_signer['working']!='12')){ ?>
 				<?=($__tkk1_signer['posit']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
 			<?php }?>
-			<?php if(($arr['comment']['work']=='2')AND($__tkk1_signer['working']=='12')){ ?>
+			<?php if(($__cmt_work=='2')AND($__tkk1_signer['working']=='12')){ ?>
 				<?=($__tkk1_signer['posit']);?><?=($__tkk1_signer['school']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
 			<?php }?>
-			<?php if($arr['comment']['work']=='4'){ ?>
+			<?php if($__cmt_work=='4'){ ?>
 				<?=($__tkk1_signer['posit']);?><?=WEB_TITLE;?><BR>
 			<?php }?>
-			<?php if($arr['comment']['work']=='5'){ ?>
+			<?php if($__cmt_work=='5'){ ?>
 				<?=($__tkk1_signer['posit']);?><BR><?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?><BR>
 			<?php }?>
 			<font color=blue><?php echo thainumDigit("".ThaiTimeConvert($arr['comment']['post_date'],'','')." " );?></font>

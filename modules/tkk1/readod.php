@@ -60,10 +60,20 @@ function moExecSyncPills()
 </script>
 <script language="JavaScript">
 //******************************************
+var __moExecSubmitted = false;
 function checkregis() {
+	if (__moExecSubmitted) {
+		return false;
+	}
 	if (document.querySelectorAll('.mo-exec-pill input[type="checkbox"]:checked').length === 0) {
 		alert('กรุณาเช็คเลือกสั่งการอย่างน้อย 1 รายการ หรือเลือก กลับไปแก้ไข');
 		return false;
+	}
+	__moExecSubmitted = true;
+	var btn = document.getElementById('moExecSubmitBtn');
+	if (btn) {
+		btn.disabled = true;
+		btn.textContent = '⏳ กำลังบันทึก...';
 	}
 	return true;
 }
@@ -119,16 +129,29 @@ if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit" && isset($_GET['action']) &&
 
 		$_GET['id'] = intval($_GET['id']);
 
-		//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		//ทำการเพิ่มข้อมูลลงดาต้าเบส (ป้องกันการบันทึกซ้ำจาก double-submit ภายใน 30 วินาที)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->add_db(TB_TKK1_COMMENT, array(
-			"tkk1_id"=> $_GET['id'],
-			"detail"=> isset($_POST['DETAIL']) ? $_POST['DETAIL'] : '',
-			"work"=> isset($_POST['WORK']) ? $_POST['WORK'] : '',
-			"comment3"=> $comment3_val,
-			"laysen1"=> isset($_POST['LAYSEN1']) ? $_POST['LAYSEN1'] : '',
-			"post_date"=> TIMESTAMP
-		));
+		$__dup_laysen1 = isset($_POST['LAYSEN1']) ? trim((string)$_POST['LAYSEN1']) : '';
+		$__dup_detail  = isset($_POST['DETAIL']) ? trim((string)$_POST['DETAIL']) : '';
+		$__dup_work    = isset($_POST['WORK']) ? trim((string)$_POST['WORK']) : '';
+		$__last_res = $db->select_query("SELECT laysen1, detail, comment3, work, post_date FROM ".TB_TKK1_COMMENT." WHERE tkk1_id='".$_GET['id']."'".mo_tkk1_cmt_visible()." ORDER BY id DESC LIMIT 1");
+		$__last_row = $__last_res ? $db->fetch($__last_res) : false;
+		$__is_dup_submit = is_array($__last_row)
+			&& trim((string)($__last_row['laysen1'] ?? '')) === $__dup_laysen1
+			&& trim((string)($__last_row['detail'] ?? '')) === $__dup_detail
+			&& trim((string)($__last_row['comment3'] ?? '')) === trim((string)$comment3_val)
+			&& trim((string)($__last_row['work'] ?? '')) === $__dup_work
+			&& abs(TIMESTAMP - intval($__last_row['post_date'] ?? 0)) <= 300;
+		if (!$__is_dup_submit) {
+			$db->add_db(TB_TKK1_COMMENT, array(
+				"tkk1_id"=> $_GET['id'],
+				"detail"=> isset($_POST['DETAIL']) ? $_POST['DETAIL'] : '',
+				"work"=> isset($_POST['WORK']) ? $_POST['WORK'] : '',
+				"comment3"=> $comment3_val,
+				"laysen1"=> isset($_POST['LAYSEN1']) ? $_POST['LAYSEN1'] : '',
+				"post_date"=> TIMESTAMP
+			));
+		}
 		$db->closedb();
 		
 		$ProcessOutput = "<BR><BR>";
@@ -562,8 +585,7 @@ if($arr['tkk1']['enable_comment']){
 		<input type="hidden" name="LAYSEN1" value="<?= htmlspecialchars((string)($arr['user_current']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 <?php if(($arr['user_current']['work'] ?? '') == '2'){ ?>
 		<input type="hidden" name="WORK" value="4">
-<?php } ?>
-<?php if(($arr['user_current']['odpr'] ?? '') == 'D2'){ ?>
+<?php } else { ?>
 		<input type="hidden" name="WORK" value="2">
 <?php } ?>
 		<input type="hidden" name="NAMECOM" value="<?= htmlspecialchars((string)($arr['user_current']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
