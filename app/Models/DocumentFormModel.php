@@ -193,10 +193,10 @@ class DocumentFormModel
 	 */
 	public function getRecipientsGrouped(): array
 	{
-		$wgOrder = function_exists('mo_workgroup_order_sql') ? mo_workgroup_order_sql() : 'id ASC';
-		$wgs = Database::fetchAll("SELECT id, category_name FROM `" . TB_WORKING_CAT . "` WHERE status = '1' ORDER BY {$wgOrder}");
-		$userOrder = function_exists('mo_user_order_sql') ? mo_user_order_sql() : 'level ASC, id ASC';
-		$users = Database::fetchAll("SELECT id, category_name, posit, working FROM `" . TB_user . "` WHERE status = '1' AND level > 1 ORDER BY working ASC, {$userOrder}");
+		$wgOrder = function_exists('mo_workgroup_order_sql') ? mo_workgroup_order_sql('', true) : 'id ASC';
+		$wgs = Database::fetchAll("SELECT id, category_name FROM `" . TB_WORKING_CAT . "` ORDER BY {$wgOrder}");
+		$userOrder = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'level ASC, id ASC';
+		$users = Database::fetchAll("SELECT id, category_name, posit, working FROM `" . TB_user . "` WHERE level > 3 AND status != '2' ORDER BY working ASC, {$userOrder}");
 
 		$byWg = [];
 		foreach ($users as $u) {
