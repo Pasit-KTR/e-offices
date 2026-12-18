@@ -1272,6 +1272,9 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 			echo '<summary class="mo-report-fold__head">รายงานการตรวจราชการ</summary>';
 			echo '<div class="mo-report-fold__body"><div class="row row-cols-1 row-cols-sm-2 g-2">';
 			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=report&amp;file=report&amp;working=' . $__my_wg_id . '">&raquo; ผลการปฏิบัติงานของบุคลากรในกลุ่ม</a></div>';
+			if ((string)($arr['user']['work'] ?? '') === '4' || (string)($arr['user']['odgroup'] ?? '') === '4') {
+				echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-success" href="?name=user&amp;file=unit_head_assign">&raquo; แต่งตั้งหัวหน้างาน</a></div>';
+			}
 			echo '</div></div></details>';
 		}
 	}
