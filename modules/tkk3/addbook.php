@@ -28,9 +28,16 @@ else
 </script>
 <script>
     function checkall(formname,checkname,thestate){
-      var el_collection=eval("document.forms."+formname+"."+checkname)
-      for (c=0;c<el_collection.length;c++)
-      el_collection[c].checked=thestate
+      var form=document.forms[formname];
+      if(!form) return;
+      var el_collection=form.elements[checkname];
+      if(!el_collection) return;
+      if(el_collection.length===undefined){
+        el_collection.checked=thestate;
+      }else{
+        for (var c=0;c<el_collection.length;c++)
+        el_collection[c].checked=thestate;
+      }
     }
  </script>
 <script language="JavaScript">
@@ -339,6 +346,29 @@ else if($_GET['op'] == "tkk3_add"){
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['year'] = $db->select_query("SELECT * FROM ".TB_YEARS_CAT." ORDER BY id DESC LIMIT 1");
 		$arr['year'] = $db->fetch($res['year']);
+
+		// ดึงกลุ่มงานและบุคลากรโดยเรียงลำดับตามหน้า user_cp (รวมผู้อำนวยการสำนักงาน และกลุ่มรองผู้อำนวยการสำนักงาน)
+		$wg_map = array();
+		$wg_order_sql = function_exists('mo_workgroup_order_sql') ? mo_workgroup_order_sql('', true) : 'id ASC';
+		$res_wg = $db->select_query("SELECT id, category_name FROM `" . TB_WORKING_CAT . "` ORDER BY {$wg_order_sql}");
+		while ($res_wg && ($w = $db->fetch($res_wg))) {
+			$wg_map[intval($w['id'])] = trim((string)$w['category_name']);
+		}
+		$user_order_sql = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'level ASC, id ASC';
+		$res_u = $db->select_query("SELECT id, category_name, working FROM `" . TB_user . "` WHERE level>3 AND status!='2' ORDER BY working ASC, {$user_order_sql}");
+		$by_wg = array();
+		while ($res_u && ($u = $db->fetch($res_u))) {
+			$wid = intval($u['working'] ?? 0);
+			$by_wg[$wid][] = $u;
+		}
+		$db->closedb ();
+
+		$tkk3_groups = array();
+		foreach ($wg_map as $wid => $wname) {
+			if (empty($by_wg[$wid])) continue;
+			$tkk3_groups[] = array('id' => $wid, 'name' => $wname, 'members' => $by_wg[$wid]);
+			unset($by_wg[$wid]);
+		}
 		?>
 <FORM NAME="myform" METHOD=POST ACTION="?name=tkk3&file=addbook&op=tkk3_add&action=add" enctype="multipart/form-data" id="myform">
 <center><B>ระบบส่งหนังสือราชการภายใน</B></center>
@@ -372,13 +402,10 @@ $oFCKeditor->Create() ;
 	<select NAME="NAMECOM">
  <option></option>
  <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE status='1' ORDER BY id ");
-while ($arr['category'] = $db->fetch($res['category'])){
-	   echo "<option value=\"".$arr['category']['category_name']."\"";
-	   echo ">".$arr['category']['category_name']."</option>";
+foreach ($tkk3_groups as $g) {
+	$gname_esc = htmlspecialchars($g['name'], ENT_QUOTES, 'UTF-8');
+	echo "<option value=\"{$gname_esc}\">{$gname_esc}</option>";
 }
-$db->closedb ();
 ?>
 </select>
 	</td>
@@ -390,34 +417,33 @@ $db->closedb ();
 <tr>
 <td>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['category'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT."  WHERE status='1' or status='2' ORDER by id ");
-		while ($arr['category'] = $db->fetch($res['category'])){
+foreach ($tkk3_groups as $g) {
+	$gid = intval($g['id']);
+	$gname_esc = htmlspecialchars($g['name'], ENT_QUOTES, 'UTF-8');
 ?>
-<font color=blue><B><u><input type="checkbox"  onclick="myoffice(this.checked, '<?=$arr['category']['id'];?>')" /><?=$arr['category']['category_name'];?></u></B></font><BR>
-<div id="group<?=$arr['category']['id'];?>" style="display:none;">
-<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',true)">เลือกทั้งหมด</a>  &nbsp;&nbsp;
-<a href="javascript:checkall('myform','v<?=$arr['category']['id'];?>',false)">เอาออกทั้งหมด</a> <BR>
+<font color=blue><B><u><input type="checkbox"  onclick="myoffice(this.checked, '<?=$gid;?>')" /><?=$gname_esc;?></u></B></font><BR>
+<div id="group<?=$gid;?>" style="display:none;">
+<a href="javascript:checkall('myform','v<?=$gid;?>',true)">เลือกทั้งหมด</a>  &nbsp;&nbsp;
+<a href="javascript:checkall('myform','v<?=$gid;?>',false)">เอาออกทั้งหมด</a> <BR>
 <TABLE WIDTH="650" align="center" bgcolor="#FFFFcd" border=0 cellspacing="0" cellpadding="0">
 <tr>
 <?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE working='".$arr['category']['id']."' and status='1' ORDER BY id  ");
-while ($arr['user'] = $db->fetch($res['user'])){
+	$count = 0;
+	foreach ($g['members'] as $u) {
+		$uid = intval($u['id']);
+		$uname_esc = htmlspecialchars((string)$u['category_name'], ENT_QUOTES, 'UTF-8');
 ?>
 <td width="30%"  valign="top">
-<input type="checkbox" name="CATEGORY[]"  id="v<?=$arr['category']['id'];?>"  value="<?=$arr['user']['id'];?>"><b> <?=$arr['user']['category_name'];?></b>
+<input type="checkbox" name="CATEGORY[]"  id="v<?=$gid;?>"  value="<?=$uid;?>"><b> <?=$uname_esc;?></b>
 <?php 
-$count++;
-
-if (($count%3) == 0) { echo "<TR><TD></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-?>
-<?php 
-}
-$db->closedb ();
+		$count++;
+		if (($count % 3) == 0) {
+			echo "</TD></TR><tr>";
+			$count = 0;
+		} else {
+			echo "</TD>";
+		}
+	}
 ?>
     </tr>
   </table>
