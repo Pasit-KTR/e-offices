@@ -78,6 +78,13 @@ if (!class_exists('FCKeditor')) {
 				'height'              => $h_num,
 				'width'               => '100%',
 				'menubar'             => 'file edit view insert format table tools',
+				'menu'                => array(
+					'table' => array(
+						'title' => 'Table',
+						'items' => 'inserttable | cell row column | advtablesort | tableprops deletetable | tablealignleft tablealigncenter tablealignright',
+					),
+				),
+				'table_toolbar'       => 'tableprops tabledelete | tblalignleft tblaligncenter tblalignright | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol',
 				'contextmenu'         => false,
 				'plugins'             => 'advlist autolink lists link charmap preview searchreplace visualblocks code fullscreen insertdatetime table wordcount',
 				'toolbar'             => 'undo redo | fontfamily fontsize lineheight | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | firstindent outdent indent | bullist numlist | table link charmap hr | searchreplace fullscreen code',
@@ -546,6 +553,34 @@ if (!class_exists('FCKeditor')) {
 				. 'ed.dom.setStyle(tbl,"margin-right","auto");'
 				. '}'
 				. '};'
+				. 'var findActiveTable=function(){'
+				. 'var node=ed.selection.getNode();'
+				. 'var tbl=node?ed.dom.getParent(node,"table"):null;'
+				. 'if(!tbl){var selT=ed.dom.select("table[data-mce-selected]");if(selT&&selT.length)tbl=selT[0];}'
+				. 'return tbl;'
+				. '};'
+				. 'var tblAlignItems=['
+				. '{menuId:"tablealignleft",btnId:"tblalignleft",text:"จัดตารางชิดซ้าย",icon:"align-left",align:"left"},'
+				. '{menuId:"tablealigncenter",btnId:"tblaligncenter",text:"จัดตารางกึ่งกลาง",icon:"align-center",align:"center"},'
+				. '{menuId:"tablealignright",btnId:"tblalignright",text:"จัดตารางชิดขวา",icon:"align-right",align:"right"}'
+				. '];'
+				. 'var registerTblAlign=function(item){'
+				. 'var doAlign=function(){'
+				. 'var tbl=findActiveTable();'
+				. 'if(!tbl)return;'
+				. 'ed.undoManager.transact(function(){applyTableAlign(tbl,item.align);});'
+				. 'sync();ed.nodeChanged();'
+				. '};'
+				. 'var setupState=function(api){'
+				. 'var upd=function(){if(api.setEnabled)api.setEnabled(!!findActiveTable());};'
+				. 'upd();'
+				. 'ed.on("NodeChange",upd);'
+				. 'return function(){ed.off("NodeChange",upd);};'
+				. '};'
+				. 'ed.ui.registry.addMenuItem(item.menuId,{text:item.text,icon:item.icon,onAction:doAlign,onSetup:setupState});'
+				. 'ed.ui.registry.addButton(item.btnId,{tooltip:item.text,icon:item.icon,onAction:doAlign,onSetup:setupState});'
+				. '};'
+				. 'for(var tai=0;tai<tblAlignItems.length;tai++)registerTblAlign(tblAlignItems[tai]);'
 				. 'ed.on("BeforeExecCommand",function(e){'
 				. 'if(!e||!Object.prototype.hasOwnProperty.call(alignCmdMap,e.command))return;'
 				. 'var alignVal=alignCmdMap[e.command];'
