@@ -19,7 +19,10 @@ function mo_sec_send_headers() {
 	header('X-Content-Type-Options: nosniff');
 	header('Referrer-Policy: strict-origin-when-cross-origin');
 	header('Permissions-Policy: geolocation=(self), camera=(), microphone=()');
-	if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')) {
+	$is_https = function_exists('mo_is_https')
+		? mo_is_https()
+		: ((!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'));
+	if ($is_https) {
 		header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 	}
 }
@@ -152,7 +155,7 @@ function mo_sec_save_config($in) {
 function mo_sec_audit_log($event, $actor = '', $detail = '', $role = '', $level = '', $extra = array()) {
 	$ev = trim((string)$event);
 	if ($level === '') {
-		if (in_array($ev, array('account_locked', 'upload_blocked', 'access_denied'), true)) {
+		if (in_array($ev, array('account_locked', 'upload_blocked', 'access_denied', 'csrf_blocked'), true)) {
 			$level = 'SECURITY';
 		} elseif (in_array($ev, array('login_fail'), true)) {
 			$level = 'WARN';
@@ -167,7 +170,7 @@ function mo_sec_audit_log($event, $actor = '', $detail = '', $role = '', $level 
 	$ua = substr(trim((string)($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 200);
 	$uri = (string)($_SERVER['REQUEST_URI'] ?? '');
 	// กรองค่า sensitive ออกจาก query string (ถ้ามี)
-	$uri = preg_replace('/([?&](?:password|pwd|pass|token|pin)=)[^&]*/i', '$1[REDACTED]', $uri);
+	$uri = preg_replace('/([?&](?:password|pwd|pass|token|pin|csrf)=)[^&]*/i', '$1[REDACTED]', $uri);
 
 	$entry = array(
 		'ts'      => date('c', $now),
@@ -541,3 +544,134 @@ function mo_staff_is_admin_id($uid) {
 	if ($i <= 0) return false;
 	return in_array($i, mo_staff_admin_ids(), true);
 }
+
+/**
+ * ตรวจสอบว่าเป็นคำขอแบบ JSON / AJAX หรือไม่
+ */
+function mo_sec_is_json_request() {
+	if (($_GET['mo_ajax'] ?? '') === '1') return true;
+	if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') return true;
+	if (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false) return true;
+	$script = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+	return in_array($script, array('telegram_auth.php', 'social_auth.php', 'apply_stamp.php', 'stamp_info.php', 'tkk1_ref_lookup.php'), true);
+}
+
+/**
+ * ตรวจสอบ Origin / Referer ให้ตรงกับ Host ของเว็บไซต์นี้ (ป้องกัน Cross-Site Request Forgery)
+ */
+function mo_sec_same_origin_ok() {
+	$raw_host = trim((string)($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '')));
+	if ($raw_host === '') return true;
+	$cur_host = parse_url('http://' . $raw_host, PHP_URL_HOST);
+	if (!is_string($cur_host) || $cur_host === '') return true;
+	$cur_host = strtolower($cur_host);
+
+	if (!empty($_SERVER['HTTP_ORIGIN'])) {
+		$origin = trim((string)$_SERVER['HTTP_ORIGIN']);
+		if (strtolower($origin) === 'null') return false;
+		$oh = parse_url($origin, PHP_URL_HOST);
+		return is_string($oh) && strtolower($oh) === $cur_host;
+	}
+	if (!empty($_SERVER['HTTP_REFERER'])) {
+		$rh = parse_url((string)$_SERVER['HTTP_REFERER'], PHP_URL_HOST);
+		if (is_string($rh) && $rh !== '') {
+			return strtolower($rh) === $cur_host;
+		}
+	}
+	return true;
+}
+
+/**
+ * ปฏิเสธคำขอที่ละเมิด CSRF พร้อมบันทึก Audit Log
+ */
+function mo_sec_csrf_reject($reason, $http_code = 403) {
+	$role  = 'guest';
+	$actor = 'guest';
+	if (!empty($_SESSION['admin_user'])) {
+		$role  = 'admin';
+		$actor = (string)$_SESSION['admin_user'];
+	} elseif (!empty($_SESSION['user_user'])) {
+		$role  = 'user';
+		$actor = (string)$_SESSION['user_user'];
+	} elseif (!empty($_SESSION['usersch_user'])) {
+		$role  = 'school';
+		$actor = (string)$_SESSION['usersch_user'];
+	}
+	mo_sec_audit_log('csrf_blocked', $actor, $reason, $role, 'SECURITY');
+
+	while (ob_get_level() > 0) {
+		@ob_end_clean();
+	}
+	if (!headers_sent()) {
+		http_response_code(intval($http_code));
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+	}
+	if (mo_sec_is_json_request()) {
+		if (!headers_sent()) {
+			header('Content-Type: application/json; charset=UTF-8');
+		}
+		echo json_encode(array('ok' => false, 'error' => (string)$reason), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		exit();
+	}
+	if (!headers_sent()) {
+		header('Content-Type: text/html; charset=UTF-8');
+	}
+	$msg_js = json_encode((string)$reason, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+	echo '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>403 Forbidden</title></head><body>';
+	echo '<script type="text/javascript">alert(' . $msg_js . ');history.back();</script>';
+	echo '</body></html>';
+	exit();
+}
+
+/**
+ * Global CSRF Guard สำหรับคำขอ POST ทั้งระบบ
+ * - ทุกคำขอ POST ต้องผ่านการตรวจ Same-Origin (Origin/Referer)
+ * - คำขอ POST ขณะเข้าสู่ระบบต้องมี CSRF token ที่ถูกต้อง (mo_csrf / csrf_token / X-CSRF-Token / mo_token)
+ */
+function mo_sec_enforce_csrf() {
+	if (PHP_SAPI === 'cli') return;
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') return;
+	if (session_status() !== PHP_SESSION_ACTIVE) return;
+
+	if (!mo_sec_same_origin_ok()) {
+		mo_sec_csrf_reject('ข้ามโดเมน (Origin/Referer ไม่ตรงกับเว็บไซต์นี้)', 403);
+	}
+
+	$is_authed = !empty($_SESSION['admin_user']) || !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']);
+	if (!$is_authed) return;
+
+	// กรณีอัปโหลดไฟล์ใหญ่เกิน post_max_size จน PHP ล้าง $_POST และ $_FILES
+	if (empty($_POST) && empty($_FILES) && intval($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+		$script = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+		if ($script === 'apply_stamp.php') {
+			return;
+		}
+		mo_sec_csrf_reject('ขนาดข้อมูลที่ส่งเกินกว่าที่เซิร์ฟเวอร์กำหนด (post_max_size)', 413);
+	}
+
+	$candidates = array(
+		$_POST['mo_csrf'] ?? '',
+		$_POST['csrf_token'] ?? '',
+		$_SERVER['HTTP_X_CSRF_TOKEN'] ?? '',
+	);
+	if (function_exists('mo_csrf_ok')) {
+		foreach ($candidates as $cand) {
+			if (is_string($cand) && $cand !== '' && mo_csrf_ok($cand)) {
+				return;
+			}
+		}
+	}
+
+	// รองรับฟอร์มเดิมที่ใช้ one-time form token (mo_token) โดยไม่ consume ทิ้ง เพื่อให้โมดูลปลายทางตรวจซ้ำได้
+	if (!empty($_POST['mo_token']) && is_string($_POST['mo_token']) && !empty($_SESSION['mo_form_token']) && is_array($_SESSION['mo_form_token'])) {
+		$tok = $_POST['mo_token'];
+		foreach ($_SESSION['mo_form_token'] as $expected) {
+			if (is_string($expected) && $expected !== '' && hash_equals($expected, $tok)) {
+				return;
+			}
+		}
+	}
+
+	mo_sec_csrf_reject('โทเคนความปลอดภัย (CSRF) ไม่ถูกต้องหรือหมดอายุ กรุณารีเฟรชหน้าเว็บแล้วลองใหม่อีกครั้ง', 403);
+}
+

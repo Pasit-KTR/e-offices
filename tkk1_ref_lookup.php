@@ -1,16 +1,14 @@
 <?php
-ini_set('session.cookie_httponly', 1);
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-session_name('MO2570');
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 
 require_once("mainfile.php");
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-if (empty($_SESSION['user_user']) && empty($_SESSION['admin_user']) && empty($_SESSION['usersch_user'])) {
+$__auth = function_exists('mo_verify_any_login_silent') ? mo_verify_any_login_silent() : array('ok' => false);
+if (empty($__auth['ok'])) {
 	http_response_code(401);
 	echo json_encode(array('ok' => false, 'error' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน'), JSON_UNESCAPED_UNICODE);
 	exit();

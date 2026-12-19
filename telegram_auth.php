@@ -1,6 +1,6 @@
 <?php
-session_name('MO2570');
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 require_once('mainfile.php');
 
 header('Content-Type: application/json; charset=utf-8');

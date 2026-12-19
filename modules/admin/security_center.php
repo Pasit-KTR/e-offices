@@ -384,7 +384,11 @@ mo_ui_alert($mo_err, 'danger');
 				<div class="mb-3 small">
 					<div class="fw-semibold mb-1">1. สำรองฐานข้อมูลปี พ.ศ. <?=mo_e(MO_ACTIVE_YEAR);?> (<code><?=mo_e(DB_NAME);?></code>)</div>
 					<p class="text-muted mb-2">ดาวน์โหลดไฟล์ `.sql` ครบทุกตารางเก็บไว้บนเครื่องหรือ External Drive เพื่อป้องกันข้อมูลสูญหาย</p>
-					<a href="backup_db.php?csrf=<?=urlencode($csrf_dl);?>" class="btn btn-success btn-sm fw-semibold">💾 ดาวน์โหลดไฟล์สำรองฐานข้อมูล (.sql)</a>
+					<form method="post" action="backup_db.php" class="m-0">
+						<input type="hidden" name="mo_csrf" value="<?=mo_e($csrf_dl);?>">
+						<button type="submit" class="btn btn-success btn-sm fw-semibold">💾 ดาวน์โหลดไฟล์สำรองฐานข้อมูล (.sql)</button>
+					</form>
+					<div class="form-text mt-1">ต้องยืนยัน Admin PIN ระดับ 2 ก่อนดาวน์โหลด</div>
 				</div>
 				<hr>
 				<div class="small">

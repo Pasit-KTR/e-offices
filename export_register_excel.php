@@ -1,11 +1,6 @@
 <?php
-ini_set('session.cookie_httponly', 1);
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-	ini_set('session.cookie_secure', 1);
-}
-session_name('MO2570');
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 
 require_once("mainfile.php");
 require_once("includes/xlsx_writer.in.php");
@@ -17,20 +12,45 @@ if (empty($_SESSION['user_user']) && empty($_SESSION['admin_user'])) {
 	exit();
 }
 
-$isAdmin = !empty($_SESSION['admin_user']);
-$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$__admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+$__user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $__admin_db;
 
-$curUser = [];
-if (!empty($_SESSION['user_user'])) {
-	if (function_exists('mo_current_staff_user')) {
-		$curUser = mo_current_staff_user($_SESSION['user_user']) ?: [];
-	}
-	if (empty($curUser)) {
-		$uEsc = mysql_real_escape_string((string)$_SESSION['user_user']);
-		$qU = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$uEsc}' LIMIT 1");
-		$curUser = ($qU ? $db->fetch($qU) : null) ?: [];
+$isAdmin = false;
+if (!empty($_SESSION['admin_user']) && !empty($_SESSION['admin_pwd'])) {
+	$db->connectdb($__admin_db, DB_USERNAME, DB_PASSWORD);
+	$__au = mysql_real_escape_string((string)$_SESSION['admin_user']);
+	$__ap = mysql_real_escape_string((string)$_SESSION['admin_pwd']);
+	$__ra = $db->select_query("SELECT id FROM " . TB_ADMIN . " WHERE username='{$__au}' AND password='{$__ap}' AND username<>'' LIMIT 1");
+	$__ar = $__ra ? $db->fetch($__ra) : null;
+	if ($__ar && !empty($__ar['id'])) {
+		$isAdmin = true;
+	} elseif (function_exists('mo_staff_is_admin_id')) {
+		$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
+		$__rs = $db->select_query("SELECT id FROM " . TB_user . " WHERE username='{$__au}' AND password='{$__ap}' AND username<>'' AND status<>'2' LIMIT 1");
+		$__sr = $__rs ? $db->fetch($__rs) : null;
+		if ($__sr && !empty($__sr['id']) && mo_staff_is_admin_id($__sr['id'])) {
+			$isAdmin = true;
+		}
 	}
 }
+
+$curUser = [];
+if (!empty($_SESSION['user_user']) && !empty($_SESSION['user_pwd'])) {
+	$db->connectdb($__user_db, DB_USERNAME, DB_PASSWORD);
+	$uEsc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$pEsc = mysql_real_escape_string((string)$_SESSION['user_pwd']);
+	$qU = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$uEsc}' AND password='{$pEsc}' AND username<>'' AND status<>'2' LIMIT 1");
+	$curUser = ($qU ? $db->fetch($qU) : null) ?: [];
+}
+
+if (!$isAdmin && empty($curUser['id'])) {
+	http_response_code(403);
+	header('Content-Type: text/plain; charset=utf-8');
+	echo 'กรุณาเข้าสู่ระบบก่อนดาวน์โหลดเอกสาร';
+	exit();
+}
+
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
 $uid     = intval($curUser['id'] ?? 0);
 $uname   = trim((string)($curUser['category_name'] ?? ''));

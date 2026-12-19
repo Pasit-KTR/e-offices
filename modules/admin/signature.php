@@ -1,6 +1,6 @@
 <?php 
-session_name('MO2570'); //own session cookie: /2569 and /2570 share the domain
-session_start();
+require_once dirname(__DIR__, 2) . '/includes/session.in.php';
+mo_session_start();
 ?>
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "http://www.w3.org/TR/html4/frameset.dtd">
 <HTML>

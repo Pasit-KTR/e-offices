@@ -1,12 +1,7 @@
 <?php
 // บันทึกไฟล์ PDF ที่ประทับตรารับหนังสือแล้ว (ใช้เลขทะเบียนรับและวันเวลาที่ Commit จริงในฐานข้อมูล)
-if (session_status() === PHP_SESSION_NONE) {
-	ini_set('session.cookie_httponly', 1);
-	ini_set('session.cookie_samesite', 'Lax');
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-	session_name('MO2570');
-	@session_start();
-}
+require_once dirname(__DIR__, 2) . '/includes/session.in.php';
+mo_session_start();
 $GLOBALS['MO_NO_DATA_REWRITE'] = true;
 chdir(dirname(__DIR__, 2));
 require_once 'mainfile.php';
@@ -16,11 +11,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 	mo_tkk2_json_response(array('ok' => false, 'error' => 'Method not allowed'), 405);
 }
 
-if (empty($_SESSION['user_user']) && empty($_SESSION['usersch_user']) && empty($_SESSION['admin_user'])) {
+$__auth = function_exists('mo_verify_any_login_silent') ? mo_verify_any_login_silent() : array('ok' => false, 'role' => '');
+if (empty($__auth['ok'])) {
 	mo_tkk2_json_response(array('ok' => false, 'error' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน'), 403);
 }
 
-if (function_exists('mo_is_saraban_open') && !mo_is_saraban_open() && empty($_SESSION['admin_user'])) {
+if (function_exists('mo_is_saraban_open') && !mo_is_saraban_open() && ($__auth['role'] ?? '') !== 'admin') {
 	mo_tkk2_json_response(array('ok' => false, 'error' => 'ระบบปิดการบันทึกข้อมูลแล้ว เปิดให้ดูข้อมูลได้อย่างเดียว'), 403);
 }
 

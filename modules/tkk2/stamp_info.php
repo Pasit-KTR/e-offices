@@ -1,18 +1,14 @@
 <?php
 // คืนข้อมูลเลขทะเบียนรับถัดไป + วันที่/เวลาปัจจุบัน (พ.ศ.) สำหรับประทับตรารับหนังสืออัตโนมัติ
-if (session_status() === PHP_SESSION_NONE) {
-	ini_set('session.cookie_httponly', 1);
-	ini_set('session.cookie_samesite', 'Lax');
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-	session_name('MO2570');
-	@session_start();
-}
+require_once dirname(__DIR__, 2) . '/includes/session.in.php';
+mo_session_start();
 $GLOBALS['MO_NO_DATA_REWRITE'] = true;
 chdir(dirname(__DIR__, 2));
 require_once 'mainfile.php';
 require_once __DIR__ . '/_tkk2_helpers.php';
 
-if (empty($_SESSION['user_user']) && empty($_SESSION['usersch_user']) && empty($_SESSION['admin_user'])) {
+$__auth = function_exists('mo_verify_any_login_silent') ? mo_verify_any_login_silent() : array('ok' => false);
+if (empty($__auth['ok'])) {
 	mo_tkk2_json_response(array('ok' => false, 'error' => 'unauthorized'), 403);
 }
 

@@ -1,10 +1,7 @@
 <?php
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
-ini_set('session.cookie_httponly', 1);
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-session_name('MO2570'); //own session cookie: /2569 and /2570 share the domain
-session_start();
+require_once dirname(__DIR__) . '/includes/session.in.php';
+mo_session_start();
 
 	function generateCode($characters) {
 		/* list all possible characters, similar looking characters and vowels have been removed */

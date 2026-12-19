@@ -1381,6 +1381,65 @@ function mo_require_any_login() {
 	exit();
 }
 
+/**
+ * ตรวจสอบสิทธิ์การเข้าสู่ระบบกับฐานข้อมูลจริงโดยไม่ redirect/echo HTML (เหมาะสำหรับ JSON/API endpoints)
+ * คืนค่า array('ok' => bool, 'role' => 'user'|'school'|'admin'|'', 'id' => int)
+ */
+function mo_verify_any_login_silent() {
+	global $db;
+	$res_empty = array('ok' => false, 'role' => '', 'id' => 0);
+	if (!isset($db) || !is_object($db)) return $res_empty;
+
+	$admin_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('AUTH_DB_NAME') ? AUTH_DB_NAME : DB_NAME);
+	$user_db  = function_exists('mo_user_auth_db') ? mo_user_auth_db() : $admin_db;
+
+	$db->connectdb($user_db, DB_USERNAME, DB_PASSWORD);
+	$uu = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
+	$up = mysql_real_escape_string((string)($_SESSION['user_pwd'] ?? ''));
+	if ($uu !== '' && $up !== '') {
+		$res = $db->select_query("SELECT id FROM " . TB_user . " WHERE username='$uu' AND password='$up' AND username<>'' AND status<>'2' LIMIT 1");
+		$arr = $res ? $db->fetch($res) : false;
+		if ($arr && !empty($arr['id'])) {
+			if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			return array('ok' => true, 'role' => 'user', 'id' => intval($arr['id']));
+		}
+	}
+
+	$su = mysql_real_escape_string((string)($_SESSION['usersch_user'] ?? ''));
+	$sp = mysql_real_escape_string((string)($_SESSION['usersch_pwd'] ?? ''));
+	if ($su !== '' && $sp !== '') {
+		$res = $db->select_query("SELECT id FROM " . TB_usersch . " WHERE username='$su' AND password='$sp' AND username<>'' AND status<>'2' LIMIT 1");
+		$arr = $res ? $db->fetch($res) : false;
+		if ($arr && !empty($arr['id'])) {
+			if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			return array('ok' => true, 'role' => 'school', 'id' => intval($arr['id']));
+		}
+	}
+
+	$db->connectdb($admin_db, DB_USERNAME, DB_PASSWORD);
+	$au = mysql_real_escape_string((string)($_SESSION['admin_user'] ?? ''));
+	$ap = mysql_real_escape_string((string)($_SESSION['admin_pwd'] ?? ''));
+	if ($au !== '' && $ap !== '') {
+		$res = $db->select_query("SELECT id FROM " . TB_ADMIN . " WHERE username='$au' AND password='$ap' AND username<>'' LIMIT 1");
+		$arr = $res ? $db->fetch($res) : false;
+		if ($arr && !empty($arr['id'])) {
+			if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			return array('ok' => true, 'role' => 'admin', 'id' => intval($arr['id']));
+		}
+	}
+
+	if ($au !== '' && $ap !== '' && function_exists('mo_find_staff_admin')) {
+		$row_sa = mo_find_staff_admin($_SESSION['admin_user'] ?? '', $_SESSION['admin_pwd'] ?? '');
+		if ($row_sa && !empty($row_sa['id'])) {
+			if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			return array('ok' => true, 'role' => 'admin', 'id' => intval($row_sa['id']));
+		}
+	}
+
+	if ($admin_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	return $res_empty;
+}
+
 function mo_csrf_token() {
 	if (empty($_SESSION['mo_csrf_token']) || !is_string($_SESSION['mo_csrf_token'])) {
 		if (function_exists('random_bytes')) {

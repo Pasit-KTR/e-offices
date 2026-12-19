@@ -188,6 +188,11 @@ if (!defined('APP_VERSION')) define('APP_VERSION', trim(@file_get_contents(dirna
 
 $db = New DB();
 
+// เริ่มต้น CSRF token ไว้ใน session ก่อนที่จะมีการปิด session หรือ flush output buffer
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE && function_exists('mo_csrf_token')) {
+	mo_csrf_token();
+}
+
 // ตรวจสอบ Idle Session Timeout ฝั่งเซิร์ฟเวอร์ (30 นาที)
 if (function_exists('mo_enforce_session_idle_timeout')) {
 	mo_enforce_session_idle_timeout();
@@ -196,6 +201,11 @@ if (function_exists('mo_enforce_session_idle_timeout')) {
 // บันทึก Audit Log รายเดือนอัตโนมัติ (audit_log/YYMM.log รูปแบบ JSON Lines มาตรฐานสากล)
 if (function_exists('mo_sec_audit_log_request')) {
 	mo_sec_audit_log_request();
+}
+
+// ป้องกัน CSRF ทุกคำขอ POST อัตโนมัติ (ตรวจ Same-Origin และโทเคนความปลอดภัย)
+if (function_exists('mo_sec_enforce_csrf')) {
+	mo_sec_enforce_csrf();
 }
 
 ?>

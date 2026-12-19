@@ -1,22 +1,31 @@
 <?php
-ini_set('session.cookie_httponly', 1);
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-session_name('MO2570');
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 
 require_once("mainfile.php");
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+	http_response_code(405);
+	header('Content-Type: text/plain; charset=UTF-8');
+	echo 'กรุณาดาวน์โหลดไฟล์สำรองฐานข้อมูลผ่านปุ่มในหน้า Admin Security Center';
+	exit();
+}
+
 if (empty($_SESSION['admin_user']) || empty($_SESSION['admin_pwd'])) {
-	header('HTTP/1.1 403 Forbidden');
+	http_response_code(403);
+	header('Content-Type: text/plain; charset=UTF-8');
 	echo 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น';
 	exit();
 }
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
+if (function_exists('mo_require_admin_pin')) {
+	mo_require_admin_pin(2);
+}
 
-$tok = trim((string)($_GET['csrf'] ?? ''));
-if ($tok === '' || !hash_equals(mo_csrf_token(), $tok)) {
-	header('HTTP/1.1 403 Forbidden');
+$tok = (string)($_POST['mo_csrf'] ?? ($_POST['csrf_token'] ?? ''));
+if ($tok === '' || !function_exists('mo_csrf_ok') || !mo_csrf_ok($tok)) {
+	http_response_code(403);
+	header('Content-Type: text/plain; charset=UTF-8');
 	echo 'Token ไม่ถูกต้อง กรุณากดจากหน้า Admin Security Center';
 	exit();
 }

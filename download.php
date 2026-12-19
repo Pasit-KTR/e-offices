@@ -3,12 +3,8 @@
 //(tkk1, tkk2, tkk6, car, approval, tkknola) and the signatures (laysen). Each folder's .htaccess rewrites the
 //request, so the links in the pages do not change. Signed-in admins, staff and schools only; the confidential
 //registers (data/lab, data/sent, data/sang) as in GETMODULE (SEC-041).
-ini_set('session.cookie_httponly', 1); //SEC-028
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-session_cache_limiter('nocache'); //a refusal or a confidential file must not stay in a shared PC's browser cache
-session_name('MO2570'); //own session cookie: /2569 and /2570 share the domain
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start('nocache');
 require_once("mainfile.php");
 
 function DataRefuse($code, $text){
@@ -37,14 +33,29 @@ if (stripos($rel, 'data/') === 0 && defined('DATA_DIR') && DATA_DIR !== '') {
 		$candidate_rel = $year_rel;
 	}
 }
+$norm_rel = ltrim(str_replace('\\', '/', $candidate_rel), '/');
+$rel_seg = ($norm_rel !== '') ? explode('/', $norm_rel) : array();
+if (empty($rel_seg)) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+foreach ($rel_seg as $s) {
+	if ($s === '' || $s === '.' || $s === '..') DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+}
+$rel_seg_lc = array_map('strtolower', $rel_seg);
+$top = $rel_seg_lc[0];
+$is_data_root = ($top === 'data' || (bool)preg_match('/^data25[0-9]{2}$/', $top));
+$folder = ($is_data_root && count($rel_seg_lc) > 2) ? $rel_seg_lc[1] : '';
+if (!(($is_data_root && $folder !== '') || (count($rel_seg_lc) === 2 && in_array($top, array('tkk1','tkk2','tkk6','car','approval','tkknola','laysen'), true)))) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+
+$allowed_base = $root ? realpath($root . DIRECTORY_SEPARATOR . $rel_seg[0]) : false;
 $path = realpath($candidate_rel);
-if (!$root || !$path || strpos($path, $root.DIRECTORY_SEPARATOR) !== 0 || !is_file($path)) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
-//the folders as they are on disk, not as typed: Windows also opens LAB, lab. and "lab " as lab
-$seg = explode(DIRECTORY_SEPARATOR, strtolower(substr($path, strlen($root) + 1)));
-$top = $seg[0];
-$is_data_root = ($top == 'data' || preg_match('/^data25[0-9]{2}$/', $top));
-$folder = ($is_data_root && count($seg) > 2) ? $seg[1] : '';
-if (!(($is_data_root && $folder !== '') || (count($seg) == 2 && in_array($top, array('tkk1','tkk2','tkk6','car','approval','tkknola','laysen'))))) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+if (!$root || !$allowed_base || !$path || strpos($path, $allowed_base . DIRECTORY_SEPARATOR) !== 0 || !is_file($path)) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+$real_sub_seg = explode(DIRECTORY_SEPARATOR, strtolower(substr($path, strlen($allowed_base) + 1)));
+if ($is_data_root) {
+	$folder = (count($real_sub_seg) > 1) ? $real_sub_seg[0] : '';
+	if ($folder === '') DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+} elseif (count($real_sub_seg) !== 1) {
+	DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+}
+
 //never .htaccess, the PHP stubs or a Windows short name (HTACCE~1), whatever Apache's own rules are
 foreach (array(basename($rel), basename($path)) as $name) if ($name[0] == '.' || strpos($name, '~') !== false || preg_match('/\.(php\d?|phtml|pht|phar)(\.|$)/i', $name)) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
 
@@ -90,6 +101,16 @@ if ($is_data_root && $folder === 'newsicon') {
 	}
 	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	if (!($arr['admin'] && $arr['admin']['id']) && !($arr['user'] && $arr['user']['id']) && !($arr['usersch'] && $arr['usersch']['id'])) DataRefuse('403 Forbidden', 'กรุณาเข้าสู่ระบบก่อนเปิดไฟล์แนบ');
+	if ($top === 'laysen' && !($arr['admin'] && !empty($arr['admin']['id'])) && !($arr['user'] && !empty($arr['user']['id']))) {
+		// บัญชีโรงเรียน (usersch) เปิดได้เฉพาะตรารับหนังสือ (Received stamp.png) และลายเซ็นของโรงเรียนตนเองเท่านั้น
+		$__fname_lc = strtolower(basename($path));
+		$__sch_id = intval($arr['usersch']['id'] ?? 0);
+		$__own_ok = ($__sch_id > 0 && (bool)preg_match('/^' . $__sch_id . '\.(jpg|jpeg|png|gif|webp)$/', $__fname_lc));
+		$__stamp_ok = ($__fname_lc === 'received stamp.png');
+		if (!$__own_ok && !$__stamp_ok) {
+			DataRefuse('403 Forbidden', 'ไม่มีสิทธิ์เข้าถึงไฟล์ลายเซ็นนี้');
+		}
+	}
 }
 
 //the types Apache sent for these files; anything else is a download, never a page

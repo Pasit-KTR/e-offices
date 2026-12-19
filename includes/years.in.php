@@ -625,6 +625,24 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 }
             }
         }
+        // แทรก CSRF token อัตโนมัติในทุก <form method="post"> ที่ยังไม่มี mo_csrf
+        if (session_status() === PHP_SESSION_ACTIVE && function_exists('mo_csrf_token') && stripos($buf, '<form') !== false) {
+            $__csrf_val = htmlspecialchars((string)mo_csrf_token(), ENT_QUOTES, 'UTF-8');
+            $__csrf_inp = '<input type="hidden" name="mo_csrf" value="' . $__csrf_val . '">';
+            $__rewritten = preg_replace_callback(
+                '#(<form\b[^>]*\bmethod\s*=\s*(?:"post"|\'post\'|post)(?=[\s>])[^>]*>)(\s*<input\b[^>]*\bname\s*=\s*(?:"mo_csrf"|\'mo_csrf\'|mo_csrf)[^>]*>)?#i',
+                function ($m) use ($__csrf_inp) {
+                    if (!empty($m[2])) {
+                        return $m[0];
+                    }
+                    return $m[1] . $__csrf_inp;
+                },
+                $buf
+            );
+            if (is_string($__rewritten)) {
+                $buf = $__rewritten;
+            }
+        }
         return $buf;
     });
 }

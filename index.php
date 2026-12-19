@@ -3,12 +3,8 @@ if (!file_exists(__DIR__ . '/includes/installed.lock') || !file_exists(__DIR__ .
 	header('Location: install.php');
 	exit();
 }
-ini_set('session.gc_maxlifetime', 1800);
-ini_set('session.cookie_httponly', 1); //SEC-028
-ini_set('session.cookie_samesite', 'Lax');
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ini_set('session.cookie_secure', 1);
-session_name('MO2570'); //own session cookie: /2569 and /2570 share the domain
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 
 require_once("mainfile.php");
 if (!empty($_GET['mo_ping'])) {

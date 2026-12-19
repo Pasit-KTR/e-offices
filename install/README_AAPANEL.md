@@ -28,29 +28,41 @@ chown -h www:www /www/wwwroot/ชื่อเว็บ/data25*
 > **หมายเหตุสำหรับ NAS:** แนะนำให้ Mount ผ่าน NFS ใน `/etc/fstab` โดยใส่ option `_netdev,nofail` เพื่อไม่ให้เซิร์ฟเวอร์บูตค้างหาก NAS ปิดอยู่
 
 ## 4. การตั้งค่าความปลอดภัยใน Nginx (aaPanel)
-เนื่องจาก Nginx ไม่อ่านไฟล์ `.htaccess` ให้เพิ่มกฎด้านล่างลงใน **Site Settings → Config** ของ aaPanel:
+เนื่องจาก Nginx ไม่อ่านไฟล์ `.htaccess` ให้เพิ่มกฎด้านล่างลงใน **Site Settings → Config** ของ aaPanel (**วางไว้ก่อน** บล็อก `location ~ [^/]\.php(/|$)`):
 
 ```nginx
 # อนุญาตให้ Nginx อ่านไฟล์ผ่าน Symlink (กรณีแยก data25XX ไปดิสก์อื่น/NAS)
 disable_symlinks off;
 
-# บล็อกการเข้าถึงโฟลเดอร์ระบบและไฟล์สำคัญโดยตรง
-location ~* ^/(app|audit_log|backups|install)/.*\.(sql|log|json|lock|php)$ {
-    deny all;
-    return 403;
-}
-location ~* ^/(app|audit_log|backups)/ {
-    deny all;
-    return 403;
-}
-location ~* ^/includes/(config\.local\.php|admin_pin\.in\.php|years_config\.json|installed\.lock|updater_config\.json|security_.*\.json) {
+# บล็อกการเข้าถึงโฟลเดอร์ระบบและไฟล์คอนฟิก/ความลับโดยตรง (ทั้งหมด)
+location ^~ /includes/     { deny all; return 403; }
+location ^~ /app/          { deny all; return 403; }
+location ^~ /audit_log/    { deny all; return 403; }
+location ^~ /backups/      { deny all; return 403; }
+location ^~ /install/      { deny all; return 403; }
+location ^~ /graphify-out/ { deny all; return 403; }
+location ~* /\.(git|agents|env|htaccess|htpasswd) { deny all; return 403; }
+
+# บล็อกไฟล์สำรอง ฐานข้อมูล และ Log ทุกตำแหน่ง
+location ~* \.(sql|bak|gz|tgz|tar|log|lock|filepart)$ {
     deny all;
     return 403;
 }
 
-# ห้ามรันไฟล์ PHP ในโฟลเดอร์อัปโหลดทุกปี
-location ~* ^/(data[0-9a-zA-Z_-]*|images/school_logo|adminicon|usericon|userschicon)/.*\.php$ {
+# ห้ามรันไฟล์ PHP/สคริปต์ ในโฟลเดอร์อัปโหลด ลายเซ็น และไอคอนทั้งหมด (ต้องวางก่อนกฎ rewrite ด้านล่าง)
+location ~* ^/(data[0-9a-zA-Z_-]*|images|laysen|tkk1|tkk2|tkk6|car|approval|tkknola|adminicon|usericon|userschicon|tkk1icon|tkk2icon|tkk5icon|tkk6icon|approvalicon|caricon|tkknolaicon)/.*\.(php\d?|phtml|pht|phar)$ {
     deny all;
     return 403;
 }
+
+# ส่งไฟล์แนบทุกปีและลายเซ็นทั้งหมดผ่าน download.php เพื่อตรวจสอบสิทธิ์การเข้าถึง (เทียบเท่า Apache .htaccess SEC-044)
+location ~* ^/(data|data25[0-9]{2}|tkk1|tkk2|tkk6|car|approval|tkknola|laysen)/ {
+    rewrite ^/(.*)$ /download.php last;
+}
 ```
+
+### คำแนะนำเพิ่มเติมด้านเซิร์ฟเวอร์ (aaPanel)
+- **ปิดฟังก์ชันอันตรายของ PHP:** ไปที่ **App Store → PHP 8.x → Disabled functions** และเพิ่ม `exec`, `shell_exec`, `system`, `passthru`, `proc_open`, `popen` (ระบบ 1-Click GitHub Updater เป็น Pure PHP ไม่ใช้ `exec()` จึงทำงานได้ตามปกติ)
+- **ลบไฟล์ชั่วคราวหลังใช้งาน:** หากไม่ได้ใช้งานแล้ว แนะนำให้ลบ `fix_typo_law.php` ออกจากเซิร์ฟเวอร์จริง
+- **Cloudflare / SSL:** แนะนำเปิด Full (Strict) SSL และตั้ง Rate Limiting สำหรับหน้า Login (`?name=user&file=login`, `?name=admin&file=login`, `telegram_auth.php`)
+

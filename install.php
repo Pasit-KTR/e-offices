@@ -5,7 +5,8 @@
  */
 date_default_timezone_set('Asia/Bangkok');
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
-session_start();
+require_once __DIR__ . '/includes/session.in.php';
+mo_session_start();
 
 define('INSTALL_ROOT', __DIR__);
 define('LOCK_FILE', INSTALL_ROOT . '/includes/installed.lock');
