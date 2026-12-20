@@ -58,7 +58,7 @@ $res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='
 											<td width="250" ><?php  echo $arr['working']['category_name'];?></td>
 											<td align="center" width="400" ><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></div><br>
 	<div align="center">&nbsp;<b><?php  echo $arr['user']['id'];?></b></td>
-                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&amp;op=minepass_edit&id=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&amp;op=minepass_edit&id=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
                                           </tr>
 										 
 

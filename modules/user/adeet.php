@@ -176,7 +176,7 @@ $arr['usersch'] = $db->fetch($res['usersch']);
 	<td width="100" align="center">
 	<a href="?name=user&amp;file=usersch_school&amp;op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>"><font color="#FF0000"><img src="images/edits.png" border="0" alt="แก้ไข" /></font></a> </td>
 	<td width="100" align="center">
-	<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a> </td>
+	<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a> </td>
 	<td width="100" align="center">
 
 <?php 

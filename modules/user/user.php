@@ -261,7 +261,7 @@ else if($_GET['op'] == "minepass_edit"){
             <div class="small text-muted border rounded bg-white py-3 px-4 mb-2">ยังไม่มีรูปลายเซ็น</div>
 <?php } ?>
             <div class="fw-semibold mb-2"><?=$arr['user']['category_name'];?></div>
-            <a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php echo $arr['user']['id'];?>','acepopup','500','400','center','front');" class="btn btn-sm btn-outline-danger">✍️ แก้ไขลายเซ็น</a>
+            <a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php echo $arr['user']['id'];?>','acepopup','860','760','center','front');" class="btn btn-sm btn-outline-danger">✍️ แก้ไขลายเซ็น</a>
           </div>
         </div>
 

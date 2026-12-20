@@ -25,6 +25,7 @@ backups/update_backups/
 laysen/*.jpg
 laysen/*.jpeg
 laysen/*.png
+laysen/*.json
 !laysen/Received stamp.png
 usericon/*.jpg
 usericon/*.jpeg

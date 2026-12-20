@@ -643,6 +643,16 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
                 $buf = $__rewritten;
             }
         }
+        if (!function_exists('mo_sig_layout_rewrite_html')) {
+            $__sig_helper = dirname(__FILE__) . '/signature_layout.in.php';
+            if (is_file($__sig_helper)) require_once $__sig_helper;
+        }
+        if (function_exists('mo_sig_layout_rewrite_html') && stripos($buf, 'laysen/') !== false) {
+            $__rewritten = mo_sig_layout_rewrite_html($buf);
+            if (is_string($__rewritten)) {
+                $buf = $__rewritten;
+            }
+        }
         return $buf;
     });
 }

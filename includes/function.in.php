@@ -1583,7 +1583,17 @@ function mo_tkk1_snapshot_signature($user_id, $base_dir = null) {
 	if (!is_file($dst)) {
 		@copy($src, $dst);
 	}
-	return is_file($dst) ? $snap : '';
+	if (is_file($dst)) {
+		if (!function_exists('mo_sig_layout_copy_to_snapshot')) {
+			$sl_helper = dirname(__FILE__) . '/signature_layout.in.php';
+			if (is_file($sl_helper)) require_once $sl_helper;
+		}
+		if (function_exists('mo_sig_layout_copy_to_snapshot')) {
+			mo_sig_layout_copy_to_snapshot($uid, $snap, $root);
+		}
+		return $snap;
+	}
+	return '';
 }
 
 $GLOBALS['__MO_TKK1_SNAP_ERR'] = '';

@@ -171,7 +171,7 @@ $arr['usersch'] = $db->fetch($res['usersch']);
 								<a href="?name=user&amp;file=usersch_school&amp;op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>" class="btn btn-sm btn-outline-primary">✏️ แก้ไข</a>
 							</td>
 							<td class="text-center">
-								<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');" class="btn btn-sm btn-outline-danger">✍️ แก้ไขลายเซ็น</a>
+								<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');" class="btn btn-sm btn-outline-danger">✍️ แก้ไขลายเซ็น</a>
 							</td>
 							<td class="text-center">
 <?php 

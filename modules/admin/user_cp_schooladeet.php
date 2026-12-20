@@ -89,7 +89,7 @@ while($arr['user'] = $db->fetch($res['user'])){
 											<td><?php echo htmlspecialchars((string)$arr['user']['school'], ENT_QUOTES, 'UTF-8');?></td>
 											<td align="center"><img src="laysen/<?php echo intval($arr['user']['id']);?>.jpg" alt="Not Found!"  border="0"></div><br>
 	<div align="center">&nbsp;<b><?php echo intval($arr['user']['id']);?></b></td>
-											<td ><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php echo intval($arr['user']['id']);?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+											<td ><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php echo intval($arr['user']['id']);?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
 											<?php  
 											if  ($arr['user']['status']=='4'){  // 
 											?>

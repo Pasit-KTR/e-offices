@@ -58,6 +58,7 @@ if ($is_data_root) {
 
 //never .htaccess, the PHP stubs or a Windows short name (HTACCE~1), whatever Apache's own rules are
 foreach (array(basename($rel), basename($path)) as $name) if ($name[0] == '.' || strpos($name, '~') !== false || preg_match('/\.(php\d?|phtml|pht|phar)(\.|$)/i', $name)) DataRefuse('404 Not Found', 'ไม่พบไฟล์');
+if ($top === 'laysen' && strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'json') DataRefuse('404 Not Found', 'ไม่พบไฟล์');
 
 if ($is_data_root && $folder === 'newsicon') {
 	// public news thumbnail
@@ -118,11 +119,18 @@ $types = array('pdf'=>'application/pdf', 'doc'=>'application/msword', 'docx'=>'a
 	'xls'=>'application/vnd.ms-excel', 'xlsx'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	'ppt'=>'application/vnd.ms-powerpoint', 'pptx'=>'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	'zip'=>'application/zip', 'rar'=>'application/x-rar-compressed', 'jpg'=>'image/jpeg', 'jpeg'=>'image/jpeg', 'gif'=>'image/gif',
-	'png'=>'image/png', 'bmp'=>'image/bmp', 'txt'=>'text/plain');
+	'png'=>'image/png', 'webp'=>'image/webp', 'bmp'=>'image/bmp', 'txt'=>'text/plain');
 $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+$content_type = isset($types[$ext]) ? $types[$ext] : '';
+if ($top === 'laysen' && in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true)) {
+	$__img_info = @getimagesize($path);
+	if ($__img_info && !empty($__img_info['mime']) && in_array($__img_info['mime'], array('image/jpeg', 'image/png', 'image/gif', 'image/webp'), true)) {
+		$content_type = $__img_info['mime'];
+	}
+}
 while (ob_get_level()) ob_end_clean();
-header("Content-Type: ".(isset($types[$ext]) ? $types[$ext] : "application/octet-stream"));
-if (!isset($types[$ext])) header("Content-Disposition: attachment; filename=\"".rawurlencode(basename($path))."\"");
+header("Content-Type: ".($content_type !== '' ? $content_type : "application/octet-stream"));
+if ($content_type === '') header("Content-Disposition: attachment; filename=\"".rawurlencode(basename($path))."\"");
 header("X-Content-Type-Options: nosniff");
 header("Cache-Control: private, no-cache");
 header("Content-Length: ".filesize($path));

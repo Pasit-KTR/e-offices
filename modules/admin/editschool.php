@@ -196,7 +196,7 @@ $arr['usersch'] = $db->fetch($res['usersch']);
 	<td width="200" align="center"><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></td>
 
 	<td width="60" align="center">
-	<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');"><font color="#FF0000">ลายเซ็น</font></a> </td>
+	<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">ลายเซ็น</font></a> </td>
 	<td width="100" align="center">
 
 <?php 

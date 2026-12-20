@@ -261,7 +261,7 @@ $goto = ($page-1)*$limit ;
 											<td width="300" ><?php  echo $arr['user']['posit'];?><?php  echo $arr['user']['school'];?></td>
 											 <td align="center" width="300" ><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></div><br>
 	<div align="center">&nbsp;<b><?php  echo $arr['user']['id'];?></b></td>
-                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
                                           </tr>
                                           <tr>
                                             <td colspan="6" height="1" class="dotline"></td>

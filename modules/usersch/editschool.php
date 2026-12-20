@@ -151,7 +151,7 @@ $arr['usersch'] = $db->fetch($res['usersch']);
 							<td class="text-center"><?php echo $arr['user']['posit'];?><?php echo $arr['user']['school'];?></td>
 							<td class="text-center"><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!" class="img-fluid border rounded bg-white p-1" style="max-height:56px;"></td>
 							<td class="text-center">
-								<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','500','400','center','front');" class="btn btn-sm btn-outline-danger">✍️ เพิ่มแก้ไข</a>
+								<a href="javascript:NewWindow('popup2.php?name=usersch&file=signature2&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');" class="btn btn-sm btn-outline-danger">✍️ เพิ่มแก้ไข</a>
 							</td>
 							<td class="text-center">
 <?php 
