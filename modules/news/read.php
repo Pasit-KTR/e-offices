@@ -42,6 +42,7 @@ if(!$arr['news']['id']){
 	$file_open = @fopen($FileNewsTopic, "r");
 	$content = (is_resource($file_open) && ($__sz = (int)@filesize($FileNewsTopic)) > 0 ? @fread($file_open, $__sz) : "");
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$q['Pageview'] = "UPDATE ".TB_NEWS." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";

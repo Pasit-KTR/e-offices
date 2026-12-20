@@ -110,6 +110,7 @@ if(!$arr['supper']['id']){
 	$FilesupperTopic = DATA_DIR."/suppertext/".trim((string)$arr['supper']['post_date']).".txt";
 	$content = is_file($FilesupperTopic) ? (string)@file_get_contents($FilesupperTopic) : "";
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$q['Pageview'] = "UPDATE ".TB_SUPPER." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";

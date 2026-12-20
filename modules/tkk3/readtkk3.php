@@ -32,6 +32,7 @@ if (!empty($doc) && !empty($doc['id'])) {
 			$raw = @file_get_contents($txt_path);
 			if ($raw !== false && trim($raw) !== '') {
 				$detail_html = stripslashes(FixQuotes($raw));
+				if (function_exists('mo_sec_sanitize_html')) $detail_html = mo_sec_sanitize_html($detail_html);
 			}
 		}
 	}

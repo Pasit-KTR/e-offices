@@ -43,6 +43,7 @@ $db->closedb ();
 	$file_open = @fopen($Filetkk8Topic, "r");
 	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk8Topic)) > 0 ? @fread($file_open, $__sz) : "");
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 ?>
 <TABLE align=center cellSpacing=0 cellPadding=0 width=80%  border=0  >
         <TR align="left">

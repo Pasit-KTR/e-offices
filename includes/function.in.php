@@ -373,6 +373,26 @@ function mo_require_admin_pin($tier = 1, $fresh = 0) {
  * หากล็อกอินด้วย md5() เดิมผ่าน จะอัปเกรดเป็น password_hash() อัตโนมัติในฐานข้อมูล AUTH_DB_NAME
  * คืนค่า hash ที่ใช้เก็บลง session (หรือ false หากไม่ถูกต้อง)
  */
+/**
+ * ตรวจสอบ/สร้างคอลัมน์ password_hash แบบ additive-only สำหรับตารางที่แชร์กับ myoffices เดิม
+ * ไม่แก้ไขหรือลบคอลัมน์ password (MD5) เดิม เพื่อไม่กระทบระบบเก่า
+ */
+function mo_password_has_hash_col($table, $create = false) {
+	static $cache = array();
+	$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$table);
+	if ($tbl === '') return false;
+	if (!isset($cache[$tbl]) || ($create && !$cache[$tbl])) {
+		$cache[$tbl] = false;
+		$q = @mysql_query("SHOW COLUMNS FROM `{$tbl}` LIKE 'password_hash'");
+		if ($q && @mysql_num_rows($q) > 0) {
+			$cache[$tbl] = true;
+		} elseif ($create) {
+			$cache[$tbl] = (bool)@mysql_query("ALTER TABLE `{$tbl}` ADD COLUMN `password_hash` VARCHAR(255) NOT NULL DEFAULT ''");
+		}
+	}
+	return $cache[$tbl];
+}
+
 function mo_password_verify_and_upgrade($table, $row, $plain_password) {
 	if (!is_array($row) || empty($row['id']) || !isset($row['password'])) return false;
 	$stored = (string)$row['password'];
@@ -389,14 +409,29 @@ function mo_password_verify_and_upgrade($table, $row, $plain_password) {
 		return false;
 	}
 
-	// อัปเกรด MD5 -> bcrypt เฉพาะตาราง Admin (ใน Core DB)
-	// สำหรับ web_user / web_usersch ที่แชร์ฐานข้อมูลรายปีร่วมกับระบบ myoffices เดิม ไม่เขียนทับ MD5 เพื่อให้ระบบเก่ายัง Login ได้ร่วมกัน
 	$tbl = preg_replace('/[^A-Za-z0-9_]/', '', (string)$table);
+	$uid = intval($row['id']);
 	$adm_tbl = defined('TB_ADMIN') ? TB_ADMIN : 'web_admin';
+
+	// สำหรับ web_user / web_usersch ที่แชร์ฐานข้อมูลรายปีร่วมกับระบบ myoffices เดิม:
+	// ไม่เขียนทับคอลัมน์ password (MD5) แต่บันทึก bcrypt ลงคอลัมน์เสริม password_hash แบบ additive-only
 	if ($tbl !== $adm_tbl) {
+		if ($tbl !== '' && $uid > 0 && function_exists('password_hash')) {
+			$cur_ph = (string)($row['password_hash'] ?? '');
+			if ($cur_ph === '' || !password_verify($plain, $cur_ph)) {
+				if (mo_password_has_hash_col($tbl, true)) {
+					$new_ph = password_hash($plain, PASSWORD_DEFAULT);
+					if ($new_ph && strlen($new_ph) >= 50) {
+						$esc_ph = mysql_real_escape_string($new_ph);
+						@mysql_query("UPDATE `{$tbl}` SET `password_hash`='{$esc_ph}' WHERE `id`={$uid} LIMIT 1");
+					}
+				}
+			}
+		}
 		return $stored;
 	}
-	$uid = intval($row['id']);
+
+	// อัปเกรด MD5 -> bcrypt โดยตรงเฉพาะตาราง Admin (ใน Core DB)
 	if ($tbl !== '' && $uid > 0 && function_exists('password_hash')) {
 		static $widened = array();
 		if (empty($widened[$tbl])) {

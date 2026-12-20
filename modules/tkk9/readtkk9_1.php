@@ -64,6 +64,7 @@ $Filetkk9Topic = DATA_DIR."/tkk9text/".$arr['tkk9']['post_date'].".txt";
 	$file_open = @fopen($Filetkk9Topic, "r");
 	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk9Topic)) > 0 ? @fread($file_open, $__sz) : "");
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 	//ทำการเพิ่มจำนวนคนเข้าชม
 	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$q['Pageview'] = "UPDATE ".TB_TKK9." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";

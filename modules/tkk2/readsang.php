@@ -23,6 +23,7 @@ if(!$arr['tkk2']['id']){
 	$file_open = @fopen($Filetkk2Topic, "r");
 	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk2Topic)) > 0 ? @fread($file_open, $__sz) : "");
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 ?>
 <TABLE cellSpacing=0 cellPadding=0 width=800  border=0>
 <tr> 

@@ -53,14 +53,34 @@ function UPLOAD_GUARD(){
 	foreach ($_FILES as $k => $f) {
 		if (is_array($f['name'])) { unset($_FILES[$k]); continue; } //ไม่มีฟอร์มไหนใช้ name[]
 		if ($f['tmp_name'] == '') continue; //ไม่ได้เลือกไฟล์ หรืออัปโหลดไม่สำเร็จ
-		$ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+		$orig_name = (string)$f['name'];
+		$ext = strtolower(pathinfo($orig_name, PATHINFO_EXTENSION));
 		$cur_allow = ($is_admin_font_page && $k === 'font_file')
 			? array('ttf','otf','woff','woff2')
 			: (($is_admin_years_page && $k === 'sql_file') ? array('sql','gz') : $allow);
-		if (!is_uploaded_file($f['tmp_name']) || !in_array($ext, $cur_allow)
-			|| (in_array($ext, $image) && !@getimagesize($f['tmp_name']))) {
+		$bad_double_ext = (bool)preg_match('/\.(php\d?|phtml|pht|phar|htaccess|htpasswd|cgi|pl|py|sh|exe|bat|jsp|asp|aspx)\./i', $orig_name);
+		$is_img = in_array($ext, $image, true);
+		$bad_img_content = false;
+		if ($is_img && is_uploaded_file($f['tmp_name'])) {
+			$head = (string)@file_get_contents($f['tmp_name'], false, null, 0, 65536);
+			if ($head !== '' && preg_match('/<\?(?:php|=)|\<\s*script\s+language\s*=\s*["\']?php/i', $head)) {
+				$bad_img_content = true;
+			}
+		}
+		if (!is_uploaded_file($f['tmp_name']) || !in_array($ext, $cur_allow, true) || $bad_double_ext
+			|| ($is_img && (!@getimagesize($f['tmp_name']) || $bad_img_content))) {
 			@unlink($f['tmp_name']);
-			$err_txt = 'ไม่อนุญาตให้อัปโหลดไฟล์นี้ (รับเฉพาะ ' . implode(' ', $cur_allow) . ')';
+			if (function_exists('mo_sec_audit_log')) {
+				$reason = $bad_double_ext ? 'นามสกุลซ้อนอันตราย' : ($bad_img_content ? 'พบโค้ด PHP แฝงในไฟล์ภาพ' : 'นามสกุลหรือชนิดไฟล์ไม่อนุญาต');
+				$actor = (string)($_SESSION['admin_user'] ?? ($_SESSION['user_user'] ?? ($_SESSION['usersch_user'] ?? 'guest')));
+				$role  = !empty($_SESSION['admin_user']) ? 'admin' : (!empty($_SESSION['user_user']) ? 'user' : (!empty($_SESSION['usersch_user']) ? 'school' : 'guest'));
+				mo_sec_audit_log('upload_blocked', $actor, $reason . ': ' . basename($orig_name), $role);
+			}
+			$err_txt = $bad_double_ext
+				? 'ไม่อนุญาตให้อัปโหลดไฟล์ที่มีนามสกุลซ้อนอันตราย'
+				: ($bad_img_content
+					? 'ตรวจพบโค้ดต้องสงสัยแฝงในไฟล์ภาพ ระบบบล็อกการอัปโหลดแล้ว'
+					: 'ไม่อนุญาตให้อัปโหลดไฟล์นี้ (รับเฉพาะ ' . implode(' ', $cur_allow) . ')');
 			$is_json_req = (($_GET['mo_ajax'] ?? '') === '1')
 				|| (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
 				|| (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false);

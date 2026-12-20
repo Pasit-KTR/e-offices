@@ -63,6 +63,7 @@ $data_dir_rel = defined('DATA_DIR') ? rtrim(DATA_DIR, '/') : 'data';
 	$Filetkk9Topic = $data_dir_rel . "/tkk9text/" . $doc['post_date'] . ".txt";
 	$content = is_file($Filetkk9Topic) ? (string)@file_get_contents($Filetkk9Topic) : '';
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 
 	// ดึงรายชื่อผู้รับแล้ว (1 query)
 	$read_users = array();

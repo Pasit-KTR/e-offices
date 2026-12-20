@@ -16,6 +16,7 @@ if (!empty($doc)) {
 	if (!empty($doc['post_date']) && is_file($txt_file)) {
 		$raw_txt = (string)@file_get_contents($txt_file);
 		$detail_html = trim(stripslashes(FixQuotes($raw_txt)));
+		if (function_exists('mo_sec_sanitize_html')) $detail_html = mo_sec_sanitize_html($detail_html);
 	}
 
 	// ดึงรายชื่อโรงเรียนเรียงตามลำดับ tabainuserschool
