@@ -110,7 +110,7 @@ if ($op === '') {
 							<th>ชื่อ - นามสกุล / ตำแหน่ง</th>
 							<th style="width:200px;">กลุ่มงานเดิม</th>
 							<th style="width:130px;">ระดับสิทธิ์เดิม</th>
-							<th class="text-center" style="width:200px;">จัดการ</th>
+							<th class="text-center" style="width:255px;">จัดการ</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -134,6 +134,7 @@ if ($op === '') {
 							<td class="text-center text-nowrap">
 								<a href="?name=admin&amp;file=user_cpstatus2&amp;op=minepass_edit&amp;id=<?= $uid ?>" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold">🔓 เปิดใช้งาน</a>
 								<a href="?name=admin&amp;file=user_cp&amp;op=minepass_edit&amp;id=<?= $uid ?>" class="btn btn-outline-primary btn-sm py-0 px-2">แก้ไข</a>
+								<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&op=minepass_edit&id=<?= $uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm py-0 px-2">✍️ ลายเซ็น</a>
 							</td>
 						</tr>
 					<?php endforeach; ?>
@@ -166,6 +167,7 @@ if ($op === '') {
 						<div class="d-flex gap-2">
 							<a href="?name=admin&amp;file=user_cpstatus2&amp;op=minepass_edit&amp;id=<?= $uid ?>" class="btn btn-outline-success btn-sm flex-grow-1 fw-semibold">🔓 เปิดใช้งาน</a>
 							<a href="?name=admin&amp;file=user_cp&amp;op=minepass_edit&amp;id=<?= $uid ?>" class="btn btn-outline-primary btn-sm">แก้ไข</a>
+							<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&op=minepass_edit&id=<?= $uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm">✍️ ลายเซ็น</a>
 						</div>
 					</div>
 				</div>

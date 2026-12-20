@@ -223,6 +223,7 @@ $objQuery  = mysql_query($strSQL);
 		<td width="300" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">ตำแหน่ง</div></font></td>
 		<td width="100" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">สิทธิขั้น</div></font></td>
 		<td width="100" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">แก้ไข</div></font></td>  
+		<td width="90" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">ลายเซ็น</div></font></td>  
 	</tr>
 <?php 
 $i=1;
@@ -243,6 +244,7 @@ while($objResult = mysql_fetch_array($objQuery))
 <div></td>
     <td class="unnamed2"><div align="center"><?php  echo"$objResult[status]"; ?></div></td>
 	<td class="unnamed2"><div align="left">&nbsp;<a href="?name=admin&amp;file=user_schoolkru&amp;op=minepass_edit&amp;id=<?php  echo"$objResult[id]"; ?>"><img src="images/icon/edit.gif" border="0" alt="แก้ไข" /></a></td></div></td>
+	<td class="unnamed2"><div align="center"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php echo intval($objResult['id']); ?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></div></td>
   </tr>
 <?php 
 	$i++;

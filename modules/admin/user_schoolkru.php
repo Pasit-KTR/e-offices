@@ -43,6 +43,7 @@ $goto = ($page-1)*$limit ;
                                  <table width="100%" align="center" cellspacing="2" cellpadding="1" >
                                           <tr bgcolor="#009900" height="25">
 											<td width="30"><div align="center"><font color="#FFFFFF"><b>edit</b></font></div></td>
+											<td width="75"><div align="center"><font color="#FFFFFF"><b>ลายเซ็น</b></font></div></td>
                                             <td width="80"><div align="center"><font color="#FFFFFF"><b>ชื่อผู้ใช้</b></font></div></td>
                                             <td width="150"><div align="center"><font color="#FFFFFF"><b>ชื่อ - นามสกุล</b></font></div></td>
 											<td width="180"><div align="center"><font color="#FFFFFF"><b>ตำแหน่ง</b></font></div></td>
@@ -68,6 +69,7 @@ while($arr['user'] = $db->fetch($res['user'])){
 } ?>
 
 											<td><a href="?name=admin&amp;file=user_schoolkru&amp;op=minepass_edit&amp;id=<?php  echo $arr['user']['id'];?>"><img src="images/icon/edit.gif" border="0" alt="แก้ไข" /></a></td>
+											<td align="center"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php echo intval($arr['user']['id']);?>','acepopup','860','760','center','front');"><font color="#FF0000">ลายเซ็น</font></a></td>
                                             <td> <?php echo $arr['user']['username'];?></td>
                                             <td><?php  echo $arr['user']['category_name'];?></td>
 											<td><?php  echo $arr['user']['posit'];?></td>
@@ -534,6 +536,20 @@ $db->closedb ();
 ?>
 </SELECT></td>
                                           </tr>                                
+                                          <tr>
+                                            <td><div align="right"><b>ลายเซ็น :</b></div></td>
+                                            <td>
+                                              <?php
+                                              $__sk_uid = intval($arr['user']['id'] ?? 0);
+                                              $__sk_sign = 'laysen/' . $__sk_uid . '.jpg';
+                                              clearstatcache(true, $__sk_sign);
+                                              if ($__sk_uid > 0 && is_file($__sk_sign)) {
+                                                  echo '<img data-sig-raw="1" src="' . htmlspecialchars($__sk_sign . '?v=' . @filemtime($__sk_sign), ENT_QUOTES, 'UTF-8') . '" alt="ลายเซ็น" style="max-height:52px;vertical-align:middle;margin-right:8px;" />';
+                                              }
+                                              ?>
+                                              <a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?= $__sk_uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm">✍️ จัดการ / ปรับแต่งลายเซ็น (Popup)</a>
+                                            </td>
+                                          </tr>
                                           <tr>
                                             <td><div align="right"></div></td>
                                             <td><input type="submit" value=" แก้ไขข้อมูลส่วนตัว " />

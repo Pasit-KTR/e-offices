@@ -9,7 +9,7 @@ function NewWindow(mypage,myname,w,h,pos,infocus){
 if(pos=="random"){myleft=(screen.width)?Math.floor(Math.random()*(screen.width-w)):100;mytop=(screen.height)?Math.floor(Math.random()*((screen.height-h)-75)):100;}
 if(pos=="center"){myleft=(screen.width)?(screen.width-w)/2:100;mytop=(screen.height)?(screen.height-h)/2:100;}
 else if((pos!='center' && pos!="random") || pos==null){myleft=0;mytop=20}
-settings="width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=no";win=window.open(mypage,myname,settings);
+settings="width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=yes";win=window.open(mypage,myname,settings);
 win.focus();}
 // -->
 </script>
@@ -259,9 +259,20 @@ $goto = ($page-1)*$limit ;
 											<td width="80" ><?php  echo $arr['user']['username'];?></td>
                                             <td width="220" ><?php  echo $arr['user']['category_name'];?></td>
 											<td width="300" ><?php  echo $arr['user']['posit'];?><?php  echo $arr['user']['school'];?></td>
-											 <td align="center" width="300" ><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></div><br>
-	<div align="center">&nbsp;<b><?php  echo $arr['user']['id'];?></b></td>
-                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+											 <td align="center" width="300">
+												<?php
+												$__uls_id = intval($arr['user']['id']);
+												$__uls_file = 'laysen/' . $__uls_id . '.jpg';
+												clearstatcache(true, $__uls_file);
+												if ($__uls_id > 0 && is_file($__uls_file)) {
+													echo '<img data-sig-raw="1" src="' . htmlspecialchars($__uls_file . '?v=' . @filemtime($__uls_file), ENT_QUOTES, 'UTF-8') . '" alt="ลายเซ็น" border="0" style="max-height:72px;max-width:240px;object-fit:contain;">';
+												} else {
+													echo '<span class="text-muted small">ยังไม่มีลายเซ็น</span>';
+												}
+												?>
+												<br><b><?= $__uls_id ?></b>
+											</td>
+                                            <td width="115" align="center"><a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?= $__uls_id ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm text-nowrap">✍️ แก้ไขลายเซ็น</a></td>
                                           </tr>
                                           <tr>
                                             <td colspan="6" height="1" class="dotline"></td>

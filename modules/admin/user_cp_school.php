@@ -192,7 +192,7 @@ if ($op === "") {
 						<th>ชื่อ - นามสกุล</th>
 						<th>ตำแหน่ง</th>
 						<th>โรงเรียน</th>
-						<th class="text-center" style="width:150px;">จัดการ</th>
+						<th class="text-center" style="width:215px;">จัดการ</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -216,9 +216,10 @@ if ($op === "") {
 							<td class="fw-semibold text-dark"><?= htmlspecialchars((string)$u['category_name'], ENT_QUOTES, 'UTF-8') ?></td>
 							<td class="small text-secondary"><?= htmlspecialchars((string)$u['posit'], ENT_QUOTES, 'UTF-8') ?></td>
 							<td class="small"><?= htmlspecialchars((string)$u['school'], ENT_QUOTES, 'UTF-8') ?></td>
-							<td class="text-center">
+							<td class="text-center text-nowrap">
 								<div class="d-inline-flex gap-1 align-items-center">
 									<a href="?name=admin&amp;file=user_cp_school&amp;op=minepass_edit&amp;id=<?= $uid ?>" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold">แก้ไข</a>
+									<a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?= $uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm py-0 px-2">✍️ ลายเซ็น</a>
 									<?php if ((string)$u['status'] === '4'): ?>
 										<form method="post" action="?name=admin&file=user_cpout2&op=minepass_edit&action=edit&id=<?= $uid ?>" enctype="multipart/form-data" class="d-inline m-0" onsubmit="return confirm('ยืนยันปิดการใช้งานบัญชี <?= htmlspecialchars((string)$u['category_name'], ENT_QUOTES, 'UTF-8') ?> ?');">
 											<input type="hidden" name="WORKING" value="0">
@@ -444,7 +445,10 @@ elseif ($op === "user_add") {
 										<label class="form-label fw-semibold small text-secondary">✍️ รูปลายเซ็น (ถ้ามี)</label>
 										<div class="d-flex align-items-center gap-3">
 											<img id="prev_add_sign" src="" alt="" style="max-height:56px;max-width:110px;display:none;" class="rounded border bg-white p-1">
-											<input type="file" name="LAYSEN_PIC" class="form-control form-control-sm" accept="image/jpeg,image/png,image/gif" onchange="moPreviewImg(this,'prev_add_sign')">
+											<div class="flex-grow-1">
+												<input type="file" name="LAYSEN_PIC" class="form-control form-control-sm" accept="image/jpeg,image/png,image/gif" onchange="moPreviewImg(this,'prev_add_sign')">
+												<div class="form-text">หลังบันทึก สามารถกดปุ่ม “✍️ ลายเซ็น” เพื่อเปิด Popup ปรับขนาด/ลบพื้นหลัง/ทับชื่อได้</div>
+											</div>
 										</div>
 									</div>
 								</div>
@@ -632,11 +636,15 @@ elseif ($op === "minepass_edit") {
 								</div>
 								<div class="col-12 col-md-6">
 									<label class="form-label fw-semibold small text-secondary mb-2">✍️ รูปลายเซ็น (laysen/<?= $edit_id ?>.jpg)</label>
-									<div class="d-flex align-items-center gap-3">
-										<img id="prev_edit_sign" src="<?= htmlspecialchars($sign_src, ENT_QUOTES, 'UTF-8') ?>" alt="ลายเซ็น" style="max-height:64px;max-width:120px;<?= $has_sign ? '' : 'display:none;' ?>" class="rounded border bg-white p-1">
+									<div class="d-flex flex-wrap align-items-center gap-3">
+										<?php if ($has_sign): ?>
+											<img data-sig-raw="1" id="prev_edit_sign" src="<?= htmlspecialchars($sign_src, ENT_QUOTES, 'UTF-8') ?>" alt="ลายเซ็น" style="max-height:64px;max-width:130px;object-fit:contain;" class="rounded border bg-white p-1">
+										<?php else: ?>
+											<div class="small text-muted rounded border bg-white px-3 py-2">ยังไม่มีรูปลายเซ็น</div>
+										<?php endif; ?>
 										<div class="flex-grow-1">
-											<input type="file" name="LAYSEN_PIC" class="form-control form-control-sm" accept="image/jpeg,image/png,image/gif" onchange="moPreviewImg(this,'prev_edit_sign')">
-											<div class="form-text">เว้นว่างหากไม่ต้องการเปลี่ยนลายเซ็น</div>
+											<a href="javascript:NewWindow('popup2.php?name=admin&file=signaturesch&op=minepass_edit&showedit=<?= $edit_id ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm fw-semibold">✍️ จัดการ / ปรับแต่งลายเซ็น (Popup)</a>
+											<div class="form-text">ย่อ/ขยาย ลบพื้นหลังขาว และลากวางทับชื่อได้ทันที</div>
 										</div>
 									</div>
 								</div>

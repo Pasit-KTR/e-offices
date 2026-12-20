@@ -56,9 +56,20 @@ $res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='
 } ?>
                                             <td width="250" >&nbsp;&nbsp;<img src="images/admin/admins.gif"  border="0" align="absmiddle" />&nbsp;<?php  echo $arr['user']['category_name'];?></td>
 											<td width="250" ><?php  echo $arr['working']['category_name'];?></td>
-											<td align="center" width="400" ><img src="laysen/<?php  echo $arr['user']['id'];?>.jpg" alt="Not Found!"  border="0"></div><br>
-	<div align="center">&nbsp;<b><?php  echo $arr['user']['id'];?></b></td>
-                                            <td width="100"><a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&amp;op=minepass_edit&id=<?php  echo $arr['user']['id'];?>','acepopup','860','760','center','front');"><font color="#FF0000">แก้ไขลายเซ็น</font></a></td>
+											<td align="center" width="400">
+												<?php
+												$__ul_id = intval($arr['user']['id']);
+												$__ul_file = 'laysen/' . $__ul_id . '.jpg';
+												clearstatcache(true, $__ul_file);
+												if ($__ul_id > 0 && is_file($__ul_file)) {
+													echo '<img data-sig-raw="1" src="' . htmlspecialchars($__ul_file . '?v=' . @filemtime($__ul_file), ENT_QUOTES, 'UTF-8') . '" alt="ลายเซ็น" border="0" style="max-height:72px;max-width:240px;object-fit:contain;">';
+												} else {
+													echo '<span class="text-muted small">ยังไม่มีลายเซ็น</span>';
+												}
+												?>
+												<br><b><?= $__ul_id ?></b>
+											</td>
+                                            <td width="115" align="center"><a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&amp;op=minepass_edit&id=<?= $__ul_id ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm text-nowrap">✍️ แก้ไขลายเซ็น</a></td>
                                           </tr>
 										 
 

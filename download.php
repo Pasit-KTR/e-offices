@@ -103,10 +103,22 @@ if ($is_data_root && $folder === 'newsicon') {
 	if ($user_db !== DB_NAME) $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	if (!($arr['admin'] && $arr['admin']['id']) && !($arr['user'] && $arr['user']['id']) && !($arr['usersch'] && $arr['usersch']['id'])) DataRefuse('403 Forbidden', 'กรุณาเข้าสู่ระบบก่อนเปิดไฟล์แนบ');
 	if ($top === 'laysen' && !($arr['admin'] && !empty($arr['admin']['id'])) && !($arr['user'] && !empty($arr['user']['id']))) {
-		// บัญชีโรงเรียน (usersch) เปิดได้เฉพาะตรารับหนังสือ (Received stamp.png) และลายเซ็นของโรงเรียนตนเองเท่านั้น
+		// บัญชีโรงเรียน (usersch) เปิดได้เฉพาะตรารับหนังสือ (Received stamp.png) และลายเซ็นของโรงเรียนหรือบุคลากร/ผอ.ในสังกัดตนเองเท่านั้น (สอดคล้อง SEC-021)
 		$__fname_lc = strtolower(basename($path));
 		$__sch_id = intval($arr['usersch']['id'] ?? 0);
-		$__own_ok = ($__sch_id > 0 && (bool)preg_match('/^' . $__sch_id . '\.(jpg|jpeg|png|gif|webp)$/', $__fname_lc));
+		$__own_ok = false;
+		if ($__sch_id > 0 && preg_match('/^([1-9][0-9]*)\.(jpg|jpeg|png|gif|webp)$/', $__fname_lc, $__fm)) {
+			$__req_uid = intval($__fm[1]);
+			if ($__req_uid === $__sch_id) {
+				$__own_ok = true;
+			} else {
+				$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+				$__q_own = $db->select_query("SELECT id FROM " . TB_user . " WHERE id='" . $__req_uid . "' AND sangkad='" . $__sch_id . "' LIMIT 1");
+				if ($__q_own && $db->fetch($__q_own)) {
+					$__own_ok = true;
+				}
+			}
+		}
 		$__stamp_ok = ($__fname_lc === 'received stamp.png');
 		if (!$__own_ok && !$__stamp_ok) {
 			DataRefuse('403 Forbidden', 'ไม่มีสิทธิ์เข้าถึงไฟล์ลายเซ็นนี้');

@@ -211,6 +211,7 @@ if(($_GET['op'] ?? '') == ""){
 					<tr class="text-secondary">
 						<th class="text-center" style="width:128px;">ลำดับ</th>
 						<th class="text-center" style="width:52px;">แก้ไข</th>
+						<th class="text-center" style="width:76px;">ลายเซ็น</th>
 						<th style="width:120px;">ชื่อผู้ใช้</th>
 						<th>ชื่อ - นามสกุล / ตำแหน่ง</th>
 						<th style="width:210px;">ระดับสิทธิ์ / ปฏิบัติหน้าที่</th>
@@ -299,6 +300,9 @@ if(($_GET['op'] ?? '') == ""){
 						</td>
 						<td class="text-center">
 							<a href="?name=admin&amp;file=user_cp&amp;op=minepass_edit&amp;id=<?= $uid ?>" title="แก้ไข"><img src="images/icon/edit.gif" border="0" alt="แก้ไข"></a>
+						</td>
+						<td class="text-center text-nowrap">
+							<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&op=minepass_edit&id=<?= $uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm py-0 px-2" title="จัดการ/ปรับแต่งลายเซ็น">✍️ ลายเซ็น</a>
 						</td>
 						<td class="text-muted font-monospace"><?= htmlspecialchars((string)($u['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
 						<td>
@@ -763,6 +767,28 @@ else if($_GET['op'] == "minepass_edit"){
 				<form method="post" action="?name=admin&amp;file=user_cp&amp;op=minepass_edit&amp;action=edit&amp;id=<?= intval($u['id']) ?>" enctype="multipart/form-data">
 					<input type="hidden" name="STATUS" value="<?= htmlspecialchars((string)($u['status'] ?? '1'), ENT_QUOTES, 'UTF-8') ?>">
 					<input type="hidden" name="oldpass" value="<?= htmlspecialchars((string)($u['password'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+
+					<?php
+					$__cp_uid = intval($u['id']);
+					$__cp_sign_file = 'laysen/' . $__cp_uid . '.jpg';
+					clearstatcache(true, $__cp_sign_file);
+					$__cp_has_sign = ($__cp_uid > 0 && is_file($__cp_sign_file));
+					$__cp_sign_src = $__cp_has_sign ? ($__cp_sign_file . '?v=' . @filemtime($__cp_sign_file)) : '';
+					?>
+					<div class="p-3 rounded-3 bg-light border mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+						<div class="d-flex align-items-center gap-3">
+							<?php if ($__cp_has_sign): ?>
+								<img data-sig-raw="1" src="<?= htmlspecialchars($__cp_sign_src, ENT_QUOTES, 'UTF-8') ?>" alt="ลายเซ็น" class="rounded border bg-white p-1" style="max-height:60px;max-width:150px;object-fit:contain;">
+							<?php else: ?>
+								<div class="small text-muted rounded border bg-white px-3 py-2">ยังไม่มีรูปลายเซ็น</div>
+							<?php endif; ?>
+							<div>
+								<div class="fw-semibold small text-dark">✍️ ลายเซ็นดิจิทัลบุคลากร</div>
+								<div class="text-muted" style="font-size:0.75rem;">เปิดหน้าต่าง Popup เพื่ออัปโหลด ย่อ/ขยาย ลบพื้นหลังขาว และวางทับชื่อ</div>
+							</div>
+						</div>
+						<a href="javascript:NewWindow('popup2.php?name=admin&file=signature2&op=minepass_edit&id=<?= $__cp_uid ?>','acepopup','860','760','center','front');" class="btn btn-outline-danger btn-sm fw-semibold text-nowrap">✍️ จัดการ / ปรับแต่งลายเซ็น</a>
+					</div>
 
 					<div class="row g-3 mb-3">
 						<div class="col-12 col-md-6">
