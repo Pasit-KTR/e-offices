@@ -4,13 +4,96 @@ if (preg_match("/security\.in\.php/i", $_SERVER['PHP_SELF'] ?? '')) {
 	die();
 }
 
-function mo_sec_client_ip() {
-	if (!empty($_SERVER['HTTP_CLIENT_IP'])) return trim((string)$_SERVER['HTTP_CLIENT_IP']);
-	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-		$parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-		return trim($parts[0]);
+function mo_sec_ip_in_cidr($ip, $cidr) {
+	$ip = trim((string)$ip);
+	$cidr = trim((string)$cidr);
+	if ($ip === '' || $cidr === '') return false;
+	if (strpos($cidr, '/') === false) {
+		$ip_bin = @inet_pton($ip);
+		$net_bin = @inet_pton($cidr);
+		return $ip_bin !== false && $net_bin !== false && $ip_bin === $net_bin;
 	}
-	return trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+	$parts = explode('/', $cidr, 2);
+	$net_ip = trim($parts[0]);
+	$bits_s = trim($parts[1]);
+	if (!ctype_digit($bits_s)) return false;
+	$ip_bin = @inet_pton($ip);
+	$net_bin = @inet_pton($net_ip);
+	if ($ip_bin === false || $net_bin === false || strlen($ip_bin) !== strlen($net_bin)) {
+		return false;
+	}
+	$max_bits = strlen($ip_bin) * 8;
+	$bits = intval($bits_s);
+	if ($bits < 0 || $bits > $max_bits) return false;
+	$full_bytes = intdiv($bits, 8);
+	$rem_bits = $bits % 8;
+	if ($full_bytes > 0 && substr($ip_bin, 0, $full_bytes) !== substr($net_bin, 0, $full_bytes)) {
+		return false;
+	}
+	if ($rem_bits > 0) {
+		$mask = (0xFF << (8 - $rem_bits)) & 0xFF;
+		if ((ord($ip_bin[$full_bytes]) & $mask) !== (ord($net_bin[$full_bytes]) & $mask)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function mo_sec_cloudflare_cidrs() {
+	return array(
+		// IPv4
+		'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
+		'141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+		'197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+		'104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+		// IPv6
+		'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32',
+		'2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+	);
+}
+
+function mo_sec_ip_in_list($ip, $list) {
+	if (!is_array($list) || empty($list)) return false;
+	foreach ($list as $entry) {
+		if (mo_sec_ip_in_cidr($ip, $entry)) return true;
+	}
+	return false;
+}
+
+function mo_sec_client_ip() {
+	$remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+	if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+		return $remote;
+	}
+	$scfg = mo_sec_load_config();
+	$trusted = isset($scfg['trusted_proxies']) && is_array($scfg['trusted_proxies']) ? $scfg['trusted_proxies'] : array();
+
+	if (!empty($scfg['trust_cloudflare']) && !empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+		if (mo_sec_ip_in_list($remote, mo_sec_cloudflare_cidrs()) || mo_sec_ip_in_list($remote, $trusted)) {
+			$cf_ip = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+			if (filter_var($cf_ip, FILTER_VALIDATE_IP) !== false) {
+				return $cf_ip;
+			}
+		}
+	}
+
+	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR']) && mo_sec_ip_in_list($remote, $trusted)) {
+		$parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
+		$first_valid = '';
+		for ($i = count($parts) - 1; $i >= 0; $i--) {
+			$cand = trim($parts[$i]);
+			if ($cand === '' || filter_var($cand, FILTER_VALIDATE_IP) === false) continue;
+			$first_valid = $cand;
+			if (!mo_sec_ip_in_list($cand, $trusted)) {
+				return $cand;
+			}
+		}
+		if ($first_valid !== '') {
+			return $first_valid;
+		}
+	}
+
+	return $remote;
 }
 
 function mo_sec_send_headers() {
@@ -22,9 +105,12 @@ function mo_sec_send_headers() {
 	$is_https = function_exists('mo_is_https')
 		? mo_is_https()
 		: ((!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'));
+	$csp = "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'";
 	if ($is_https) {
+		$csp .= '; upgrade-insecure-requests';
 		header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 	}
+	header('Content-Security-Policy: ' . $csp);
 }
 mo_sec_send_headers();
 
@@ -81,6 +167,9 @@ function mo_sec_audit_list_months() {
 function mo_sec_default_config() {
 	return array(
 		'max_login_attempts' => 5,
+		'lockout_minutes'    => 30,
+		'trust_cloudflare'   => true,
+		'trusted_proxies'    => array('127.0.0.1', '::1'),
 		'admin_tg_chat_ids'  => array(),
 		'alert_admin_login'  => true,
 		'alert_lockout'      => true,
@@ -100,6 +189,35 @@ function mo_sec_load_config() {
 	if ($max < 3) $max = 3;
 	if ($max > 20) $max = 20;
 
+	$lock_min = array_key_exists('lockout_minutes', $d) ? intval($d['lockout_minutes']) : $def['lockout_minutes'];
+	if ($lock_min < 0) $lock_min = 0;
+	if ($lock_min > 1440) $lock_min = 1440;
+
+	$trusted = $def['trusted_proxies'];
+	if (isset($d['trusted_proxies']) && is_array($d['trusted_proxies'])) {
+		$t_clean = array();
+		foreach ($d['trusted_proxies'] as $tp) {
+			$tp = trim((string)$tp);
+			if ($tp === '') continue;
+			if (strpos($tp, '/') === false) {
+				if (filter_var($tp, FILTER_VALIDATE_IP) !== false) $t_clean[$tp] = $tp;
+			} else {
+				$parts = explode('/', $tp, 2);
+				$net = trim($parts[0]);
+				$bits_s = trim($parts[1]);
+				if (ctype_digit($bits_s) && filter_var($net, FILTER_VALIDATE_IP) !== false) {
+					$max_b = strpos($net, ':') !== false ? 128 : 32;
+					$bits = intval($bits_s);
+					if ($bits >= 0 && $bits <= $max_b) {
+						$norm = $net . '/' . $bits;
+						$t_clean[$norm] = $norm;
+					}
+				}
+			}
+		}
+		$trusted = array_values($t_clean);
+	}
+
 	$cids = array();
 	if (isset($d['admin_tg_chat_ids']) && is_array($d['admin_tg_chat_ids'])) {
 		foreach ($d['admin_tg_chat_ids'] as $cid) {
@@ -112,6 +230,9 @@ function mo_sec_load_config() {
 
 	return array(
 		'max_login_attempts' => $max,
+		'lockout_minutes'    => $lock_min,
+		'trust_cloudflare'   => array_key_exists('trust_cloudflare', $d) ? !empty($d['trust_cloudflare']) : true,
+		'trusted_proxies'    => $trusted,
 		'admin_tg_chat_ids'  => array_values($cids),
 		'alert_admin_login'  => array_key_exists('alert_admin_login', $d) ? !empty($d['alert_admin_login']) : true,
 		'alert_lockout'      => array_key_exists('alert_lockout', $d) ? !empty($d['alert_lockout']) : true,
@@ -125,6 +246,38 @@ function mo_sec_save_config($in) {
 	if ($max < 3) $max = 3;
 	if ($max > 20) $max = 20;
 
+	$lock_min = isset($in['lockout_minutes']) ? intval($in['lockout_minutes']) : 30;
+	if ($lock_min < 0) $lock_min = 0;
+	if ($lock_min > 1440) $lock_min = 1440;
+
+	$trusted = array();
+	if (array_key_exists('trusted_proxies_text', $in)) {
+		$raw_tp = (string)$in['trusted_proxies_text'];
+		foreach (preg_split('/[\r\n,; ]+/', $raw_tp) as $tp) {
+			$tp = trim($tp);
+			if ($tp === '') continue;
+			if (strpos($tp, '/') === false) {
+				if (filter_var($tp, FILTER_VALIDATE_IP) !== false) $trusted[$tp] = $tp;
+			} else {
+				$parts = explode('/', $tp, 2);
+				$net = trim($parts[0]);
+				$bits_s = trim($parts[1]);
+				if (ctype_digit($bits_s) && filter_var($net, FILTER_VALIDATE_IP) !== false) {
+					$max_b = strpos($net, ':') !== false ? 128 : 32;
+					$bits = intval($bits_s);
+					if ($bits >= 0 && $bits <= $max_b) {
+						$norm = $net . '/' . $bits;
+						$trusted[$norm] = $norm;
+					}
+				}
+			}
+		}
+		$trusted = array_values($trusted);
+	} else {
+		$cur = mo_sec_load_config();
+		$trusted = $cur['trusted_proxies'];
+	}
+
 	$cids = array();
 	$raw_cids = (string)($in['admin_tg_chat_ids_text'] ?? '');
 	foreach (preg_split('/[\r\n,; ]+/', $raw_cids) as $part) {
@@ -136,6 +289,9 @@ function mo_sec_save_config($in) {
 
 	$payload = array(
 		'max_login_attempts' => $max,
+		'lockout_minutes'    => $lock_min,
+		'trust_cloudflare'   => array_key_exists('trust_cloudflare', $in) ? !empty($in['trust_cloudflare']) : true,
+		'trusted_proxies'    => $trusted,
 		'admin_tg_chat_ids'  => array_values($cids),
 		'alert_admin_login'  => !empty($in['alert_admin_login']),
 		'alert_lockout'      => !empty($in['alert_lockout']),
@@ -159,7 +315,7 @@ function mo_sec_audit_log($event, $actor = '', $detail = '', $role = '', $level 
 			$level = 'SECURITY';
 		} elseif (in_array($ev, array('login_fail'), true)) {
 			$level = 'WARN';
-		} elseif (in_array($ev, array('form_submit', 'admin_login', 'login_ok', 'logout', 'account_unlocked', 'backup_db', 'audit_download', 'upload_laysen', 'security_scan'), true)) {
+		} elseif (in_array($ev, array('form_submit', 'admin_login', 'login_ok', 'logout', 'account_unlocked', 'account_auto_unlocked', 'backup_db', 'audit_download', 'upload_laysen', 'security_scan', 'security_http_check'), true)) {
 			$level = 'ACTION';
 		} else {
 			$level = 'INFO';
@@ -364,20 +520,42 @@ function mo_sec_login_check_locked($role, $username) {
 	$locks = mo_sec_locks_load();
 	$key = mo_sec_login_key($role, $username);
 	if (!isset($locks[$key]) || !is_array($locks[$key])) {
-		return array('locked' => false, 'attempts' => 0, 'locked_at' => 0, 'key' => $key);
+		return array('locked' => false, 'attempts' => 0, 'locked_at' => 0, 'unlock_at' => 0, 'remaining_sec' => 0, 'key' => $key);
 	}
 	$row = $locks[$key];
+	$locked = !empty($row['locked']);
+	$locked_at = intval($row['locked_at'] ?? 0);
+	$unlock_at = 0;
+	$remaining_sec = 0;
+	if ($locked) {
+		$scfg = mo_sec_load_config();
+		$lock_min = intval($scfg['lockout_minutes'] ?? 30);
+		if ($lock_min > 0 && $locked_at > 0) {
+			$unlock_at = $locked_at + ($lock_min * 60);
+			$now = time();
+			if ($now >= $unlock_at) {
+				unset($locks[$key]);
+				mo_sec_locks_save($locks);
+				mo_sec_audit_log('account_auto_unlocked', $username, 'ปลดล็อกอัตโนมัติหลังครบ ' . $lock_min . ' นาที', $role);
+				return array('locked' => false, 'attempts' => 0, 'locked_at' => 0, 'unlock_at' => 0, 'remaining_sec' => 0, 'key' => $key);
+			}
+			$remaining_sec = $unlock_at - $now;
+		}
+	}
 	return array(
-		'locked'    => !empty($row['locked']),
-		'attempts'  => intval($row['attempts'] ?? 0),
-		'locked_at' => intval($row['locked_at'] ?? 0),
-		'key'       => $key,
+		'locked'        => $locked,
+		'attempts'      => intval($row['attempts'] ?? 0),
+		'locked_at'     => $locked_at,
+		'unlock_at'     => $unlock_at,
+		'remaining_sec' => $remaining_sec,
+		'key'           => $key,
 	);
 }
 
 function mo_sec_login_record_fail($role, $username) {
 	$scfg  = mo_sec_load_config();
 	$max   = $scfg['max_login_attempts'];
+	$lock_min = intval($scfg['lockout_minutes'] ?? 30);
 	$locks = mo_sec_locks_load();
 	$key   = mo_sec_login_key($role, $username);
 	$now   = time();
@@ -415,22 +593,26 @@ function mo_sec_login_record_fail($role, $username) {
 	mo_sec_audit_log('login_fail', $username, 'ครั้งที่ ' . $row['attempts'] . '/' . $max, $role);
 
 	if ($just_locked) {
-		mo_sec_audit_log('account_locked', $username, 'ถูกล็อกอัตโนมัติ (ผิดครบ ' . $max . ' ครั้ง)', $role);
+		$lock_note = $lock_min > 0
+			? '(ปลดล็อกอัตโนมัติใน ' . $lock_min . ' นาที หรือให้แอดมินปลดล็อก)'
+			: '(ต้องให้แอดมินปลดล็อก)';
+		mo_sec_audit_log('account_locked', $username, 'ถูกล็อกอัตโนมัติ (ผิดครบ ' . $max . ' ครั้ง) ' . $lock_note, $role);
 		if (!empty($scfg['alert_lockout'])) {
 			mo_sec_notify_admin_tg('แจ้งเตือน: บัญชีถูกล็อกจากการกรอกรหัสผิด', array(
 				'ประเภท: ' . $role,
 				'บัญชี: ' . ($username !== '' ? $username : '-'),
 				'IP: ' . $ip,
-				'จำนวนครั้งที่ผิด: ' . $row['attempts'] . ' ครั้ง (ต้องให้แอดมินปลดล็อก)',
+				'จำนวนครั้งที่ผิด: ' . $row['attempts'] . ' ครั้ง ' . $lock_note,
 			));
 		}
 	}
 
 	return array(
-		'locked'    => !empty($row['locked']),
-		'attempts'  => $row['attempts'],
-		'max'       => $max,
-		'remaining' => max(0, $max - $row['attempts']),
+		'locked'          => !empty($row['locked']),
+		'attempts'        => $row['attempts'],
+		'max'             => $max,
+		'remaining'       => max(0, $max - $row['attempts']),
+		'lockout_minutes' => $lock_min,
 	);
 }
 
@@ -675,3 +857,151 @@ function mo_sec_enforce_csrf() {
 	mo_sec_csrf_reject('โทเคนความปลอดภัย (CSRF) ไม่ถูกต้องหรือหมดอายุ กรุณารีเฟรชหน้าเว็บแล้วลองใหม่อีกครั้ง', 403);
 }
 
+/**
+ * ตรวจสอบความปลอดภัยของ URL (ป้องกัน javascript:, vbscript:, data:text/html ฯลฯ)
+ */
+function mo_sec_is_safe_url($url, $allow_data_img = false) {
+	$raw = html_entity_decode((string)$url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	$clean = preg_replace('/[\x00-\x20\x7F]+/', '', $raw);
+	if ($clean === null || $clean === '') return true;
+	if ($allow_data_img && preg_match('/^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+$/i', $clean)) {
+		return true;
+	}
+	if ($clean[0] === '#' || $clean[0] === '/' || $clean[0] === '?' || strpos($clean, './') === 0 || strpos($clean, '../') === 0) {
+		return strpos($clean, '//') !== 0;
+	}
+	if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $clean, $m)) {
+		$scheme = strtolower($m[1]);
+		return in_array($scheme, array('http', 'https', 'mailto', 'tel'), true);
+	}
+	return true;
+}
+
+/**
+ * กรองค่า inline style ให้ปลอดภัย โดยยังคงสไตล์การจัดรูปแบบจาก TinyMCE / Word (ตาราง, ย่อหน้า, สี, ขนาดฟอนต์)
+ */
+function mo_sec_sanitize_css_style($style) {
+	$raw = trim((string)$style);
+	if ($raw === '') return '';
+	$parts = explode(';', $raw);
+	$safe = array();
+	foreach ($parts as $decl) {
+		$decl = trim($decl);
+		if ($decl === '' || strpos($decl, ':') === false) continue;
+		$check = html_entity_decode($decl, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		if (preg_match('/(expression\s*\(|url\s*\(|javascript\s*:|vbscript\s*:|@import|-moz-binding|behavior\s*:|\/\*)/i', $check)) {
+			continue;
+		}
+		$safe[] = $decl;
+	}
+	return implode('; ', $safe);
+}
+
+/**
+ * กรอง HTML เพื่อป้องกัน Stored XSS โดยรักษาข้อความภาษาไทยและโครงสร้าง/สไตล์จาก TinyMCE
+ */
+function mo_sec_sanitize_html($html) {
+	$html = (string)$html;
+	if ($html === '' || strpos($html, '<') === false) {
+		return $html;
+	}
+
+	$drop_tags = array(
+		'script', 'style', 'iframe', 'object', 'embed', 'applet',
+		'form', 'input', 'button', 'textarea', 'select', 'option',
+		'meta', 'link', 'base', 'svg', 'math', 'template', 'noscript',
+		'frame', 'frameset',
+	);
+	$drop_attrs = array('srcdoc', 'formaction', 'xlink:href', 'xmlns', 'dynsrc', 'lowsrc');
+	$url_attrs  = array('href', 'src', 'action', 'poster', 'background', 'cite', 'data');
+
+	if (class_exists('DOMDocument')) {
+		$prev_err = libxml_use_internal_errors(true);
+		$dom = new DOMDocument('1.0', 'UTF-8');
+		$wrapped = '<?xml encoding="utf-8" ?><div id="__mo_san_root__">' . $html . '</div>';
+		$loaded = @$dom->loadHTML($wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
+		if ($loaded) {
+			$root = $dom->getElementById('__mo_san_root__');
+			if (!$root) {
+				$divs = $dom->getElementsByTagName('div');
+				foreach ($divs as $d) {
+					if ($d->getAttribute('id') === '__mo_san_root__') {
+						$root = $d;
+						break;
+					}
+				}
+			}
+			if ($root) {
+				$sanitize_node = function ($node) use (&$sanitize_node, $drop_tags, $drop_attrs, $url_attrs) {
+					if (!$node || !$node->hasChildNodes()) return;
+					$children = array();
+					foreach ($node->childNodes as $ch) {
+						$children[] = $ch;
+					}
+					foreach ($children as $ch) {
+						if ($ch->nodeType === XML_COMMENT_NODE) {
+							$node->removeChild($ch);
+							continue;
+						}
+						if ($ch->nodeType === XML_ELEMENT_NODE) {
+							$tag = strtolower($ch->nodeName);
+							if (in_array($tag, $drop_tags, true)) {
+								$node->removeChild($ch);
+								continue;
+							}
+							if ($ch->hasAttributes()) {
+								$attr_names = array();
+								foreach ($ch->attributes as $attr) {
+									$attr_names[] = $attr->name;
+								}
+								foreach ($attr_names as $aname) {
+									$alow = strtolower($aname);
+									if (strpos($alow, 'on') === 0 || in_array($alow, $drop_attrs, true)) {
+										$ch->removeAttribute($aname);
+										continue;
+									}
+									$aval = $ch->getAttribute($aname);
+									if (in_array($alow, $url_attrs, true)) {
+										$allow_data = ($tag === 'img' && $alow === 'src');
+										if (!mo_sec_is_safe_url($aval, $allow_data)) {
+											$ch->removeAttribute($aname);
+										}
+										continue;
+									}
+									if ($alow === 'style') {
+										$clean_st = mo_sec_sanitize_css_style($aval);
+										if ($clean_st === '') {
+											$ch->removeAttribute($aname);
+										} else {
+											$ch->setAttribute($aname, $clean_st);
+										}
+									}
+								}
+							}
+							$sanitize_node($ch);
+						}
+					}
+				};
+				$sanitize_node($root);
+				$out = '';
+				foreach ($root->childNodes as $child) {
+					$out .= $dom->saveHTML($child);
+				}
+				libxml_clear_errors();
+				libxml_use_internal_errors($prev_err);
+				return $out;
+			}
+		}
+		libxml_clear_errors();
+		libxml_use_internal_errors($prev_err);
+	}
+
+	// Fallback กรณีไม่มีส่วนขยาย DOMDocument
+	$out = preg_replace('/<!--.*?-->/s', '', $html);
+	$tag_pat = implode('|', $drop_tags);
+	$out = preg_replace('/<(?:' . $tag_pat . ')\b[^>]*>.*?<\/(?:' . $tag_pat . ')>/is', '', (string)$out);
+	$out = preg_replace('/<(?:' . $tag_pat . ')\b[^>]*\/?>/is', '', (string)$out);
+	$out = preg_replace('/\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', (string)$out);
+	$out = preg_replace('/\s+(?:href|src|action|formaction|srcdoc)\s*=\s*("|\')\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^"\']*\1/i', '', (string)$out);
+	return (string)$out;
+}

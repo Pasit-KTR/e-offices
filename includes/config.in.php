@@ -86,15 +86,9 @@ define("_Iuser_H","80"); //ไอคอนบุคลากรสูง
 define("_MNAME",$_GET['name']) ; 
 define("_MFILE",$_GET['file']) ; 
 
-//ตรวจสอบ IP
-if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-$IPADDRESS = $_SERVER['HTTP_CLIENT_IP'];
-} elseif (isset($_SERVER["HTTP_X_FORWARDED_FOR"]) && preg_match("/[0-9]/", $_SERVER["HTTP_X_FORWARDED_FOR"])) {
-$IPADDRESS = $_SERVER["HTTP_X_FORWARDED_FOR"];
-} else { 
-$IPADDRESS = $_SERVER["REMOTE_ADDR"];
-}
-define("IPADDRESS",$IPADDRESS) ;
+//ตรวจสอบ IP (ใช้ REMOTE_ADDR เป็นหลักเพื่อป้องกันการปลอม header)
+$IPADDRESS = trim((string)($_SERVER["REMOTE_ADDR"] ?? ''));
+define("IPADDRESS", $IPADDRESS);
 
 
 //ผู้ดูแลระบบไม่ผ่านสิทธิการใช้งาน

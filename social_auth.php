@@ -308,7 +308,10 @@ $uname = (string)($user_row['username'] ?? '');
 if (function_exists('mo_sec_login_check_locked')) {
 	$lock_st = mo_sec_login_check_locked('login', $uname);
 	if (!empty($lock_st['locked'])) {
-		mo_social_redirect_err('login', $provider, $return_url, 'บัญชีนี้ถูกล็อกชั่วคราว กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก');
+		$lock_msg = !empty($lock_st['remaining_sec'])
+			? 'บัญชีนี้ถูกล็อกชั่วคราว ระบบจะปลดล็อกอัตโนมัติใน ' . max(1, (int)ceil($lock_st['remaining_sec'] / 60)) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกทันที'
+			: 'บัญชีนี้ถูกล็อกชั่วคราว กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก';
+		mo_social_redirect_err('login', $provider, $return_url, $lock_msg);
 	}
 }
 

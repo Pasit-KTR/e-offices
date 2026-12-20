@@ -208,4 +208,17 @@ if (function_exists('mo_sec_enforce_csrf')) {
 	mo_sec_enforce_csrf();
 }
 
+// กรอง HTML ในฟิลด์ DETAIL / detail เพื่อป้องกัน Stored XSS
+if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && function_exists('mo_sec_sanitize_html')) {
+	foreach (array('DETAIL', 'detail') as $__det_k) {
+		if (isset($_POST[$__det_k]) && is_string($_POST[$__det_k])) {
+			$_POST[$__det_k] = mo_sec_sanitize_html($_POST[$__det_k]);
+			if (isset($GLOBALS[$__det_k]) && is_string($GLOBALS[$__det_k])) {
+				$GLOBALS[$__det_k] = $_POST[$__det_k];
+			}
+		}
+	}
+	unset($__det_k);
+}
+
 ?>

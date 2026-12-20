@@ -157,6 +157,7 @@ $_GET['id'] = intval($_GET['id']);
 	$file_open = @fopen($Filetkk1Topic, "r");
 	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk1Topic)) > 0 ? @fread($file_open, $__sz) : "");
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 ?>
 <table width="800" border="0" cellspacing="0" cellpadding="0">
    <tr> 

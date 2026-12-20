@@ -177,10 +177,8 @@ function mo_time_save_working_hours($in) {
 }
 
 function mo_time_client_ip() {
-	if (!empty($_SERVER['HTTP_CLIENT_IP'])) return trim((string)$_SERVER['HTTP_CLIENT_IP']);
-	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-		$parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-		return trim($parts[0]);
+	if (function_exists('mo_sec_client_ip')) {
+		return mo_sec_client_ip();
 	}
 	return trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
 }

@@ -19,12 +19,15 @@ if (!$__is_post) {
 } else {
 	$__lock_st = mo_sec_login_check_locked('login', $__login_user);
 	if (!empty($__lock_st['locked'])) {
+		$__lock_msg = !empty($__lock_st['remaining_sec'])
+			? 'กรอกรหัสผ่านผิดหลายครั้ง ระบบจะปลดล็อกอัตโนมัติใน ' . max(1, (int)ceil($__lock_st['remaining_sec'] / 60)) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกทันที'
+			: 'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี';
 		mo_ui_result_card(
 			'บัญชีนี้ถูกล็อกชั่วคราว',
 			'?name=user&file=index',
 			'danger',
 			6,
-			'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี'
+			$__lock_msg
 		);
 		echo '</td></tr></table></td></tr></tbody></table></td></tr></tbody></table></div>';
 		return;
@@ -252,12 +255,15 @@ if (!$__is_post) {
 		mo_login_rate_fail($__login_user);
 		$__sec_fail = mo_sec_login_record_fail('login', $__login_user);
 		if (!empty($__sec_fail['locked'])) {
+			$__just_lock_msg = !empty($__sec_fail['lockout_minutes'])
+				? 'กรอกรหัสผ่านผิดครบ ' . intval($__sec_fail['max']) . ' ครั้ง ระบบจะปลดล็อกอัตโนมัติใน ' . intval($__sec_fail['lockout_minutes']) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin)'
+				: 'กรอกรหัสผ่านผิดครบ ' . intval($__sec_fail['max']) . ' ครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก';
 			mo_ui_result_card(
 				'บัญชีนี้ถูกล็อกแล้ว',
 				'?name=user&file=index',
 				'danger',
 				6,
-				'กรอกรหัสผ่านผิดครบ ' . intval($__sec_fail['max']) . ' ครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก'
+				$__just_lock_msg
 			);
 		} else {
 			mo_ui_result_card(

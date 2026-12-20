@@ -231,6 +231,7 @@ if(!$arr['tkk1']['id']){
 	$Filetkk1Topic = DATA_DIR."/tkk1text/".trim((string)$arr['tkk1']['post_date']).".txt";
 	$content = is_file($Filetkk1Topic) ? (string)@file_get_contents($Filetkk1Topic) : "";
 	$Detail = stripslashes(FixQuotes($content));
+	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 	if (function_exists('mo_tkk1_format_is_enabled_for_year') && mo_tkk1_format_is_enabled_for_year()) {
 		$Detail = mo_tkk1_format_legacy_html($Detail);
 	}

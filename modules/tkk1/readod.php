@@ -192,6 +192,7 @@ else if(isset($_GET['op']) && $_GET['op'] == "tkk1_edit"){
 		}
 		
 		$Detail = stripslashes(FixQuotes($TextContent));
+		if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
 ?>
 
 <FORM NAME="myform" METHOD="POST" ACTION="?name=tkk1&file=readod&op=tkk1_edit&action=edit&id=<?=$_GET['id'];?>" enctype="multipart/form-data" onSubmit="return checkregis()">

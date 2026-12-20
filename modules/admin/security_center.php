@@ -100,17 +100,108 @@ if ($tab === 'scanner' && isset($_POST['run_sec_scan']) && mo_form_token_ok('sec
 	mo_sec_audit_log('security_scan', $admin_actor, 'สแกนระบบ: สคริปต์แปลกปลอม=' . count($rogue_scripts) . ', ภาพเสีย=' . count($bad_images) . ', Webshell=' . count($webshells), 'admin');
 }
 
-$locks = mo_sec_locks_load();
-$locked_count = 0;
-foreach ($locks as $lr) {
-	if (!empty($lr['locked'])) $locked_count++;
+// 4) รัน Live HTTP Self-Check ตรวจการป้องกันไฟล์/โฟลเดอร์สำคัญ
+$http_check_result = null;
+if ($tab === 'scanner' && isset($_POST['run_http_check']) && mo_form_token_ok('sec_center_httpcheck', (string)($_POST['mo_token'] ?? ''))) {
+	$scheme = (function_exists('mo_is_https') ? mo_is_https() : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'))) ? 'https' : 'http';
+	$host = trim((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+	$script_dir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+	$base_path = ($script_dir === '/' || $script_dir === '.') ? '' : rtrim($script_dir, '/');
+	$base_url = $scheme . '://' . $host . $base_path;
+
+	$targets = array(
+		array('path' => '/includes/config.local.php', 'label' => 'ไฟล์รหัสผ่านฐานข้อมูล (config.local.php)'),
+		array('path' => '/includes/years_config.json', 'label' => 'ไฟล์ตั้งค่าปี/DB (years_config.json)'),
+		array('path' => '/audit_log/', 'label' => 'โฟลเดอร์ Audit Log'),
+		array('path' => '/backups/', 'label' => 'โฟลเดอร์ไฟล์สำรองฐานข้อมูล'),
+		array('path' => '/.git/HEAD', 'label' => 'ข้อมูล Git Repository'),
+		array('path' => '/install/schema.sql', 'label' => 'โครงสร้างฐานข้อมูลติดตั้ง'),
+		array('path' => '/laysen/Received%20stamp.png', 'label' => 'ไฟล์ในโฟลเดอร์ลายเซ็น (laysen)'),
+	);
+	$rows_chk = array();
+	$pass_cnt = 0;
+	$fail_cnt = 0;
+	foreach ($targets as $tg) {
+		$url = $base_url . $tg['path'];
+		$code = 0;
+		$err = '';
+		if (function_exists('curl_init')) {
+			$ch = curl_init($url);
+			curl_setopt_array($ch, array(
+				CURLOPT_NOBODY         => true,
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_TIMEOUT        => 5,
+				CURLOPT_CONNECTTIMEOUT => 3,
+				CURLOPT_FOLLOWLOCATION => false,
+				CURLOPT_SSL_VERIFYPEER => false,
+				CURLOPT_SSL_VERIFYHOST => 0,
+				CURLOPT_USERAGENT      => 'E-Offices-Security-SelfCheck/1.0',
+			));
+			@curl_exec($ch);
+			$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+			$err = trim((string)curl_error($ch));
+			curl_close($ch);
+		} else {
+			$err = 'ไม่มีส่วนขยาย cURL';
+		}
+		// ถือว่าปลอดภัยถ้าได้ 403/404/401/301/302 (ไม่เปิดเผยไฟล์ด้วย HTTP 200 โดยไม่ยืนยันตัวตน)
+		$ok = ($code >= 300 && $code !== 500) || $code === 401 || $code === 403 || $code === 404;
+		if ($code === 0) $ok = false;
+		if ($code === 200) $ok = false;
+		if ($ok) $pass_cnt++; else $fail_cnt++;
+		$rows_chk[] = array(
+			'path'  => $tg['path'],
+			'label' => $tg['label'],
+			'code'  => $code,
+			'ok'    => $ok,
+			'err'   => $err,
+		);
+	}
+	$http_check_result = array(
+		'base_url' => $base_url,
+		'rows'     => $rows_chk,
+		'pass'     => $pass_cnt,
+		'fail'     => $fail_cnt,
+		'time'     => date('d/m/') . (intval(date('Y')) + 543) . ' ' . date('H:i:s'),
+	);
+	mo_sec_audit_log('security_http_check', $admin_actor, 'HTTP Self-Check: ผ่าน=' . $pass_cnt . ', ต้องตรวจสอบ=' . $fail_cnt, 'admin');
 }
+
 $scfg = mo_sec_load_config();
+$lock_min_cfg = intval($scfg['lockout_minutes'] ?? 30);
+$locks_raw = mo_sec_locks_load();
+$locks = array();
+$locks_dirty = false;
+$locked_count = 0;
+$now_ts = time();
+foreach ($locks_raw as $lk_k => $lr) {
+	if (!empty($lr['locked']) && $lock_min_cfg > 0 && intval($lr['locked_at'] ?? 0) > 0) {
+		$unlock_at = intval($lr['locked_at']) + ($lock_min_cfg * 60);
+		if ($now_ts >= $unlock_at) {
+			$locks_dirty = true;
+			mo_sec_audit_log('account_auto_unlocked', (string)($lr['username'] ?? $lk_k), 'ปลดล็อกอัตโนมัติหลังครบ ' . $lock_min_cfg . ' นาที', (string)($lr['role'] ?? 'login'));
+			continue;
+		}
+		$lr['_unlock_at'] = $unlock_at;
+		$lr['_remaining_sec'] = $unlock_at - $now_ts;
+	}
+	if (!empty($lr['locked'])) $locked_count++;
+	$locks[$lk_k] = $lr;
+}
+if ($locks_dirty) {
+	mo_sec_locks_save(array_map(function ($r) {
+		unset($r['_unlock_at'], $r['_remaining_sec']);
+		return $r;
+	}, $locks));
+}
 $tok_locks = mo_form_token_new('sec_center_locks');
 $tok_scan  = mo_form_token_new('sec_center_scan');
+$tok_http  = mo_form_token_new('sec_center_httpcheck');
 $tok_cfg   = mo_form_token_new('sec_center_cfg');
 $csrf_dl   = mo_csrf_token();
-$is_https  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+$is_https  = function_exists('mo_is_https')
+	? mo_is_https()
+	: ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
 ?>
 <div class="container-xl py-3 px-2 px-md-3" style="max-width:1040px;">
 <?php
@@ -176,7 +267,7 @@ mo_ui_alert($mo_err, 'danger');
 			<td class="fw-semibold"><?=mo_e($lr['username'] ?? $k);?></td>
 			<td class="text-center">
 				<?php if ($is_lk) { ?>
-					<span class="badge rounded-pill text-bg-danger">ถูกล็อก (รอปลดล็อก)</span>
+					<span class="badge rounded-pill text-bg-danger">ถูกล็อก<?php if (!empty($lr['_remaining_sec'])) { ?> (เหลือ <?=max(1, (int)ceil($lr['_remaining_sec'] / 60));?> นาที)<?php } else { ?> (รอปลดล็อก)<?php } ?></span>
 				<?php } else { ?>
 					<span class="badge rounded-pill text-bg-warning text-dark">พยายามผิด</span>
 				<?php } ?>
@@ -248,6 +339,104 @@ mo_ui_alert($mo_err, 'danger');
 		<?php } ?>
 	<?php mo_ui_card_end(); ?>
 
+	<div class="mt-3"></div>
+	<?php
+	$disabled_fn_raw = strtolower((string)ini_get('disable_functions'));
+	$disabled_fn_list = array_filter(array_map('trim', explode(',', $disabled_fn_raw)));
+	$danger_fns = array('exec', 'shell_exec', 'system', 'passthru');
+	$enabled_danger = array();
+	foreach ($danger_fns as $dfn) {
+		if (!in_array($dfn, $disabled_fn_list, true) && function_exists($dfn)) {
+			$enabled_danger[] = $dfn;
+		}
+	}
+	$sess_httponly = (bool)ini_get('session.cookie_httponly');
+	$sess_strict   = (bool)ini_get('session.use_strict_mode');
+	$sess_samesite = (string)ini_get('session.cookie_samesite');
+	$disp_err      = ini_get('display_errors');
+	$disp_err_off  = ($disp_err === '' || $disp_err === '0' || strtolower((string)$disp_err) === 'off');
+	$root_chk      = realpath(dirname(__FILE__) . '/../..');
+	$has_fix_typo  = $root_chk ? is_file($root_chk . '/fix_typo_law.php') : false;
+
+	mo_ui_card_start('ตรวจสอบการตั้งค่าเซิร์ฟเวอร์ & HTTP Self-Check');
+	?>
+		<div class="row g-2 small mb-3">
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>HTTPS / HSTS</span>
+					<span class="badge <?=$is_https ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=$is_https ? 'เปิดใช้งานแล้ว' : 'ยังไม่พบ HTTPS';?></span>
+				</div>
+			</div>
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>Content-Security-Policy (CSP)</span>
+					<span class="badge text-bg-success">เปิดใช้งานแล้ว (Baseline)</span>
+				</div>
+			</div>
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>Session Hardening (HttpOnly / Strict / SameSite)</span>
+					<span class="badge <?=($sess_httponly && $sess_strict && $sess_samesite !== '') ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=($sess_httponly && $sess_strict && $sess_samesite !== '') ? 'ครบถ้วน (' . mo_e($sess_samesite) . ')' : 'ควรตรวจสอบ';?></span>
+				</div>
+			</div>
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>display_errors</span>
+					<span class="badge <?=$disp_err_off ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=$disp_err_off ? 'ปิดแล้ว (ปลอดภัย)' : 'เปิดอยู่ (ควรปิด)';?></span>
+				</div>
+			</div>
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>disable_functions (exec/shell_exec/system/passthru)</span>
+					<span class="badge <?=empty($enabled_danger) ? 'text-bg-success' : 'text-bg-warning text-dark';?>"><?=empty($enabled_danger) ? 'ปิดครบแล้ว' : 'ยังเปิด: ' . mo_e(implode(', ', $enabled_danger));?></span>
+				</div>
+			</div>
+			<div class="col-12 col-md-6">
+				<div class="d-flex justify-content-between align-items-center p-2 border rounded bg-light">
+					<span>ไฟล์ชั่วคราว fix_typo_law.php</span>
+					<span class="badge <?=$has_fix_typo ? 'text-bg-warning text-dark' : 'text-bg-success';?>"><?=$has_fix_typo ? 'ยังพบไฟล์ (แนะนำลบ)' : 'ไม่พบไฟล์';?></span>
+				</div>
+			</div>
+		</div>
+
+		<p class="small text-muted mb-2">ทดสอบยิงคำขอ HTTP แบบไม่เข้าสู่ระบบไปยังไฟล์/โฟลเดอร์สำคัญ 7 จุด เพื่อตรวจว่าเซิร์ฟเวอร์ (Nginx/Apache) บล็อกการเข้าถึงจริงหรือไม่</p>
+		<form method="post" action="index.php?name=admin&amp;file=security_center&amp;tab=scanner" class="mb-3">
+			<input type="hidden" name="mo_token" value="<?=mo_e($tok_http);?>">
+			<input type="hidden" name="run_http_check" value="1">
+			<button type="submit" class="btn btn-outline-primary btn-sm fw-semibold px-4">🌐 รันทดสอบ HTTP Self-Check</button>
+		</form>
+
+		<?php if ($http_check_result !== null) { ?>
+			<div class="alert <?=$http_check_result['fail'] === 0 ? 'alert-success' : 'alert-warning';?> py-2 small fw-semibold">
+				ผลการตรวจ (<?=mo_e($http_check_result['time']);?>) — ผ่าน <strong><?=intval($http_check_result['pass']);?></strong> รายการ, ควรตรวจสอบ <strong><?=intval($http_check_result['fail']);?></strong> รายการ
+			</div>
+			<div class="table-responsive">
+				<table class="table table-sm table-bordered align-middle mb-0 small">
+					<thead class="table-light">
+						<tr>
+							<th>รายการ</th>
+							<th>Path</th>
+							<th class="text-center">HTTP Code</th>
+							<th class="text-center">ผลตรวจ</th>
+						</tr>
+					</thead>
+					<tbody>
+					<?php foreach ($http_check_result['rows'] as $hr) { ?>
+						<tr>
+							<td><?=mo_e($hr['label']);?></td>
+							<td><code><?=mo_e($hr['path']);?></code></td>
+							<td class="text-center font-monospace"><?=intval($hr['code']);?><?php if ($hr['err'] !== '' && $hr['code'] === 0) echo ' (' . mo_e($hr['err']) . ')'; ?></td>
+							<td class="text-center">
+								<span class="badge <?=$hr['ok'] ? 'text-bg-success' : 'text-bg-danger';?>"><?=$hr['ok'] ? 'บล็อกแล้ว' : 'ควรตรวจสอบ';?></span>
+							</td>
+						</tr>
+					<?php } ?>
+					</tbody>
+				</table>
+			</div>
+		<?php } ?>
+	<?php mo_ui_card_end(); ?>
+
 	<?php } elseif ($tab === 'logs') {
 		$avail_months = mo_sec_audit_list_months();
 		$cur_ym = mo_sec_audit_month_key();
@@ -259,19 +448,22 @@ mo_ui_alert($mo_err, 'danger');
 		$q_log = trim((string)($_GET['q'] ?? ''));
 		$logs = mo_sec_audit_read(200, $flt, $sel_ym, $q_log);
 		$ev_labels = array(
-			''                 => '-- เหตุการณ์ทั้งหมด --',
-			'page_view'        => 'เปิดดูหน้า (GET)',
-			'form_submit'      => 'บันทึก/ส่งฟอร์ม (POST)',
-			'login_ok'         => 'เข้าสู่ระบบสำเร็จ',
-			'login_fail'       => 'กรอกรหัสผ่านผิด',
-			'account_locked'   => 'บัญชีถูกล็อก',
-			'account_unlocked' => 'ปลดล็อกบัญชี',
-			'admin_login'      => 'เข้าสู่ระบบ Admin',
-			'upload_blocked'   => 'บล็อกไฟล์อัปโหลด',
-			'upload_laysen'    => 'อัปโหลดลายเซ็น',
-			'security_scan'    => 'สแกนความปลอดภัย',
-			'backup_db'        => 'สำรองฐานข้อมูล',
-			'audit_download'   => 'ดาวน์โหลดไฟล์ Log',
+			''                      => '-- เหตุการณ์ทั้งหมด --',
+			'page_view'             => 'เปิดดูหน้า (GET)',
+			'form_submit'           => 'บันทึก/ส่งฟอร์ม (POST)',
+			'login_ok'              => 'เข้าสู่ระบบสำเร็จ',
+			'login_fail'            => 'กรอกรหัสผ่านผิด',
+			'account_locked'        => 'บัญชีถูกล็อก',
+			'account_unlocked'      => 'ปลดล็อกบัญชี',
+			'account_auto_unlocked' => 'ปลดล็อกอัตโนมัติ',
+			'admin_login'           => 'เข้าสู่ระบบ Admin',
+			'csrf_blocked'          => 'บล็อกคำขอ CSRF',
+			'upload_blocked'        => 'บล็อกไฟล์อัปโหลด',
+			'upload_laysen'         => 'อัปโหลดลายเซ็น',
+			'security_scan'         => 'สแกนความปลอดภัย',
+			'security_http_check'   => 'ตรวจ HTTP Self-Check',
+			'backup_db'             => 'สำรองฐานข้อมูล',
+			'audit_download'        => 'ดาวน์โหลดไฟล์ Log',
 		);
 	?>
 	<!-- TAB 3: Audit Log รายเดือน (audit_log/YYMM.log) -->
@@ -320,10 +512,10 @@ mo_ui_alert($mo_err, 'danger');
 				elseif ($lv === 'ACTION') $lcls = 'text-bg-primary';
 				$ev = (string)($lg['event'] ?? '');
 				$bcls = 'text-bg-secondary';
-				if ($ev === 'login_ok' || $ev === 'account_unlocked') $bcls = 'text-bg-success';
+				if ($ev === 'login_ok' || $ev === 'account_unlocked' || $ev === 'account_auto_unlocked') $bcls = 'text-bg-success';
 				elseif ($ev === 'admin_login' || $ev === 'backup_db' || $ev === 'form_submit') $bcls = 'text-bg-primary';
 				elseif ($ev === 'login_fail') $bcls = 'text-bg-warning text-dark';
-				elseif ($ev === 'account_locked' || $ev === 'upload_blocked') $bcls = 'text-bg-danger';
+				elseif ($ev === 'account_locked' || $ev === 'upload_blocked' || $ev === 'csrf_blocked') $bcls = 'text-bg-danger';
 				elseif ($ev === 'page_view') $bcls = 'text-bg-light text-dark border';
 		?>
 			<tr>
@@ -350,9 +542,27 @@ mo_ui_alert($mo_err, 'danger');
 					<input type="hidden" name="mo_token" value="<?=mo_e($tok_cfg);?>">
 					<input type="hidden" name="sec_save_config" value="1">
 
-					<div class="mb-3" style="max-width:260px;">
-						<label class="form-label small fw-semibold" for="max_login_attempts">จำนวนครั้งที่กรอกรหัสผิดก่อนล็อกบัญชี</label>
-						<input id="max_login_attempts" type="number" name="max_login_attempts" class="form-control form-control-sm" min="3" max="20" value="<?=intval($scfg['max_login_attempts']);?>" required>
+					<div class="row g-3 mb-3">
+						<div class="col-12 col-sm-6">
+							<label class="form-label small fw-semibold" for="max_login_attempts">จำนวนครั้งที่กรอกรหัสผิดก่อนล็อกบัญชี</label>
+							<input id="max_login_attempts" type="number" name="max_login_attempts" class="form-control form-control-sm" min="3" max="20" value="<?=intval($scfg['max_login_attempts']);?>" required>
+						</div>
+						<div class="col-12 col-sm-6">
+							<label class="form-label small fw-semibold" for="lockout_minutes">ปลดล็อกอัตโนมัติ (นาที, 0 = แอดมินปลดเอง)</label>
+							<input id="lockout_minutes" type="number" name="lockout_minutes" class="form-control form-control-sm" min="0" max="1440" value="<?=intval($scfg['lockout_minutes'] ?? 30);?>" required>
+						</div>
+					</div>
+
+					<div class="form-check form-switch mb-2">
+						<input type="hidden" name="trust_cloudflare" value="0">
+						<input class="form-check-input" type="checkbox" role="switch" id="trust_cloudflare" name="trust_cloudflare" value="1"<?=!empty($scfg['trust_cloudflare']) ? ' checked' : '';?>>
+						<label class="form-check-label small fw-semibold" for="trust_cloudflare">เชื่อถือ IP จริงจาก Cloudflare (<code>CF-Connecting-IP</code> เฉพาะช่วง IP ของ Cloudflare)</label>
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label small fw-semibold" for="trusted_proxies_text">Trusted Reverse Proxy IPs / CIDR (1 รายการต่อบรรทัด)</label>
+						<textarea id="trusted_proxies_text" name="trusted_proxies_text" rows="2" class="form-control form-control-sm font-monospace" placeholder="127.0.0.1&#10;::1"><?=mo_e(implode("\n", $scfg['trusted_proxies'] ?? array('127.0.0.1', '::1')));?></textarea>
+						<div class="form-text">ระบบจะอ่าน <code>X-Forwarded-For</code> เฉพาะเมื่อคำขอมาจาก IP ในรายการนี้เท่านั้น (ป้องกันการปลอม IP)</div>
 					</div>
 
 					<div class="mb-3">
@@ -401,7 +611,7 @@ mo_ui_alert($mo_err, 'danger');
 							<span class="badge text-bg-warning text-dark">HTTP (แนะนำเปิด SSL บนเซิร์ฟเวอร์จริง)</span>
 						<?php } ?>
 					</div>
-					<div>Security Headers: <span class="badge text-bg-success">เปิดใช้งานอัตโนมัติ (X-Frame / NoSniff / Referrer)</span></div>
+					<div>Security Headers: <span class="badge text-bg-success">เปิดใช้งานอัตโนมัติ (CSP / X-Frame / NoSniff / Referrer)</span></div>
 				</div>
 			<?php mo_ui_card_end(); ?>
 		</div>

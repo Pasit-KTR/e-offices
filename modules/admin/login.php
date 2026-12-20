@@ -17,12 +17,15 @@ $arr['admin'] = false;
 if ($__is_post) {
 	$__lock_st = mo_sec_login_check_locked('login', $__login_user);
 	if (!empty($__lock_st['locked'])) {
+		$__lock_msg = !empty($__lock_st['remaining_sec'])
+			? 'กรอกรหัสผ่านผิดหลายครั้ง ระบบจะปลดล็อกอัตโนมัติใน ' . max(1, (int)ceil($__lock_st['remaining_sec'] / 60)) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกทันที'
+			: 'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี';
 		mo_ui_result_card(
 			'บัญชีนี้ถูกล็อกชั่วคราว',
 			'?name=admin&file=login',
 			'danger',
 			6,
-			'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี'
+			$__lock_msg
 		);
 		return;
 	}

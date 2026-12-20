@@ -35,12 +35,15 @@ $arr['usersch'] = false;
 if ($__is_post) {
 	$__lock_st = mo_sec_login_check_locked('login', $__login_user);
 	if (!empty($__lock_st['locked'])) {
+		$__lock_msg = !empty($__lock_st['remaining_sec'])
+			? 'กรอกรหัสผ่านผิดหลายครั้ง ระบบจะปลดล็อกอัตโนมัติใน ' . max(1, (int)ceil($__lock_st['remaining_sec'] / 60)) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกทันที'
+			: 'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี';
 		mo_ui_result_card(
 			'บัญชีนี้ถูกล็อกชั่วคราว',
 			'?name=usersch&file=index',
 			'danger',
 			6,
-			'กรอกรหัสผ่านผิดหลายครั้ง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อกบัญชี'
+			$__lock_msg
 		);
 		return;
 	}
@@ -145,7 +148,7 @@ if($arr['usersch'] && !empty($arr['usersch']['id'])){
                       <?php if ($__is_post) { ?>
                       <center>
                         <?php if (!empty($__sec_fail['locked'])) { ?>
-                        <b><font color="#FF0000">บัญชีนี้ถูกล็อกแล้ว (ผิดครบ <?=intval($__sec_fail['max']);?> ครั้ง) กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก</font></b>
+                        <b><font color="#FF0000">บัญชีนี้ถูกล็อกแล้ว (ผิดครบ <?=intval($__sec_fail['max']);?> ครั้ง) <?=!empty($__sec_fail['lockout_minutes']) ? 'ระบบจะปลดล็อกอัตโนมัติใน ' . intval($__sec_fail['lockout_minutes']) . ' นาที หรือติดต่อผู้ดูแลระบบ (Admin)' : 'กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อปลดล็อก';?></font></b>
                         <?php } else { ?>
                         <b><font color="#FF0000">ชื่อผู้ใช้ หรือ รหัสผ่าน ไม่ถูกต้อง กรุณาตรวจสอบ (เหลือสิทธิ์ลองอีก <?=intval($__sec_fail['remaining'] ?? 0);?> ครั้ง)</font></b>
                         <?php } ?>
