@@ -1,12 +1,13 @@
 <?php 
 CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
+require_once __DIR__ . '/_tkk2_helpers.php';
 ?>
 <?php 
  if($_GET['op'] == "tkk2_edit" AND $_GET['action'] == "edit"){
 	//////////////////////////////////////////// กรณีเพิ่ม Database
 if(CheckLevelUsersch($_SESSION['usersch_user'],$_GET['op'])){
 		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
 		$arr['usersch'] = $db->fetch($res['usersch']);
 		//require("includes/class.resizepic.php");
@@ -202,7 +203,8 @@ copy($_FILES["files4"]["tmp_name"], DATA_DIR."/tkk2/$new4_upload");
 }
 //======================================================== END ======= UPLOAD 4 ============	
 
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = true;
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"cateschool"=>"$_POST[CATESCHOOL]",
@@ -221,7 +223,7 @@ copy($_FILES["files4"]["tmp_name"], DATA_DIR."/tkk2/$new4_upload");
 		$db->closedb ();
 
 if($new1_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_text"=>"$new1_upload"
@@ -229,7 +231,7 @@ if($new1_upload !=""){
 		$db->closedb ();
 	}
 if($new2_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_texts"=>"$new2_upload"
@@ -238,7 +240,7 @@ if($new2_upload !=""){
 	}
 
 if($new3_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_textu"=>"$new3_upload"
@@ -247,7 +249,7 @@ if($new3_upload !=""){
 	}
 
 if($new4_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_texto"=>"$new4_upload"
@@ -257,7 +259,7 @@ if($new4_upload !=""){
 
 } else {
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"cateschool"=>"$_POST[CATESCHOOL]",
@@ -276,7 +278,7 @@ if($new4_upload !=""){
 		$db->closedb ();
 
 if($new1_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_text"=>"$new1_upload"
@@ -285,7 +287,7 @@ if($new1_upload !=""){
 	}
 
 if($new2_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_texts"=>"$new2_upload"
@@ -294,7 +296,7 @@ if($new2_upload !=""){
 	}
 
 if($new3_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_textu"=>"$new3_upload"
@@ -303,12 +305,64 @@ if($new3_upload !=""){
 	}
 
 if($new4_upload !=""){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$db->update_db(TB_TKK2,array(
 			"category"=>"$_POST[CATEGORY]",
 			"full_texto"=>"$new4_upload"
 			)," id=$_GET[id] ");
 		$db->closedb ();
+	}
+}
+$GLOBALS['MO_TKK2_SKIP_AUTO_HISTORY'] = false;
+$__sch_id   = intval($arr['usersch']['id'] ?? 0);
+$__sch_name = trim((string)($arr['usersch']['name'] ?? 'โรงเรียน'));
+$__to_cat   = trim((string)($_POST['CATEGORY'] ?? 'B1'));
+$__to_lbl   = mo_tkk2_format_category_label($__to_cat);
+$__doc_id   = intval($_GET['id'] ?? 0);
+$__is_ajax  = !empty($_GET['mo_ajax']);
+$__reg_ts   = time();
+$__receive_ts = $__reg_ts;
+if ($__doc_id > 0) {
+	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+	if (file_exists('includes/time_config.in.php') && file_exists('modules/tkk6/holiday_helper.php')) {
+		require_once 'includes/time_config.in.php';
+		require_once 'modules/tkk6/holiday_helper.php';
+		$__hmap = mo_tkk6_get_holidays_map($db, date('Y-m-d', $__reg_ts), date('Y-m-d', strtotime('+60 days', $__reg_ts)));
+		$__receive_ts = mo_time_effective_receive_timestamp($__reg_ts, $__hmap);
+		@$db->update_db(TB_TKK2, array("last_date" => (string)$__receive_ts), " id='{$__doc_id}' ");
+	}
+	mo_tkk2_log_history(
+		$__doc_id,
+		'school_send',
+		$__sch_id,
+		$__sch_name,
+		$__sch_name,
+		$__to_lbl,
+		"{$__sch_name} ดึงกลับเพื่อแก้ไข และส่งไปยัง {$__to_lbl}",
+		'SCH:' . $__sch_id,
+		$__to_cat
+	);
+	$__doc_res = $db->select_query("SELECT idtabain, year FROM " . TB_TKK2 . " WHERE id='{$__doc_id}' LIMIT 1");
+	$__doc_row = $__doc_res ? $db->fetch($__doc_res) : false;
+	$db->closedb();
+	if ($__is_ajax) {
+		$__idtabain = trim((string)($__doc_row['idtabain'] ?? ''));
+		$__year     = trim((string)($__doc_row['year'] ?? (date('Y') + 543)));
+		$__dt       = mo_tkk2_format_thai_stamp_dt($__receive_ts);
+		$__needs_stamp = ($new1_upload !== '' && strtolower(pathinfo($new1_upload, PATHINFO_EXTENSION)) === 'pdf');
+		$__stamp_token = $__needs_stamp ? mo_tkk2_issue_stamp_token($__doc_id, $new1_upload, $__idtabain, $__year) : '';
+		mo_tkk2_json_response(array(
+			'ok'           => true,
+			'doc_id'       => $__doc_id,
+			'idtabain'     => $__idtabain,
+			'year'         => $__year,
+			'date_th'      => $__dt['date_th'],
+			'time_th'      => $__dt['time_th'],
+			'needs_stamp'  => $__needs_stamp,
+			'stamp_token'  => $__stamp_token,
+			'csrf_token'   => function_exists('mo_csrf_token') ? mo_csrf_token() : '',
+			'redirect_url' => '?name=tkk2&file=index2&category=' . $__sch_id,
+		), 200);
 	}
 }
 		$ProcessOutput .= "<BR><BR>";
@@ -323,11 +377,11 @@ else if($_GET['op'] == "tkk2_edit"){
 	//////////////////////////////////////////// กรณีเพิ่ม Form
 	if(CheckLevelUsersch($_SESSION['usersch_user'],$_GET['op'])){
 		//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
 		$arr['usersch'] = $db->fetch($res['usersch']);
 		//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE id='".$_GET['id']."' ");
 		$arr['tkk2'] = $db->fetch($res['tkk2']);
 		$db->closedb ();
@@ -335,7 +389,7 @@ else if($_GET['op'] == "tkk2_edit"){
 		$__cur_pr = (string)($arr['tkk2']['praphet'] ?? '1');
 		if (!in_array($__cur_pr, array('1','2','3','4'), true)) $__cur_pr = '1';
 		$__cur_date = !empty($arr['tkk2']['date']) ? trim((string)$arr['tkk2']['date']) : (!empty($_GET['dates']) ? trim((string)$_GET['dates']) : date('Y-m-d'));
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$__workings = array();
 		$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE status='1' ORDER BY id ");
 		while ($res['working'] && ($__w = $db->fetch($res['working']))) {
@@ -464,7 +518,59 @@ function moTkk2PrHighlight(el) {
 		if (p) p.classList.toggle('is-active', all[i].checked);
 	}
 }
+(function () {
+	var form = document.getElementById('myform');
+	if (!form) return;
+	var isSubmitting = false;
+	form.addEventListener('submit', function (e) {
+		if (isSubmitting) return;
+		var fileInput = form.querySelector('input[name="files1"]');
+		var pdfFile = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
+		if (!pdfFile || !/\.pdf$/i.test(pdfFile.name) || typeof window.moRegisterAndStampForm !== 'function') {
+			return;
+		}
+		e.preventDefault();
+		isSubmitting = true;
+		var btn = form.querySelector('button[type="submit"]');
+		var origText = btn ? btn.textContent : '';
+		if (btn) btn.disabled = true;
+
+		window.moRegisterAndStampForm({
+			form: form,
+			file: pdfFile,
+			stampPngUrl: 'laysen/Received stamp.png',
+			applyStampUrl: 'modules/tkk2/apply_stamp.php',
+			onStage: function (stage, regData) {
+				if (!btn) return;
+				if (stage === 'registering') btn.textContent = '⏳ กำลังบันทึกข้อมูล...';
+				else if (stage === 'stamping') btn.textContent = '⏳ กำลังประทับตราวันเวลาลง PDF...';
+				else if (stage === 'uploading_stamp') btn.textContent = '⏳ กำลังอัปโหลดไฟล์ประทับตรา...';
+				else if (stage === 'retrying') btn.textContent = '⏳ กำลังลองอัปโหลดอีกครั้ง...';
+			},
+			onError: function (msg, extra) {
+				isSubmitting = false;
+				if (btn) {
+					btn.disabled = false;
+					btn.textContent = origText;
+				}
+				alert(msg || 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
+				if (extra && extra.expired) {
+					window.location.href = 'index.php?expired=1';
+				}
+			},
+			onComplete: function (regData) {
+				window.location.href = (regData && regData.redirect_url) ? regData.redirect_url : '?name=tkk2&file=index2';
+			},
+			onStampFailed: function (regData, errInfo) {
+				alert('บันทึกข้อมูลแล้ว แต่ประทับตรา PDF ไม่สำเร็จ: ' + (errInfo && errInfo.message ? errInfo.message : 'ไม่ทราบสาเหตุ'));
+				window.location.href = (regData && regData.redirect_url) ? regData.redirect_url : '?name=tkk2&file=index2';
+			}
+		});
+	});
+})();
 </script>
+<script src="assets/vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="assets/js/pdf-stamp.js?v=<?= @filemtime('assets/js/pdf-stamp.js') ?: 1; ?>"></script>
 <?php 
 	}else{
 		//กรณีไม่ผ่าน
@@ -475,7 +581,7 @@ else if($_GET['op'] == "tkk2_del" AND $_GET['action'] == "multidel"){
 	//////////////////////////////////////////// กรณีลบ Multi
 	if(CheckLevelUsersch($_SESSION['usersch_user'],$_GET['op'])){
 		foreach ((array)($_POST['list'] ?? []) as $key => $value){
-			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 			$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE id='".$value."' ");
 			$arr['tkk2'] = $db->fetch($res['tkk2']);
 			$db->del(TB_TKK2," id='".$value."' "); 
@@ -497,7 +603,7 @@ else if($_GET['op'] == "tkk2_del" AND $_GET['action'] == "multidel"){
 else if($_GET['op'] == "tkk2_del"){
 	//////////////////////////////////////////// กรณีลบ Form
 	if(CheckLevelUsersch($_SESSION['usersch_user'],$_GET['op'])){
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 //		$db->del(TB_TKK2," id='".$_GET[id]."' ");
 			$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE id='".$_GET['id']."' ");
 			$arr['tkk2'] = $db->fetch($res['tkk2']);

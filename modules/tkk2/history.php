@@ -248,7 +248,8 @@ foreach ($hists as $h) {
 			}
 			if ($isDupLegacy) continue;
 		}
-		$s = tkk2_history_user($h['sender_id'] ?? '');
+		$rawSid = trim((string)($h['sender_id'] ?? ''));
+		$s = tkk2_history_user($rawSid);
 		if ($rid === 'o') {
 			$timeline[] = array(
 				'icon'  => '🏁',
@@ -261,17 +262,33 @@ foreach ($hists as $h) {
 			$prevAtSaraban = false;
 		} else {
 			$r = tkk2_history_user($rid);
-			$legacyTitle = $prevAtSaraban
-				? ('สารบรรณกลาง โดย ' . $s['name'] . ' ไปยัง ' . $r['name'])
-				: ('ส่งจาก ' . $s['name'] . ' ไปยัง ' . $r['name']);
-			$timeline[] = array(
-				'icon'  => '➡️',
-				'badge' => 'ส่งต่อเอกสาร',
-				'color' => 'secondary',
-				'title' => $legacyTitle,
-				'meta'  => '',
-				'time'  => $ts,
-			);
+			if ($rawSid === 'o') {
+				$schName = trim((string)($arr['tkk2']['school'] ?? ''));
+				$fromName = ($schName !== '') ? $schName : 'โรงเรียนผู้ส่ง';
+				$tInline = ($ts > 0 && function_exists('ThaiTimeConvert'))
+					? ThaiTimeConvert($ts, '', '2')
+					: ($ts > 0 ? date('d/m/Y H:i', $ts) : '');
+				$timeline[] = array(
+					'icon'  => '↩️',
+					'badge' => 'ดึงกลับ/แก้ไขโดยโรงเรียน',
+					'color' => 'info',
+					'title' => $fromName . ' ดึงกลับเพื่อแก้ไข และส่งไปยัง ' . $r['name'],
+					'meta'  => 'ผู้ดำเนินการ: ' . $fromName . ($tInline !== '' ? (' · เวลา: ' . $tInline) : ''),
+					'time'  => $ts,
+				);
+			} else {
+				$legacyTitle = $prevAtSaraban
+					? ('สารบรรณกลาง โดย ' . $s['name'] . ' ไปยัง ' . $r['name'])
+					: ('ส่งจาก ' . $s['name'] . ' ไปยัง ' . $r['name']);
+				$timeline[] = array(
+					'icon'  => '➡️',
+					'badge' => 'ส่งต่อเอกสาร',
+					'color' => 'secondary',
+					'title' => $legacyTitle,
+					'meta'  => '',
+					'time'  => $ts,
+				);
+			}
 			$prevAtSaraban = (trim($rid) === 'B1');
 		}
 	}
