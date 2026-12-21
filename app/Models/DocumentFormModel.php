@@ -596,7 +596,7 @@ class DocumentFormModel
 			'laysen2'        => '',
 			'laysen3'        => '',
 			'cat'            => (string)$data['cat'],
-			'comment1'       => 'A',
+			'comment1'       => (string)($data['comment1'] ?? 'A'),
 			'status'         => '',
 			'post_date'      => $now,
 			'update_date'    => $now,

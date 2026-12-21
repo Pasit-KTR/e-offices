@@ -973,13 +973,14 @@ class DocumentFormController extends Controller
 						if (!$up['ok']) {
 							$error = $up['error'];
 						} else {
+							$isProxy = !empty($proxy['active']);
 							$newCarId = $this->model->createCarBooking([
 								'year'      => $year,
-								'category'  => $uid,
+								'category'  => $isProxy ? 'CAR_POOL' : $uid,
 								'date'      => $date,
 								'name'      => (string)($user['category_name'] ?? ''),
 								'position'  => (string)($user['posit'] ?? ''),
-								'kom'       => !empty($proxy['active']) ? $defaultKom : ($kom !== '' ? $kom : $defaultKom),
+								'kom'       => $isProxy ? $defaultKom : ($kom !== '' ? $kom : $defaultKom),
 								'person'    => $person,
 								'tabain'    => $tabain,
 								'driver'    => $driver,
@@ -993,16 +994,17 @@ class DocumentFormController extends Controller
 								'sumday'    => $sumday,
 								'pay'       => $pay,
 								'cat'       => $uid,
+								'comment1'  => $isProxy ? '3' : 'A',
 								'full_text' => $up['filename'],
 							]);
-							if (!empty($proxy['active'])) {
-								mo_proxy_audit($proxy, 'proxy_car_add', 'จองรถยนต์: ' . $topic);
+							if ($isProxy) {
+								mo_proxy_audit($proxy, 'proxy_car_add', 'จองรถยนต์ (ส่งถึงเจ้าหน้าที่รับจองรถยนต์ทุกคนอัตโนมัติ): ' . $topic);
 							}
-							$nextCarUrl = (!empty($proxy['active']) && $newCarId > 0)
-								? ('?name=car&file=sent&op=car_edit&id=' . $newCarId . ($proxy['qs_raw'] ?? '&for_director=1'))
+							$nextCarUrl = $isProxy
+								? 'index.php'
 								: ('?name=car&op=car_read&category=' . $uid);
 							$this->renderResult(
-								!empty($proxy['active']) ? 'บันทึกคำขอจองรถยนต์ในนามผู้บริหารแล้ว — กำลังพาไปหน้าเสนอแฟ้ม' : 'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
+								$isProxy ? 'บันทึกคำขอจองรถยนต์ในนามผู้บริหาร และส่งถึงเจ้าหน้าที่รับจองรถยนต์ทุกคนโดยอัตโนมัติเรียบร้อยแล้ว' : 'บันทึกคำขอจองรถยนต์เรียบร้อยแล้ว',
 								$nextCarUrl,
 								'success',
 								1,

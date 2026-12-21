@@ -196,6 +196,12 @@ $valPay   = (string)($_POST['PAY'] ?? 'ส่วนกลาง');
 					<div class="form-text">รองรับ PDF, Word, Excel, ZIP, รูปภาพ</div>
 				</div>
 
+				<?php if (!empty($proxy['active'])): ?>
+					<div class="alert alert-info py-2 px-3 small mb-3">
+						🚗 เมื่อกดบันทึกคำขอ ระบบจะส่งถึง <strong>เจ้าหน้าที่รับจองรถยนต์ทุกคน</strong> โดยอัตโนมัติ (ไม่ต้องเลือกเสนอ)
+					</div>
+				<?php endif; ?>
+
 				<div class="d-grid gap-2">
 					<button type="submit" class="btn btn-primary btn-lg fw-semibold" id="moCarSubmit">บันทึกคำขอจองรถยนต์</button>
 					<a href="?name=car&amp;op=car_read&amp;category=<?= $uid ?>" class="btn btn-outline-secondary">ดูรายการขอใช้รถยนต์</a>
