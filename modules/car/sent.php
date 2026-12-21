@@ -7,10 +7,37 @@ if ($__proxy['requested'] && !$__proxy['active']) {
 	return;
 }
 ?>
+<?php
+$__car_font_cfg = function_exists('mo_fonts_load_config') ? mo_fonts_load_config() : array();
+$__car_memo_font = trim((string)($__car_font_cfg['default_font'] ?? ''));
+$__car_memo_font = str_replace(array("'", '"', ';', '<', '>'), '', $__car_memo_font);
+$__car_font_stack = ($__car_memo_font !== '' ? "'{$__car_memo_font}', " : "") . "'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif";
+?>
 <style>
-.mo-sent-wrap { max-width: 920px; margin: 16px auto; padding: 0 12px; }
+.mo-sent-wrap { max-width: 21cm; margin: 16px auto; padding: 0 12px; }
 .mo-sent-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 16px rgba(15,23,42,.06); overflow: hidden; margin-bottom: 18px; }
 .mo-sent-head { background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%); border-bottom: 1px solid #e2e8f0; padding: 14px 20px; }
+.mo-doc-sheet {
+	background: #ffffff;
+	padding: 1.4cm 1.8cm;
+	font-family: <?=$__car_font_stack;?> !important;
+	color: #000000;
+	text-align: left !important;
+}
+.mo-doc-sheet div, .mo-doc-sheet p, .mo-doc-sheet span {
+	font-family: <?=$__car_font_stack;?> !important;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.mo-doc-title { font-size: 20pt !important; font-weight: 700 !important; font-synthesis: weight; text-align: center; line-height: 1.15; margin-bottom: 2mm; color: #000; }
+.mo-doc-body { font-size: 16pt !important; font-weight: 400; line-height: 1.25 !important; color: #000; text-align: left; }
+.mo-doc-label { font-size: 16pt !important; font-weight: 700 !important; font-synthesis: weight; color: #000; }
+.mo-doc-indent { text-indent: 2.5cm; text-align: justify; margin: 2mm 0; }
+.mo-doc-sign-img { max-height: 60px; max-width: 160px; width: auto; object-fit: contain; display: inline-block; }
+@media (max-width: 640px) {
+	.mo-doc-sheet { padding: 20px 18px; }
+	.mo-doc-indent { text-indent: 1.2cm; }
+}
 .mo-sent-opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; cursor: pointer; transition: all .15s ease; background: #fff; }
 .mo-sent-opt:hover { border-color: #93c5fd; background: #f8fbff; }
 .mo-sent-opt.is-active { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
@@ -130,7 +157,22 @@ else if($_GET['op'] == "car_edit"){
 		$_GET['id'] = intval($_GET['id']);
 		$res['car'] = $db->select_query("SELECT * FROM ".TB_CAR." WHERE id='$_GET[id]' ");
 		$arr['car'] = $db->fetch($res['car']);
+		$applicant_id = intval($arr['car']['cat'] ?? 0);
+		$res_app = $applicant_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $applicant_id . "' ") : false;
+		$applicant_user = $res_app ? $db->fetch($res_app) : false;
 		$db->closedb ();
+
+		$esc = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+		$fmt_thai_date = function ($val) {
+			$s = trim((string)$val);
+			if ($s === '' || $s === '0000-00-00') return '-';
+			$ts = strtotime($s);
+			if ($ts === false) return '-';
+			return thainumDigit((string)thai_date_fullmonth($ts));
+		};
+		$__car_req = function_exists('mo_doc_actor_info')
+			? mo_doc_actor_info('web_car', intval($_GET['id']), 'requester', $applicant_user)
+			: array('name' => ($applicant_user['category_name'] ?? ($arr['car']['name'] ?? '-')), 'posit' => ($applicant_user['posit'] ?? ''), 'school' => ($applicant_user['school'] ?? ''), 'work' => ($applicant_user['work'] ?? ''), 'laysen' => ($applicant_id > 0 && is_file('laysen/' . $applicant_id . '.jpg') ? ($applicant_id . '.jpg') : ''));
 		?>
 
 <?php if ($__proxy['active']) { mo_proxy_render_banner($__proxy, 'เสนอแฟ้มขออนุญาตใช้รถยนต์ราชการ'); } ?>
@@ -138,41 +180,63 @@ else if($_GET['op'] == "car_edit"){
 <?php if ($__proxy['active']) { echo $__proxy['hidden_fields']; } ?>
 
 <div class="mo-sent-card">
-	<div class="mo-sent-head d-flex flex-wrap align-items-center justify-content-between gap-2">
-		<div>
-			<h5 class="mb-0 fw-bold text-dark">🚗 แบบขออนุญาตใช้รถยนต์ราชการ (แบบ 3)</h5>
-			<div class="small text-muted">ตรวจสอบรายละเอียดคำขอก่อนดำเนินการเสนอแฟ้ม</div>
+	<div class="mo-doc-sheet">
+		<div class="mo-doc-title">แบบขออนุญาตใช้รถยนต์ราชการ</div>
+		<div class="mo-doc-body" style="text-align: right; margin-bottom: 1mm;">
+			<span class="mo-doc-label">แบบ ๓</span>
 		</div>
-		<span class="badge text-bg-light border text-dark px-3 py-2">วันที่ <?= thainumDigit("".thai_date_fullmonth(strtotime($arr['car']['date'])).""); ?></span>
-	</div>
-	<div class="p-3 p-md-4" style="line-height:1.85;font-size:15px;">
-		<div class="mb-2"><strong>เรียน</strong> ผู้อำนวยการ<?= WEB_TITLE; ?></div>
-		<div class="mb-3" style="text-indent:2rem;">
-			ข้าพเจ้า <strong><?= htmlspecialchars((string)$arr['car']['name'], ENT_QUOTES, 'UTF-8'); ?></strong>
-			ตำแหน่ง <strong><?= htmlspecialchars((string)$arr['car']['position'], ENT_QUOTES, 'UTF-8'); ?> <?= htmlspecialchars((string)$arr['car']['kom'], ENT_QUOTES, 'UTF-8'); ?></strong>
-			สังกัด <?= WEB_TITLE; ?>
-			<?php if (!empty($arr['car']['person'])): ?>
-				พร้อมด้วย <strong><?= htmlspecialchars((string)$arr['car']['person'], ENT_QUOTES, 'UTF-8'); ?></strong>
-			<?php endif; ?>
-			ขออนุญาตใช้รถเพื่อ <strong><?= htmlspecialchars((string)$arr['car']['topic'], ENT_QUOTES, 'UTF-8'); ?></strong>
-			ณ <strong><?= htmlspecialchars((string)$arr['car']['na'], ENT_QUOTES, 'UTF-8'); ?></strong>
-			มีคนนั่ง <strong><?= htmlspecialchars((string)$arr['car']['num'], ENT_QUOTES, 'UTF-8'); ?></strong> คน
-			ตั้งแต่วันที่ <strong><?= thainumDigit("".thai_date_fullmonth(strtotime($arr['car']['date1'])).""); ?></strong> เวลา <strong><?= htmlspecialchars((string)$arr['car']['time1'], ENT_QUOTES, 'UTF-8'); ?></strong> น.
-			ถึงวันที่ <strong><?= thainumDigit("".thai_date_fullmonth(strtotime($arr['car']['date2'])).""); ?></strong> เวลา <strong><?= htmlspecialchars((string)$arr['car']['time2'], ENT_QUOTES, 'UTF-8'); ?></strong> น.
-			จำนวน <strong><?= htmlspecialchars((string)$arr['car']['sumday'], ENT_QUOTES, 'UTF-8'); ?></strong> วัน
-			โดยใช้น้ำมันเชื้อเพลิงจาก <strong><?= htmlspecialchars((string)$arr['car']['pay'], ENT_QUOTES, 'UTF-8'); ?></strong>
+		<div class="mo-doc-body" style="display: flex; width: 100%; margin-bottom: 2mm;">
+			<div style="width: 50%;"></div>
+			<div style="width: 50%; text-align: left;"><span class="mo-doc-label">วันที่</span>&nbsp;&nbsp;<?= $esc($fmt_thai_date($arr['car']['date'] ?? '')); ?></div>
 		</div>
-		<div class="text-center my-3 py-2">
-			<div>ลงชื่อ <img src="laysen/<?= intval($arr['car']['cat']); ?>.jpg" style="max-height:56px;" onerror="this.style.display='none';"> ผู้ขออนุญาต</div>
-			<div class="fw-semibold">(<?= htmlspecialchars((string)$arr['car']['name'], ENT_QUOTES, 'UTF-8'); ?>)</div>
-			<div class="small text-muted"><?= htmlspecialchars((string)$arr['car']['position'], ENT_QUOTES, 'UTF-8'); ?></div>
+		<div class="mo-doc-body" style="text-align: left; margin-bottom: 2mm;">
+			<span class="mo-doc-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?>
 		</div>
-		<?php if (!empty($arr['car']['full_text'])): ?>
-			<div class="pt-2 border-top small">
-				<span class="fw-semibold text-danger">📎 เอกสารแนบ:</span>
-				<a href="car/<?= htmlspecialchars((string)$arr['car']['post_date'] . (string)$arr['car']['full_text'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" class="fw-semibold text-decoration-none">เปิดดูไฟล์ที่ 1</a>
+
+		<div class="mo-doc-body">
+			<p class="mo-doc-indent">
+				<span class="mo-doc-label">ข้าพเจ้า</span>&nbsp;<?= $esc($arr['car']['name'] ?? '-'); ?>
+				&nbsp;<span class="mo-doc-label">ตำแหน่ง</span>&nbsp;<?= $esc(trim((string)($arr['car']['position'] ?? '') . ' ' . (string)($arr['car']['kom'] ?? ''))); ?>
+				&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
+				<?php if (!empty($arr['car']['person'])): ?>
+					&nbsp;พร้อมด้วย&nbsp;<?= $esc($arr['car']['person']); ?>
+				<?php endif; ?>
+				&nbsp;ขออนุญาตใช้รถเพื่อ&nbsp;<?= $esc(thainumDigit((string)($arr['car']['topic'] ?? '-'))); ?>
+				&nbsp;ณ&nbsp;<?= $esc(thainumDigit((string)($arr['car']['na'] ?? '-'))); ?>
+				&nbsp;มีคนนั่ง&nbsp;<?= $esc(thainumDigit((string)($arr['car']['num'] ?? '0'))); ?>&nbsp;คน
+				&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($arr['car']['date1'] ?? '')); ?>
+				&nbsp;เวลา&nbsp;<?= $esc(thainumDigit((string)($arr['car']['time1'] ?? ''))); ?>&nbsp;น.
+				&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($arr['car']['date2'] ?? '')); ?>
+				&nbsp;เวลา&nbsp;<?= $esc(thainumDigit((string)($arr['car']['time2'] ?? ''))); ?>&nbsp;น.
+				&nbsp;จำนวน&nbsp;<?= $esc(thainumDigit((string)($arr['car']['sumday'] ?? '0'))); ?>&nbsp;วัน
+				&nbsp;โดยใช้น้ำมันเชื้อเพลิงจาก&nbsp;<?= $esc(thainumDigit((string)($arr['car']['pay'] ?? '-'))); ?>
+			</p>
+		</div>
+
+		<div class="mo-doc-body" style="padding-top: 3mm; padding-bottom: 2mm;">
+			<div style="display: flex; width: 100%;">
+				<div style="width: 45%;"></div>
+				<div style="width: 55%; text-align: center;">
+					<?php if (!empty($__car_req['laysen']) && is_file('laysen/' . $__car_req['laysen'])): ?>
+						<div><img src="laysen/<?= $esc($__car_req['laysen']); ?>" alt="" class="mo-doc-sign-img"></div>
+					<?php endif; ?>
+					<div>(<?= $esc($__car_req['name'] !== '' ? $__car_req['name'] : ($arr['car']['name'] ?? '-')); ?>)</div>
+					<div>
+						<?= $esc($__car_req['posit'] ?? ''); ?>
+						<?php if ((string)($__car_req['work'] ?? '') === '2' || (string)($__car_req['work'] ?? '') === '3'): ?>
+							&nbsp;<?= $esc($__car_req['school'] ?? ''); ?>
+						<?php endif; ?>
+					</div>
+					<div>ผู้ขออนุญาต</div>
+				</div>
 			</div>
-		<?php endif; ?>
+			<?php if (!empty($arr['car']['full_text'])): ?>
+				<div style="margin-top: 3mm; text-align: left;">
+					<span class="mo-doc-label" style="color: #990000;">เอกสารแนบ</span>
+					[<a href="data/car/<?= $esc($arr['car']['full_text']); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+				</div>
+			<?php endif; ?>
+		</div>
 	</div>
 </div>
 
