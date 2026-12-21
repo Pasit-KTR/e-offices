@@ -50,8 +50,9 @@ $__cat_param = mysql_real_escape_string((string)($_GET['category'] ?? ($arr['use
 if ($__cat_param !== '') {
 	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%' OR (cat='{$__cat_param}' AND COALESCE(category,'')!='o' AND COALESCE(comment1,'') NOT IN ('อนุญาต','ไม่อนุญาต'))";
 	if ($__is_car_officer) {
-		$SQLwhere = " ({$__uid_cond} OR category='CAR_POOL') ";
-		$SQLwhere2 = " WHERE ({$__uid_cond} OR category='CAR_POOL') ";
+		$__officer_pending = "(COALESCE(category,'')!='o' AND COALESCE(comment1,'') NOT IN ('อนุญาต','ไม่อนุญาต'))";
+		$SQLwhere = " ({$__uid_cond} OR category='CAR_POOL' OR {$__officer_pending}) ";
+		$SQLwhere2 = " WHERE ({$__uid_cond} OR category='CAR_POOL' OR {$__officer_pending}) ";
 	} else {
 		$SQLwhere = " ({$__uid_cond}) ";
 		$SQLwhere2 = " WHERE ({$__uid_cond}) ";
@@ -260,7 +261,7 @@ if (!$__is_car_assignee) {
 </td>
 	 <td align=center >
 <?php 
-					 if($arr['car']['comment1']!='อนุญาต' && $arr['car']['comment1']!='ไม่อนุญาต' && $arr['car']['cat']==$arr['user']['id']){ 	  
+					 if($arr['car']['comment1']!='อนุญาต' && $arr['car']['comment1']!='ไม่อนุญาต' && ($arr['car']['cat']==$arr['user']['id'] || $__is_car_officer)){ 	  
 ?>
 <?php 
 
