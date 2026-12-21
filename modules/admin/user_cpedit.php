@@ -52,9 +52,18 @@ if (!empty($_SESSION['admin_user'])) {
 } else {
 	CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 	$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-	$res['sec022'] = $db->select_query("SELECT work, raekha, status, category_name FROM " . TB_user . " WHERE username='" . mysql_real_escape_string((string)$_SESSION['user_user']) . "' LIMIT 1");
+	$res['sec022'] = $db->select_query("SELECT id, work, raekha, status, category_name FROM " . TB_user . " WHERE username='" . mysql_real_escape_string((string)$_SESSION['user_user']) . "' LIMIT 1");
 	$arr['sec022'] = $db->fetch($res['sec022']);
-	if (!(($arr['sec022']['work'] == '9' || $arr['sec022']['raekha'] == '9') && $arr['sec022']['status'] == 1)) {
+	$__is_central_sec = is_array($arr['sec022']) && ((string)($arr['sec022']['work'] ?? '') === '9' || (string)($arr['sec022']['raekha'] ?? '') === '9') && (int)($arr['sec022']['status'] ?? 0) === 1;
+	$__is_personal_sec = false;
+	if (!$__is_central_sec && is_array($arr['sec022']) && (int)($arr['sec022']['status'] ?? 0) === 1 && !empty($arr['sec022']['id']) && file_exists('includes/director_proxy.in.php')) {
+		require_once('includes/director_proxy.in.php');
+		if (function_exists('mo_proxy_get_secretary_assignments')) {
+			$__psec_assigns = mo_proxy_get_secretary_assignments($db, intval($arr['sec022']['id']), 'all');
+			$__is_personal_sec = !empty($__psec_assigns);
+		}
+	}
+	if (!$__is_central_sec && !$__is_personal_sec) {
 		echo $PermissionFalse;
 		exit();
 	}

@@ -1571,12 +1571,10 @@ $__mo_sec_caps = function_exists('mo_proxy_user_menu_caps')
 if (!empty($__mo_sec_caps['has_any'])){  // ตรวจสิทธิ์ เลขาหน้าห้อง (รวม) หรือ เลขานุการส่วนตัว
 ?>
 <details class="mo-report-fold" open>
-<summary class="mo-report-fold__head"><?= !empty($__mo_sec_caps['is_central']) ? 'สำหรับเลขา' : 'สำหรับเลขาส่วนตัว'; ?></summary>
+<summary class="mo-report-fold__head"><?= !empty($__mo_sec_caps['is_central']) ? 'สำหรับหัวหน้าเลขา' : 'สำหรับเลขาส่วนตัว'; ?></summary>
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
-		<?php if (!empty($__mo_sec_caps['is_central'])): ?>
-			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
-		<?php endif; ?>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ / รักษาราชการแทน</a>
 		<?php if (!empty($__mo_sec_caps['can_attendance'])): ?>
 			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary" href="?name=calendarswork&amp;file=person&amp;for_director=1">&raquo; ลงเวลาปฏิบัติราชการแทนผู้บริหาร</a>
 		<?php endif; ?>
