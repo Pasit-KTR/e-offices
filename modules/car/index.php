@@ -48,7 +48,7 @@ if($_GET['op'] == "car_read"){
 $__is_car_officer = (intval($arr['user']['car'] ?? 0) === 13 || intval($arr['user']['work'] ?? 0) === 13);
 $__cat_param = mysql_real_escape_string((string)($_GET['category'] ?? ($arr['user']['id'] ?? '')));
 if ($__cat_param !== '') {
-	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%'";
+	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%' OR (cat='{$__cat_param}' AND category!='o' AND comment1 NOT IN ('อนุญาต','ไม่อนุญาต'))";
 	if ($__is_car_officer) {
 		$SQLwhere = " ({$__uid_cond} OR category='CAR_POOL') ";
 		$SQLwhere2 = " WHERE ({$__uid_cond} OR category='CAR_POOL') ";
@@ -152,6 +152,18 @@ while($arr['car'] = $db->fetch($res['car'])){
 
 </td>
 <td  align="center"  >
+<?php
+$__row_cat = trim((string)($arr['car']['category'] ?? ''));
+$__cur_uid_str = (string)intval($arr['user']['id'] ?? 0);
+$__is_car_assignee = (
+	$__row_cat === $__cur_uid_str
+	|| ($__cur_uid_str !== '0' && strpos(',' . $__row_cat . ',', ',' . $__cur_uid_str . ',') !== false)
+	|| ($__is_car_officer && $__row_cat === 'CAR_POOL')
+);
+if (!$__is_car_assignee) {
+	echo '<span style="color:#64748b;">รอผู้เกี่ยวข้องดำเนินการ</span>';
+} else {
+?>
 	
 <!--เสนอแฟ้มลาพักผ่อน-->
 <?php 
@@ -244,6 +256,7 @@ while($arr['car'] = $db->fetch($res['car'])){
 <INPUT TYPE="submit" value="จัดเก็บ" name="submit" class="btn btn-outline-success btn-sm py-0 px-2"> 
 </FORM>
 <?php }?>
+<?php } ?>
 </td>
 	 <td align=center >
 <?php 

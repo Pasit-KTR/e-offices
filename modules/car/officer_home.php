@@ -112,9 +112,24 @@ $r_pc = $q_pc ? $db->fetch($q_pc) : null;
 $pending_count = intval($r_pc['cnt'] ?? 0);
 
 // 4) รายการที่ใช้รถวันนี้ (จาก web_car และ web_calendarcar)
+$now_ts = time();
+$thai_digits = array('๐','๑','๒','๓','๔','๕','๖','๗','๘','๙');
+$arab_digits = array('0','1','2','3','4','5','6','7','8','9');
+$parse_end_ts = function($d2, $t2) use ($thai_digits, $arab_digits) {
+	$d2 = trim((string)$d2);
+	$t2 = str_replace($thai_digits, $arab_digits, trim((string)$t2));
+	if ($d2 === '' || $d2 === '0000-00-00' || $t2 === '') return false;
+	if (!preg_match('/(\d{1,2})\s*[:.]\s*(\d{2})/', $t2, $m)) return false;
+	$hh = intval($m[1]);
+	$mm = intval($m[2]);
+	if ($hh < 0 || $hh > 23 || $mm < 0 || $mm > 59) return false;
+	return strtotime(sprintf('%s %02d:%02d:00', $d2, $hh, $mm));
+};
+
 $today_bookings = array();
 $busy_cars = array();
 $freed_cars = array();
+$ended_cars = array();
 $res_tb = $db->select_query(
 	"SELECT id, topic, name, na, date1, date2, time1, time2, tabain, driver, comment1, return_early, return_early_note, return_early_at "
 	. "FROM `" . TB_CAR . "` "
@@ -122,11 +137,16 @@ $res_tb = $db->select_query(
 	. "ORDER BY id DESC"
 );
 while ($res_tb && ($b = $db->fetch($res_tb))) {
+	$end_ts = $parse_end_ts($b['date2'] ?? '', $b['time2'] ?? '');
+	$is_ended = ($end_ts !== false && $now_ts >= $end_ts);
+	$b['_is_ended'] = $is_ended;
 	$today_bookings[] = $b;
 	$tb_key = trim((string)($b['tabain'] ?? ''));
 	if ($tb_key !== '') {
 		if (intval($b['return_early'] ?? 0) === 1) {
 			$freed_cars[$tb_key][] = $b;
+		} elseif ($is_ended) {
+			$ended_cars[$tb_key][] = $b;
 		} else {
 			$busy_cars[$tb_key][] = $b;
 		}
@@ -263,6 +283,7 @@ $today_used_count = count($busy_cars);
 						$is_active = ((string)($c['status'] ?? '0') === '1');
 						$uses = $busy_cars[$cname] ?? array();
 						$freed = $freed_cars[$cname] ?? array();
+						$ended = $ended_cars[$cname] ?? array();
 						if (!$is_active) {
 							$badge = '<span class="badge text-bg-secondary">ปิดปรับปรุง</span>';
 							$border_c = '#adb5bd';
@@ -271,6 +292,9 @@ $today_used_count = count($busy_cars);
 							$border_c = '#ffc107';
 						} elseif (!empty($freed)) {
 							$badge = '<span class="badge text-bg-success">ว่าง (คืนก่อนกำหนด)</span>';
+							$border_c = '#198754';
+						} elseif (!empty($ended)) {
+							$badge = '<span class="badge text-bg-success">ว่าง</span>';
 							$border_c = '#198754';
 						} else {
 							$badge = '<span class="badge text-bg-success">ว่าง</span>';
@@ -294,6 +318,13 @@ $today_used_count = count($busy_cars);
 									รถกลับมาก่อนกำหนด พร้อมให้คนอื่นขอใช้ได้
 									<?php $fn = trim((string)($freed[0]['return_early_note'] ?? '')); if ($fn !== ''): ?>
 										<div class="text-muted"><?= htmlspecialchars($fn, ENT_QUOTES, 'UTF-8'); ?></div>
+									<?php endif; ?>
+								</div>
+							<?php elseif (!empty($ended)): ?>
+								<div class="small text-success mt-1">
+									เสร็จสิ้นภารกิจตามกำหนดเวลาแล้ว
+									<?php $et = trim((string)($ended[0]['time2'] ?? '')); if ($et !== ''): ?>
+										<div class="text-muted">สิ้นสุดเวลา <?= htmlspecialchars($et, ENT_QUOTES, 'UTF-8'); ?> น.</div>
 									<?php endif; ?>
 								</div>
 							<?php elseif ($is_active): ?>
@@ -334,7 +365,12 @@ $today_used_count = count($busy_cars);
 							$btopic = trim((string)($b['topic'] ?? ''));
 							$st = trim((string)($b['comment1'] ?? ''));
 							$is_early = (intval($b['return_early'] ?? 0) === 1);
-							$st_badge = $is_early ? 'text-bg-info text-dark' : (($st === 'อนุญาต') ? 'text-bg-success' : 'text-bg-warning text-dark');
+							$is_ended = !empty($b['_is_ended']);
+							$st_badge = $is_early
+								? 'text-bg-info text-dark'
+								: ($is_ended ? 'text-bg-secondary' : (($st === 'อนุญาต') ? 'text-bg-success' : 'text-bg-warning text-dark'));
+							$t1_disp = trim((string)($b['time1'] ?? ''));
+							$t2_disp = trim((string)($b['time2'] ?? ''));
 						?>
 						<tr>
 							<td>
@@ -348,12 +384,17 @@ $today_used_count = count($busy_cars);
 									<div class="text-success" style="font-size:0.78rem;">หมายเหตุรถว่าง: <?= htmlspecialchars(trim((string)$b['return_early_note']), ENT_QUOTES, 'UTF-8'); ?></div>
 								<?php endif; ?>
 							</td>
-							<td class="text-center text-nowrap"><?= htmlspecialchars($fmt_th_date($b['date1'] ?? '') . ' - ' . $fmt_th_date($b['date2'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></td>
+							<td class="text-center text-nowrap">
+								<?= htmlspecialchars($fmt_th_date($b['date1'] ?? '') . ' - ' . $fmt_th_date($b['date2'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
+								<?php if ($t1_disp !== '' || $t2_disp !== ''): ?>
+									<div class="text-muted" style="font-size:0.78rem;"><?= htmlspecialchars($t1_disp . ' - ' . $t2_disp . ' น.', ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+							</td>
 							<td class="text-center fw-semibold text-primary"><?= htmlspecialchars(trim((string)($b['tabain'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td><?= htmlspecialchars(trim((string)($b['driver'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td><?= htmlspecialchars(trim((string)($b['name'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center">
-								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8'); ?></span>
+								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : ($is_ended ? 'ครบกำหนดเวลา' : htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8')); ?></span>
 							</td>
 							<td class="text-center text-nowrap">
 								<?php if ($is_early): ?>

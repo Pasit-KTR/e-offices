@@ -129,8 +129,9 @@ function IsNumeric(sText,obj)
 		if ($__proxy['active']) {
 			$arr['user'] = $__proxy['director'];
 			$_POST['CAT'] = $arr['user']['id'];
-			$_POST['CATEGORY'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = 'CAR_POOL';
 		}
+		$__car_comment1 = $__proxy['active'] ? '3' : 'A';
 			$FILE = $_FILES['files1'];
 		if (!$_POST['CATEGORY']){
 			echo "<script language='javascript'>" ;
@@ -220,7 +221,7 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/car/$new1_upload");
 			"laysen2"=>"$_POST[LAYSEN2]",
 			"laysen3"=>"$_POST[LAYSEN3]",
 			"cat"=>"$_POST[CAT]",
-			"comment1"=>"A",
+			"comment1"=>"$__car_comment1",
 			"status"=>"$_POST[STATUS]",
 			"post_date"=>"".TIMESTAMP."",
 			"update_date"=>"".TIMESTAMP."",
@@ -254,7 +255,7 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/car/$new1_upload");
 			"laysen2"=>"$_POST[LAYSEN2]",
 			"laysen3"=>"$_POST[LAYSEN3]",
 			"cat"=>"$_POST[CAT]",
-			"comment1"=>"A",
+			"comment1"=>"$__car_comment1",
 			"status"=>"$_POST[STATUS]",
 			"post_date"=>"".TIMESTAMP."",
 			"update_date"=>"".TIMESTAMP."",
@@ -265,11 +266,11 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/car/$new1_upload");
 }
 
 		if ($__proxy['active']) {
-			mo_proxy_audit($__proxy, 'proxy_car_add', 'จองรถยนต์: ' . (string)($_POST['TOPIC'] ?? ''));
+			mo_proxy_audit($__proxy, 'proxy_car_add', 'จองรถยนต์ (ส่งถึงเจ้าหน้าที่รับจองรถยนต์ทุกคนอัตโนมัติ): ' . (string)($_POST['TOPIC'] ?? ''));
 		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกคำขอจองรถยนต์ในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกคำขอจองรถยนต์ในนามผู้บริหาร และส่งถึงเจ้าหน้าที่รับจองรถยนต์ทุกคนโดยอัตโนมัติเรียบร้อยแล้ว' : 'ได้ทำการเพิ่ม  เข้าสู่ระบบเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
 	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? 'index.php' : ('?name=car&op=car_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
@@ -289,8 +290,9 @@ else if($_GET['op'] == "car_add"){
 		if ($__proxy['active']) {
 			$arr['user'] = $__proxy['director'];
 			$_POST['CAT'] = $arr['user']['id'];
-			$_POST['CATEGORY'] = $arr['user']['id'];
+			$_POST['CATEGORY'] = 'CAR_POOL';
 		}
+		$__car_comment1 = $__proxy['active'] ? '3' : 'A';
 	$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
 	$arr['working'] = $db->fetch($res['working']);
 	//ดึงค่า
@@ -406,7 +408,14 @@ else if($_GET['op'] == "car_add"){
   </tr>
   <tr> 
     <td height="24" colspan="2" align="right" valign="top">
-	<div align="center"><INPUT TYPE="submit" value=" บันทึกคำขอ" name="submit"></div>
+	<div align="center">
+		<?php if ($__proxy['active']) { ?>
+		<div style="margin:8px 0 10px;padding:8px 14px;display:inline-block;background:#eef6ff;border:1px solid #bfdbfe;border-radius:8px;color:#0b5cad;font-size:13px;">
+			🚗 เมื่อกดบันทึกคำขอ ระบบจะส่งถึง <b>เจ้าหน้าที่รับจองรถยนต์ทุกคน</b> โดยอัตโนมัติ (ไม่ต้องเลือกเสนอ)
+		</div><br>
+		<?php } ?>
+		<INPUT TYPE="submit" value=" บันทึกคำขอ" name="submit">
+	</div>
 	</td>
   </tr>
 </table>
