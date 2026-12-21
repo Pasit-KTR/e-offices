@@ -17,7 +17,7 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 </style>
 <script type="text/javascript">
 function moStSelectComment(val) {
-	var map = { '5': 'group1', '7': 'group3', '9': 'group4', '11': 'group2' };
+	var map = { '7': 'group3', '9': 'group4', '11': 'group2' };
 	for (var k in map) {
 		var g = document.getElementById(map[k]);
 		var card = document.getElementById('st_opt_' + k);
@@ -44,7 +44,7 @@ function checkregis() {
 		alert('กรุณาเลือกรายการเสนอ');
 		return false;
 	}
-	var map = { '5': 'group1', '7': 'group3', '9': 'group4', '11': 'group2' };
+	var map = { '7': 'group3', '9': 'group4', '11': 'group2' };
 	var gid = map[c1.value];
 	if (gid) {
 		var g = document.getElementById(gid);
@@ -380,16 +380,7 @@ if(!$arr['car']['id']){
 
 			<div class="small fw-semibold text-dark mb-2">เสนอผู้บังคับบัญชาพิจารณา:</div>
 			<div class="row g-2">
-				<div class="col-12 col-md-4">
-					<label class="mo-st-opt h-100" id="st_opt_5">
-						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo1" value="5" onclick="moStSelectComment('5')">
-						<div>
-							<div class="fw-bold text-dark">👤 เสนอ ผอ.กลุ่ม</div>
-							<div class="small text-muted">ส่งผู้อำนวยการกลุ่ม</div>
-						</div>
-					</label>
-				</div>
-				<div class="col-12 col-md-4">
+				<div class="col-12 col-md-6">
 					<label class="mo-st-opt h-100" id="st_opt_7">
 						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo2" value="7" onclick="moStSelectComment('7')">
 						<div>
@@ -398,7 +389,7 @@ if(!$arr['car']['id']){
 						</div>
 					</label>
 				</div>
-				<div class="col-12 col-md-4">
+				<div class="col-12 col-md-6">
 					<label class="mo-st-opt h-100" id="st_opt_9">
 						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo_dir" value="9" onclick="moStSelectComment('9')">
 						<div>
@@ -406,24 +397,6 @@ if(!$arr['car']['id']){
 							<div class="small text-muted">เสนอผู้มีอำนาจอนุญาต</div>
 						</div>
 					</label>
-				</div>
-			</div>
-
-			<div id="group1" class="mo-st-panel" style="display:none;">
-				<div class="small fw-semibold text-primary mb-2">เลือกผู้อำนวยการกลุ่ม:</div>
-				<div class="row g-2">
-					<?php
-					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-					$res_g = $db->select_query("SELECT * FROM ".TB_user." WHERE odgroup='4' and status='1' ORDER BY id DESC");
-					while ($row_g = $db->fetch($res_g)) {
-					?>
-					<div class="col-12 col-md-6">
-						<label class="mo-st-pick">
-							<input class="form-check-input mt-0" type="radio" name="CATEGORY" value="<?= intval($row_g['id']); ?>">
-							<span class="small fw-semibold text-dark"><?= htmlspecialchars((string)$row_g['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
-						</label>
-					</div>
-					<?php } $db->closedb(); ?>
 				</div>
 			</div>
 
