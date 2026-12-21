@@ -48,7 +48,7 @@ if($_GET['op'] == "car_read"){
 $__is_car_officer = (intval($arr['user']['car'] ?? 0) === 13 || intval($arr['user']['work'] ?? 0) === 13);
 $__cat_param = mysql_real_escape_string((string)($_GET['category'] ?? ($arr['user']['id'] ?? '')));
 if ($__cat_param !== '') {
-	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%' OR (cat='{$__cat_param}' AND category!='o' AND comment1 NOT IN ('อนุญาต','ไม่อนุญาต'))";
+	$__uid_cond = "category='{$__cat_param}' OR category LIKE '%,{$__cat_param},%' OR (cat='{$__cat_param}' AND COALESCE(category,'')!='o' AND COALESCE(comment1,'') NOT IN ('อนุญาต','ไม่อนุญาต'))";
 	if ($__is_car_officer) {
 		$SQLwhere = " ({$__uid_cond} OR category='CAR_POOL') ";
 		$SQLwhere2 = " WHERE ({$__uid_cond} OR category='CAR_POOL') ";
