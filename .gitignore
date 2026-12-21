@@ -12,6 +12,7 @@ includes/social_login_config.json
 includes/telegram_format.json
 includes/tkk1_format_config.json
 includes/system_images.json
+includes/time_ddns_cache.json
 
 # Runtime logs & backups
 audit_log/*.log

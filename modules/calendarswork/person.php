@@ -41,7 +41,7 @@ mo_cw_ensure_columns();
 
 $tcfg         = mo_time_load_config();
 $now_ip       = mo_time_client_ip();
-$is_office_ip = in_array($now_ip, $tcfg['office_ips'], true);
+$is_office_ip = mo_time_is_office_ip($now_ip, $tcfg);
 
 $__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
 $res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
