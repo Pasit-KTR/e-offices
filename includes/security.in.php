@@ -67,24 +67,27 @@ function mo_sec_client_ip() {
 	}
 	$scfg = mo_sec_load_config();
 	$trusted = isset($scfg['trusted_proxies']) && is_array($scfg['trusted_proxies']) ? $scfg['trusted_proxies'] : array();
+	$cf_cidrs = mo_sec_cloudflare_cidrs();
+	$trust_cf = !empty($scfg['trust_cloudflare']);
+	$from_cf = $trust_cf && mo_sec_ip_in_list($remote, $cf_cidrs);
+	$from_trusted = mo_sec_ip_in_list($remote, $trusted);
 
-	if (!empty($scfg['trust_cloudflare']) && !empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-		if (mo_sec_ip_in_list($remote, mo_sec_cloudflare_cidrs()) || mo_sec_ip_in_list($remote, $trusted)) {
-			$cf_ip = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
-			if (filter_var($cf_ip, FILTER_VALIDATE_IP) !== false) {
-				return $cf_ip;
-			}
+	if ($trust_cf && !empty($_SERVER['HTTP_CF_CONNECTING_IP']) && ($from_cf || $from_trusted)) {
+		$cf_ip = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+		if (filter_var($cf_ip, FILTER_VALIDATE_IP) !== false) {
+			return $cf_ip;
 		}
 	}
 
-	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR']) && mo_sec_ip_in_list($remote, $trusted)) {
+	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR']) && ($from_trusted || $from_cf)) {
+		$skip_list = $trust_cf ? array_merge($trusted, $cf_cidrs) : $trusted;
 		$parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
 		$first_valid = '';
 		for ($i = count($parts) - 1; $i >= 0; $i--) {
 			$cand = trim($parts[$i]);
 			if ($cand === '' || filter_var($cand, FILTER_VALIDATE_IP) === false) continue;
 			$first_valid = $cand;
-			if (!mo_sec_ip_in_list($cand, $trusted)) {
+			if (!mo_sec_ip_in_list($cand, $skip_list)) {
 				return $cand;
 			}
 		}
