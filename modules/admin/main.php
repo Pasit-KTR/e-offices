@@ -25,6 +25,7 @@ $mo_admin_data_tiles = array(
 	array('href' => '?name=admin&amp;file=meeting',                 'icon' => 'calendar-event',  'label' => 'จัดการห้องประชุม',          'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=working_cat',             'icon' => 'diagram-3',       'label' => 'จัดการกลุ่มงาน',            'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=user_cp',                 'icon' => 'people',          'label' => 'จัดการบุคลากรเขต',          'tone' => 'text-primary'),
+	array('href' => '?name=admin&amp;file=exec_secretaries',        'icon' => 'person-badge',    'label' => 'จัดการเลขานุการ',           'tone' => 'text-info'),
 	array('href' => '?name=admin&amp;file=role_permissions',        'icon' => 'shield-lock',     'label' => 'จัดการระดับสิทธิ์การใช้ระบบ', 'tone' => 'text-danger'),
 	array('href' => '?name=admin&amp;file=user_laysen',             'icon' => 'pen',             'label' => 'ลายเซ็นต์บุคลากร',          'tone' => 'text-primary'),
 	array('href' => '?name=admin&amp;file=position_category',       'icon' => 'briefcase',       'label' => 'จัดการตำแหน่ง',             'tone' => 'text-primary'),

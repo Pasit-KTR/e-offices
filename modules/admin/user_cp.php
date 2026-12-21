@@ -738,7 +738,7 @@ else if($_GET['op'] == "minepass_edit"){
 
 		$role_defs = array(
 			array('col' => 'saraban',  'post' => 'SARABAN',  'val' => '8',  'label' => 'สารบรรณกลาง',                              'icon' => '📬'),
-			array('col' => 'raekha',   'post' => 'RAEKHA',   'val' => '9',  'label' => 'เลขานุการ (หน้าห้อง)',                       'icon' => '📋'),
+			array('col' => 'raekha',   'post' => 'RAEKHA',   'val' => '9',  'label' => 'หัวหน้าเลขานุการ (เลขารวม)',                   'icon' => '📋'),
 			array('col' => 'la',        'post' => 'LA',        'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา / ควบคุมสมุดลงเวลา (เจ้าหน้าที่สำนักงาน)', 'icon' => '🏖️', 'alt_col' => 'worktime', 'alt_val' => '18'),
 			array('col' => 'la_school', 'post' => 'LA_SCHOOL', 'val' => '22', 'label' => 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)',                'icon' => '🏖️'),
 			array('col' => 'rad',      'post' => 'RAD',      'val' => '11', 'label' => 'เจ้าหน้าที่รับเรื่องขอไปราชการ',              'icon' => '✈️'),

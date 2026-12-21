@@ -9,7 +9,7 @@ $role_defs = array(
 	array('col' => 'odgroup', 'post' => 'ODGROUP', 'val' => '4',  'label' => 'ผู้อำนวยการกลุ่ม',              'icon' => '👔'),
 	array('col' => 'saraban', 'post' => 'SARABAN', 'val' => '8',  'label' => 'สารบรรณกลาง',                  'icon' => '📬'),
 	array('col' => 'turakan', 'post' => 'TURAKAN', 'val' => '7',  'label' => 'เจ้าหน้าที่ธุรการ',              'icon' => '🗂️'),
-	array('col' => 'raekha',  'post' => 'RAEKHA',  'val' => '9',  'label' => 'เลขานุการ (หน้าห้อง)',           'icon' => '📋'),
+	array('col' => 'raekha',  'post' => 'RAEKHA',  'val' => '9',  'label' => 'หัวหน้าเลขานุการ (เลขารวม)',       'icon' => '📋'),
 	array('col' => 'la',        'post' => 'LA',        'val' => '10', 'label' => 'เจ้าหน้าที่รับเรื่องลา (สำนักงาน)',         'icon' => '🏖️'),
 	array('col' => 'la_school', 'post' => 'LA_SCHOOL', 'val' => '22', 'label' => 'เจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา)', 'icon' => '🏖️'),
 	array('col' => 'rad',     'post' => 'RAD',     'val' => '11', 'label' => 'เจ้าหน้าที่รับเรื่องขอไปราชการ',  'icon' => '✈️'),
