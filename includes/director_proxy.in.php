@@ -28,6 +28,7 @@ function mo_proxy_ensure_secretary_table($db) {
 		`sec_id` INT(11) NOT NULL DEFAULT 0,
 		`can_proxy_doc` TINYINT(1) NOT NULL DEFAULT 1,
 		`can_attendance` TINYINT(1) NOT NULL DEFAULT 1,
+		`can_memo` TINYINT(1) NOT NULL DEFAULT 0,
 		`assigned_by` INT(11) NOT NULL DEFAULT 0,
 		`assigned_by_name` VARCHAR(150) NOT NULL DEFAULT '',
 		`status` TINYINT(1) NOT NULL DEFAULT 1,
@@ -39,7 +40,18 @@ function mo_proxy_ensure_secretary_table($db) {
 		KEY `idx_exec_status` (`exec_id`, `status`)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 	$ok = (bool)@$db->select_query($sql);
-	if ($ok) $checked[$key] = true;
+	if ($ok) {
+		$q_col = @$db->select_query("SHOW COLUMNS FROM `web_exec_secretary` LIKE 'can_memo'");
+		$has_col = ($q_col && $db->fetch($q_col));
+		if (!$has_col) {
+			$added = (bool)@$db->select_query("ALTER TABLE `web_exec_secretary` ADD COLUMN `can_memo` TINYINT(1) NOT NULL DEFAULT 0 AFTER `can_attendance`");
+			if ($added) {
+				// เปิดสิทธิ์บันทึกข้อความ (ลงนัด/มอบ) ให้เลขาส่วนตัวของ ผอ.สำนักงาน ที่มีอยู่เดิมโดยอัตโนมัติ
+				@$db->select_query("UPDATE `web_exec_secretary` s INNER JOIN `" . TB_user . "` u ON u.id = s.exec_id SET s.can_memo='1' WHERE s.status='1' AND (u.work='2' OR u.odpr='D2')");
+			}
+		}
+		$checked[$key] = true;
+	}
 	return $ok;
 }
 
@@ -66,6 +78,8 @@ function mo_proxy_get_secretary_assignments($db, $sec_id, $scope = 'all') {
 		$where .= " AND can_proxy_doc='1'";
 	} elseif ($scope === 'attendance') {
 		$where .= " AND can_attendance='1'";
+	} elseif ($scope === 'memo') {
+		$where .= " AND can_memo='1'";
 	}
 	$q = @$db->select_query("SELECT * FROM `web_exec_secretary` WHERE {$where} ORDER BY id ASC");
 	$rows = array();
@@ -94,6 +108,7 @@ function mo_proxy_get_secretary_summary($db, $sec_id) {
 		$eid = intval($u['id'] ?? 0);
 		$u['can_proxy_doc'] = intval($amap[$eid]['can_proxy_doc'] ?? 0);
 		$u['can_attendance'] = intval($amap[$eid]['can_attendance'] ?? 0);
+		$u['can_memo'] = intval($amap[$eid]['can_memo'] ?? 0);
 		$out[] = $u;
 	}
 	return $out;
@@ -104,6 +119,7 @@ function mo_proxy_user_menu_caps($db, $user_row) {
 		'is_central'     => false,
 		'can_doc'        => false,
 		'can_attendance' => false,
+		'can_memo'       => false,
 		'has_any'        => false,
 		'assigned_count' => 0,
 	);
@@ -112,6 +128,7 @@ function mo_proxy_user_menu_caps($db, $user_row) {
 		$res['is_central']     = true;
 		$res['can_doc']        = true;
 		$res['can_attendance'] = true;
+		$res['can_memo']       = true;
 		$res['has_any']        = true;
 		return $res;
 	}
@@ -122,8 +139,9 @@ function mo_proxy_user_menu_caps($db, $user_row) {
 	foreach ($assigns as $a) {
 		if (!empty($a['can_proxy_doc'])) $res['can_doc'] = true;
 		if (!empty($a['can_attendance'])) $res['can_attendance'] = true;
+		if (!empty($a['can_memo'])) $res['can_memo'] = true;
 	}
-	$res['has_any'] = ($res['can_doc'] || $res['can_attendance']);
+	$res['has_any'] = ($res['can_doc'] || $res['can_attendance'] || $res['can_memo']);
 	return $res;
 }
 

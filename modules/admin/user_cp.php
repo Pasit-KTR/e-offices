@@ -918,6 +918,7 @@ else if($_GET['op'] == "minepass_edit"){
 										$__perm = array();
 										if (!empty($__pe['can_proxy_doc'])) $__perm[] = 'ทำเอกสารแทน';
 										if (!empty($__pe['can_attendance'])) $__perm[] = 'ลงเวลาแทน';
+										if (!empty($__pe['can_memo'])) $__perm[] = 'บันทึกข้อความ (ลงนัด/มอบ)';
 										echo '<span class="badge rounded-pill text-bg-info text-dark fw-normal px-3 py-2">'
 											. htmlspecialchars(trim((string)($__pe['category_name'] ?? '-')), ENT_QUOTES, 'UTF-8')
 											. (!empty($__perm) ? ' (' . implode(', ', $__perm) . ')' : '')

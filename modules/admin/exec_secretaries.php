@@ -64,85 +64,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		}
 		// 3) แต่งตั้งเลขานุการส่วนตัว (แยกตามผู้บริหาร)
 		elseif ($act === 'add_personal') {
-			$exec_id = intval($_POST['exec_id'] ?? 0);
-			$sec_id  = intval($_POST['sec_id'] ?? 0);
-			$can_doc = !empty($_POST['can_proxy_doc']) ? 1 : 0;
-			$can_att = !empty($_POST['can_attendance']) ? 1 : 0;
+			$exec_id  = intval($_POST['exec_id'] ?? 0);
+			$sec_id   = intval($_POST['sec_id'] ?? 0);
+			$can_doc  = !empty($_POST['can_proxy_doc']) ? 1 : 0;
+			$can_att  = !empty($_POST['can_attendance']) ? 1 : 0;
+			$can_memo = !empty($_POST['can_memo']) ? 1 : 0;
 
 			if ($exec_id <= 0 || $sec_id <= 0) {
 				$mo_err = 'กรุณาเลือกทั้งผู้บริหารและเลขานุการให้ครบถ้วน';
 			} elseif ($exec_id === $sec_id) {
 				$mo_err = 'ไม่สามารถแต่งตั้งผู้บริหารเป็นเลขานุการของตนเองได้';
-			} elseif ($can_doc === 0 && $can_att === 0) {
+			} elseif ($can_doc === 0 && $can_att === 0 && $can_memo === 0) {
 				$mo_err = 'กรุณาเลือกขอบเขตสิทธิ์อย่างน้อย 1 รายการ';
 			} else {
-				$q_ex = $db->select_query("SELECT id, category_name FROM `" . TB_user . "` WHERE id='{$exec_id}' AND status='1' LIMIT 1");
+				$q_ex = $db->select_query("SELECT id, category_name, work, odpr FROM `" . TB_user . "` WHERE id='{$exec_id}' AND status='1' LIMIT 1");
 				$q_sc = $db->select_query("SELECT id, category_name FROM `" . TB_user . "` WHERE id='{$sec_id}' AND status='1' LIMIT 1");
 				$ex_u = $q_ex ? $db->fetch($q_ex) : null;
 				$sc_u = $q_sc ? $db->fetch($q_sc) : null;
 				if (!$ex_u || !$sc_u) {
 					$mo_err = 'ไม่พบข้อมูลบัญชีผู้บริหารหรือเลขานุการที่เลือก';
 				} else {
-					$q_cur = $db->select_query("SELECT id FROM `web_exec_secretary` WHERE exec_id='{$exec_id}' AND sec_id='{$sec_id}' LIMIT 1");
-					$cur_r = $q_cur ? $db->fetch($q_cur) : null;
-					$assign_label = 'ผู้ดูแลระบบ (' . $admin_actor . ')';
-					if ($cur_r && !empty($cur_r['id'])) {
-						$ok = $db->update_db('web_exec_secretary', array(
-							'can_proxy_doc'    => $can_doc,
-							'can_attendance'   => $can_att,
-							'assigned_by'      => 0,
-							'assigned_by_name' => $assign_label,
-							'status'           => 1,
-							'updated_at'       => $now_dt,
-						), "id='" . intval($cur_r['id']) . "'");
-					} else {
-						$ok = $db->add_db('web_exec_secretary', array(
-							'exec_id'          => $exec_id,
-							'sec_id'           => $sec_id,
-							'can_proxy_doc'    => $can_doc,
-							'can_attendance'   => $can_att,
-							'assigned_by'      => 0,
-							'assigned_by_name' => $assign_label,
-							'status'           => 1,
-							'created_at'       => $now_dt,
-							'updated_at'       => $now_dt,
-						));
+					$is_dir_exec = ((string)($ex_u['work'] ?? '') === '2' || (string)($ex_u['odpr'] ?? '') === 'D2');
+					if (!$is_dir_exec) {
+						$can_memo = 0;
 					}
-					if ($ok) {
-						$ename = trim((string)($ex_u['category_name'] ?? ''));
-						$sname = trim((string)($sc_u['category_name'] ?? ''));
-						$mo_msg = 'แต่งตั้ง ' . $sname . ' เป็นเลขานุการของ ' . $ename . ' เรียบร้อยแล้ว';
-						if (function_exists('mo_sec_audit_log')) {
-							mo_sec_audit_log('admin_exec_secretary_assign', $admin_actor, 'แต่งตั้ง ' . $sname . ' เป็นเลขาของ ' . $ename . ' (doc=' . $can_doc . ', attendance=' . $can_att . ')', 'admin');
-						}
+					if ($can_doc === 0 && $can_att === 0 && $can_memo === 0) {
+						$mo_err = 'กรุณาเลือกขอบเขตสิทธิ์อย่างน้อย 1 รายการ';
 					} else {
-						$mo_err = 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง';
+						$q_cur = $db->select_query("SELECT id FROM `web_exec_secretary` WHERE exec_id='{$exec_id}' AND sec_id='{$sec_id}' LIMIT 1");
+						$cur_r = $q_cur ? $db->fetch($q_cur) : null;
+						$assign_label = 'ผู้ดูแลระบบ (' . $admin_actor . ')';
+						if ($cur_r && !empty($cur_r['id'])) {
+							$ok = $db->update_db('web_exec_secretary', array(
+								'can_proxy_doc'    => $can_doc,
+								'can_attendance'   => $can_att,
+								'can_memo'         => $can_memo,
+								'assigned_by'      => 0,
+								'assigned_by_name' => $assign_label,
+								'status'           => 1,
+								'updated_at'       => $now_dt,
+							), "id='" . intval($cur_r['id']) . "'");
+						} else {
+							$ok = $db->add_db('web_exec_secretary', array(
+								'exec_id'          => $exec_id,
+								'sec_id'           => $sec_id,
+								'can_proxy_doc'    => $can_doc,
+								'can_attendance'   => $can_att,
+								'can_memo'         => $can_memo,
+								'assigned_by'      => 0,
+								'assigned_by_name' => $assign_label,
+								'status'           => 1,
+								'created_at'       => $now_dt,
+								'updated_at'       => $now_dt,
+							));
+						}
+						if ($ok) {
+							$ename = trim((string)($ex_u['category_name'] ?? ''));
+							$sname = trim((string)($sc_u['category_name'] ?? ''));
+							$mo_msg = 'แต่งตั้ง ' . $sname . ' เป็นเลขานุการของ ' . $ename . ' เรียบร้อยแล้ว';
+							if (function_exists('mo_sec_audit_log')) {
+								mo_sec_audit_log('admin_exec_secretary_assign', $admin_actor, 'แต่งตั้ง ' . $sname . ' เป็นเลขาของ ' . $ename . ' (doc=' . $can_doc . ', attendance=' . $can_att . ', memo=' . $can_memo . ')', 'admin');
+							}
+						} else {
+							$mo_err = 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง';
+						}
 					}
 				}
 			}
 		}
 		// 4) แก้ไขสิทธิ์เลขานุการส่วนตัว
 		elseif ($act === 'update_personal') {
-			$row_id  = intval($_POST['row_id'] ?? 0);
-			$can_doc = !empty($_POST['can_proxy_doc']) ? 1 : 0;
-			$can_att = !empty($_POST['can_attendance']) ? 1 : 0;
+			$row_id   = intval($_POST['row_id'] ?? 0);
+			$can_doc  = !empty($_POST['can_proxy_doc']) ? 1 : 0;
+			$can_att  = !empty($_POST['can_attendance']) ? 1 : 0;
+			$can_memo = !empty($_POST['can_memo']) ? 1 : 0;
 			if ($row_id <= 0) {
 				$mo_err = 'ไม่พบรายการที่ต้องการปรับปรุง';
-			} elseif ($can_doc === 0 && $can_att === 0) {
-				$mo_err = 'กรุณาเปิดสิทธิ์อย่างน้อย 1 รายการ (หากต้องการยกเลิกทั้งหมดให้กดปุ่ม "ยกเลิก")';
 			} else {
-				$ok = $db->update_db('web_exec_secretary', array(
-					'can_proxy_doc'  => $can_doc,
-					'can_attendance' => $can_att,
-					'updated_at'     => $now_dt,
-				), "id='{$row_id}'");
-				if ($ok) {
-					$mo_msg = 'ปรับปรุงขอบเขตสิทธิ์เรียบร้อยแล้ว';
-					if (function_exists('mo_sec_audit_log')) {
-						mo_sec_audit_log('admin_exec_secretary_update', $admin_actor, 'ปรับสิทธิ์เลขาส่วนตัว row_id=' . $row_id . ' (doc=' . $can_doc . ', attendance=' . $can_att . ')', 'admin');
-					}
+				$q_row = $db->select_query(
+					"SELECT s.id, u.work, u.odpr FROM `web_exec_secretary` s "
+					. "LEFT JOIN `" . TB_user . "` u ON u.id = s.exec_id "
+					. "WHERE s.id='{$row_id}' LIMIT 1"
+				);
+				$row_info = $q_row ? $db->fetch($q_row) : null;
+				$is_dir_exec = ($row_info && ((string)($row_info['work'] ?? '') === '2' || (string)($row_info['odpr'] ?? '') === 'D2'));
+				if (!$is_dir_exec) {
+					$can_memo = 0;
+				}
+				if ($can_doc === 0 && $can_att === 0 && $can_memo === 0) {
+					$mo_err = 'กรุณาเปิดสิทธิ์อย่างน้อย 1 รายการ (หากต้องการยกเลิกทั้งหมดให้กดปุ่ม "ยกเลิก")';
 				} else {
-					$mo_err = 'ไม่สามารถปรับปรุงข้อมูลได้';
+					$ok = $db->update_db('web_exec_secretary', array(
+						'can_proxy_doc'  => $can_doc,
+						'can_attendance' => $can_att,
+						'can_memo'       => $can_memo,
+						'updated_at'     => $now_dt,
+					), "id='{$row_id}'");
+					if ($ok) {
+						$mo_msg = 'ปรับปรุงขอบเขตสิทธิ์เรียบร้อยแล้ว';
+						if (function_exists('mo_sec_audit_log')) {
+							mo_sec_audit_log('admin_exec_secretary_update', $admin_actor, 'ปรับสิทธิ์เลขาส่วนตัว row_id=' . $row_id . ' (doc=' . $can_doc . ', attendance=' . $can_att . ', memo=' . $can_memo . ')', 'admin');
+						}
+					} else {
+						$mo_err = 'ไม่สามารถปรับปรุงข้อมูลได้';
+					}
 				}
 			}
 		}
@@ -327,9 +352,10 @@ while ($q_as && ($r = $db->fetch($q_as))) {
 							<option value="">-- เลือกผู้บริหาร --</option>
 							<?php foreach ($execs as $ex):
 								$eid = intval($ex['id']);
+								$is_dir_opt = ((string)($ex['work'] ?? '') === '2' || (string)($ex['odpr'] ?? '') === 'D2') ? '1' : '0';
 								$role_lbl = ((string)($ex['work'] ?? '') === '2') ? 'ผอ.สำนักงาน' : (((string)($ex['odpr'] ?? '') === 'D2') ? 'รักษาราชการแทน ผอ.' : 'รอง ผอ.สำนักงาน');
 							?>
-								<option value="<?= $eid; ?>">[<?= $role_lbl; ?>] <?= htmlspecialchars(trim((string)($ex['category_name'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?></option>
+								<option value="<?= $eid; ?>" data-is-dir="<?= $is_dir_opt; ?>">[<?= $role_lbl; ?>] <?= htmlspecialchars(trim((string)($ex['category_name'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?></option>
 							<?php endforeach; ?>
 						</select>
 					</div>
@@ -363,6 +389,10 @@ while ($q_as && ($r = $db->fetch($q_as))) {
 								<input class="form-check-input" type="checkbox" name="can_attendance" value="1" checked>
 								<span class="form-check-label">ลงเวลาปฏิบัติราชการแทน</span>
 							</label>
+							<label class="form-check small mb-0" id="mo-add-memo-wrap" style="display:none;">
+								<input class="form-check-input" type="checkbox" name="can_memo" id="mo-add-memo-chk" value="1" checked>
+								<span class="form-check-label">บันทึกข้อความ (ลงนัด / มอบ)</span>
+							</label>
 						</div>
 					</div>
 				</div>
@@ -370,6 +400,23 @@ while ($q_as && ($r = $db->fetch($q_as))) {
 					<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกการจับคู่ผู้บริหาร–เลขา</button>
 				</div>
 			</form>
+			<script>
+			(function(){
+				var sel = document.getElementById('mo-exec-sel');
+				var wrap = document.getElementById('mo-add-memo-wrap');
+				var chk = document.getElementById('mo-add-memo-chk');
+				if (!sel || !wrap || !chk) return;
+				function syncMemoOpt() {
+					var opt = sel.options[sel.selectedIndex];
+					var isDir = opt && opt.getAttribute('data-is-dir') === '1';
+					wrap.style.display = isDir ? '' : 'none';
+					chk.disabled = !isDir;
+					if (isDir) chk.checked = true;
+				}
+				sel.addEventListener('change', syncMemoOpt);
+				syncMemoOpt();
+			})();
+			</script>
 
 			<!-- ภาพรวมตารางจับคู่แยกตามผู้บริหาร -->
 			<?php if (empty($execs)): ?>
@@ -436,6 +483,12 @@ while ($q_as && ($r = $db->fetch($q_as))) {
 													<input class="form-check-input" type="checkbox" name="can_attendance" value="1" <?= !empty($ar['can_attendance']) ? 'checked' : ''; ?>>
 													<span class="form-check-label">ลงเวลา</span>
 												</label>
+												<?php if ($ework === '2' || $eodpr === 'D2'): ?>
+												<label class="form-check mb-0">
+													<input class="form-check-input" type="checkbox" name="can_memo" value="1" <?= !empty($ar['can_memo']) ? 'checked' : ''; ?>>
+													<span class="form-check-label">ลงนัด/มอบ</span>
+												</label>
+												<?php endif; ?>
 												<button type="submit" class="btn btn-outline-primary btn-sm py-0 px-2">บันทึก</button>
 											</form>
 											<form method="post" action="?name=admin&amp;file=exec_secretaries" onsubmit="return confirm('ยืนยันยกเลิกการแต่งตั้งเลขานุการท่านนี้?');">

@@ -1568,6 +1568,7 @@ $__mo_sec_caps = function_exists('mo_proxy_user_menu_caps')
 		'is_central'     => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
 		'can_doc'        => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
 		'can_attendance' => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
+		'can_memo'       => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
 		'has_any'        => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
 	);
 if (!empty($__mo_sec_caps['has_any'])){  // ตรวจสิทธิ์ เลขาหน้าห้อง (รวม) หรือ เลขานุการส่วนตัว
@@ -1585,7 +1586,7 @@ if (!empty($__mo_sec_caps['has_any'])){  // ตรวจสิทธิ์ เ�
 			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนามผู้บริหาร</a>
 			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนามผู้บริหาร</a>
 		<?php endif; ?>
-		<?php if (!empty($__mo_sec_caps['is_central'])): ?>
+		<?php if (!empty($__mo_sec_caps['can_memo'])): ?>
 			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
 			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
 		<?php endif; ?>

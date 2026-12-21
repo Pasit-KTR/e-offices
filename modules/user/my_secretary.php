@@ -18,6 +18,7 @@ if (!$me || !mo_proxy_is_executive_row($me)) {
 $exec_id = intval($me['id']);
 $exec_name = trim((string)($me['category_name'] ?? $sess_user));
 $exec_pos = trim((string)($me['posit'] ?? ''));
+$is_dir_exec = ((string)($me['work'] ?? '') === '2' || (string)($me['odpr'] ?? '') === 'D2');
 
 if (empty($_SESSION['mo_mysec_csrf'])) {
 	$_SESSION['mo_mysec_csrf'] = bin2hex(random_bytes(16));
@@ -40,12 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$sec_id = intval($_POST['sec_id'] ?? 0);
 			$can_doc = !empty($_POST['can_proxy_doc']) ? 1 : 0;
 			$can_att = !empty($_POST['can_attendance']) ? 1 : 0;
+			$can_memo = ($is_dir_exec && !empty($_POST['can_memo'])) ? 1 : 0;
 
 			if ($sec_id <= 0) {
 				$mo_err = 'กรุณาเลือกบุคลากรที่ต้องการแต่งตั้งเป็นเลขานุการ';
 			} elseif ($sec_id === $exec_id) {
 				$mo_err = 'ไม่สามารถแต่งตั้งตนเองเป็นเลขานุการได้';
-			} elseif ($can_doc === 0 && $can_att === 0) {
+			} elseif ($can_doc === 0 && $can_att === 0 && $can_memo === 0) {
 				$mo_err = 'กรุณาเลือกสิทธิ์อย่างน้อย 1 รายการ';
 			} else {
 				$q_target = $db->select_query("SELECT id, category_name, posit FROM `" . TB_user . "` WHERE id='{$sec_id}' AND status='1' LIMIT 1");
@@ -59,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 						$ok = $db->update_db('web_exec_secretary', array(
 							'can_proxy_doc'    => $can_doc,
 							'can_attendance'   => $can_att,
+							'can_memo'         => $can_memo,
 							'assigned_by'      => $exec_id,
 							'assigned_by_name' => $exec_name,
 							'status'           => 1,
@@ -70,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 							'sec_id'           => $sec_id,
 							'can_proxy_doc'    => $can_doc,
 							'can_attendance'   => $can_att,
+							'can_memo'         => $can_memo,
 							'assigned_by'      => $exec_id,
 							'assigned_by_name' => $exec_name,
 							'status'           => 1,
@@ -85,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 							mo_sec_audit_log(
 								'exec_secretary_assign',
 								$sess_user,
-								$exec_name . ' แต่งตั้งเลขาส่วนตัว: ' . $tname . ' (doc=' . $can_doc . ', attendance=' . $can_att . ')',
+								$exec_name . ' แต่งตั้งเลขาส่วนตัว: ' . $tname . ' (doc=' . $can_doc . ', attendance=' . $can_att . ', memo=' . $can_memo . ')',
 								'user'
 							);
 						}
@@ -98,14 +102,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$row_id = intval($_POST['row_id'] ?? 0);
 			$can_doc = !empty($_POST['can_proxy_doc']) ? 1 : 0;
 			$can_att = !empty($_POST['can_attendance']) ? 1 : 0;
+			$can_memo = ($is_dir_exec && !empty($_POST['can_memo'])) ? 1 : 0;
 			if ($row_id <= 0) {
 				$mo_err = 'ไม่พบรายการที่ต้องการปรับปรุง';
-			} elseif ($can_doc === 0 && $can_att === 0) {
+			} elseif ($can_doc === 0 && $can_att === 0 && $can_memo === 0) {
 				$mo_err = 'กรุณาเปิดสิทธิ์อย่างน้อย 1 รายการ (หากต้องการยกเลิกทั้งหมดให้กดปุ่ม "ยกเลิก")';
 			} else {
 				$ok = $db->update_db('web_exec_secretary', array(
 					'can_proxy_doc'  => $can_doc,
 					'can_attendance' => $can_att,
+					'can_memo'       => $can_memo,
 					'updated_at'     => $now_dt,
 				), "id='{$row_id}' AND exec_id='{$exec_id}' AND status='1'");
 				if ($ok) {
@@ -114,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 						mo_sec_audit_log(
 							'exec_secretary_update',
 							$sess_user,
-							$exec_name . ' ปรับสิทธิ์เลขาส่วนตัว row_id=' . $row_id . ' (doc=' . $can_doc . ', attendance=' . $can_att . ')',
+							$exec_name . ' ปรับสิทธิ์เลขาส่วนตัว row_id=' . $row_id . ' (doc=' . $can_doc . ', attendance=' . $can_att . ', memo=' . $can_memo . ')',
 							'user'
 						);
 					}
@@ -255,6 +261,12 @@ $role_badge = ((string)($me['work'] ?? '') === '2') ? 'ผู้อำนวย�
 								<input class="form-check-input" type="checkbox" name="can_attendance" value="1" checked>
 								<span class="form-check-label">ลงเวลาปฏิบัติราชการแทน</span>
 							</label>
+							<?php if ($is_dir_exec): ?>
+							<label class="form-check small mb-0">
+								<input class="form-check-input" type="checkbox" name="can_memo" value="1" checked>
+								<span class="form-check-label">บันทึกข้อความ (ลงนัด / มอบ)</span>
+							</label>
+							<?php endif; ?>
 						</div>
 					</div>
 				</div>
@@ -315,6 +327,12 @@ $role_badge = ((string)($me['work'] ?? '') === '2') ? 'ผู้อำนวย�
 									<input class="form-check-input" type="checkbox" name="can_attendance" value="1" <?= !empty($ar['can_attendance']) ? 'checked' : ''; ?>>
 									<span class="form-check-label">ลงเวลาปฏิบัติราชการแทน</span>
 								</label>
+								<?php if ($is_dir_exec): ?>
+								<label class="form-check mb-0">
+									<input class="form-check-input" type="checkbox" name="can_memo" value="1" <?= !empty($ar['can_memo']) ? 'checked' : ''; ?>>
+									<span class="form-check-label">บันทึกข้อความ (ลงนัด / มอบ)</span>
+								</label>
+								<?php endif; ?>
 							</div>
 							<button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">บันทึกสิทธิ์</button>
 						</form>
