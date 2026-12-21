@@ -1076,6 +1076,7 @@ if (!function_exists('mo_render_office_reports_fold')) {
 		$row1 = array(
 			array('?name=user&amp;file=userapproval',                                 'การมาปฏิบัติราชการวันนี้',      false),
 			array('?name=search',                                                     'สืบค้นเอกสารข้ามปี',           false),
+			array('?name=car&amp;op=car_read&amp;category=19',                        'รายการขอใช้รถยนต์',            false),
 		);
 		$items = array(
 			array('?name=tkk1&amp;file=tabainban&amp;op=tkk1_read',                   'ทะเบียนบันทึกข้อความ',          false),
@@ -1341,6 +1342,7 @@ if ($_SESSION['user_user'] != "" && $__u_status_lv === 1 && mo_role_can($arr['us
 			$row1 = array(
 				array('?name=user&amp;file=userapproval',                                 'การมาปฏิบัติราชการวันนี้',      false),
 				array('?name=search',                                                     'สืบค้นเอกสารข้ามปี',           false),
+				array('?name=car&amp;op=car_read&amp;category=19',                        'รายการขอใช้รถยนต์',            false),
 			);
 			$items = array(
 				array('?name=tkk1&amp;file=tabainban&amp;op=tkk1_read',                   'ทะเบียนบันทึกข้อความ',          false),
