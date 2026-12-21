@@ -51,7 +51,10 @@ $th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.
 				<h5 class="mb-0 fw-bold text-dark">🚗 ตารางการใช้รถยนต์ส่วนกลาง</h5>
 				<div class="text-muted small">แสดงรายการเรียงตามวันและเวลา (<?= number_format($total_rows); ?> รายการ)</div>
 			</div>
-			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+			<div class="d-flex flex-wrap gap-2">
+				<a href="export_car_excel.php<?= ($f_date !== '' || $f_q !== '') ? ('?' . http_build_query(array_filter(array('date' => $f_date, 'q' => $f_q)))) : ''; ?>" class="btn btn-outline-success btn-sm">📊 ส่งออก Excel</a>
+				<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+			</div>
 		</div>
 
 		<div class="card-body p-3 border-bottom bg-light-subtle">
@@ -85,15 +88,12 @@ $th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.
 						<th style="width:170px;">พนักงานขับรถ</th>
 						<th style="min-width:220px;">สถานที่ / รายละเอียด</th>
 						<th style="width:170px;">ผู้จองรถ</th>
-						<?php if ($is_car_officer): ?>
-							<th class="text-center" style="width:64px;">ลบ</th>
-						<?php endif; ?>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if (empty($rows)): ?>
 						<tr>
-							<td colspan="<?= $is_car_officer ? '7' : '6'; ?>" class="text-center text-muted py-4">ยังไม่มีรายการการใช้รถยนต์ส่วนกลาง</td>
+							<td colspan="6" class="text-center text-muted py-4">ยังไม่มีรายการการใช้รถยนต์ส่วนกลาง</td>
 						</tr>
 					<?php else: ?>
 						<?php foreach ($rows as $ev):
@@ -117,13 +117,6 @@ $th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.
 								<?php endif; ?>
 							</td>
 							<td><?= htmlspecialchars(trim((string)($ev['person'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?></td>
-							<?php if ($is_car_officer): ?>
-								<td class="text-center">
-									<a href="?name=car&amp;file=delevent&amp;id=<?= $ev_id; ?>"
-									   class="btn btn-outline-danger btn-sm py-0 px-2"
-									   onclick="return confirm('คุณมั่นใจในการลบรายการใช้รถยนต์นี้?');">ลบ</a>
-								</td>
-							<?php endif; ?>
 						</tr>
 						<?php endforeach; ?>
 					<?php endif; ?>

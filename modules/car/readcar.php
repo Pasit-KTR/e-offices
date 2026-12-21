@@ -462,6 +462,22 @@ $fmt_thai_date = function ($val) {
 									</div>
 								<?php endforeach; ?>
 							<?php endif; ?>
+							<?php
+							$__cancel_reason = trim((string)($arr['car']['cancel_reason'] ?? ''));
+							$__cancel_by     = trim((string)($arr['car']['cancel_by'] ?? ''));
+							$__cancel_date   = trim((string)($arr['car']['cancel_date'] ?? ''));
+							if ((string)($arr['car']['comment1'] ?? '') === 'ยกเลิกการอนุญาต' || $__cancel_reason !== ''):
+							?>
+								<div class="tkk6-no-break" style="margin-top: 3mm; padding: 2mm 3mm; border: 1px solid #dc2626; border-radius: 4px; background: #fef2f2; text-align: left; color: #991b1b;">
+									<div class="tkk6-label" style="color: #dc2626;">ยกเลิกการอนุญาตใช้รถยนต์</div>
+									<?php if ($__cancel_reason !== ''): ?>
+										<div>เหตุผล: <?= $esc(thainumDigit($__cancel_reason)); ?></div>
+									<?php endif; ?>
+									<?php if ($__cancel_by !== ''): ?>
+										<div style="font-size: 0.9em;">ผู้บันทึก: <?= $esc($__cancel_by); ?><?= $__cancel_date !== '' ? ' · ' . $esc(thainumDigit($__cancel_date)) : ''; ?></div>
+									<?php endif; ?>
+								</div>
+							<?php endif; ?>
 						</td>
 					</tr>
 				</table>

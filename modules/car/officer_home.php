@@ -6,6 +6,7 @@ $__u_esc = mysql_real_escape_string((string)($_SESSION['user_user'] ?? ''));
 $res_u = $db->select_query("SELECT * FROM `" . TB_user . "` WHERE username='{$__u_esc}' LIMIT 1");
 $cur_u = $res_u ? $db->fetch($res_u) : array();
 $cur_uid = intval($cur_u['id'] ?? 0);
+$actor_name = trim((string)($cur_u['category_name'] ?? $_SESSION['user_user'] ?? 'staff'));
 $is_car_officer = (intval($cur_u['status'] ?? 0) === 1 && ((string)($cur_u['car'] ?? '') === '13' || (string)($cur_u['work'] ?? '') === '13'));
 
 if (!$is_car_officer) {
@@ -13,6 +14,62 @@ if (!$is_car_officer) {
 	echo '<div class="container-lg py-4"><div class="alert alert-danger border-0 shadow-sm"><strong>⛔ ไม่มีสิทธิ์เข้าถึง:</strong> หน้านี้สำหรับเจ้าหน้าที่ยานพาหนะ (จนท.จองรถ) เท่านั้น</div><a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a></div>';
 	return;
 }
+
+// ตรวจสอบให้มีคอลัมน์จัดการรถว่าง / คืนรถก่อนกำหนด (additive-only)
+foreach (array(
+	'return_early'      => "TINYINT(1) NOT NULL DEFAULT 0",
+	'return_early_note' => "VARCHAR(500) NOT NULL DEFAULT ''",
+	'return_early_at'   => "DATETIME DEFAULT NULL",
+) as $__col => $__def) {
+	$__chk = @mysql_query("SHOW COLUMNS FROM `" . TB_CAR . "` LIKE '{$__col}'");
+	if (!$__chk || @mysql_num_rows($__chk) === 0) {
+		@$db->select_query("ALTER TABLE `" . TB_CAR . "` ADD COLUMN `{$__col}` {$__def}");
+	}
+}
+
+$mo_msg = '';
+$mo_err = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+	$act = trim((string)($_POST['act'] ?? ''));
+	if (!mo_form_token_ok('car_officer_home', (string)($_POST['mo_token'] ?? ''))) {
+		$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
+	} elseif ($act === 'mark_return_early') {
+		$cid = intval($_POST['car_id'] ?? 0);
+		$note = trim((string)($_POST['return_early_note'] ?? ''));
+		if ($cid > 0) {
+			$ok = $db->update_db(TB_CAR, array(
+				'return_early'      => 1,
+				'return_early_note' => $note,
+				'return_early_at'   => date('Y-m-d H:i:s'),
+			), "id='{$cid}'");
+			if ($ok) {
+				$mo_msg = 'บันทึกสถานะรถกลับมาแล้ว / ว่างพร้อมใช้งานเรียบร้อยแล้ว';
+				if (function_exists('mo_sec_audit_log')) {
+					mo_sec_audit_log('car_return_early', $actor_name, 'คืนรถก่อนกำหนด car_id=' . $cid . ' note=' . $note, 'car_officer');
+				}
+			} else {
+				$mo_err = 'ไม่สามารถบันทึกสถานะรถว่างได้';
+			}
+		}
+	} elseif ($act === 'undo_return_early') {
+		$cid = intval($_POST['car_id'] ?? 0);
+		if ($cid > 0) {
+			$ok = $db->update_db(TB_CAR, array(
+				'return_early'      => 0,
+				'return_early_note' => '',
+				'return_early_at'   => null,
+			), "id='{$cid}'");
+			if ($ok) {
+				$mo_msg = 'ยกเลิกสถานะคืนรถก่อนกำหนดเรียบร้อยแล้ว';
+			} else {
+				$mo_err = 'ไม่สามารถปรับปรุงสถานะได้';
+			}
+		}
+	}
+}
+
+$mo_token = mo_form_token_new('car_officer_home');
 
 $today = date('Y-m-d');
 $today_esc = mysql_real_escape_string($today);
@@ -49,7 +106,7 @@ if ($chk_drv && @mysql_num_rows($chk_drv) > 0) {
 }
 
 // 3) นับรายการขอใช้รถที่รอดำเนินการในคิว จนท.
-$pending_where = "(category='{$cur_uid}' OR category LIKE '%,{$cur_uid},%' OR category='CAR_POOL') AND comment1 NOT IN ('อนุญาต','ไม่อนุญาต','ยกเลิก')";
+$pending_where = "(category='{$cur_uid}' OR category LIKE '%,{$cur_uid},%' OR category='CAR_POOL') AND comment1 NOT IN ('อนุญาต','ไม่อนุญาต','ยกเลิก','ยกเลิกการอนุญาต')";
 $q_pc = $db->select_query("SELECT COUNT(*) AS cnt FROM `" . TB_CAR . "` WHERE {$pending_where}");
 $r_pc = $q_pc ? $db->fetch($q_pc) : null;
 $pending_count = intval($r_pc['cnt'] ?? 0);
@@ -57,21 +114,25 @@ $pending_count = intval($r_pc['cnt'] ?? 0);
 // 4) รายการที่ใช้รถวันนี้ (จาก web_car และ web_calendarcar)
 $today_bookings = array();
 $busy_cars = array();
+$freed_cars = array();
 $res_tb = $db->select_query(
-	"SELECT id, topic, name, na, date1, date2, time1, time2, tabain, driver, comment1 "
+	"SELECT id, topic, name, na, date1, date2, time1, time2, tabain, driver, comment1, return_early, return_early_note, return_early_at "
 	. "FROM `" . TB_CAR . "` "
-	. "WHERE date1 <= '{$today_esc}' AND date2 >= '{$today_esc}' AND comment1 NOT IN ('ไม่อนุญาต','ยกเลิก') "
+	. "WHERE date1 <= '{$today_esc}' AND date2 >= '{$today_esc}' AND comment1 NOT IN ('ไม่อนุญาต','ยกเลิก','ยกเลิกการอนุญาต') "
 	. "ORDER BY id DESC"
 );
 while ($res_tb && ($b = $db->fetch($res_tb))) {
 	$today_bookings[] = $b;
 	$tb_key = trim((string)($b['tabain'] ?? ''));
 	if ($tb_key !== '') {
-		$busy_cars[$tb_key][] = $b;
+		if (intval($b['return_early'] ?? 0) === 1) {
+			$freed_cars[$tb_key][] = $b;
+		} else {
+			$busy_cars[$tb_key][] = $b;
+		}
 	}
 }
 
-$today_cal = array();
 if (defined('TB_CALENDARCAR')) {
 	$res_tc = $db->select_query(
 		"SELECT id, date_event, timeout, tabain, subject, detail, person, work "
@@ -80,9 +141,8 @@ if (defined('TB_CALENDARCAR')) {
 		. "ORDER BY timeout ASC, id DESC"
 	);
 	while ($res_tc && ($ev = $db->fetch($res_tc))) {
-		$today_cal[] = $ev;
 		$tb_key = trim((string)($ev['tabain'] ?? ''));
-		if ($tb_key !== '' && !isset($busy_cars[$tb_key])) {
+		if ($tb_key !== '' && !isset($busy_cars[$tb_key]) && !isset($freed_cars[$tb_key])) {
 			$busy_cars[$tb_key][] = array(
 				'name' => trim((string)($ev['person'] ?? '')),
 				'driver' => trim((string)($ev['work'] ?? '')),
@@ -117,6 +177,8 @@ $today_used_count = count($busy_cars);
 			array('label' => '← กลับหน้าหลัก', 'href' => 'index.php', 'class' => 'btn-outline-secondary'),
 		)
 	);
+	mo_ui_alert($mo_msg, 'success');
+	mo_ui_alert($mo_err, 'danger');
 	?>
 
 	<!-- KPI Cards -->
@@ -161,25 +223,25 @@ $today_used_count = count($busy_cars);
 		<div class="card-body p-3">
 			<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
 				<div class="col">
-					<a href="?name=car&amp;op=car_read&amp;category=<?= $cur_uid; ?>" class="d-flex align-items-center justify-content-between p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark h-100">
+					<a href="?name=car&amp;op=car_read&amp;category=<?= $cur_uid; ?>" class="d-flex align-items-center justify-content-center gap-2 p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark text-center h-100">
 						<span>📥 รายการขอใช้รถยนต์</span>
 						<?php if ($pending_count > 0): ?><span class="badge rounded-pill text-bg-danger"><?= $pending_count; ?></span><?php endif; ?>
 					</a>
 				</div>
 				<div class="col">
-					<a href="?name=car&amp;file=manage_cars" class="d-block p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary h-100">🚗 จัดการทะเบียนรถยนต์</a>
+					<a href="?name=car&amp;file=manage_cars" class="d-flex align-items-center justify-content-center p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary text-center h-100">🚗 จัดการทะเบียนรถยนต์</a>
 				</div>
 				<div class="col">
-					<a href="?name=car&amp;file=manage_drivers" class="d-block p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-success h-100">🧑‍✈️ แต่งตั้งพนักงานขับรถ</a>
+					<a href="?name=car&amp;file=manage_drivers" class="d-flex align-items-center justify-content-center p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-success text-center h-100">🧑‍✈️ แต่งตั้งพนักงานขับรถ</a>
 				</div>
 				<div class="col">
-					<a href="?name=car&amp;file=indexcar" class="d-block p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark h-100">📅 ปฏิทินการใช้รถยนต์ส่วนกลาง</a>
+					<a href="?name=car&amp;file=indexcar" class="d-flex align-items-center justify-content-center p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark text-center h-100">📅 ปฏิทินการใช้รถยนต์ส่วนกลาง</a>
 				</div>
 				<div class="col">
-					<a href="?name=car&amp;file=tabaincar&amp;op=car_read" class="d-block p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark h-100">📚 ทะเบียนจองรถที่อนุญาตแล้ว</a>
+					<a href="?name=car&amp;file=tabaincar&amp;op=car_read" class="d-flex align-items-center justify-content-center p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark text-center h-100">📚 ทะเบียนจองรถที่อนุญาตแล้ว</a>
 				</div>
 				<div class="col">
-					<a href="?name=car&amp;file=add&amp;op=car_add" class="d-block p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark h-100">➕ บันทึกจองรถยนต์ใหม่</a>
+					<a href="?name=car&amp;file=add&amp;op=car_add" class="d-flex align-items-center justify-content-center p-2 px-3 rounded border bg-light-subtle text-decoration-none fw-semibold text-dark text-center h-100">➕ บันทึกจองรถยนต์ใหม่</a>
 				</div>
 			</div>
 		</div>
@@ -200,12 +262,16 @@ $today_used_count = count($busy_cars);
 						$cname = trim((string)($c['name'] ?? ''));
 						$is_active = ((string)($c['status'] ?? '0') === '1');
 						$uses = $busy_cars[$cname] ?? array();
+						$freed = $freed_cars[$cname] ?? array();
 						if (!$is_active) {
 							$badge = '<span class="badge text-bg-secondary">ปิดปรับปรุง</span>';
 							$border_c = '#adb5bd';
 						} elseif (!empty($uses)) {
 							$badge = '<span class="badge text-bg-warning text-dark">ถูกจอง/ใช้งาน</span>';
 							$border_c = '#ffc107';
+						} elseif (!empty($freed)) {
+							$badge = '<span class="badge text-bg-success">ว่าง (คืนก่อนกำหนด)</span>';
+							$border_c = '#198754';
 						} else {
 							$badge = '<span class="badge text-bg-success">ว่าง</span>';
 							$border_c = '#198754';
@@ -222,6 +288,13 @@ $today_used_count = count($busy_cars);
 									<?php foreach ($uses as $u): ?>
 										<div>ผู้ขอ: <?= htmlspecialchars(trim((string)($u['name'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?> · คนขับ: <?= htmlspecialchars(trim((string)($u['driver'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?></div>
 									<?php endforeach; ?>
+								</div>
+							<?php elseif (!empty($freed)): ?>
+								<div class="small text-success mt-1">
+									รถกลับมาก่อนกำหนด พร้อมให้คนอื่นขอใช้ได้
+									<?php $fn = trim((string)($freed[0]['return_early_note'] ?? '')); if ($fn !== ''): ?>
+										<div class="text-muted"><?= htmlspecialchars($fn, ENT_QUOTES, 'UTF-8'); ?></div>
+									<?php endif; ?>
 								</div>
 							<?php elseif ($is_active): ?>
 								<div class="small text-success mt-1">พร้อมให้จัดสรรวันนี้</div>
@@ -246,10 +319,10 @@ $today_used_count = count($busy_cars);
 						<th style="min-width:200px;">เรื่อง / สถานที่</th>
 						<th class="text-center" style="width:140px;">วันที่ใช้รถ</th>
 						<th class="text-center" style="width:140px;">ทะเบียนรถ</th>
-						<th style="width:150px;">พนักงานขับรถ</th>
-						<th style="width:150px;">ผู้ขอใช้รถ</th>
+						<th style="width:145px;">พนักงานขับรถ</th>
+						<th style="width:145px;">ผู้ขอใช้รถ</th>
 						<th class="text-center" style="width:110px;">สถานะ</th>
-						<th class="text-center" style="width:90px;">จัดการ</th>
+						<th class="text-center" style="width:145px;">จัดการรถว่าง</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -258,23 +331,45 @@ $today_used_count = count($busy_cars);
 					<?php else: ?>
 						<?php foreach ($today_bookings as $b):
 							$bid = intval($b['id'] ?? 0);
+							$btopic = trim((string)($b['topic'] ?? ''));
 							$st = trim((string)($b['comment1'] ?? ''));
-							$st_badge = ($st === 'อนุญาต') ? 'text-bg-success' : 'text-bg-warning text-dark';
+							$is_early = (intval($b['return_early'] ?? 0) === 1);
+							$st_badge = $is_early ? 'text-bg-info text-dark' : (($st === 'อนุญาต') ? 'text-bg-success' : 'text-bg-warning text-dark');
 						?>
 						<tr>
 							<td>
-								<div class="fw-semibold text-dark"><?= htmlspecialchars(trim((string)($b['topic'] ?? '-')), ENT_QUOTES, 'UTF-8'); ?></div>
+								<a href="popup2.php?name=car&amp;file=readcar&amp;id=<?= $bid; ?>" target="_blank" class="text-decoration-none fw-semibold text-dark">
+									<?= htmlspecialchars($btopic !== '' ? $btopic : '(ไม่ระบุเรื่อง)', ENT_QUOTES, 'UTF-8'); ?>
+								</a>
 								<?php if (trim((string)($b['na'] ?? '')) !== ''): ?>
 									<div class="text-muted">ณ <?= htmlspecialchars(trim((string)$b['na']), ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+								<?php if ($is_early && trim((string)($b['return_early_note'] ?? '')) !== ''): ?>
+									<div class="text-success" style="font-size:0.78rem;">หมายเหตุรถว่าง: <?= htmlspecialchars(trim((string)$b['return_early_note']), ENT_QUOTES, 'UTF-8'); ?></div>
 								<?php endif; ?>
 							</td>
 							<td class="text-center text-nowrap"><?= htmlspecialchars($fmt_th_date($b['date1'] ?? '') . ' - ' . $fmt_th_date($b['date2'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center fw-semibold text-primary"><?= htmlspecialchars(trim((string)($b['tabain'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td><?= htmlspecialchars(trim((string)($b['driver'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td><?= htmlspecialchars(trim((string)($b['name'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td class="text-center"><span class="badge <?= $st_badge; ?>"><?= htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8'); ?></span></td>
 							<td class="text-center">
-								<a href="popup2.php?name=car&amp;file=readcar&amp;id=<?= $bid; ?>" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2">ดู</a>
+								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8'); ?></span>
+							</td>
+							<td class="text-center text-nowrap">
+								<?php if ($is_early): ?>
+									<form method="post" action="?name=car&amp;file=officer_home" class="d-inline">
+										<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
+										<input type="hidden" name="act" value="undo_return_early">
+										<input type="hidden" name="car_id" value="<?= $bid; ?>">
+										<button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="return confirm('ต้องการคืนสถานะเป็นกำลังใช้งานอยู่?');">ยกเลิกว่าง</button>
+									</form>
+								<?php else: ?>
+									<button type="button"
+											class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold"
+											onclick="moOpenFreeCarModal(<?= $bid; ?>, <?= htmlspecialchars(json_encode(trim((string)($b['tabain'] ?? '')) !== '' ? trim((string)$b['tabain']) : $btopic, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
+										คืนรถ / รถว่าง
+									</button>
+								<?php endif; ?>
 							</td>
 						</tr>
 						<?php endforeach; ?>
@@ -320,7 +415,7 @@ $today_used_count = count($busy_cars);
 							<td class="text-center">
 								<?php if ($st === 'อนุญาต'): ?>
 									<span class="badge text-bg-success">อนุญาต</span>
-								<?php elseif ($st === 'ไม่อนุญาต' || $st === 'ยกเลิก'): ?>
+								<?php elseif ($st === 'ไม่อนุญาต' || $st === 'ยกเลิก' || $st === 'ยกเลิกการอนุญาต'): ?>
 									<span class="badge text-bg-danger"><?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8'); ?></span>
 								<?php else: ?>
 									<span class="badge text-bg-warning text-dark"><?= htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8'); ?></span>
@@ -338,3 +433,42 @@ $today_used_count = count($busy_cars);
 		</div>
 	</div>
 </div>
+
+<!-- Modal จัดการรถว่าง / คืนรถก่อนกำหนด -->
+<div class="modal fade" id="moFreeCarModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content border-0 shadow" style="border-radius:14px;">
+			<form method="post" action="?name=car&amp;file=officer_home">
+				<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
+				<input type="hidden" name="act" value="mark_return_early">
+				<input type="hidden" name="car_id" id="mo-free-car-id" value="">
+				<div class="modal-header border-bottom">
+					<h6 class="modal-title fw-bold text-success mb-0">จัดการรถว่าง / คืนรถก่อนกำหนด</h6>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<div class="small text-muted mb-2">รถ/รายการ: <strong class="text-dark" id="mo-free-car-label">-</strong></div>
+					<label for="mo-free-car-note" class="form-label small fw-semibold">หมายเหตุ (ไม่บังคับ)</label>
+					<input type="text" id="mo-free-car-note" name="return_early_note" class="form-control" placeholder="เช่น กลับถึงสำนักงานเวลา 13.00 น. พร้อมให้คนอื่นใช้ต่อ">
+					<div class="form-text">เมื่อบันทึกแล้ว รถคันนี้จะเปลี่ยนสถานะเป็น "ว่าง (คืนก่อนกำหนด)" เพื่อให้บุคลากรอื่นขอใช้ต่อได้</div>
+				</div>
+				<div class="modal-footer border-top">
+					<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">ปิด</button>
+					<button type="submit" class="btn btn-success btn-sm fw-semibold">ยืนยันว่ารถว่างแล้ว</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<script>
+function moOpenFreeCarModal(id, label) {
+	document.getElementById('mo-free-car-id').value = id;
+	document.getElementById('mo-free-car-label').textContent = label;
+	document.getElementById('mo-free-car-note').value = '';
+	var el = document.getElementById('moFreeCarModal');
+	if (window.bootstrap && bootstrap.Modal) {
+		bootstrap.Modal.getOrCreateInstance(el).show();
+	}
+}
+</script>

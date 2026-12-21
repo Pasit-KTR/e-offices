@@ -1076,7 +1076,7 @@ if (!function_exists('mo_render_office_reports_fold')) {
 		$row1 = array(
 			array('?name=user&amp;file=userapproval',                                 'การมาปฏิบัติราชการวันนี้',      false),
 			array('?name=search',                                                     'สืบค้นเอกสารข้ามปี',           false),
-			array('?name=car&amp;op=car_read&amp;category=19',                        'รายการขอใช้รถยนต์',            false),
+			array('?name=car&amp;file=office_report',                                 'รายการขอใช้รถยนต์',            false),
 		);
 		$items = array(
 			array('?name=tkk1&amp;file=tabainban&amp;op=tkk1_read',                   'ทะเบียนบันทึกข้อความ',          false),
@@ -1342,7 +1342,7 @@ if ($_SESSION['user_user'] != "" && $__u_status_lv === 1 && mo_role_can($arr['us
 			$row1 = array(
 				array('?name=user&amp;file=userapproval',                                 'การมาปฏิบัติราชการวันนี้',      false),
 				array('?name=search',                                                     'สืบค้นเอกสารข้ามปี',           false),
-				array('?name=car&amp;op=car_read&amp;category=19',                        'รายการขอใช้รถยนต์',            false),
+				array('?name=car&amp;file=office_report',                                 'รายการขอใช้รถยนต์',            false),
 			);
 			$items = array(
 				array('?name=tkk1&amp;file=tabainban&amp;op=tkk1_read',                   'ทะเบียนบันทึกข้อความ',          false),
@@ -1472,10 +1472,10 @@ if (((string)($arr['user']['car'] ?? '') === '13' || (string)($arr['user']['work
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=officer_home">&raquo; ศูนย์จัดการยานพาหนะ / การจัดรถวันนี้</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;op=car_read&amp;category=<?= $__car_uid_mid; ?>">&raquo; รายการขอใช้รถยนต์ (รอดำเนินการ)</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=tabaincar&amp;op=car_read">&raquo; ทะเบียนจองรถยนต์ที่อนุญาตแล้ว</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=indexcar">&raquo; ปฏิทินการใช้รถยนต์ส่วนกลาง</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_cars">&raquo; จัดการทะเบียนรถยนต์</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_drivers">&raquo; แต่งตั้งพนักงานขับรถ</a></div>
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=indexcar">&raquo; ปฏิทินการใช้รถยนต์ส่วนกลาง</a></div>
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=tabaincar&amp;op=car_read">&raquo; ทะเบียนจองรถยนต์ที่อนุญาตแล้ว</a></div>
 	</div>
 </div>
 </details>
