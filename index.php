@@ -1595,6 +1595,25 @@ if (!empty($__mo_sec_caps['has_any'])){  // ตรวจสิทธิ์ เ�
 </details>
 <?php  } ?>	
 <?php
+// เมนูสำหรับเจ้าหน้าที่ยานพาหนะ (จนท.จองรถ: car=13 หรือ work=13)
+if (((string)($arr['user']['car'] ?? '') === '13' || (string)($arr['user']['work'] ?? '') === '13') && (int)($arr['user']['status'] ?? 0) === 1) {
+	$__car_uid_side = intval($arr['user']['id'] ?? 0);
+?>
+<details class="mo-report-fold" open>
+<summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่ยานพาหนะ</summary>
+<div class="mo-report-fold__body">
+	<div class="d-flex flex-column gap-2">
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=officer_home">&raquo; ศูนย์จัดการยานพาหนะ / การจัดรถวันนี้</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;op=car_read&amp;category=<?= $__car_uid_side; ?>">&raquo; รายการขอใช้รถยนต์ (รอดำเนินการ)</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_cars">&raquo; จัดการทะเบียนรถยนต์</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_drivers">&raquo; แต่งตั้งพนักงานขับรถ</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=indexcar">&raquo; ปฏิทินการใช้รถยนต์ส่วนกลาง</a>
+		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=tabaincar&amp;op=car_read">&raquo; ทะเบียนจองรถยนต์ที่อนุญาตแล้ว</a>
+	</div>
+</div>
+</details>
+<?php } ?>
+<?php
 if (mo_get_user_tier($arr['user']) !== 'general_staff') {
 	mo_render_person_reports_fold($arr['user'], false);
 }
