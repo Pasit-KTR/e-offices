@@ -2,40 +2,59 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 ?>
 <link href="style_web.css" rel="stylesheet" type="text/css">
+<style>
+.mo-st-card { max-width: 860px; margin: 16px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 16px rgba(15,23,42,.06); overflow: hidden; }
+.mo-st-head { background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%); border-bottom: 1px solid #e2e8f0; padding: 14px 20px; }
+.mo-st-sec { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: #fff; }
+.mo-st-sec--warn { border-color: #fecaca; background: #fffafa; }
+.mo-st-opt { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1.5px solid #e2e8f0; border-radius: 10px; cursor: pointer; background: #fff; transition: all .15s ease; }
+.mo-st-opt:hover { border-color: #93c5fd; background: #f8fbff; }
+.mo-st-opt.is-active { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+.mo-st-opt--warn.is-active { border-color: #dc2626; background: #fef2f2; box-shadow: 0 0 0 3px rgba(220,38,38,.1); }
+.mo-st-panel { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; }
+.mo-st-pick { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; background: #fff; }
+.mo-st-pick:hover { border-color: #93c5fd; }
+</style>
 <script type="text/javascript">
-function myoffice(val, group_num)
-{
-var g = document.getElementById("group"+group_num+"");
-if(val==true)
-{
-	if (g) {
-		g.style.display="";
-		var cats = g.querySelectorAll('input[name="CATEGORY"]');
-		if (cats.length === 1) cats[0].checked = true;
+function moStSelectComment(val) {
+	var map = { '5': 'group1', '7': 'group3', '9': 'group4', '11': 'group2' };
+	for (var k in map) {
+		var g = document.getElementById(map[k]);
+		var card = document.getElementById('st_opt_' + k);
+		if (k === val) {
+			if (card) card.classList.add('is-active');
+			if (g) {
+				g.style.display = 'block';
+				var cats = g.querySelectorAll('input[name="CATEGORY"]');
+				if (cats.length === 1) cats[0].checked = true;
+			}
+		} else {
+			if (card) card.classList.remove('is-active');
+			if (g) {
+				g.style.display = 'none';
+				var cats = g.querySelectorAll('input[name="CATEGORY"]');
+				for (var i = 0; i < cats.length; i++) cats[i].checked = false;
+			}
+		}
 	}
 }
-else
-{
-	if (g) {
-		g.style.display="none";
-		var cats = g.querySelectorAll('input[name="CATEGORY"]');
-		for (var i = 0; i < cats.length; i++) cats[i].checked = false;
-	}
-}
-
-}
-</script>
-<script language="JavaScript">
-
-//******************************************
 function checkregis() {
-  
-if(!document.myform.querySelector('input[name="COMMENT1"]:checked')   )   
-{        
-alert('คุณไม่ได้เลือกรายการเสนอ');       
-return false;    
-}  
-//********************************************
+	var c1 = document.querySelector('form[name="myform"] input[name="COMMENT1"]:checked');
+	if (!c1) {
+		alert('กรุณาเลือกรายการเสนอ');
+		return false;
+	}
+	var map = { '5': 'group1', '7': 'group3', '9': 'group4', '11': 'group2' };
+	var gid = map[c1.value];
+	if (gid) {
+		var g = document.getElementById(gid);
+		var picked = g ? g.querySelector('input[name="CATEGORY"]:checked') : null;
+		if (!picked) {
+			alert('กรุณาเลือกผู้รับเสนอ');
+			return false;
+		}
+	}
+	return true;
 }
 </script>
 	<TABLE cellSpacing=0 cellPadding=0 width=100% height=500 border=0>
@@ -274,206 +293,206 @@ if(!$arr['car']['id']){
 </tr>
 <tr>
 <td  align="center">
-
-<BR>
-
-<table cellspacing="1" cellpadding="1" align="center"width="850" border="0">
-  <tr>
-    <td valign="top">	
-	<table cellspacing="1" cellpadding="1" align="center" border="0">
-<tr>
-<td valign="top" align="left" >
 <?php
 	$__req_tabain = trim((string)($arr['car']['tabain'] ?? ''));
 	$__req_driver = trim((string)($arr['car']['driver'] ?? ''));
-?>
-	<div style="margin-bottom:8px; padding:6px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px;">
-		<b>ผู้ขอประสงค์ใช้</b> ยานพาหนะ หมายเลขทะเบียน <?= htmlspecialchars($__req_tabain !== '' ? $__req_tabain : '....................', ENT_QUOTES, 'UTF-8'); ?>
-		โดยขอให้ <?= htmlspecialchars($__req_driver !== '' ? $__req_driver : '....................', ENT_QUOTES, 'UTF-8'); ?> ทำหน้าที่พนักงานขับรถ
-	</div>
-   <u><B>ความเห็นเจ้าหน้าที่ควบคุมยานพาหนะ</B></u>
-	  <BR>
-	  1.ควรอนุญาตให้ใช้รถยนต์ส่วนกลาง 
-	  หมายเลขทะเบียน<select NAME="TABAIN">
-     <option ></option>
-<?php 
-		$__cur_tabain = trim((string)($arr['car']['tabain'] ?? ''));
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['category'] = $db->select_query("SELECT * FROM ".TB_TABAINCAR." WHERE  status='1' ORDER BY id ");
-		while ($arr['category'] = $db->fetch($res['category'])){
-	   $__cname = (string)$arr['category']['name'];
-	   $__sel = ($__cur_tabain !== '' && $__cur_tabain === trim($__cname)) ? ' selected' : '';
-	   echo "<option value=\"".$__cname."\"".$__sel.">".$__cname."</option>";
-}
-?>
-</select> 
-&nbsp;&nbsp; 
-<?php
-		$__cur_driver = trim((string)($arr['car']['driver'] ?? ''));
-		$__drv_list = array();
-		$__chk_drv = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_mgr'");
-		if ($__chk_drv && @mysql_num_rows($__chk_drv) > 0) {
-			$__q_drv = $db->select_query("SELECT id, category_name FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20') ORDER BY id ASC");
-			while ($__q_drv && ($__dr = $db->fetch($__q_drv))) {
-				$__dn = trim((string)($__dr['category_name'] ?? ''));
-				if ($__dn !== '') $__drv_list[] = $__dn;
-			}
+	$__cur_tabain = $__req_tabain;
+	$__cur_driver = trim((string)($arr['car']['driver'] ?? ''));
+	$__drv_list = array();
+	$__chk_drv = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_mgr'");
+	if ($__chk_drv && @mysql_num_rows($__chk_drv) > 0) {
+		$__chk_dsort = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_sort'");
+		$__drv_ord = ($__chk_dsort && @mysql_num_rows($__chk_dsort) > 0)
+			? "(CASE WHEN driver_sort > 0 THEN 0 ELSE 1 END) ASC, driver_sort ASC, id ASC"
+			: "id ASC";
+		$__q_drv = $db->select_query("SELECT id, category_name FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20') ORDER BY {$__drv_ord}");
+		while ($__q_drv && ($__dr = $db->fetch($__q_drv))) {
+			$__dn = trim((string)($__dr['category_name'] ?? ''));
+			if ($__dn !== '') $__drv_list[] = $__dn;
 		}
-		$__is_other_drv = ($__cur_driver !== '' && !in_array($__cur_driver, $__drv_list, true));
-?>
-	โดยให้
-	<select name="DRIVER_SEL" id="st-driver-sel" onchange="moStToggleDriverOther()">
-		<option value=""<?= $__cur_driver === '' ? ' selected' : ''; ?>>ไม่ระบุชื่อคนขับ</option>
-		<?php foreach ($__drv_list as $__dn): ?>
-			<option value="<?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?>"<?= $__cur_driver === $__dn ? ' selected' : ''; ?>><?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?></option>
-		<?php endforeach; ?>
-		<option value="__OTHER__"<?= $__is_other_drv ? ' selected' : ''; ?>>อื่น ๆ (ระบุชื่อ)</option>
-	</select>
-	<span id="st-driver-other-wrap" style="<?= $__is_other_drv ? '' : 'display:none;'; ?>">
-		<input name="DRIVER_OTHER" id="st-driver-other" type="text" size="20" placeholder="ระบุชื่อพนักงานขับรถ" value="<?= htmlspecialchars($__is_other_drv ? $__cur_driver : '', ENT_QUOTES, 'UTF-8'); ?>">
-	</span>
-	ทำหน้าที่พนักงานขับรถ
-	<script>
-	function moStToggleDriverOther() {
-		var sel = document.getElementById('st-driver-sel');
-		var wrap = document.getElementById('st-driver-other-wrap');
-		var inp = document.getElementById('st-driver-other');
-		if (!sel || !wrap) return;
-		var isOther = (sel.value === '__OTHER__');
-		wrap.style.display = isOther ? '' : 'none';
-		if (isOther && inp) inp.focus();
 	}
-	</script>
-	  <BR>
-<!--เมนู2-->
-<?php
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$mo_dir_target = mo_active_director_target($db);
-$db->closedb();
+	if ($__cur_driver === '' && !empty($__drv_list)) {
+		$__cur_driver = $__drv_list[0];
+	}
+	$__is_other_drv = ($__cur_driver !== '' && !in_array($__cur_driver, $__drv_list, true));
+	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+	$mo_dir_target = mo_active_director_target($db);
+	$db->closedb();
 ?>
-<input type="checkbox" NAME="COMMENT1" id="rdo1" VALUE="5"  onclick="myoffice(this.checked, '1')" /><B>เสนอ ผอ.กลุ่ม </B> 
-<input type="checkbox" NAME="COMMENT1" id="rdo2" VALUE="7"  onclick="myoffice(this.checked, '3')" /><B>เสนอรองผู้บริหาร </B> 
-<input type="checkbox" NAME="COMMENT1" id="rdo_dir" VALUE="9"  onclick="myoffice(this.checked, '4')" /><B>เสนอผู้อำนวยการ/รักษาการ </B> 
-<BR>
-<?php 
-//รอง ผอ.
-?>
-<div id="group1" style="display:none;">
-<table width="600" border="0" bgcolor="99CCCC" cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odgroup='4' and status='1' ORDER by id DESC");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="50%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
 
-if (($count%2) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<div id="group3" style="display:none;">
-<table width="600" border="0" bgcolor="99CCCC"  cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE work='3' and odpr!='D2' and status='1' ORDER by id DESC");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?> 
-<?php 
-$count++;
+<div class="mo-st-card text-start">
+	<div class="mo-st-head d-flex flex-wrap align-items-center justify-content-between gap-2">
+		<div class="fw-bold text-dark fs-6">🚗 ความเห็นเจ้าหน้าที่ควบคุมยานพาหนะ</div>
+		<span class="badge text-bg-light border text-dark">
+			ผู้ขอประสงค์ใช้: <strong><?= htmlspecialchars($__req_tabain !== '' ? $__req_tabain : 'ไม่ระบุ', ENT_QUOTES, 'UTF-8'); ?></strong>
+			· คนขับ: <strong><?= htmlspecialchars($__req_driver !== '' ? $__req_driver : 'ไม่ระบุ', ENT_QUOTES, 'UTF-8'); ?></strong>
+		</span>
+	</div>
 
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>
-<div id="group4" style="display:none;">
-<table width="600" border="0" bgcolor="99CCCC"  cellspacing="3" cellpadding="0">
-<tr>
-<td align="left" width="100%" valign="top" style="padding:6px 4px;">
-<?php if ($mo_dir_target['id'] > 0): ?>
-<input type="radio" name="CATEGORY" value="<?=intval($mo_dir_target['id']);?>" style="display:none;">
-<span>จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ: <b style="color:#0b5cad;"><?=htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8');?></b> (<?=htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8');?>)</span>
-<?php else: ?>
-<span style="color:#dc2626;">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</span>
-<?php endif; ?>
-</td></tr>
-  </table>
-</div>
-<div id="group5" style="display:none;">
-<table width="600" border="0" bgcolor="99CCCC"  cellspacing="3" cellpadding="0">
-<tr>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE odpr='D2' and status='1' ");
-while ($arr['user'] = $db->fetch($res['user'])){
-?>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['user']['id'];?>"> <?=$arr['user']['category_name'];?>
-<?php 
-$count++;
+	<div class="p-3 p-md-4 d-flex flex-column gap-3">
+		<!-- 1. กรณีจัดรถได้ -->
+		<div class="mo-st-sec">
+			<div class="fw-bold text-primary mb-3">1. ควรอนุญาตให้ใช้รถยนต์ส่วนกลาง</div>
+			<div class="row g-3 mb-3">
+				<div class="col-12 col-md-6">
+					<label class="form-label small fw-semibold text-dark mb-1">หมายเลขทะเบียนรถ</label>
+					<select name="TABAIN" class="form-select">
+						<option value="">-- เลือกทะเบียนรถ --</option>
+						<?php
+						$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+						$res['category'] = $db->select_query("SELECT * FROM ".TB_TABAINCAR." WHERE status='1' ORDER BY id ");
+						while ($arr['category'] = $db->fetch($res['category'])) {
+							$__cname = (string)$arr['category']['name'];
+							$__sel = ($__cur_tabain !== '' && $__cur_tabain === trim($__cname)) ? ' selected' : '';
+							echo '<option value="' . htmlspecialchars($__cname, ENT_QUOTES, 'UTF-8') . '"' . $__sel . '>' . htmlspecialchars($__cname, ENT_QUOTES, 'UTF-8') . '</option>';
+						}
+						$db->closedb();
+						?>
+					</select>
+				</div>
+				<div class="col-12 col-md-6">
+					<label class="form-label small fw-semibold text-dark mb-1">โดยให้ทำหน้าที่พนักงานขับรถ</label>
+					<select name="DRIVER_SEL" id="st-driver-sel" class="form-select" onchange="moStToggleDriverOther()">
+						<?php if (empty($__drv_list)): ?>
+							<option value=""<?= $__cur_driver === '' ? ' selected' : ''; ?>>ไม่ระบุชื่อคนขับ</option>
+						<?php endif; ?>
+						<?php foreach ($__drv_list as $__dn): ?>
+							<option value="<?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?>"<?= $__cur_driver === $__dn ? ' selected' : ''; ?>><?= htmlspecialchars($__dn, ENT_QUOTES, 'UTF-8'); ?></option>
+						<?php endforeach; ?>
+						<option value="__OTHER__"<?= $__is_other_drv ? ' selected' : ''; ?>>อื่น ๆ (ระบุชื่อ)</option>
+					</select>
+					<div id="st-driver-other-wrap" class="mt-2" style="<?= $__is_other_drv ? '' : 'display:none;'; ?>">
+						<input name="DRIVER_OTHER" id="st-driver-other" type="text" class="form-control form-control-sm" placeholder="ระบุชื่อพนักงานขับรถ" value="<?= htmlspecialchars($__is_other_drv ? $__cur_driver : '', ENT_QUOTES, 'UTF-8'); ?>">
+					</div>
+				</div>
+			</div>
+			<script>
+			function moStToggleDriverOther() {
+				var sel = document.getElementById('st-driver-sel');
+				var wrap = document.getElementById('st-driver-other-wrap');
+				var inp = document.getElementById('st-driver-other');
+				if (!sel || !wrap) return;
+				var isOther = (sel.value === '__OTHER__');
+				wrap.style.display = isOther ? '' : 'none';
+				if (isOther && inp) inp.focus();
+			}
+			</script>
 
-if (($count%1) == 0) { echo "<TR><TD colspan=3 height=\"1\" class=\"dotline\"></TD></TR>"; $count=0; 
-} else{
-	echo "</TD>";
-} 
-}
-$db->closedb ();
-?>
-</td></tr>
-  </table>
-</div>		
-</font>
-	  <BR>
-</td>
-</tr>
-<tr>
-<td>
-	  2.อื่นๆ<input NAME="RESON" type="text" size="40"> กรณีไม่สามารถจัดรถให้ได้  แล้วคลิกส่งกลับผู้ขออนุญาต
-	  <!--กำหนดเมนูย่อยของเมนู2-->
-	  <BR>
-<input type="checkbox" NAME="COMMENT1" id="rdo3" VALUE="11"  onclick="myoffice(this.checked, '2')" /><B>ส่งคืนผู้ขอ </B> 
-<div id="group2" style="display:none;">
-<table width="600" border="0" bgcolor="99CCCC"  cellspacing="3" cellpadding="0">
-<tr>
-<td align="left"width="100%"  align="rigth"valign="top">
-<input type="radio" name="CATEGORY" value="<?=$arr['car']['cat'];?>"> เจ้าของเรื่อง
-</td>
-</tr>
-  </table>
-</div>
-</td>
-</tr>
-<?php 
-//	CheckUser($_SESSION['user_user']);
+			<div class="small fw-semibold text-dark mb-2">เสนอผู้บังคับบัญชาพิจารณา:</div>
+			<div class="row g-2">
+				<div class="col-12 col-md-4">
+					<label class="mo-st-opt h-100" id="st_opt_5">
+						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo1" value="5" onclick="moStSelectComment('5')">
+						<div>
+							<div class="fw-bold text-dark">👤 เสนอ ผอ.กลุ่ม</div>
+							<div class="small text-muted">ส่งผู้อำนวยการกลุ่ม</div>
+						</div>
+					</label>
+				</div>
+				<div class="col-12 col-md-4">
+					<label class="mo-st-opt h-100" id="st_opt_7">
+						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo2" value="7" onclick="moStSelectComment('7')">
+						<div>
+							<div class="fw-bold text-dark">🏛️ เสนอรองผู้บริหาร</div>
+							<div class="small text-muted">ส่งรองผู้อำนวยการ</div>
+						</div>
+					</label>
+				</div>
+				<div class="col-12 col-md-4">
+					<label class="mo-st-opt h-100" id="st_opt_9">
+						<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo_dir" value="9" onclick="moStSelectComment('9')">
+						<div>
+							<div class="fw-bold text-dark">⭐ เสนอผู้อำนวยการ/รักษาการ</div>
+							<div class="small text-muted">เสนอผู้มีอำนาจอนุญาต</div>
+						</div>
+					</label>
+				</div>
+			</div>
+
+			<div id="group1" class="mo-st-panel" style="display:none;">
+				<div class="small fw-semibold text-primary mb-2">เลือกผู้อำนวยการกลุ่ม:</div>
+				<div class="row g-2">
+					<?php
+					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+					$res_g = $db->select_query("SELECT * FROM ".TB_user." WHERE odgroup='4' and status='1' ORDER BY id DESC");
+					while ($row_g = $db->fetch($res_g)) {
+					?>
+					<div class="col-12 col-md-6">
+						<label class="mo-st-pick">
+							<input class="form-check-input mt-0" type="radio" name="CATEGORY" value="<?= intval($row_g['id']); ?>">
+							<span class="small fw-semibold text-dark"><?= htmlspecialchars((string)$row_g['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
+						</label>
+					</div>
+					<?php } $db->closedb(); ?>
+				</div>
+			</div>
+
+			<div id="group3" class="mo-st-panel" style="display:none;">
+				<div class="small fw-semibold text-primary mb-2">เลือกรองผู้อำนวยการ:</div>
+				<div class="row g-2">
+					<?php
+					$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+					$res_d = $db->select_query("SELECT * FROM ".TB_user." WHERE work='3' and odpr!='D2' and status='1' ORDER BY id DESC");
+					while ($row_d = $db->fetch($res_d)) {
+					?>
+					<div class="col-12 col-md-6">
+						<label class="mo-st-pick">
+							<input class="form-check-input mt-0" type="radio" name="CATEGORY" value="<?= intval($row_d['id']); ?>">
+							<span class="small fw-semibold text-dark"><?= htmlspecialchars((string)$row_d['category_name'], ENT_QUOTES, 'UTF-8'); ?></span>
+						</label>
+					</div>
+					<?php } $db->closedb(); ?>
+				</div>
+			</div>
+
+			<div id="group4" class="mo-st-panel" style="display:none;background:#eef6ff;border-color:#bfdbfe;">
+				<?php if ($mo_dir_target['id'] > 0): ?>
+					<input type="radio" name="CATEGORY" value="<?= intval($mo_dir_target['id']); ?>" style="display:none;">
+					<div class="small">
+						จะเสนอไปยังผู้ปฏิบัติหน้าที่ปัจจุบันอัตโนมัติ:
+						<strong class="text-primary"><?= htmlspecialchars($mo_dir_target['name'], ENT_QUOTES, 'UTF-8'); ?></strong>
+						<span class="text-muted">(<?= htmlspecialchars($mo_dir_target['role_text'], ENT_QUOTES, 'UTF-8'); ?>)</span>
+					</div>
+				<?php else: ?>
+					<div class="small text-danger fw-semibold">ไม่พบข้อมูลผู้ปฏิบัติหน้าที่ ผอ./รักษาการ กรุณาตั้งค่าที่เมนูจัดการการปฏิบัติราชการ</div>
+				<?php endif; ?>
+			</div>
+		</div>
+
+		<!-- 2. กรณีไม่สามารถจัดรถได้ -->
+		<div class="mo-st-sec mo-st-sec--warn">
+			<div class="fw-bold text-danger mb-2">2. อื่นๆ (กรณีไม่สามารถจัดรถให้ได้)</div>
+			<div class="mb-2">
+				<input name="RESON" type="text" class="form-control" placeholder="ระบุเหตุผลกรณีไม่สามารถจัดรถให้ได้ (เช่น รถไม่ว่าง / ซ่อมบำรุง)...">
+			</div>
+			<label class="mo-st-opt mo-st-opt--warn" id="st_opt_11">
+				<input class="form-check-input mt-1" type="radio" name="COMMENT1" id="rdo3" value="11" onclick="moStSelectComment('11')">
+				<div>
+					<div class="fw-bold text-danger">↩️ ส่งคืนผู้ขออนุญาต</div>
+					<div class="small text-muted">ส่งกลับให้เจ้าของเรื่องรับทราบ / แก้ไข</div>
+				</div>
+			</label>
+			<div id="group2" class="mo-st-panel" style="display:none;">
+				<label class="mo-st-pick">
+					<input class="form-check-input mt-0" type="radio" name="CATEGORY" value="<?= intval($arr['car']['cat']); ?>">
+					<span class="small fw-semibold text-dark">ส่งคืนเจ้าของเรื่อง (<?= htmlspecialchars((string)($arr['car']['name'] ?? '-'), ENT_QUOTES, 'UTF-8'); ?>)</span>
+				</label>
+			</div>
+		</div>
+
+		<?php
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
 		$arr['user'] = $db->fetch($res['user']);
-?>
-	  <tr> 
-      <td colspan="4"><div align="center"><br>
-		<INPUT TYPE="hidden" NAME="LAYSEN2" VALUE="<?=$arr['user']['id'];?>" readonly style=\"color: #FF0000">	
-	<INPUT TYPE="submit" value=" บันทึกเสนอ" name="submit"> 
-	</div></td>
-    </tr>
-  </table>
+		$db->closedb();
+		?>
+		<div class="d-flex flex-wrap justify-content-center gap-2 pt-2">
+			<input type="hidden" name="LAYSEN2" value="<?= intval($arr['user']['id'] ?? 0); ?>">
+			<button type="submit" name="submit" class="btn btn-primary px-4 py-2 fw-semibold">💾 บันทึกเสนอ</button>
+			<a href="?name=car&amp;op=car_read&amp;category=<?= intval($arr['user']['id'] ?? 0); ?>" class="btn btn-outline-secondary px-4 py-2">← กลับ</a>
+		</div>
+	</div>
+</div>
 <?php 
 }
  { 	  
