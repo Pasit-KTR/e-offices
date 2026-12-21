@@ -903,6 +903,31 @@ else if($_GET['op'] == "minepass_edit"){
 							</div>
 							<?php endforeach; ?>
 						</div>
+						<?php
+						if (!empty($u['id']) && file_exists('includes/director_proxy.in.php')) {
+							require_once('includes/director_proxy.in.php');
+							if (function_exists('mo_proxy_get_secretary_summary')) {
+								$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+								$__psec_list = mo_proxy_get_secretary_summary($db, intval($u['id']));
+								$db->closedb();
+								if (!empty($__psec_list)) {
+									echo '<div class="mt-3 pt-2 border-top small">';
+									echo '<div class="fw-semibold text-secondary mb-1">📋 ได้รับแต่งตั้งเป็นเลขานุการส่วนตัวของ:</div>';
+									echo '<div class="d-flex flex-wrap gap-2">';
+									foreach ($__psec_list as $__pe) {
+										$__perm = array();
+										if (!empty($__pe['can_proxy_doc'])) $__perm[] = 'ทำเอกสารแทน';
+										if (!empty($__pe['can_attendance'])) $__perm[] = 'ลงเวลาแทน';
+										echo '<span class="badge rounded-pill text-bg-info text-dark fw-normal px-3 py-2">'
+											. htmlspecialchars(trim((string)($__pe['category_name'] ?? '-')), ENT_QUOTES, 'UTF-8')
+											. (!empty($__perm) ? ' (' . implode(', ', $__perm) . ')' : '')
+											. '</span>';
+									}
+									echo '</div></div>';
+								}
+							}
+						}
+						?>
 					</div>
 					<script>
 					(function(){

@@ -1,6 +1,7 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once("includes/time_config.in.php");
+require_once("includes/director_proxy.in.php");
 
 if (!function_exists('mo_cw_sanitize_gps')) {
 	function mo_cw_sanitize_gps($raw) {
@@ -23,9 +24,11 @@ if (!function_exists('mo_cw_ensure_columns')) {
 		$checked = true;
 		$tbl = TB_CALENDARSWORK;
 		$cols = array(
-			'gps_in'      => "VARCHAR(64) NOT NULL DEFAULT ''",
-			'gps_out'     => "VARCHAR(64) NOT NULL DEFAULT ''",
-			'work_detail' => "TEXT NULL",
+			'gps_in'           => "VARCHAR(64) NOT NULL DEFAULT ''",
+			'gps_out'          => "VARCHAR(64) NOT NULL DEFAULT ''",
+			'work_detail'      => "TEXT NULL",
+			'recorded_by'      => "INT(11) NOT NULL DEFAULT 0",
+			'recorded_by_name' => "VARCHAR(150) NOT NULL DEFAULT ''",
 		);
 		foreach ($cols as $col => $def) {
 			$c = @mysql_query("SHOW COLUMNS FROM `{$tbl}` LIKE '{$col}'");
@@ -39,13 +42,28 @@ if (!function_exists('mo_cw_ensure_columns')) {
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 mo_cw_ensure_columns();
 
+$__proxy = mo_proxy_resolve_actor($db, 'attendance');
+if (!empty($__proxy['requested']) && empty($__proxy['active'])) {
+	mo_proxy_render_banner($__proxy, 'ลงเวลาปฏิบัติราชการ');
+	return;
+}
+$is_proxy = !empty($__proxy['active']) && !empty($__proxy['director']);
+$proxy_sec_id = $is_proxy ? intval($__proxy['secretary']['id'] ?? 0) : 0;
+$proxy_sec_name = $is_proxy ? trim((string)($__proxy['secretary']['category_name'] ?? ($_SESSION['user_user'] ?? 'เลขา'))) : '';
+$proxy_qs_amp = $is_proxy ? (string)($__proxy['qs_amp'] ?? '') : '';
+$proxy_qs_raw = $is_proxy ? (string)($__proxy['qs_raw'] ?? '') : '';
+
 $tcfg         = mo_time_load_config();
 $now_ip       = mo_time_client_ip();
 $is_office_ip = mo_time_is_office_ip($now_ip, $tcfg);
 
-$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
-$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
-$arr['user'] = $res_u ? $db->fetch($res_u) : null;
+if ($is_proxy) {
+	$arr['user'] = $__proxy['director'];
+} else {
+	$__u_esc = mysql_real_escape_string((string)$_SESSION['user_user']);
+	$res_u = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$__u_esc}' LIMIT 1");
+	$arr['user'] = $res_u ? $db->fetch($res_u) : null;
+}
 if (!$arr['user'] || empty($arr['user']['id'])) {
 	mo_ui_alert('ไม่พบข้อมูลผู้ใช้งานในระบบ', 'danger', false);
 	return;
@@ -65,9 +83,9 @@ $mo_err = '';
 
 // 1) บันทึกลงเวลาเข้างาน
 if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-	if (CheckLevelUser($_SESSION['user_user'], $op)) {
+	if (CheckLevelUser($_SESSION['user_user'], $op) || $is_proxy) {
 		if ($today_row && !empty($today_row['id'])) {
-			$mo_err = 'คุณได้ลงเวลาเข้างานของวันนี้เรียบร้อยแล้ว (' . trim((string)$today_row['timeout']) . ')';
+			$mo_err = ($is_proxy ? 'ผู้บริหารท่านนี้' : 'คุณ') . 'ได้ลงเวลาเข้างานของวันนี้เรียบร้อยแล้ว (' . trim((string)$today_row['timeout']) . ')';
 		} else {
 			$p_work = trim((string)($_POST['P_WORK'] ?? 'มาปฏิบัติราชการ'));
 			$allowed_modes = array('มาปฏิบัติราชการ');
@@ -79,7 +97,7 @@ if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			$gps_in = mo_cw_sanitize_gps($_POST['gps_coords'] ?? '');
 
 			// ตรวจสอบรัศมี GPS / IP สำนักงานฝั่งเซิร์ฟเวอร์ (เช่นเดียวกับระบบ time)
-			if ($p_work === 'มาปฏิบัติราชการ' && !empty($tcfg['enforce_geofence']) && !$is_office_ip) {
+			if (!$is_proxy && $p_work === 'มาปฏิบัติราชการ' && !empty($tcfg['enforce_geofence']) && !$is_office_ip) {
 				if ($gps_in === '') {
 					$mo_err = 'กรุณาเปิดและอนุญาตตำแหน่ง GPS ก่อนลงเวลาเข้างานในสำนักงาน (หรือเชื่อมต่อ Wi-Fi/LAN สำนักงาน)';
 				} else {
@@ -92,7 +110,7 @@ if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			}
 
 			if ($mo_err === '') {
-				$ok = $db->add_db(TB_CALENDARSWORK, array(
+				$insert_data = array(
 					'person'     => (string)$uid,
 					'work'       => (string)($arr['user']['work'] ?? ''),
 					'p_work'     => $p_work,
@@ -101,8 +119,16 @@ if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 					'ip'         => $now_ip,
 					'gps_in'     => $gps_in,
 					'post_date'  => (string)TIMESTAMP,
-				));
+				);
+				if ($is_proxy) {
+					$insert_data['recorded_by']      = $proxy_sec_id;
+					$insert_data['recorded_by_name'] = $proxy_sec_name;
+				}
+				$ok = $db->add_db(TB_CALENDARSWORK, $insert_data);
 				if ($ok) {
+					if ($is_proxy) {
+						mo_proxy_audit($__proxy, 'proxy_attendance_in', 'ลงเวลาเข้างาน (' . $p_work . ' เวลา ' . $now_time . ')');
+					}
 					if (!empty($tcfg['telegram_receipt']) && function_exists('mo_telegram_is_ready') && mo_telegram_is_ready() && function_exists('mo_telegram_get_notify_prefs')) {
 						$np = mo_telegram_get_notify_prefs('user', $uid);
 						if (!empty($np['linked']) && !empty($np['enabled']) && !empty($np['chat_id'])) {
@@ -113,6 +139,7 @@ if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 								'เวลาเข้างาน: ' . $now_time,
 								'วันที่: ' . $today_ymd,
 							);
+							if ($is_proxy) $tg_lines[] = '📝 บันทึกแทนโดย: ' . $proxy_sec_name;
 							if ($is_office_ip) $tg_lines[] = '🌐 เครือข่าย: อินเทอร์เน็ตสำนักงาน';
 							if ($gps_in !== '') $tg_lines[] = '📍 พิกัด: https://maps.google.com/?q=' . $gps_in;
 							@mo_telegram_send_message($np['chat_id'], implode("\n", $tg_lines));
@@ -120,10 +147,10 @@ if ($op === 'calendar_add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 					}
 					mo_ui_result_card(
 						'ลงเวลาเข้างานเรียบร้อยแล้ว (' . $now_time . ')',
-						'?name=calendarswork&file=person&person=' . $uid,
+						'?name=calendarswork&file=person&person=' . $uid . $proxy_qs_raw,
 						'success',
 						1,
-						'สถานะ: ' . $p_work . ($gps_in !== '' ? ' · บันทึกพิกัด GPS แล้ว' : '')
+						'สถานะ: ' . $p_work . ($is_proxy ? ' · ลงเวลาแทนโดย ' . $proxy_sec_name : '') . ($gps_in !== '' ? ' · บันทึกพิกัด GPS แล้ว' : '')
 					);
 					return;
 				} else {
@@ -138,7 +165,7 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	if (!$today_row || empty($today_row['id'])) {
 		$mo_err = 'กรุณาลงเวลาเข้างานก่อนลงเวลาเลิกงาน';
 	} elseif (!empty($today_row['timeout2'])) {
-		$mo_err = 'คุณได้ลงเวลาเลิกงานของวันนี้เรียบร้อยแล้ว (' . trim((string)$today_row['timeout2']) . ')';
+		$mo_err = ($is_proxy ? 'ผู้บริหารท่านนี้' : 'คุณ') . 'ได้ลงเวลาเลิกงานของวันนี้เรียบร้อยแล้ว (' . trim((string)$today_row['timeout2']) . ')';
 	} else {
 		$gps_out = mo_cw_sanitize_gps($_POST['gps_coords'] ?? '');
 		$is_wfh_today = (strpos((string)($today_row['p_work'] ?? ''), 'WFH') !== false);
@@ -152,6 +179,10 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			'work_detail' => $work_detail,
 		);
 		if ($gps_out !== '') $upd['gps_out'] = $gps_out;
+		if ($is_proxy) {
+			$upd['recorded_by']      = $proxy_sec_id;
+			$upd['recorded_by_name'] = $proxy_sec_name;
+		}
 
 		$ok = $db->update_db(
 			TB_CALENDARSWORK,
@@ -159,6 +190,9 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			"id='" . intval($today_row['id']) . "' AND person='{$uid}'"
 		);
 		if ($ok) {
+			if ($is_proxy) {
+				mo_proxy_audit($__proxy, 'proxy_attendance_out', 'ลงเวลาเลิกงาน (เวลา ' . $now_time . ')');
+			}
 			if (!empty($tcfg['telegram_receipt']) && function_exists('mo_telegram_is_ready') && mo_telegram_is_ready() && function_exists('mo_telegram_get_notify_prefs')) {
 				$np = mo_telegram_get_notify_prefs('user', $uid);
 				if (!empty($np['linked']) && !empty($np['enabled']) && !empty($np['chat_id'])) {
@@ -169,6 +203,7 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 						'เวลาเลิก: ' . $now_time,
 						'วันที่: ' . $today_ymd,
 					);
+					if ($is_proxy) $tg_lines[] = '📝 บันทึกแทนโดย: ' . $proxy_sec_name;
 					if ($is_wfh_today && $work_detail !== '') $tg_lines[] = '📝 ผลงาน: ' . mb_substr($work_detail, 0, 120, 'UTF-8');
 					if ($gps_out !== '') $tg_lines[] = '📍 พิกัด: https://maps.google.com/?q=' . $gps_out;
 					@mo_telegram_send_message($np['chat_id'], implode("\n", $tg_lines));
@@ -176,10 +211,10 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			}
 			mo_ui_result_card(
 				'ลงเวลาเลิกงานเรียบร้อยแล้ว (' . $now_time . ')',
-				'?name=calendarswork&file=person&person=' . $uid,
+				'?name=calendarswork&file=person&person=' . $uid . $proxy_qs_raw,
 				'success',
 				1,
-				'ขอบคุณสำหรับการปฏิบัติงานวันนี้' . ($gps_out !== '' ? ' · บันทึกพิกัด GPS แล้ว' : '')
+				($is_proxy ? 'ลงเวลาแทนโดย ' . $proxy_sec_name : 'ขอบคุณสำหรับการปฏิบัติงานวันนี้') . ($gps_out !== '' ? ' · บันทึกพิกัด GPS แล้ว' : '')
 			);
 			return;
 		} else {
@@ -190,7 +225,7 @@ elseif ($op === 'calendar_out' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // โหลดประวัติลงเวลา 7 วันล่าสุด
 $recent_rows = array();
-$res_hist = $db->select_query("SELECT date_event, p_work, timeout, timeout2, gps_in, gps_out, work_detail FROM " . TB_CALENDARSWORK . " WHERE person='{$uid}' ORDER BY date_event DESC, id DESC LIMIT 7");
+$res_hist = $db->select_query("SELECT date_event, p_work, timeout, timeout2, gps_in, gps_out, work_detail, recorded_by, recorded_by_name FROM " . TB_CALENDARSWORK . " WHERE person='{$uid}' ORDER BY date_event DESC, id DESC LIMIT 7");
 if ($res_hist) {
 	while ($hr = $db->fetch($res_hist)) $recent_rows[] = $hr;
 }
@@ -321,7 +356,10 @@ $hdr_actions = array(
 if (!empty($_SESSION['admin_user'])) {
 	array_unshift($hdr_actions, array('label' => 'ตั้งค่า GPS / IP (Admin)', 'href' => '?name=admin&file=time_settings', 'class' => 'btn-outline-secondary'));
 }
-mo_ui_page_header('ลงเวลาปฏิบัติราชการ', $thai_today, $hdr_actions);
+mo_ui_page_header($is_proxy ? 'ลงเวลาปฏิบัติราชการแทนผู้บริหาร' : 'ลงเวลาปฏิบัติราชการ', $thai_today, $hdr_actions);
+if ($is_proxy) {
+	mo_proxy_render_banner($__proxy, 'ลงเวลาปฏิบัติราชการ');
+}
 mo_ui_alert($mo_msg, 'success');
 mo_ui_alert($mo_err, 'danger');
 ?>
@@ -373,7 +411,8 @@ mo_ui_alert($mo_err, 'danger');
 					<?php } ?>
 
 					<?php if (!$has_in) { ?>
-					<form name="myform" method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_add" class="mt-2 text-start">
+					<form name="myform" method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_add<?=$proxy_qs_amp;?>" class="mt-2 text-start">
+						<?php if ($is_proxy) echo $__proxy['hidden_fields']; ?>
 						<input type="hidden" name="gps_coords" id="mo-gps-input" value="">
 
 						<div class="row g-2 mb-3">
@@ -402,12 +441,13 @@ mo_ui_alert($mo_err, 'danger');
 						<div class="d-grid mt-3">
 							<button type="submit" name="submit" id="mo-btn-checkin" class="btn btn-primary btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2">
 								<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-								<span>บันทึกลงเวลาเข้างาน</span>
+								<span><?=$is_proxy ? 'บันทึกลงเวลาเข้างานแทนผู้บริหาร' : 'บันทึกลงเวลาเข้างาน';?></span>
 							</button>
 						</div>
 					</form>
 					<?php } elseif (!$has_out) { ?>
-					<form id="mo-checkout-form" method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_out" class="mt-2 text-start">
+					<form id="mo-checkout-form" method="post" action="?name=calendarswork&amp;file=person&amp;op=calendar_out<?=$proxy_qs_amp;?>" class="mt-2 text-start">
+						<?php if ($is_proxy) echo $__proxy['hidden_fields']; ?>
 						<input type="hidden" name="gps_coords" id="mo-gps-input" value="">
 						<?php if ($is_wfh_today) { ?>
 						<div class="mb-3">
@@ -418,7 +458,7 @@ mo_ui_alert($mo_err, 'danger');
 						<div class="d-grid mt-3">
 							<button type="submit" id="mo-btn-checkout" class="btn btn-primary btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2">
 								<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
-								<span>บันทึกลงเวลาเลิกงาน</span>
+								<span><?=$is_proxy ? 'บันทึกลงเวลาเลิกงานแทนผู้บริหาร' : 'บันทึกลงเวลาเลิกงาน';?></span>
 							</button>
 						</div>
 					</form>
@@ -450,6 +490,7 @@ mo_ui_alert($mo_err, 'danger');
 			$ts = strtotime(trim((string)($hr['date_event'] ?? '')));
 			$d_lbl = ($ts && function_exists('thai_date_fullmonth')) ? thai_date_fullmonth($ts) : trim((string)($hr['date_event'] ?? '-'));
 			$wd   = trim((string)($hr['work_detail'] ?? ''));
+			$rby  = trim((string)($hr['recorded_by_name'] ?? ''));
 	?>
 		<tr>
 			<td class="fw-semibold text-nowrap"><?=mo_e($d_lbl);?></td>
@@ -457,6 +498,9 @@ mo_ui_alert($mo_err, 'danger');
 				<div><?=mo_e($hr['p_work'] ?? '-');?></div>
 				<?php if ($wd !== '' && $wd !== 'ปฏิบัติงานในสำนักงาน') { ?>
 					<div class="text-muted" style="font-size:11.5px;"><?=mo_e($wd);?></div>
+				<?php } ?>
+				<?php if ($rby !== '') { ?>
+					<div class="text-warning-emphasis" style="font-size:11.5px;">&#9998; ลงเวลาแทนโดย <?=mo_e($rby);?></div>
 				<?php } ?>
 			</td>
 			<td class="text-center text-nowrap text-success fw-semibold"><?=mo_e(trim((string)($hr['timeout'] ?? '')) ?: '-');?></td>

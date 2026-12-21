@@ -218,6 +218,7 @@ mo_ui_page_header(
 			$gin  = mo_cw_sanitize_gps($hr['gps_in'] ?? '');
 			$gout = mo_cw_sanitize_gps($hr['gps_out'] ?? '');
 			$wd   = trim((string)($hr['work_detail'] ?? ''));
+			$rby  = trim((string)($hr['recorded_by_name'] ?? ''));
 	?>
 		<tr>
 			<td class="fw-semibold text-nowrap"><?=mo_e($d_lbl);?></td>
@@ -225,6 +226,9 @@ mo_ui_page_header(
 				<div><?=mo_e($hr['p_work'] ?? '-');?></div>
 				<?php if ($wd !== '' && $wd !== 'ปฏิบัติงานในสำนักงาน') { ?>
 					<div class="text-muted" style="font-size:11.5px;"><?=mo_e($wd);?></div>
+				<?php } ?>
+				<?php if ($rby !== '') { ?>
+					<div class="text-warning-emphasis" style="font-size:11.5px;">&#9998; ลงเวลาแทนโดย <?=mo_e($rby);?></div>
 				<?php } ?>
 			</td>
 			<td class="text-center text-nowrap text-success fw-semibold"><?=mo_e(trim((string)($hr['timeout'] ?? '')) ?: '-');?></td>

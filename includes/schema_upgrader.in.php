@@ -15,6 +15,7 @@ function mo_schema_upgrade_expected_tables() {
         'web_approval_comment_snapshot',
         'web_approval_snapshot',
         'web_comment_snapshot',
+        'web_exec_secretary',
         'web_holidays',
         'web_odpr_history',
         'web_role_permissions',
@@ -32,9 +33,11 @@ function mo_schema_upgrade_expected_tables() {
 function mo_schema_upgrade_expected_columns() {
     return array(
         'web_calendarswork' => array(
-            'gps_in'      => "VARCHAR(64) DEFAULT NULL",
-            'gps_out'     => "VARCHAR(64) DEFAULT NULL",
-            'work_detail' => "TEXT DEFAULT NULL",
+            'gps_in'           => "VARCHAR(64) DEFAULT NULL",
+            'gps_out'          => "VARCHAR(64) DEFAULT NULL",
+            'work_detail'      => "TEXT DEFAULT NULL",
+            'recorded_by'      => "INT(11) NOT NULL DEFAULT 0",
+            'recorded_by_name' => "VARCHAR(150) NOT NULL DEFAULT ''",
         ),
         'web_tkk1_comment' => array(
             'is_hidden' => "TINYINT(1) NOT NULL DEFAULT 0",

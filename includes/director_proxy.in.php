@@ -18,10 +18,130 @@ function mo_proxy_is_requested() {
 		|| (!empty($_POST['for_director']) && (string)$_POST['for_director'] === '1');
 }
 
-function mo_proxy_list_executives($db) {
+function mo_proxy_ensure_secretary_table($db) {
+	static $checked = array();
+	$key = defined('DB_NAME') ? (string)DB_NAME : 'default';
+	if (!empty($checked[$key])) return true;
+	$sql = "CREATE TABLE IF NOT EXISTS `web_exec_secretary` (
+		`id` INT(11) NOT NULL AUTO_INCREMENT,
+		`exec_id` INT(11) NOT NULL DEFAULT 0,
+		`sec_id` INT(11) NOT NULL DEFAULT 0,
+		`can_proxy_doc` TINYINT(1) NOT NULL DEFAULT 1,
+		`can_attendance` TINYINT(1) NOT NULL DEFAULT 1,
+		`assigned_by` INT(11) NOT NULL DEFAULT 0,
+		`assigned_by_name` VARCHAR(150) NOT NULL DEFAULT '',
+		`status` TINYINT(1) NOT NULL DEFAULT 1,
+		`created_at` DATETIME DEFAULT NULL,
+		`updated_at` DATETIME DEFAULT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_exec_sec` (`exec_id`, `sec_id`),
+		KEY `idx_sec_status` (`sec_id`, `status`),
+		KEY `idx_exec_status` (`exec_id`, `status`)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+	$ok = (bool)@$db->select_query($sql);
+	if ($ok) $checked[$key] = true;
+	return $ok;
+}
+
+function mo_proxy_is_executive_row($row) {
+	if (!is_array($row)) return false;
+	if ((int)($row['status'] ?? 0) !== 1) return false;
+	$work = (string)($row['work'] ?? '');
+	$odpr = (string)($row['odpr'] ?? '');
+	return ($work === '2' || $work === '3' || $odpr === 'D2');
+}
+
+function mo_proxy_is_central_secretary($row) {
+	if (!is_array($row)) return false;
+	return ((string)($row['work'] ?? '') === '9' || (string)($row['raekha'] ?? '') === '9')
+		&& (int)($row['status'] ?? 0) === 1;
+}
+
+function mo_proxy_get_secretary_assignments($db, $sec_id, $scope = 'all') {
+	$sec_id = intval($sec_id);
+	if ($sec_id <= 0) return array();
+	mo_proxy_ensure_secretary_table($db);
+	$where = "sec_id='{$sec_id}' AND status='1'";
+	if ($scope === 'doc') {
+		$where .= " AND can_proxy_doc='1'";
+	} elseif ($scope === 'attendance') {
+		$where .= " AND can_attendance='1'";
+	}
+	$q = @$db->select_query("SELECT * FROM `web_exec_secretary` WHERE {$where} ORDER BY id ASC");
+	$rows = array();
+	while ($q && ($r = $db->fetch($q))) {
+		$rows[] = $r;
+	}
+	return $rows;
+}
+
+function mo_proxy_get_secretary_summary($db, $sec_id) {
+	$assigns = mo_proxy_get_secretary_assignments($db, $sec_id, 'all');
+	if (empty($assigns)) return array();
+	$eids = array();
+	$amap = array();
+	foreach ($assigns as $a) {
+		$eid = intval($a['exec_id'] ?? 0);
+		if ($eid > 0) {
+			$eids[] = $eid;
+			$amap[$eid] = $a;
+		}
+	}
+	if (empty($eids)) return array();
+	$q = @$db->select_query("SELECT id, category_name, posit, work, odpr FROM `" . TB_user . "` WHERE id IN (" . implode(',', $eids) . ") AND status='1' ORDER BY (CASE WHEN work='2' THEN 0 WHEN odpr='D2' THEN 1 ELSE 2 END) ASC, id ASC");
+	$out = array();
+	while ($q && ($u = $db->fetch($q))) {
+		$eid = intval($u['id'] ?? 0);
+		$u['can_proxy_doc'] = intval($amap[$eid]['can_proxy_doc'] ?? 0);
+		$u['can_attendance'] = intval($amap[$eid]['can_attendance'] ?? 0);
+		$out[] = $u;
+	}
+	return $out;
+}
+
+function mo_proxy_user_menu_caps($db, $user_row) {
+	$res = array(
+		'is_central'     => false,
+		'can_doc'        => false,
+		'can_attendance' => false,
+		'has_any'        => false,
+		'assigned_count' => 0,
+	);
+	if (!is_array($user_row) || (int)($user_row['status'] ?? 0) !== 1) return $res;
+	if (mo_proxy_is_central_secretary($user_row)) {
+		$res['is_central']     = true;
+		$res['can_doc']        = true;
+		$res['can_attendance'] = true;
+		$res['has_any']        = true;
+		return $res;
+	}
+	$uid = intval($user_row['id'] ?? 0);
+	if ($uid <= 0) return $res;
+	$assigns = mo_proxy_get_secretary_assignments($db, $uid, 'all');
+	$res['assigned_count'] = count($assigns);
+	foreach ($assigns as $a) {
+		if (!empty($a['can_proxy_doc'])) $res['can_doc'] = true;
+		if (!empty($a['can_attendance'])) $res['can_attendance'] = true;
+	}
+	$res['has_any'] = ($res['can_doc'] || $res['can_attendance']);
+	return $res;
+}
+
+function mo_proxy_list_executives($db, $allowed_exec_ids = null) {
+	if (is_array($allowed_exec_ids)) {
+		$clean = array();
+		foreach ($allowed_exec_ids as $eid) {
+			$eid = intval($eid);
+			if ($eid > 0) $clean[$eid] = $eid;
+		}
+		if (empty($clean)) return array();
+		$id_filter = " AND id IN (" . implode(',', $clean) . ")";
+	} else {
+		$id_filter = '';
+	}
 	$ord = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
 	$sql = "SELECT * FROM " . TB_user
-		. " WHERE status='1' AND (work='2' OR odpr='D2' OR work='3')"
+		. " WHERE status='1' AND (work='2' OR odpr='D2' OR work='3'){$id_filter}"
 		. " ORDER BY (CASE WHEN work='2' THEN 0 WHEN odpr='D2' THEN 1 ELSE 2 END) ASC, " . $ord;
 	$q = $db->select_query($sql);
 	$list = array();
@@ -35,7 +155,7 @@ function mo_proxy_list_executives($db) {
 	return $list;
 }
 
-function mo_proxy_resolve_actor($db) {
+function mo_proxy_resolve_actor($db, $scope = 'doc') {
 	$res = array(
 		'requested'     => mo_proxy_is_requested(),
 		'active'        => false,
@@ -44,6 +164,7 @@ function mo_proxy_resolve_actor($db) {
 		'exec_id'       => 0,
 		'director'      => null,
 		'secretary'     => null,
+		'is_central'    => false,
 		'qs_amp'        => '',
 		'qs_raw'        => '',
 		'hidden_fields' => '',
@@ -64,23 +185,37 @@ function mo_proxy_resolve_actor($db) {
 	$q_me   = $db->select_query("SELECT * FROM " . TB_user . " WHERE username='{$safe_u}' LIMIT 1");
 	$me     = $q_me ? $db->fetch($q_me) : null;
 
-	$is_sec = is_array($me)
-		&& ((string)($me['work'] ?? '') === '9' || (string)($me['raekha'] ?? '') === '9')
-		&& (int)($me['status'] ?? 0) === 1;
-
-	if (!$is_sec) {
-		$res['error'] = 'เฉพาะเลขาหน้าห้องที่มีสิทธิ์เท่านั้นจึงจะสามารถดำเนินการในนามผู้บริหารได้';
+	if (!is_array($me) || (int)($me['status'] ?? 0) !== 1) {
+		$res['error'] = 'ไม่พบข้อมูลบัญชีผู้ใช้งาน หรือบัญชีถูกปิดการใช้งาน';
 		return $res;
 	}
 
-	$execs = mo_proxy_list_executives($db);
+	$is_central = mo_proxy_is_central_secretary($me);
+	$allowed_ids = null;
+
+	if (!$is_central) {
+		$assigns = mo_proxy_get_secretary_assignments($db, intval($me['id'] ?? 0), $scope);
+		if (empty($assigns)) {
+			$res['error'] = ($scope === 'attendance')
+				? 'คุณยังไม่ได้รับแต่งตั้งให้ลงเวลาปฏิบัติราชการแทนผู้บริหาร'
+				: 'เฉพาะเลขาหน้าห้อง หรือเลขานุการส่วนตัวที่ได้รับแต่งตั้งเท่านั้น จึงจะสามารถดำเนินการในนามผู้บริหารได้';
+			return $res;
+		}
+		$allowed_ids = array();
+		foreach ($assigns as $a) {
+			$allowed_ids[] = intval($a['exec_id'] ?? 0);
+		}
+	}
+
+	$execs = mo_proxy_list_executives($db, $allowed_ids);
 	if (empty($execs)) {
-		$res['error'] = 'ไม่พบข้อมูลบัญชีผู้บริหาร (ผอ.สำนักงาน / รอง ผอ.สำนักงาน) ในฐานข้อมูลปีนี้ กรุณาตรวจสอบข้อมูลบุคลากร';
+		$res['error'] = 'ไม่พบข้อมูลบัญชีผู้บริหาร (ผอ.สำนักงาน / รอง ผอ.สำนักงาน) ที่คุณได้รับมอบหมายให้ดูแล';
 		return $res;
 	}
 
 	$res['secretary']  = $me;
 	$res['executives'] = $execs;
+	$res['is_central'] = $is_central;
 
 	$chosen_id = intval($_GET['for_exec_id'] ?? ($_POST['for_exec_id'] ?? 0));
 	if ($chosen_id <= 0) {
@@ -97,7 +232,7 @@ function mo_proxy_resolve_actor($db) {
 	}
 	if (!$chosen) {
 		$res['needs_pick'] = true;
-		$res['error']      = 'ไม่พบบัญชีผู้บริหารที่เลือก กรุณาเลือกใหม่อีกครั้ง';
+		$res['error']      = 'คุณไม่มีสิทธิ์ดำเนินการในนามผู้บริหารท่านที่เลือก กรุณาเลือกใหม่อีกครั้ง';
 		return $res;
 	}
 

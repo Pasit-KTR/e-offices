@@ -1111,13 +1111,16 @@ if (!function_exists('mo_render_office_reports_fold')) {
 	}
 }
 if (!function_exists('mo_render_inspection_reports_fold')) {
-	function mo_render_inspection_reports_fold() {
+	function mo_render_inspection_reports_fold($user_row = null) {
 		$items = array(
 			array('?name=report&amp;file=report1',     'ผลการปฏิบัติงานของบุคลากร',            true),
 			array('?name=tkk6&amp;file=userla',        'สถิติการลาของบุคลากรสำนักงาน',          false),
 			array('?name=tkk6&amp;file=userschool',    'สถิติการลาของผู้อำนวยการสถานศึกษา',     false),
 			array('?name=approval&amp;file=report',    'สถิติไปราชการของผู้อำนวยการสถานศึกษา',  false),
 		);
+		$is_exec = is_array($user_row)
+			&& (int)($user_row['status'] ?? 0) === 1
+			&& ((string)($user_row['work'] ?? '') === '2' || (string)($user_row['work'] ?? '') === '3' || (string)($user_row['odpr'] ?? '') === 'D2');
 		echo '<details class="mo-report-fold" open>';
 		echo '<summary class="mo-report-fold__head">รายงานการตรวจราชการ</summary>';
 		echo '<div class="mo-report-fold__body"><div class="row row-cols-1 row-cols-sm-2 g-2">';
@@ -1126,12 +1129,19 @@ if (!function_exists('mo_render_inspection_reports_fold')) {
 			$acc = function_exists('mo_report_accent_style') ? mo_report_accent_style($it[0]) : '';
 			echo '<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . $acc . ' href="' . $it[0] . '"' . $tgt . '>&raquo; ' . $it[1] . '</a></div>';
 		}
-		echo '</div></div></details>';
+		echo '</div>';
+		if ($is_exec) {
+			echo '<div class="mt-2 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">';
+			echo '<span class="small text-muted">จัดการผู้ช่วยส่วนตัว (ทำเอกสารแทน / ลงเวลาแทนเฉพาะบัญชีของท่าน)</span>';
+			echo '<a href="?name=user&amp;file=my_secretary" class="btn btn-outline-primary btn-sm fw-semibold">&#9998; แต่งตั้งเลขานุการส่วนตัว</a>';
+			echo '</div>';
+		}
+		echo '</div></details>';
 	}
 }
 ?>
 <!-- กรอบที่ 2: รายงานการตรวจราชการ + รายงานระดับสำนักงาน (อ้างอิงตามตารางระดับสิทธิ์) -->
-<?php if (mo_role_can($arr['user'], 'inspection_office')) mo_render_inspection_reports_fold(); ?>
+<?php if (mo_role_can($arr['user'], 'inspection_office')) mo_render_inspection_reports_fold($arr['user']); ?>
 <?php if (mo_role_can($arr['user'], 'office_reports')) mo_render_office_reports_fold(); ?>
 <?php 
 //จบผู้อำนวยการเขต=====================================================================
@@ -1547,18 +1557,38 @@ if ($__mo_home_mode_side === 'exec') {  // ตรวจสิทธิ์ หน
 if ($__mo_home_mode_side === 'staff' && ((($arr['user']['level']=='5') || ($arr['user']['work']=='2') || ($arr['user']['work']=='3') || ($arr['user']['work']=='4') || ($arr['user']['odgroup']=='4')) && ($arr['user']['status']==1))) {  // ตรวจสิทธิ์ หน้าแสดงผลเจ้าหน้าที่ / หัวหน้างาน============================ 
 ?>
 <?php 
-if  ((($arr['user']['work']=='9') || ($arr['user']['raekha']=='9')) AND ($arr['user']['status']==1)){  // ตรวจสิทธิ์ เลขาหน้าห้อง (ยึดตาม user_cp)
+if (file_exists("includes/director_proxy.in.php")) {
+	require_once("includes/director_proxy.in.php");
+}
+$__mo_sec_caps = function_exists('mo_proxy_user_menu_caps')
+	? mo_proxy_user_menu_caps($db, $arr['user'])
+	: array(
+		'is_central'     => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
+		'can_doc'        => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
+		'can_attendance' => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
+		'has_any'        => (((string)($arr['user']['work'] ?? '') === '9' || (string)($arr['user']['raekha'] ?? '') === '9') && (int)($arr['user']['status'] ?? 0) === 1),
+	);
+if (!empty($__mo_sec_caps['has_any'])){  // ตรวจสิทธิ์ เลขาหน้าห้อง (รวม) หรือ เลขานุการส่วนตัว
 ?>
 <details class="mo-report-fold" open>
-<summary class="mo-report-fold__head">สำหรับเลขา</summary>
+<summary class="mo-report-fold__head"><?= !empty($__mo_sec_caps['is_central']) ? 'สำหรับเลขา' : 'สำหรับเลขาส่วนตัว'; ?></summary>
 <div class="mo-report-fold__body">
 	<div class="d-flex flex-column gap-2">
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=add&amp;op=car_add&amp;for_director=1">&raquo; จองรถยนต์ในนามผู้บริหาร</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนามผู้บริหาร</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนามผู้บริหาร</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
-		<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
+		<?php if (!empty($__mo_sec_caps['is_central'])): ?>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=admin&amp;file=user_cpedit">&raquo; จัดการการปฏิบัติราชการ</a>
+		<?php endif; ?>
+		<?php if (!empty($__mo_sec_caps['can_attendance'])): ?>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary" href="?name=calendarswork&amp;file=person&amp;for_director=1">&raquo; ลงเวลาปฏิบัติราชการแทนผู้บริหาร</a>
+		<?php endif; ?>
+		<?php if (!empty($__mo_sec_caps['can_doc'])): ?>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=add&amp;op=car_add&amp;for_director=1">&raquo; จองรถยนต์ในนามผู้บริหาร</a>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('approval');?> href="?name=approval&amp;file=add&amp;op=approval_add&amp;for_director=1">&raquo; ไปราชการในนามผู้บริหาร</a>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk6');?> href="?name=tkk6&amp;file=from&amp;op=tkk6_add&amp;for_director=1">&raquo; ลาในนามผู้บริหาร</a>
+		<?php endif; ?>
+		<?php if (!empty($__mo_sec_caps['is_central'])): ?>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new&amp;op=tkk1_read">&raquo; บันทึกข้อความ ลงนัด</a>
+			<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('tkk1');?> href="?name=tkk1&amp;file=tabainban_new1&amp;op=tkk1_read">&raquo; บันทึกข้อความ มอบ</a>
+		<?php endif; ?>
 	</div>
 </div>
 </details>
