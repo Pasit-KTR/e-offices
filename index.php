@@ -1211,11 +1211,6 @@ if (!function_exists('mo_render_person_reports_fold')) {
 			$links[] = array('?name=tkknola&amp;file=indexsent&amp;op=tkknola_read&amp;cat=' . $puid, 'ทะเบียนยกเลิกวันลา');
 			$links[] = array('?name=tkk6&amp;file=myla&amp;category=' . $puid, 'สถิติการลา');
 		}
-		if (mo_role_can($user, 'secret_person_reg') || (string)($user['lab'] ?? '') === '17' || (string)($user['work'] ?? '') === '17') {
-			$links[] = array('?name=lab&amp;file=tabain&amp;scope=person', 'ทะเบียนรับหนังสือลับ');
-			$links[] = array('?name=sent&amp;scope=person', 'ทะเบียนส่งหนังสือลับ');
-			$links[] = array('?name=sang&amp;scope=person', 'ทะเบียนคำสั่งหนังสือลับ');
-		}
 		echo '<details class="mo-report-fold" open>';
 		echo '<summary class="mo-report-fold__head">รายงานระดับบุคคล</summary>';
 		echo '<div class="mo-report-fold__body">';
@@ -1313,10 +1308,11 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('approval') . ' href="?name=approval&amp;file=tabainratchakangroup&amp;op=approval_read&amp;category=' . intval($arr['user']['id']) . '">&raquo; ทะเบียนไปราชการของกลุ่ม</a>';
 	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('numbook') . ' href="?name=numbook&amp;scope=group">&raquo; ทะเบียนลำดับเอกสาร</a>';
 	$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('number') . ' href="?name=number&amp;scope=group">&raquo; ทะเบียนเลขเกียรติบัตร</a>';
+	$__grp_secret_links = array();
 	if ((mo_role_can($arr['user'], 'secret_group_reg') || (($arr['user']['odgroup'] ?? '')=='4')) && ($arr['user']['status']==1)) {
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=lab&amp;file=tabain&amp;scope=group">&raquo; ทะเบียนรับหนังสือลับของกลุ่ม</a>';
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sent&amp;scope=group">&raquo; ทะเบียนส่งหนังสือลับของกลุ่ม</a>';
-		$__grp_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sang&amp;scope=group">&raquo; ทะเบียนคำสั่งหนังสือลับของกลุ่ม</a>';
+		$__grp_secret_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=lab&amp;file=tabain&amp;scope=group">&raquo; ทะเบียนรับหนังสือลับของกลุ่ม</a>';
+		$__grp_secret_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sent&amp;scope=group">&raquo; ทะเบียนส่งหนังสือลับของกลุ่ม</a>';
+		$__grp_secret_links[] = '<a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"' . mo_report_accent_style('secret') . ' href="?name=sang&amp;scope=group">&raquo; ทะเบียนคำสั่งหนังสือลับของกลุ่ม</a>';
 	}
 ?>
 <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-2">
@@ -1329,6 +1325,13 @@ if ($_SESSION['user_user']!="") {  // รายงานการตรวจร
 	<div class="col"><?=$__glink;?></div>
 <?php endforeach; ?>
 </div>
+<?php if (!empty($__grp_secret_links)): ?>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mt-2">
+<?php foreach ($__grp_secret_links as $__glink): ?>
+	<div class="col"><?=$__glink;?></div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
 </div>
 </details>
 <?php  } } ?>

@@ -85,12 +85,25 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			$fail('กรุณากรอกข้อมูลเลขที่หนังสือ ลงวันที่ เรื่อง และหน่วยงานต้นทางให้ครบถ้วน', 400);
 		}
 
-		if (!$is_secret && $raw_cat === '') {
+		if ($raw_cat === '') {
 			$db->closedb();
 			$fail('กรุณาเลือกกลุ่มงานหรือผู้รับนำส่งให้ครบถ้วน', 400);
 		}
 
 		if ($is_secret) {
+			// หาผู้รับปลายทางสำหรับหนังสือลับ: ถ้าเลือกกลุ่มงาน (WG:X) ให้ส่งถึง ผอ.กลุ่ม (odgroup=4 / work=4) ของกลุ่มนั้นเท่านั้น
+			$lab_posted = (string)$cur_uid;
+			if (strpos($raw_cat, 'WG:') === 0) {
+				$t_wg = intval(substr($raw_cat, 3));
+				if ($t_wg > 0) {
+					$q_odg = $db->select_query("SELECT id FROM " . TB_user . " WHERE working='{$t_wg}' AND status='1' AND (odgroup='4' OR work='4') ORDER BY id ASC LIMIT 1");
+					$r_odg = $q_odg ? $db->fetch($q_odg) : false;
+					$lab_posted = !empty($r_odg['id']) ? (string)intval($r_odg['id']) : ('WG:' . $t_wg);
+				}
+			} elseif (ctype_digit($raw_cat) && intval($raw_cat) > 0) {
+				$lab_posted = (string)intval($raw_cat);
+			}
+
 			// --- Route to TB_LAB ---
 			$newid = 0;
 			$inserted_id = 0;
@@ -126,7 +139,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 						"school"         => mb_substr($school_val, 0, 100, 'UTF-8'),
 						"topic"          => mb_substr($lab_topic, 0, 255, 'UTF-8'),
 						"tabain"         => mb_substr($tabain_val, 0, 20, 'UTF-8'),
-						"posted"         => (string)$cur_uid,
+						"posted"         => $lab_posted,
 						"status"         => "1",
 						"post_date"      => (string)$reg_ts,
 						"update_date"    => (string)$reg_ts,
@@ -709,7 +722,7 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 					</div>
 				</div>
 
-				<!-- นำส่งถึง (ซ่อนข้อบังคับเมื่อเป็นหนังสือลับ) -->
+				<!-- นำส่งถึง -->
 				<div id="mo-routing-section">
 					<!-- Req #6: นำส่งถึง (กลุ่มงาน แทน ธุรการกลุ่ม) -->
 					<div class="mb-3 pt-2 border-top">
@@ -812,11 +825,9 @@ function moTkk2SecHighlight(el) {
 		}
 	}
 	var notice = document.getElementById('mo-secret-notice');
-	var routing = document.getElementById('mo-routing-section');
 	var filesSec = document.getElementById('mo-files-section');
 	var btn = document.getElementById('btn_submit_tkk2');
 	if (notice) notice.style.display = isSecret ? '' : 'none';
-	if (routing) routing.style.display = isSecret ? 'none' : '';
 	if (filesSec) {
 		filesSec.style.display = isSecret ? 'none' : '';
 		if (isSecret) {
@@ -1070,11 +1081,7 @@ function moTkk2AddValidate() {
 		var extInp = document.getElementById('mo-tkk2-ext-input');
 		if (!extInp || !extInp.value.trim()) { alert('กรุณาระบุชื่อหน่วยงานนอกระบบ'); if (extInp) extInp.focus(); return false; }
 	}
-	var secChecked = document.querySelector('input[name="SECRET_LEVEL"]:checked');
-	var isSecret = secChecked && secChecked.value !== 'ไม่ลับ';
-	if (!isSecret) {
-		if (!document.querySelector('input[name="CATEGORY"]:checked')) { alert('กรุณาเลือกกลุ่มงานหรือผู้รับนำส่ง'); return false; }
-	}
+	if (!document.querySelector('input[name="CATEGORY"]:checked')) { alert('กรุณาเลือกกลุ่มงานหรือผู้รับนำส่ง'); return false; }
 	return true;
 }
 

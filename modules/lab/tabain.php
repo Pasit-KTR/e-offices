@@ -27,18 +27,11 @@ if ($__scope === 'person') {
 } elseif ($__scope === 'group') {
 	$__scope_label = ' (ระดับกลุ่ม)';
 	$__wg = intval($__cur_u['working'] ?? 0);
-	$__vals = array("'" . $__uid . "'");
-	if ($__uname !== '') $__vals[] = "'" . mysql_real_escape_string($__uname) . "'";
+	$__cond_parts = array("posted='" . $__uid . "'");
 	if ($__wg > 0) {
-		$__q_mem = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE working='{$__wg}'");
-		while ($__q_mem && ($__m = $db->fetch($__q_mem))) {
-			$__vals[] = "'" . intval($__m['id']) . "'";
-			$__mn = trim((string)($__m['category_name'] ?? ''));
-			if ($__mn !== '') $__vals[] = "'" . mysql_real_escape_string($__mn) . "'";
-		}
+		$__cond_parts[] = "posted='WG:" . $__wg . "'";
 	}
-	$__vals = array_unique($__vals);
-	$__scope_where = " AND posted IN (" . implode(',', $__vals) . ") ";
+	$__scope_where = " AND (" . implode(' OR ', $__cond_parts) . ") ";
 }
 $__scope_qs = ($__scope === 'person' || $__scope === 'group') ? '&scope=' . $__scope : '';
 $search = trim((string)($_REQUEST['search'] ?? ''));
