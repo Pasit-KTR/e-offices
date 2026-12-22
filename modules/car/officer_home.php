@@ -98,6 +98,26 @@ $fmt_th_date = function($d) use ($th_m_short) {
 	if (!$ts) return '-';
 	return intval(date('j', $ts)) . ' ' . $th_m_short[intval(date('n', $ts))] . ' ' . (intval(date('Y', $ts)) + 543);
 };
+$fmt_car_status = function($raw) {
+	$s = trim((string)$raw);
+	$map = array(
+		''   => 'รอดำเนินการ',
+		'A'  => 'รอเสนอแฟ้ม',
+		'1'  => 'รอเสนอแฟ้ม',
+		'B'  => 'เสนอ ผอ.กลุ่ม',
+		'3'  => 'เจ้าหน้าที่',
+		'4'  => 'เจ้าหน้าที่',
+		'5'  => 'เสนอ ผอ.กลุ่ม',
+		'6'  => 'เสนอ ผอ.กลุ่ม',
+		'7'  => 'เสนอรองผู้อำนวยการ',
+		'8'  => 'เสนอรองผู้อำนวยการ',
+		'9'  => 'เสนอผู้บริหาร',
+		'10' => 'เสนอผู้บริหาร',
+		'11' => 'ส่งคืน',
+		'12' => 'ส่งคืน',
+	);
+	return array_key_exists($s, $map) ? $map[$s] : $s;
+};
 
 // 1) โหลดทะเบียนรถยนต์ทั้งหมด
 $cars = array();
@@ -440,7 +460,7 @@ $today_used_count = count($busy_cars);
 							</td>
 							<td><?= htmlspecialchars(trim((string)($b['name'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center">
-								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : ($is_ended ? 'ครบกำหนดเวลา' : htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8')); ?></span>
+								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : ($is_ended ? 'ครบกำหนดเวลา' : htmlspecialchars($fmt_car_status($st), ENT_QUOTES, 'UTF-8')); ?></span>
 							</td>
 							<td class="text-center">
 								<div class="d-flex flex-wrap justify-content-center gap-1">
@@ -518,8 +538,10 @@ $today_used_count = count($busy_cars);
 									<span class="badge text-bg-success">อนุญาต</span>
 								<?php elseif ($st === 'ไม่อนุญาต' || $st === 'ยกเลิก' || $st === 'ยกเลิกการอนุญาต'): ?>
 									<span class="badge text-bg-danger"><?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8'); ?></span>
+								<?php elseif ($st === '11' || $st === '12' || $st === 'ส่งคืน'): ?>
+									<span class="badge text-bg-secondary"><?= htmlspecialchars($fmt_car_status($st), ENT_QUOTES, 'UTF-8'); ?></span>
 								<?php else: ?>
-									<span class="badge text-bg-warning text-dark"><?= htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8'); ?></span>
+									<span class="badge text-bg-warning text-dark"><?= htmlspecialchars($fmt_car_status($st), ENT_QUOTES, 'UTF-8'); ?></span>
 								<?php endif; ?>
 							</td>
 							<td class="text-center text-nowrap">
