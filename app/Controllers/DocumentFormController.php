@@ -553,9 +553,12 @@ class DocumentFormController extends Controller
 				$day3     = Security::safeStr($_POST['DAY3'] ?? '', 20);
 				$pahana   = Security::safeStr($_POST['PAHANA'] ?? '', 120);
 				$ao       = Security::safeStr($_POST['AO'] ?? '', 200);
-				$money    = Security::safeStr($_POST['MONEY'] ?? '', 40);
-				$praman   = ($money === 'ขอเบิก') ? Security::safeStr($_POST['PRAMAN'] ?? '', 120) : '';
-				$ao2      = ($money === 'ขอเบิก') ? Security::safeStr($_POST['AO2'] ?? '', 150) : '';
+				$money      = Security::safeStr($_POST['MONEY'] ?? '', 40);
+				$pramanRaw  = ($money === 'ขอเบิก') ? Security::safeStr($_POST['PRAMAN'] ?? '', 120) : '';
+				$praman     = ($pramanRaw === '__OTHER__') ? '' : $pramanRaw;
+				$ao2        = ($money === 'ขอเบิก' && $pramanRaw === '__OTHER__') ? Security::safeStr($_POST['AO2'] ?? '', 150) : '';
+				$departFrom = ($money === 'ขอเบิก') ? Security::safeStr($_POST['DEPART_FROM'] ?? '', 255) : '';
+				$distanceKm = ($money === 'ขอเบิก') ? Security::safeStr($_POST['DISTANCE_KM'] ?? '', 50) : '';
 
 				$isPoolCar        = ($pahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
 				$isPrivateVehicle = in_array($pahana, [
@@ -617,9 +620,13 @@ class DocumentFormController extends Controller
 							$error = $u2['error'];
 						} else {
 							$isProxy = !empty($proxy['active']);
+							$topic = ($money === 'ขอเบิก' && $isPrivateVehicle && (float)$distanceKm > 0)
+								? 'ขออนุมัติไปราชการและขอเบิกค่าชดเชยพาหนะส่วนตัว'
+								: 'ขออนุมัติไปราชการ';
 							$newApprovalId = $this->model->createApproval([
-								'category'   => $uid,
-								'year'       => $year,
+								'category'    => $uid,
+								'year'        => $year,
+								'topic'       => $topic,
 								'persons'    => array_values($persons),
 								'name'       => (string)($user['category_name'] ?? ''),
 								'working'    => (int)($user['working'] ?? 0),
@@ -628,9 +635,11 @@ class DocumentFormController extends Controller
 								'date'       => $date,
 								'date1'      => $date1,
 								'day3'       => $day3,
-								'pahana'     => $pahana,
-								'ao'         => $ao,
-								'money'      => $money,
+								'pahana'      => $pahana,
+								'ao'          => $ao,
+								'depart_from' => $departFrom,
+								'distance_km' => $distanceKm,
+								'money'       => $money,
 								'praman'     => $praman,
 								'ao2'        => $ao2,
 								'tabain'     => $tabain,

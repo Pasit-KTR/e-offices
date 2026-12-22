@@ -3651,6 +3651,70 @@ if (!function_exists('mo_active_director_target')) {
 	}
 }
 
+if (!function_exists('mo_thai_baht_text')) {
+	function mo_thai_baht_text($amount) {
+		$num = number_format((float)$amount, 2, '.', '');
+		list($intPart, $decPart) = explode('.', $num);
+		$digits = array('', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า');
+		$places = array('', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน', 'ล้าน');
+		$readInt = function ($str) use ($digits, $places, &$readInt) {
+			$str = ltrim($str, '0');
+			if ($str === '') return '';
+			$len = strlen($str);
+			if ($len > 6) {
+				$head = substr($str, 0, $len - 6);
+				$tail = substr($str, $len - 6);
+				return $readInt($head) . 'ล้าน' . $readInt($tail);
+			}
+			$out = '';
+			for ($i = 0; $i < $len; $i++) {
+				$d = (int)$str[$i];
+				if ($d === 0) continue;
+				$pos = $len - $i - 1;
+				if ($pos === 0 && $d === 1 && $len > 1) {
+					$out .= 'เอ็ด';
+				} elseif ($pos === 1 && $d === 2) {
+					$out .= 'ยี่สิบ';
+				} elseif ($pos === 1 && $d === 1) {
+					$out .= 'สิบ';
+				} else {
+					$out .= $digits[$d] . $places[$pos];
+				}
+			}
+			return $out;
+		};
+		$bahtText = $readInt($intPart);
+		$bahtText = ($bahtText === '' ? 'ศูนย์' : $bahtText) . 'บาท';
+		$satangText = $readInt($decPart);
+		return $bahtText . ($satangText === '' ? 'ถ้วน' : $satangText . 'สตางค์');
+	}
+}
+
+if (!function_exists('mo_approval_vehicle_compensation')) {
+	function mo_approval_vehicle_compensation($pahana, $distanceKm) {
+		$p = trim((string)$pahana);
+		$km = (float)str_replace(',', '', trim((string)$distanceKm));
+		if ($km <= 0) return null;
+		$rate = 0;
+		if (mb_strpos($p, 'จักรยานยนต์ส่วนบุคคล', 0, 'UTF-8') !== false) {
+			$rate = 2;
+		} elseif (mb_strpos($p, 'รถยนต์ส่วนบุคคล', 0, 'UTF-8') !== false) {
+			$rate = 4;
+		}
+		if ($rate <= 0) return null;
+		$amount = round($km * $rate, 2);
+		$fmt = (abs($amount - round($amount)) < 0.001)
+			? number_format($amount, 0)
+			: number_format($amount, 2);
+		return array(
+			'rate'        => $rate,
+			'amount'      => $amount,
+			'amount_thai' => thainumDigit($fmt),
+			'text'        => mo_thai_baht_text($amount),
+		);
+	}
+}
+
 require_once(dirname(__FILE__) . '/doc_snapshot.in.php');
 require_once(dirname(__FILE__) . '/telegram.in.php');
 ?>

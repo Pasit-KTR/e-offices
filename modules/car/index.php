@@ -1,5 +1,9 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+if (empty($_GET['op'])) {
+	require __DIR__ . '/portal.php';
+	return;
+}
 ?>
 <SCRIPT LANGUAGE='JAVASCRIPT' TYPE='TEXT/JAVASCRIPT'>
  <!--

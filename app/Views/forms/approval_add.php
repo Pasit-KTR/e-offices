@@ -215,24 +215,47 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 
 					<div id="mo-app-budget-box" class="border rounded p-3 bg-light-subtle<?= $selMoney === 'ขอเบิก' ? '' : ' d-none' ?>">
 						<div class="small fw-semibold text-secondary mb-2">แหล่งงบประมาณที่ขอเบิก:</div>
-						<div class="row row-cols-1 row-cols-sm-3 g-2 mb-2">
+						<div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 g-2">
 							<?php
 							$budgets = [
 								'จากงบประมาณสำนักงาน' => 'งบประมาณสำนักงาน',
 								'จากงบประมาณโครงการ'  => 'งบประมาณโครงการ',
 								'จากหน่วยงานผู้จัด'    => 'หน่วยงานผู้จัด',
+								'__OTHER__'            => 'อื่น ๆ',
 							];
+							$ao2Val = (string)($_POST['AO2'] ?? '');
+							$showAo2 = ($selPraman === '__OTHER__' || ($selPraman === '' && trim($ao2Val) !== ''));
 							foreach ($budgets as $bval => $blbl):
+								$isChk = ($selPraman === $bval) || ($bval === '__OTHER__' && $showAo2);
 							?>
 							<div class="col">
 								<label class="d-flex align-items-center gap-2 small mb-0" style="cursor:pointer;">
-									<input type="radio" name="PRAMAN" value="<?= Security::e($bval) ?>" class="form-check-input m-0"<?= $selPraman === $bval ? ' checked' : '' ?>>
+									<input type="radio" name="PRAMAN" value="<?= Security::e($bval) ?>" class="form-check-input m-0"<?= $isChk ? ' checked' : '' ?> onchange="moAppToggleBudgetOther()">
 									<span><?= Security::e($blbl) ?></span>
 								</label>
 							</div>
 							<?php endforeach; ?>
 						</div>
-						<input type="text" name="AO2" class="form-control form-control-sm" placeholder="หรือระบุแหล่งงบประมาณอื่น ๆ..." value="<?= Security::e($_POST['AO2'] ?? '') ?>">
+						<div id="mo-app-ao2-wrap" class="mt-2<?= $showAo2 ? '' : ' d-none' ?>">
+							<input type="text" id="mo-app-ao2" name="AO2" class="form-control form-control-sm" placeholder="ระบุแหล่งงบประมาณอื่น ๆ..." value="<?= Security::e($ao2Val) ?>">
+						</div>
+					</div>
+
+					<div id="mo-app-travel-extra-box" class="border rounded p-3 bg-light-subtle mt-2<?= $selMoney === 'ขอเบิก' ? '' : ' d-none' ?>">
+						<div class="small fw-semibold text-secondary mb-2">กรณี ขอเบิกค่าชดเชยพาหนะส่วนตัว:</div>
+						<div class="row g-2">
+							<div class="col-12 col-sm-7">
+								<label for="mo-app-depart-from" class="form-label fw-semibold small mb-1">โดยออกเดินทางจาก</label>
+								<input type="text" id="mo-app-depart-from" name="DEPART_FROM" class="form-control form-control-sm" placeholder="เช่น สำนักงาน / บ้านพัก / โรงเรียน..." value="<?= Security::e($_POST['DEPART_FROM'] ?? '') ?>">
+							</div>
+							<div class="col-12 col-sm-5">
+								<label for="mo-app-distance-km" class="form-label fw-semibold small mb-1">เป็นระยะทางไปกลับ รวม</label>
+								<div class="input-group input-group-sm">
+									<input type="number" step="0.1" min="0" id="mo-app-distance-km" name="DISTANCE_KM" class="form-control" placeholder="0" value="<?= Security::e($_POST['DISTANCE_KM'] ?? '') ?>">
+									<span class="input-group-text">กิโลเมตร</span>
+								</div>
+							</div>
+						</div>
 					</div>
 				</div>
 
@@ -396,8 +419,20 @@ function moAppCalcDays() {
 })();
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');
+	var isClaim = !!(checked && checked.value === 'ขอเบิก');
 	var box = document.getElementById('mo-app-budget-box');
-	if (box) box.classList.toggle('d-none', !checked || checked.value !== 'ขอเบิก');
+	var travelBox = document.getElementById('mo-app-travel-extra-box');
+	if (box) box.classList.toggle('d-none', !isClaim);
+	if (travelBox) travelBox.classList.toggle('d-none', !isClaim);
+	moAppToggleBudgetOther();
+}
+function moAppToggleBudgetOther() {
+	var checked = document.querySelector('input[name="PRAMAN"]:checked');
+	var isOther = !!(checked && checked.value === '__OTHER__');
+	var wrap = document.getElementById('mo-app-ao2-wrap');
+	var inp = document.getElementById('mo-app-ao2');
+	if (wrap) wrap.classList.toggle('d-none', !isOther);
+	if (isOther && inp) inp.focus();
 }
 function moAppCount() {
 	var n = document.querySelectorAll('.mo-app-cb:checked').length;

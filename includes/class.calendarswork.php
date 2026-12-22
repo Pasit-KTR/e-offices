@@ -302,7 +302,18 @@ class calendarswork
     	        {
     	            $link = $this->getDateLink($d, $month, $year);
     	            //Date link here
-					$s .= (($link == "") ? $d : "<table width=50% align=\"center\" font size=12pt><tr bgcolor=ffffff><td align=\"center\"valign=\"top\"><a href=\"".$link['link']."\" onclick=\"return hs.htmlExpand(this,  )\" class=\"highslide\" onMouseover='ddrivetip(\"".$link['title']."\",\"\", 250)'; onMouseout='hideddrivetip()'><font color=red size=3> <u>$d</u></font></a></td></tr></table>");
+					if ($link == "") {
+						$s .= $d;
+					} elseif (isset($link['popup']) && $link['popup'] === false) {
+						$isAct = !empty($link['active']);
+						$hasData = !empty($link['has_data']);
+						$style = $isAct
+							? 'display:inline-block;min-width:28px;padding:2px 6px;border-radius:6px;background:#0d6efd;color:#fff;font-weight:700;text-decoration:none;'
+							: ($hasData ? 'color:#dc3545;font-weight:700;text-decoration:underline;' : 'color:#212529;text-decoration:none;');
+						$s .= '<a href="' . htmlspecialchars($link['link'], ENT_QUOTES, 'UTF-8') . '" style="' . $style . '">' . $d . '</a>';
+					} else {
+						$s .= "<table width=50% align=\"center\" font size=12pt><tr bgcolor=ffffff><td align=\"center\"valign=\"top\"><a href=\"".$link['link']."\" onclick=\"return hs.htmlExpand(this,  )\" class=\"highslide\" onMouseover='ddrivetip(\"".$link['title']."\",\"\", 250)'; onMouseout='hideddrivetip()'><font color=red size=3> <u>$d</u></font></a></td></tr></table>";
+					}
     	        }
     	        else
     	        {

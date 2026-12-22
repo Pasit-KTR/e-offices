@@ -42,6 +42,10 @@ function mo_schema_upgrade_expected_columns() {
         'web_tkk1_comment' => array(
             'is_hidden' => "TINYINT(1) NOT NULL DEFAULT 0",
         ),
+        'web_approval' => array(
+            'depart_from' => "VARCHAR(255) NOT NULL DEFAULT ''",
+            'distance_km' => "VARCHAR(50) NOT NULL DEFAULT ''",
+        ),
         'web_tkk4' => array(
             'target_schools' => "TEXT DEFAULT NULL",
         ),

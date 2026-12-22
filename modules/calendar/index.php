@@ -77,8 +77,25 @@ if ($is_room_mgr && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($
 	}
 }
 
-$cal_month = !empty($_GET['month']) ? $_GET['month'] : date('m');
-$cal_year  = !empty($_GET['year'])  ? $_GET['year']  : date('Y');
+$cal_month = !empty($_GET['month']) ? max(1, min(12, intval($_GET['month']))) : intval(date('n'));
+$cal_year  = (!empty($_GET['year']) && intval($_GET['year']) >= 2000) ? min(2100, intval($_GET['year'])) : intval(date('Y'));
+$sel_date  = trim((string)($_GET['date'] ?? ''));
+if ($sel_date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $sel_date)) {
+	$sel_date = '';
+}
+$ym_start = sprintf('%04d-%02d-01', $cal_year, $cal_month);
+$ym_end   = date('Y-m-t', strtotime($ym_start));
+$cal_day_counts = array();
+$res_cal_cnt = $db->select_query(
+	"SELECT TRIM(date_event) AS d, COUNT(*) AS cnt FROM " . TB_CALENDAR . " "
+	. "WHERE COALESCE(approve_status,'') NOT IN ('rejected','cancelled') "
+	. "AND TRIM(date_event) >= '" . mysql_real_escape_string($ym_start) . "' "
+	. "AND TRIM(date_event) <= '" . mysql_real_escape_string($ym_end) . "' "
+	. "GROUP BY TRIM(date_event)"
+);
+while ($res_cal_cnt && ($ccr = $db->fetch($res_cal_cnt))) {
+	$cal_day_counts[(string)$ccr['d']] = intval($ccr['cnt']);
+}
 
 $limit = 15;
 $page  = max(1, intval($_GET['page'] ?? 1));
@@ -104,19 +121,21 @@ $mgr_total_rows = 0;
 $mgr_total_pages = 1;
 $user_name_map = array();
 if ($is_room_mgr) {
-	$q_cnt = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . " WHERE approve_status IS NULL OR approve_status='' OR approve_status='pending'");
+	$mgr_today = mysql_real_escape_string(date('Y-m-d'));
+	$mgr_date_where = "TRIM(date_event) >= '{$mgr_today}'";
+	$q_cnt = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . " WHERE {$mgr_date_where} AND (approve_status IS NULL OR approve_status='' OR approve_status='pending')");
 	$mgr_pending_cnt = ($q_cnt && ($r_cnt = @mysql_fetch_assoc($q_cnt))) ? intval($r_cnt['cnt']) : 0;
 
-	$q_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR);
+	$q_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . " WHERE {$mgr_date_where}");
 	$mgr_total_rows = ($q_tot && ($r_tot = @mysql_fetch_assoc($q_tot))) ? intval($r_tot['cnt']) : 0;
 	$mgr_total_pages = max(1, (int)ceil($mgr_total_rows / $mgr_limit));
 	$mgr_page = max(1, min($mgr_total_pages, intval($_GET['mgr_page'] ?? 1)));
 	$mgr_goto = ($mgr_page - 1) * $mgr_limit;
 
 	$q_all = $db->select_query(
-		"SELECT * FROM " . TB_CALENDAR . " "
+		"SELECT * FROM " . TB_CALENDAR . " WHERE {$mgr_date_where} "
 		. "ORDER BY (CASE WHEN approve_status IS NULL OR approve_status='' OR approve_status='pending' THEN 0 ELSE 1 END) ASC, "
-		. "date_event DESC, timein DESC, id DESC LIMIT {$mgr_goto}, {$mgr_limit}"
+		. "date_event ASC, timein ASC, id ASC LIMIT {$mgr_goto}, {$mgr_limit}"
 	);
 	$person_ids = array();
 	if ($q_all) {
@@ -137,7 +156,8 @@ if ($is_room_mgr) {
 
 // โหลดรายการจองห้องประชุมของสำนักงาน (เห็นทุกคนที่จอง แบ่งหน้าละ 10 รายการ)
 $office_limit = 10;
-$q_off_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR);
+$off_where = ($sel_date !== '') ? (" WHERE TRIM(date_event)='" . mysql_real_escape_string($sel_date) . "'") : '';
+$q_off_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR . $off_where);
 $office_total_rows = ($q_off_tot && ($r_off_tot = @mysql_fetch_assoc($q_off_tot))) ? intval($r_off_tot['cnt']) : 0;
 $office_total_pages = max(1, (int)ceil($office_total_rows / $office_limit));
 $office_page = max(1, min($office_total_pages, intval($_GET['office_page'] ?? 1)));
@@ -145,7 +165,7 @@ $office_goto = ($office_page - 1) * $office_limit;
 
 $office_rows = array();
 $res_off = $db->select_query(
-	"SELECT * FROM " . TB_CALENDAR . " ORDER BY date_event DESC, timein DESC, id DESC LIMIT {$office_goto}, {$office_limit}"
+	"SELECT * FROM " . TB_CALENDAR . $off_where . " ORDER BY date_event DESC, timein DESC, id DESC LIMIT {$office_goto}, {$office_limit}"
 );
 $off_missing_ids = array();
 if ($res_off) {
@@ -225,6 +245,81 @@ mo_ui_page_header(
 		   class="btn btn-primary text-white fw-semibold px-4 highslide" style="color:#ffffff !important;">
 			<?=mo_bi('calendar-event', 18);?> <span>+ จองห้องประชุม</span>
 		</a>
+	</div>
+
+	<!-- ปฏิทินการใช้ห้องประชุม -->
+	<?php
+	$th_m_full = array(1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม');
+	$prev_ts = mktime(0, 0, 0, $cal_month - 1, 1, $cal_year);
+	$next_ts = mktime(0, 0, 0, $cal_month + 1, 1, $cal_year);
+	$prev_m  = intval(date('n', $prev_ts));
+	$prev_y  = intval(date('Y', $prev_ts));
+	$next_m  = intval(date('n', $next_ts));
+	$next_y  = intval(date('Y', $next_ts));
+	$days_in_month = intval(date('t', strtotime($ym_start)));
+	$first_wday    = intval(date('w', strtotime($ym_start)));
+	$today_ymd     = date('Y-m-d');
+	?>
+	<div class="card shadow-sm border mb-4">
+		<div class="card-header bg-light fw-bold small d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<span>📅 ปฏิทินรายการจองห้องประชุม</span>
+			<div class="d-flex align-items-center gap-2">
+				<a href="?name=calendar&amp;month=<?= $prev_m; ?>&amp;year=<?= $prev_y; ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">&lsaquo;</a>
+				<span class="fw-bold text-primary"><?= $th_m_full[$cal_month] . ' ' . ($cal_year + 543); ?></span>
+				<a href="?name=calendar&amp;month=<?= $next_m; ?>&amp;year=<?= $next_y; ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">&rsaquo;</a>
+				<?php if ($sel_date !== ''): ?>
+					<a href="?name=calendar&amp;month=<?= $cal_month; ?>&amp;year=<?= $cal_year; ?>" class="btn btn-outline-primary btn-sm py-0 px-2">ดูทั้งหมด</a>
+				<?php endif; ?>
+			</div>
+		</div>
+		<div class="card-body p-2 p-md-3 table-responsive">
+			<table class="table table-bordered text-center align-middle mb-0 small" style="table-layout:fixed;min-width:520px;">
+				<thead class="table-light">
+					<tr>
+						<th class="text-danger">อา.</th>
+						<th>จ.</th>
+						<th>อ.</th>
+						<th>พ.</th>
+						<th>พฤ.</th>
+						<th>ศ.</th>
+						<th class="text-primary">ส.</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php
+				$cell = 0;
+				echo '<tr>';
+				for ($i = 0; $i < $first_wday; $i++) {
+					echo '<td class="bg-light-subtle"></td>';
+					$cell++;
+				}
+				for ($d = 1; $d <= $days_in_month; $d++) {
+					if ($cell > 0 && $cell % 7 === 0) {
+						echo '</tr><tr>';
+					}
+					$ymd = sprintf('%04d-%02d-%02d', $cal_year, $cal_month, $d);
+					$cnt = $cal_day_counts[$ymd] ?? 0;
+					$is_today = ($ymd === $today_ymd);
+					$is_sel   = ($ymd === $sel_date);
+					$td_cls   = $is_sel ? 'table-primary' : ($is_today ? 'table-warning' : '');
+					echo '<td class="' . $td_cls . ' p-1" style="height:56px;vertical-align:top;">';
+					echo '<a href="?name=calendar&amp;date=' . $ymd . '&amp;month=' . $cal_month . '&amp;year=' . $cal_year . '" class="d-block text-decoration-none text-dark h-100">';
+					echo '<div class="fw-semibold">' . $d . '</div>';
+					if ($cnt > 0) {
+						echo '<span class="badge rounded-pill text-bg-info text-dark" style="font-size:10.5px;">' . $cnt . ' คิว</span>';
+					}
+					echo '</a></td>';
+					$cell++;
+				}
+				while ($cell % 7 !== 0) {
+					echo '<td class="bg-light-subtle"></td>';
+					$cell++;
+				}
+				echo '</tr>';
+				?>
+				</tbody>
+			</table>
+		</div>
 	</div>
 
 	<?php if ($is_room_mgr): ?>
@@ -417,17 +512,6 @@ mo_ui_page_header(
 	});
 	</script>
 	<?php endif; ?>
-
-	<!-- ปฏิทินการใช้ห้องประชุม -->
-	<div class="card shadow-sm border mb-4">
-		<div class="card-header bg-light fw-bold small">📅 ปฏิทินรายการจองห้องประชุม</div>
-		<div class="card-body p-2 p-md-3 table-responsive text-center mo-cal-center">
-			<?php
-			$cal = new MyCalendar;
-			echo $cal->getmonthView($cal_month, $cal_year);
-			?>
-		</div>
-	</div>
 
 	<!-- รายการจองห้องประชุมของฉัน -->
 	<?php

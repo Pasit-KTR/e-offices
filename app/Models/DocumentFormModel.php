@@ -248,13 +248,33 @@ class DocumentFormModel
 		return $id;
 	}
 
+	public function ensureApprovalTravelColumns(): void
+	{
+		try {
+			$cols = Database::fetchAll("SHOW COLUMNS FROM `" . TB_APPROVAL . "` WHERE Field IN ('depart_from','distance_km')");
+			$have = [];
+			foreach ($cols as $c) {
+				$have[(string)($c['Field'] ?? '')] = true;
+			}
+			if (empty($have['depart_from'])) {
+				Database::execute("ALTER TABLE `" . TB_APPROVAL . "` ADD COLUMN `depart_from` VARCHAR(255) NOT NULL DEFAULT ''");
+			}
+			if (empty($have['distance_km'])) {
+				Database::execute("ALTER TABLE `" . TB_APPROVAL . "` ADD COLUMN `distance_km` VARCHAR(50) NOT NULL DEFAULT ''");
+			}
+		} catch (\Throwable $e) {
+			// ignore if insufficient privileges; schema_upgrader handles it
+		}
+	}
+
 	public function createApproval(array $data): int
 	{
+		$this->ensureApprovalTravelColumns();
 		$personCsv = !empty($data['persons']) ? (',' . implode(',', $data['persons']) . ',') : ',,';
 		return Database::insert(TB_APPROVAL, [
 			'category'       => (string)$data['category'],
 			'year'           => $data['year'],
-			'topic'          => 'ขออนุมัติไปราชการ',
+			'topic'          => !empty($data['topic']) ? (string)$data['topic'] : 'ขออนุมัติไปราชการ',
 			'person'         => $personCsv,
 			'name'           => $data['name'],
 			'working'        => (string)$data['working'],
@@ -265,6 +285,8 @@ class DocumentFormModel
 			'day3'           => (string)$data['day3'],
 			'pahana'         => $data['pahana'],
 			'ao'             => $data['ao'],
+			'depart_from'    => (string)($data['depart_from'] ?? ''),
+			'distance_km'    => (string)($data['distance_km'] ?? ''),
 			'money'          => $data['money'],
 			'praman'         => $data['praman'],
 			'ao2'            => $data['ao2'],

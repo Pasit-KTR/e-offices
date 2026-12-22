@@ -71,6 +71,8 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	margin-top: 0 !important;
 	margin-bottom: 0 !important;
 	line-height: 1.15 !important;
+	text-align: justify;
+	text-justify: inter-character;
 }
 .tkk1-print-shell .mo-memo-body.tkk1-center {
 	text-align: center !important;
@@ -221,6 +223,13 @@ if(!$arr['approval']['id']){
 	if ((string)$arr['approval']['ao2'] !== '') {
 		$__expense_tail .= ' ' . $arr['approval']['ao2'];
 	}
+	$__veh_comp = ((string)($arr['approval']['money'] ?? '') === 'ขอเบิก' && function_exists('mo_approval_vehicle_compensation'))
+		? mo_approval_vehicle_compensation($arr['approval']['pahana'] ?? '', $arr['approval']['distance_km'] ?? '')
+		: null;
+	$__display_topic = (string)($arr['approval']['topic'] ?? '');
+	if ($__veh_comp !== null && trim($__display_topic) === 'ขออนุมัติไปราชการ') {
+		$__display_topic = 'ขออนุมัติไปราชการและขอเบิกค่าชดเชยพาหนะส่วนตัว';
+	}
 ?>
 <TABLE class="tkk1-print-shell" align=center bgcolor=#ffffff cellSpacing=0 cellPadding=0 border=0>
 	<THEAD class="tkk1-print-head"><TR><TD colspan="2" class="tkk1-print-spacer-top"><div></div></TD></TR></THEAD>
@@ -246,7 +255,7 @@ if(!$arr['approval']['id']){
 		</td>
 	</tr> 
 	<tr class="tkk1-no-break tkk1-meta-row"> 
-		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($arr['approval']['topic']);?></td>
+		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label-lg">เรื่อง</span>&nbsp;&nbsp;<?php echo thainumDigit($__display_topic);?></td>
 	</tr> 
 	<tr class="tkk1-no-break tkk1-meta-row"> 
 		<td colspan="2" align="left" class="mo-memo-body"><span class="tkk1-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?=WEB_TITLE;?></td>
@@ -256,7 +265,6 @@ if(!$arr['approval']['id']){
 			<p style="text-indent:2.5cm;">
 				ข้าพเจ้า <?=$__app_req['name'];?>
 				ตำแหน่ง <?=$__app_req['posit'];?><?=($__req_school !== '' ? ' ' . $__req_school : '');?>
-				&nbsp;สังกัด<?=WEB_TITLE;?>
 				<?php if ($arr['approval']['person'] != ',0,' && $__app_persons_text !== '') { ?>
 					พร้อมด้วย <?=$__app_persons_text;?>
 				<?php } ?>
@@ -267,9 +275,12 @@ if(!$arr['approval']['id']){
 				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ
 				<?=$arr['approval']['pahana'];?> <?php echo thainumDigit("".$arr['approval']['tabain']."");?><?=$arr['approval']['ao'];?>
 				และมีความประสงค์ <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการ<?=$__expense_tail;?>
+				<?php if (!empty($arr['approval']['depart_from'])) { ?> โดยออกเดินทางจาก <?=thainumDigit(htmlspecialchars((string)$arr['approval']['depart_from'], ENT_QUOTES, 'UTF-8'));?><?php } ?>
+				<?php if (isset($arr['approval']['distance_km']) && trim((string)$arr['approval']['distance_km']) !== '') { ?> เป็นระยะทางไปกลับ รวม <?=thainumDigit((string)$arr['approval']['distance_km']);?> กิโลเมตร<?php } ?>
+				<?php if ($__veh_comp !== null) { ?> เป็นจำนวนเงิน <?=$__veh_comp['amount_thai'];?> บาท (<?=$__veh_comp['text'];?>)<?php } ?>
 			</p>
 			<p style="text-indent:2.5cm;">
-				ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓ และ อื่น ๆ ที่เกี่ยวข้องทุกประการ
+				ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามพระราชกฤษฎีกาค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๒๖ และที่แก้ไขเพิ่มเติม ระเบียบกระทรวงการคลังว่าด้วยการเบิกค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๕๐ และที่แก้ไขเพิ่มเติม และอื่น ๆ ที่เกี่ยวข้องทุกประการ
 			</p>
 			<p style="text-indent:2.5cm;">
 				จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ

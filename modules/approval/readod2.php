@@ -153,7 +153,7 @@ $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 	เรียน ผู้อำนวยการ<?=WEB_TITLE;?>
 <BR>
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ข้าพเจ้า <?=$__app_req['name'];?>   
-ตำแหน่ง <?php  echo $__app_req['posit'];?>  สังกัด     <?=WEB_TITLE;?> พร้อมด้วย
+ตำแหน่ง <?php  echo $__app_req['posit'];?> พร้อมด้วย
 <?php 
 if ($__app_req['has_snap']) {
 	if ($__app_req['person_names'] !== '') {
@@ -201,7 +201,7 @@ $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
   <?=$arr['approval']['pahana'];?>    <?=$arr['approval']['tabain'];?><?=$arr['approval']['ao'];?>
 และมีความประสงค์    <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการจาก<?=$arr['approval']['praman'];?><?=$arr['approval']['ao2'];?>
 <BR>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓  และ อื่น ๆ ที่เกี่ยวข้องทุกประการ
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามพระราชกฤษฎีกาค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๒๖ และที่แก้ไขเพิ่มเติม ระเบียบกระทรวงการคลังว่าด้วยการเบิกค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๕๐ และที่แก้ไขเพิ่มเติม และอื่น ๆ ที่เกี่ยวข้องทุกประการ
 <BR>
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;จึงเรียนมาเพื่อโปรดพิจารณาอนุญาต
 </B>

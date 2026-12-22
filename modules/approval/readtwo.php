@@ -300,6 +300,7 @@ if ($op === 'approval_edit' && $action === 'edit') {
 .app-indent {
 	text-indent: 2.5cm;
 	text-align: justify;
+	text-justify: inter-character;
 	margin: 2mm 0;
 }
 .app-sign-img {
@@ -423,7 +424,16 @@ if ($op === 'approval_edit' && $action === 'edit') {
 				<div style="width: 50%;"><span class="app-label-lg">ที่</span>&nbsp;&nbsp;<?= $esc($web_addr_thai); ?></div>
 				<div style="width: 50%;"><span class="app-label-lg">วันที่</span>&nbsp;&nbsp;<?= $esc($post_dt_str); ?></div>
 			</div>
-			<div><span class="app-label-lg">เรื่อง</span>&nbsp;&nbsp;<?= $esc($arr_a['topic'] ?? '-'); ?></div>
+			<?php
+			$__veh_comp_two = ((string)($arr_a['money'] ?? '') === 'ขอเบิก' && function_exists('mo_approval_vehicle_compensation'))
+				? mo_approval_vehicle_compensation($arr_a['pahana'] ?? '', $arr_a['distance_km'] ?? '')
+				: null;
+			$__topic_two = (string)($arr_a['topic'] ?? '-');
+			if ($__veh_comp_two !== null && trim($__topic_two) === 'ขออนุมัติไปราชการ') {
+				$__topic_two = 'ขออนุมัติไปราชการและขอเบิกค่าชดเชยพาหนะส่วนตัว';
+			}
+			?>
+			<div><span class="app-label-lg">เรื่อง</span>&nbsp;&nbsp;<?= $esc($__topic_two); ?></div>
 			<div style="margin-top: 1mm;"><span class="app-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?></div>
 		</div>
 
@@ -434,7 +444,6 @@ if ($op === 'approval_edit' && $action === 'edit') {
 				<?php if (in_array((string)($__app_req['work'] ?? ''), array('2', '3'), true) || (string)($__app_req['working'] ?? '') === '12'): ?>
 					&nbsp;<?= $esc($__app_req['school'] ?? ''); ?>
 				<?php endif; ?>
-				&nbsp;สังกัด&nbsp;<?= $esc(WEB_TITLE); ?>
 				<?php if (!empty($companion_names)): ?>
 					&nbsp;พร้อมด้วย&nbsp;<?= $esc(implode(' ', $companion_names)); ?>
 				<?php endif; ?>
@@ -448,8 +457,11 @@ if ($op === 'approval_edit' && $action === 'edit') {
 				<?php if (trim((string)($arr_a['ao2'] ?? '')) !== ''): ?>
 					<?= trim((string)($arr_a['praman'] ?? '')) !== '' ? ' และ' : ' '; ?><?= $esc($arr_a['ao2']); ?>
 				<?php endif; ?>
+				<?php if (trim((string)($arr_a['depart_from'] ?? '')) !== ''): ?>&nbsp;โดยออกเดินทางจาก&nbsp;<?= $esc(thainumDigit((string)$arr_a['depart_from'])); ?><?php endif; ?>
+				<?php if (trim((string)($arr_a['distance_km'] ?? '')) !== ''): ?>&nbsp;เป็นระยะทางไปกลับ รวม&nbsp;<?= $esc(thainumDigit((string)$arr_a['distance_km'])); ?>&nbsp;กิโลเมตร<?php endif; ?>
+				<?php if ($__veh_comp_two !== null): ?>&nbsp;เป็นจำนวนเงิน&nbsp;<?= $esc($__veh_comp_two['amount_thai']); ?>&nbsp;บาท (<?= $esc($__veh_comp_two['text']); ?>)<?php endif; ?>
 			</p>
-			<p class="app-indent">ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามระเบียบกระทรวงการคลังว่าด้วยการเบิกจ่ายค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ.๒๕๖๓ และ อื่น ๆ ที่เกี่ยวข้องทุกประการ</p>
+			<p class="app-indent">ทั้งนี้ ข้าพเจ้าจะถือปฏิบัติตามพระราชกฤษฎีกาค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๒๖ และที่แก้ไขเพิ่มเติม ระเบียบกระทรวงการคลังว่าด้วยการเบิกค่าใช้จ่ายในการเดินทางไปราชการ พ.ศ. ๒๕๕๐ และที่แก้ไขเพิ่มเติม และอื่น ๆ ที่เกี่ยวข้องทุกประการ</p>
 			<p class="app-indent">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</p>
 		</div>
 

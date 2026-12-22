@@ -950,7 +950,7 @@ if (!function_exists('mo_render_saraban_tiles')) {
 			array('key' => 'tile_numbook',   'group' => 'numbook',   'href' => '?name=numbook&amp;file=addtabain&amp;op=numbook_add', 'label' => 'ออกเลขลำดับเอกสาร',           'svg' => '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>'),
 			array('key' => 'tile_calendar',  'group' => 'calendar',  'href' => '?name=calendar',                                    'label' => 'จองห้องประชุม',                 'svg' => '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/>'),
 			array('key' => 'tile_supper',    'group' => 'supper',    'href' => '?name=supper&amp;file=add&amp;op=supper_add',       'label' => 'บันทึกการนิเทศ',                'svg' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6"/>'),
-			array('key' => 'tile_car',       'group' => 'car',       'href' => '?name=car&amp;file=add&amp;op=car_add',             'label' => 'บันทึกจองรถยนต์',               'svg' => '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/>'),
+			array('key' => 'tile_car',       'group' => 'car',       'href' => '?name=car',                                         'label' => 'บันทึกจองรถยนต์',               'svg' => '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/>'),
 			array('key' => 'tile_calendars', 'group' => 'calendars', 'href' => '?name=calendars',                                   'label' => 'บันทึกปฏิทินผู้บริหาร',         'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/>'),
 			array('key' => 'tile_approval',  'group' => 'approval',  'href' => '?name=approval&amp;file=add&amp;op=approval_add',   'label' => 'เขียนขอไปราชการ',               'svg' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>'),
 			array('key' => 'tile_tkk6',      'group' => 'tkk6',      'href' => '?name=tkk6&amp;file=from&amp;op=tkk6_add',          'label' => 'ระบบขออนุญาตลา',                'svg' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 13.5l5 4M14.5 13.5l-5 4"/>'),
@@ -1399,7 +1399,6 @@ if ($__is_office_la) {
 <summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่วันลา (เจ้าหน้าที่สำนักงาน)</summary>
 <div class="mo-report-fold__body">
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=user&amp;file=user_la">&raquo; จัดการผู้ปฏิบัติงานแทน</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=calendarswork&amp;file=index&amp;person=<?=intval($arr['user']['id']);?>">&raquo; บัญชีลงเวลาปฏิบัติงาน</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkknola&amp;file=tabainnola&amp;op=tkknola_read">&raquo; ทะเบียนยกเลิกวันลา</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userkm1">&raquo; สถิติการลา ครั้งที่ 1</a></div>
@@ -1420,7 +1419,6 @@ if ($__is_school_la) {
 <summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่วันลา (ผู้บริหารสถานศึกษา)</summary>
 <div class="mo-report-fold__body">
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=user&amp;file=user_la&amp;mode=school">&raquo; จัดการผู้ปฏิบัติงานแทน (ผอ.สถานศึกษา)</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=leaveupsch">&raquo; ทะเบียนลา (ผู้บริหารสถานศึกษา)</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userschool1">&raquo; สถิติการลา ครั้งที่ 1 (ผอ.สถานศึกษา)</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=tkk6&amp;file=userschool2">&raquo; สถิติการลา ครั้งที่ 2 (ผอ.สถานศึกษา)</a></div>
@@ -1438,9 +1436,6 @@ if  ((($arr['user']['work']=='11') || ($arr['user']['rad']=='11')) AND ($arr['us
 <details class="mo-report-fold" open>
 <summary class="mo-report-fold__head">สำหรับเจ้าหน้าที่ (ไปราชการ)</summary>
 <div class="mo-report-fold__body">
-	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-2">
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=user&amp;file=user_approval">&raquo; จัดการผู้ปฏิบัติงานแทน</a></div>
-	</div>
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold" href="?name=approval&amp;file=tabainratschool&amp;op=approval_read">&raquo; ทะเบียนขอไปราชการโรงเรียน</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-danger" href="?name=approval&amp;file=report">&raquo; สถิติการไปราชการจำแนก</a></div>

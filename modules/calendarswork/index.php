@@ -17,11 +17,14 @@ if (!function_exists('mo_cw_sanitize_gps')) {
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
-$today_ymd = date('Y-m-d');
+$req_date_raw = trim((string)($_GET['date'] ?? ($_GET['dates'] ?? '')));
+$today_ymd = preg_match('/^\d{4}-\d{2}-\d{2}$/', $req_date_raw) ? $req_date_raw : date('Y-m-d');
+$today_ts  = strtotime($today_ymd) ?: time();
 $today_esc = mysql_real_escape_string($today_ymd);
 $thaiweek  = array('วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์');
 $thaimonth = array('มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม');
-$thai_today = $thaiweek[intval(date('w'))] . 'ที่ ' . intval(date('j')) . ' ' . $thaimonth[intval(date('n')) - 1] . ' พ.ศ. ' . (intval(date('Y')) + 543);
+$thai_today = $thaiweek[intval(date('w', $today_ts))] . 'ที่ ' . intval(date('j', $today_ts)) . ' ' . $thaimonth[intval(date('n', $today_ts)) - 1] . ' พ.ศ. ' . (intval(date('Y', $today_ts)) + 543);
+$person_q = intval($_GET['person'] ?? 0);
 
 $workgroups = array();
 $wg_rank = array();
@@ -151,39 +154,83 @@ foreach ($missing_rows as $__mr) {
 	$missing_wg_counts[$k] = ($missing_wg_counts[$k] ?? 0) + 1;
 }
 
-$cal_month = !empty($_GET['month']) ? $_GET['month'] : date('m');
-$cal_year  = !empty($_GET['year'])  ? $_GET['year']  : date('Y');
+$cal_month = !empty($_GET['month']) ? intval($_GET['month']) : intval(date('m', $today_ts));
+$cal_year  = !empty($_GET['year'])  ? intval($_GET['year'])  : intval(date('Y', $today_ts));
+$cal_ym_prefix = sprintf('%04d-%02d-', $cal_year, $cal_month);
+$cal_days_with_data = array();
+$res_cd = $db->select_query("SELECT DISTINCT TRIM(date_event) AS d FROM " . TB_CALENDARSWORK . " WHERE TRIM(date_event) LIKE '" . mysql_real_escape_string($cal_ym_prefix) . "%'");
+while ($res_cd && ($cdr = $db->fetch($res_cd))) {
+	$cal_days_with_data[(string)$cdr['d']] = true;
+}
+
+class MoCalendarsworkInline extends Mycalendarswork {
+	public $personId = 0;
+	public $selectedDate = '';
+	public $daysWithData = array();
+
+	function getcalendarsworkLink($month, $year) {
+		$q = '?name=' . _MNAME . '&file=' . _MFILE;
+		if ($this->personId > 0) $q .= '&person=' . $this->personId;
+		if ($this->selectedDate !== '') $q .= '&date=' . urlencode($this->selectedDate);
+		return $q . '&month=' . intval($month) . '&year=' . intval($year);
+	}
+
+	function getDateLink($day, $month, $year) {
+		$ymd = sprintf('%04d-%02d-%02d', intval($year), intval($month), intval($day));
+		$q = '?name=' . _MNAME . '&file=' . _MFILE;
+		if ($this->personId > 0) $q .= '&person=' . $this->personId;
+		$q .= '&date=' . $ymd . '&month=' . intval($month) . '&year=' . intval($year);
+		return array(
+			'link'     => $q,
+			'popup'    => false,
+			'active'   => ($ymd === $this->selectedDate),
+			'has_data' => !empty($this->daysWithData[$ymd]),
+		);
+	}
+}
 ?>
 <div class="container-xl py-3 px-2 px-md-3">
 <?php
+$hdrButtons = array(
+	array('label' => '🖨️ พิมพ์เอกสาร (A4)', 'href' => '?name=calendarswork&file=print&date=' . urlencode($today_ymd), 'class' => 'btn-primary'),
+	array('label' => '📊 Export Excel (วันนี้)', 'href' => 'export_attendance.php?mode=day&date=' . urlencode($today_ymd), 'class' => 'btn-success'),
+	array('label' => '📊 Export Excel (เดือนนี้)', 'href' => 'export_attendance.php?mode=month&ym=' . urlencode(substr($today_ymd, 0, 7)), 'class' => 'btn-outline-success'),
+	array('label' => 'บันทึกผู้ไม่ลงเวลา', 'href' => '?name=calendarswork&file=nowork', 'class' => 'btn-outline-primary'),
+);
+if ($today_ymd !== date('Y-m-d')) {
+	array_unshift($hdrButtons, array(
+		'label' => '📅 กลับวันนี้',
+		'href'  => '?name=calendarswork&file=index' . ($person_q > 0 ? '&person=' . $person_q : ''),
+		'class' => 'btn-outline-secondary',
+	));
+}
 mo_ui_page_header(
 	'บัญชีลงเวลาปฏิบัติราชการ',
-	$thai_today,
-	array(
-		array('label' => '🖨️ พิมพ์เอกสาร (A4)', 'href' => '?name=calendarswork&file=print&date=' . urlencode($today_ymd), 'class' => 'btn-primary'),
-		array('label' => '📊 Export Excel (วันนี้)', 'href' => 'export_attendance.php?mode=day&date=' . urlencode($today_ymd), 'class' => 'btn-success'),
-		array('label' => '📊 Export Excel (เดือนนี้)', 'href' => 'export_attendance.php?mode=month&ym=' . urlencode(date('Y-m')), 'class' => 'btn-outline-success'),
-		array('label' => 'บันทึกผู้ไม่ลงเวลา', 'href' => '?name=calendarswork&file=nowork', 'class' => 'btn-outline-primary'),
-	)
+	'',
+	$hdrButtons
 );
 ?>
 
 	<!-- ปฏิทินดูบัญชีย้อนหลังรายวัน -->
-	<div class="card shadow-sm border mb-4 mx-auto" style="max-width:760px;">
-		<div class="card-header bg-light fw-bold small text-center">ปฏิทินบัญชีลงเวลา (คลิกวันที่เพื่อดูย้อนหลัง)</div>
+	<div class="card shadow-sm border mb-3 mx-auto" style="max-width:760px;">
+		<div class="card-header bg-light fw-bold small text-center">ปฏิทินบัญชีลงเวลา (คลิกวันที่เพื่อแสดงข้อมูลด้านล่าง)</div>
 		<div class="card-body p-2 p-md-3 table-responsive d-flex justify-content-center">
 			<div class="mo-cal mx-auto">
 			<?php
-			$cal = new MyCalendarswork;
+			$cal = new MoCalendarsworkInline();
+			$cal->personId = $person_q;
+			$cal->selectedDate = $today_ymd;
+			$cal->daysWithData = $cal_days_with_data;
 			echo $cal->getmonthView($cal_month, $cal_year);
 			?>
 			</div>
 		</div>
 	</div>
+	<div class="text-center fw-semibold text-primary mb-3">📅 <?= mo_e($thai_today); ?></div>
 
-	<!-- ตารางที่ 1: ลงเวลา / มีสถานะปฏิบัติงานวันนี้ -->
+	<!-- ตารางที่ 1: ลงเวลา / มีสถานะปฏิบัติงาน -->
 	<?php
-	mo_ui_card_start('ลงเวลา / แจ้งสถานะแล้ววันนี้ (' . count($logged_rows) . ' รายการ)');
+	mo_ui_card_start('ลงเวลา / แจ้งสถานะแล้ว (' . count($logged_rows) . ' รายการ)');
 	if (empty($logged_rows)) {
 		mo_ui_empty('ยังไม่มีผู้ลงเวลาหรือแจ้งสถานะในวันนี้');
 	} else {
@@ -194,6 +241,7 @@ mo_ui_page_header(
 			array('label' => 'เวลาเข้า', 'class' => 'text-center'),
 			array('label' => 'เวลาออก', 'class' => 'text-center'),
 			'หมายเหตุ',
+			array('label' => 'จัดการ', 'class' => 'text-center', 'width' => '90'),
 		), 'table table-hover table-striped table-bordered align-middle mb-0 small');
 		$i = 1;
 		$last_lwg = null;
@@ -206,7 +254,7 @@ mo_ui_page_header(
 			if ($last_lwg !== $r_wgid) {
 				$last_lwg = $r_wgid;
 				$l_cnt = $logged_wg_counts[$r_wgid] ?? 0;
-				echo '<tr class="table-primary"><td colspan="6" class="fw-bold text-primary py-2 px-3">🏢 ' . mo_e($wg_n) . ' <span class="badge rounded-pill text-bg-light border text-secondary ms-1">' . number_format($l_cnt) . ' คน</span></td></tr>';
+				echo '<tr class="table-primary"><td colspan="7" class="fw-bold text-primary py-2 px-3">🏢 ' . mo_e($wg_n) . ' <span class="badge rounded-pill text-bg-light border text-secondary ms-1">' . number_format($l_cnt) . ' คน</span></td></tr>';
 			}
 			$bcls = 'text-bg-warning text-dark';
 			if (stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false) $bcls = 'text-bg-primary';
@@ -255,6 +303,13 @@ mo_ui_page_header(
 			<td class="text-center">
 				<?php if (!empty($notes_html)) { ?>
 					<div class="d-flex flex-wrap justify-content-center gap-1"><?=implode(' ', $notes_html);?></div>
+				<?php } else { ?>
+					<span class="text-muted">-</span>
+				<?php } ?>
+			</td>
+			<td class="text-center text-nowrap">
+				<?php if (!$is_virt && !empty($r['id'])) { ?>
+					<a href="?name=calendarswork&amp;file=edit&amp;id=<?= intval($r['id']); ?>" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold">แก้ไข</a>
 				<?php } else { ?>
 					<span class="text-muted">-</span>
 				<?php } ?>
