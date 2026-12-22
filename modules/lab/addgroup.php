@@ -1,3 +1,11 @@
+<?php
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+	$target = '?name=tkk2&file=addgroup&op=tkk2_add';
+	echo '<script>window.location.replace(' . json_encode($target) . ');</script>';
+	echo '<meta http-equiv="refresh" content="0;url=' . htmlspecialchars($target, ENT_QUOTES, 'UTF-8') . '">';
+	return;
+}
+?>
 <script language="JavaScript">
 //******************************************
 function checkregis() {

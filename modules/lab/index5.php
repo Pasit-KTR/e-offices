@@ -40,7 +40,7 @@ while($arr['tkk2'] = $db->fetch($res['tkk2']))
 			<tr>
    
      <td valign="top"><center><A HREF="popup.php?name=tkk2&file=addarea&op=tkk2_add" onClick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 900, objectHeight: 800} )" class="highslide"></center>
-	 <div align=center><b>เลขทะเบียนรับ : <?=$arr['tkk2']['idtabain'];?><BR>|<A HREF="?name=lab&file=addgroup&op=tkk2_add"><font color="#ff0000">ลงรับหนังสือลับ</FONT></a>|
+	 <div align=center><b>เลขทะเบียนรับ : <?=$arr['tkk2']['idtabain'];?><BR>|<A HREF="?name=tkk2&file=addgroup&op=tkk2_add"><font color="#ff0000">ลงรับหนังสือลับ</FONT></a>|
 	 </b></div>
 	 </td>
 </TR>

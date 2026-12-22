@@ -37,6 +37,43 @@ $db->closedb ();
 			<br>
 			&nbsp;&nbsp;ถึง : <?=WEB_AREA;?>
 			<br>
+			<?php
+			$__posted_raw = trim((string)($arr['tkk2']['posted'] ?? ''));
+			$__target_label = '';
+			if ($__posted_raw !== '') {
+				$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+				if (strpos($__posted_raw, 'WG:') === 0) {
+					$__twg = intval(substr($__posted_raw, 3));
+					if ($__twg > 0 && defined('TB_WORKING_CAT')) {
+						$__qwg = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id='{$__twg}' LIMIT 1");
+						$__rwg = $__qwg ? $db->fetch($__qwg) : false;
+						if (!empty($__rwg['category_name'])) $__target_label = (string)$__rwg['category_name'];
+					}
+				} elseif (ctype_digit($__posted_raw)) {
+					$__tuid = intval($__posted_raw);
+					$__qu = $db->select_query("SELECT category_name, working FROM " . TB_user . " WHERE id='{$__tuid}' LIMIT 1");
+					$__ru = $__qu ? $db->fetch($__qu) : false;
+					if ($__ru) {
+						$__wg_name = '';
+						$__uwg = intval($__ru['working'] ?? 0);
+						if ($__uwg > 0 && defined('TB_WORKING_CAT')) {
+							$__qwg = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id='{$__uwg}' LIMIT 1");
+							$__rwg = $__qwg ? $db->fetch($__qwg) : false;
+							$__wg_name = trim((string)($__rwg['category_name'] ?? ''));
+						}
+						$__uname = trim((string)($__ru['category_name'] ?? ''));
+						$__target_label = $__wg_name !== '' ? ($__wg_name . ($__uname !== '' ? ' (' . $__uname . ')' : '')) : $__uname;
+					}
+				} else {
+					$__target_label = $__posted_raw;
+				}
+				$db->closedb();
+			}
+			if ($__target_label !== '') {
+			?>
+			&nbsp;&nbsp;<B>นำส่งถึงกลุ่ม / ผู้รับ :</B> <?= htmlspecialchars($__target_label, ENT_QUOTES, 'UTF-8'); ?>
+			<br>
+			<?php } ?>
 			&nbsp;&nbsp;วันที่ส่ง :<?= ThaiTimeConvert($arr['tkk2']['post_date'],"2");?>
 			<br>
 	<?php 
