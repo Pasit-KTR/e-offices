@@ -467,7 +467,15 @@ class DocumentFormModel
 			if (empty($cols)) {
 				Database::execute("ALTER TABLE `" . TB_user . "` ADD COLUMN `driver_mgr` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
 			}
-			return Database::fetchAll("SELECT id, category_name FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20') ORDER BY id ASC");
+			$sortCols = Database::fetchAll("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_sort'");
+			if (empty($sortCols)) {
+				Database::execute("ALTER TABLE `" . TB_user . "` ADD COLUMN `driver_sort` INT NOT NULL DEFAULT 0 AFTER `driver_mgr`");
+			}
+			return Database::fetchAll(
+				"SELECT id, category_name FROM `" . TB_user . "` "
+				. "WHERE status='1' AND (driver_mgr='20' OR work='20') "
+				. "ORDER BY (CASE WHEN driver_sort > 0 THEN 0 ELSE 1 END) ASC, driver_sort ASC, id ASC"
+			);
 		} catch (\Throwable $e) {
 			return [];
 		}

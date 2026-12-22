@@ -14,10 +14,14 @@ if (!$is_car_officer) {
 	return;
 }
 
-// ตรวจสอบให้มีคอลัมน์ driver_mgr ใน web_user
+// ตรวจสอบให้มีคอลัมน์ driver_mgr และ driver_sort ใน web_user
 $chk_drv = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_mgr'");
 if (!$chk_drv || @mysql_num_rows($chk_drv) === 0) {
 	@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `driver_mgr` VARCHAR(5) NOT NULL DEFAULT '' AFTER `car`");
+}
+$chk_dsort = @mysql_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE 'driver_sort'");
+if (!$chk_dsort || @mysql_num_rows($chk_dsort) === 0) {
+	@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `driver_sort` INT NOT NULL DEFAULT 0 AFTER `driver_mgr`");
 }
 
 $mo_msg = '';
@@ -39,7 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				if (!$t_row) {
 					$mo_err = 'ไม่พบบัญชีบุคลากรที่เลือก หรือบัญชีถูกปิดการใช้งาน';
 				} else {
-					$ok = $db->update_db(TB_user, array('driver_mgr' => '20'), "id='{$uid}'");
+					$q_ms = $db->select_query("SELECT MAX(driver_sort) AS ms FROM `" . TB_user . "` WHERE status='1' AND (driver_mgr='20' OR work='20')");
+					$r_ms = $q_ms ? $db->fetch($q_ms) : null;
+					$next_sort = intval($r_ms['ms'] ?? 0) + 1;
+					$ok = $db->update_db(TB_user, array('driver_mgr' => '20', 'driver_sort' => $next_sort), "id='{$uid}'");
 					if ($ok) {
 						$tname = trim((string)($t_row['category_name'] ?? 'ID #' . $uid));
 						$mo_msg = 'แต่งตั้ง "' . $tname . '" เป็นพนักงานขับรถเรียบร้อยแล้ว';
@@ -55,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			if ($uid > 0) {
 				$q_t = $db->select_query("SELECT id, category_name, work FROM `" . TB_user . "` WHERE id='{$uid}' LIMIT 1");
 				$t_row = $q_t ? $db->fetch($q_t) : null;
-				$upd = array('driver_mgr' => '');
+				$upd = array('driver_mgr' => '', 'driver_sort' => 0);
 				if ($t_row && (string)($t_row['work'] ?? '') === '20') {
 					$upd['work'] = '1';
 				}
@@ -68,6 +75,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 					}
 				} else {
 					$mo_err = 'ไม่สามารถยกเลิกสิทธิ์ได้';
+				}
+			}
+		} elseif ($act === 'move') {
+			$dir = trim((string)($_POST['dir'] ?? ''));
+			if ($uid > 0 && ($dir === 'up' || $dir === 'down')) {
+				$q_all = $db->select_query(
+					"SELECT id FROM `" . TB_user . "` "
+					. "WHERE status='1' AND level > 1 AND (driver_mgr='20' OR work='20') "
+					. "ORDER BY (CASE WHEN driver_sort > 0 THEN 0 ELSE 1 END) ASC, driver_sort ASC, id ASC"
+				);
+				$all_ids = array();
+				while ($q_all && ($r = $db->fetch($q_all))) {
+					$all_ids[] = intval($r['id']);
+				}
+				$pos = array_search($uid, $all_ids, true);
+				if ($pos !== false) {
+					$swap_pos = ($dir === 'up') ? ($pos - 1) : ($pos + 1);
+					if ($swap_pos >= 0 && $swap_pos < count($all_ids)) {
+						$tmp = $all_ids[$pos];
+						$all_ids[$pos] = $all_ids[$swap_pos];
+						$all_ids[$swap_pos] = $tmp;
+						foreach ($all_ids as $idx => $did_item) {
+							$db->update_db(TB_user, array('driver_sort' => $idx + 1), "id='{$did_item}'");
+						}
+						$mo_msg = 'ปรับลำดับรายชื่อพนักงานขับรถเรียบร้อยแล้ว';
+					}
 				}
 			}
 		}
@@ -84,18 +117,28 @@ if (defined('TB_WORKING_CAT')) {
 	}
 }
 
-// โหลดบุคลากรและแยกพนักงานขับรถ
+// โหลดบุคลากรทั้งหมด (สำหรับ dropdown แต่งตั้งเพิ่มเติม)
 $ord = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
 $all_staff = array();
-$drivers = array();
 $driver_ids = array();
 $q_st = $db->select_query("SELECT id, category_name, posit, working, work, driver_mgr, tel FROM `" . TB_user . "` WHERE status='1' AND level > 1 ORDER BY working ASC, {$ord}");
 while ($q_st && ($u = $db->fetch($q_st))) {
 	$all_staff[] = $u;
 	if ((string)($u['driver_mgr'] ?? '') === '20' || (string)($u['work'] ?? '') === '20') {
-		$drivers[] = $u;
 		$driver_ids[intval($u['id'])] = true;
 	}
+}
+
+// โหลดรายชื่อพนักงานขับรถเรียงตามลำดับที่จัดไว้ (driver_sort)
+$drivers = array();
+$q_drv = $db->select_query(
+	"SELECT id, category_name, posit, working, work, driver_mgr, driver_sort, tel "
+	. "FROM `" . TB_user . "` "
+	. "WHERE status='1' AND level > 1 AND (driver_mgr='20' OR work='20') "
+	. "ORDER BY (CASE WHEN driver_sort > 0 THEN 0 ELSE 1 END) ASC, driver_sort ASC, id ASC"
+);
+while ($q_drv && ($du = $db->fetch($q_drv))) {
+	$drivers[] = $du;
 }
 $db->closedb();
 $mo_token = mo_form_token_new('car_manage_drivers');
@@ -165,14 +208,15 @@ $mo_token = mo_form_token_new('car_manage_drivers');
 						<th>ตำแหน่ง</th>
 						<th>กลุ่มงาน</th>
 						<th class="text-center" style="width:120px;">โทรศัพท์</th>
+						<th class="text-center" style="width:90px;">ลำดับ</th>
 						<th class="text-center" style="width:110px;">จัดการ</th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if (empty($drivers)): ?>
-						<tr><td colspan="6" class="text-center text-muted py-4">ยังไม่ได้แต่งตั้งพนักงานขับรถ</td></tr>
+						<tr><td colspan="7" class="text-center text-muted py-4">ยังไม่ได้แต่งตั้งพนักงานขับรถ</td></tr>
 					<?php else: ?>
-						<?php foreach ($drivers as $i => $d):
+						<?php $drv_total = count($drivers); foreach ($drivers as $i => $d):
 							$did = intval($d['id']);
 							$dname = trim((string)($d['category_name'] ?? '-'));
 							$dwg = $workgroups[intval($d['working'] ?? 0)] ?? '-';
@@ -183,6 +227,22 @@ $mo_token = mo_form_token_new('car_manage_drivers');
 							<td><?= htmlspecialchars(trim((string)($d['posit'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td><?= htmlspecialchars($dwg, ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center"><?= htmlspecialchars(trim((string)($d['tel'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
+							<td class="text-center text-nowrap">
+								<form method="post" action="?name=car&amp;file=manage_drivers" class="d-inline">
+									<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
+									<input type="hidden" name="act" value="move">
+									<input type="hidden" name="driver_id" value="<?= $did; ?>">
+									<input type="hidden" name="dir" value="up">
+									<button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-1" title="เลื่อนขึ้น"<?= $i === 0 ? ' disabled' : ''; ?>>▲</button>
+								</form>
+								<form method="post" action="?name=car&amp;file=manage_drivers" class="d-inline">
+									<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
+									<input type="hidden" name="act" value="move">
+									<input type="hidden" name="driver_id" value="<?= $did; ?>">
+									<input type="hidden" name="dir" value="down">
+									<button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-1" title="เลื่อนลง"<?= $i === $drv_total - 1 ? ' disabled' : ''; ?>>▼</button>
+								</form>
+							</td>
 							<td class="text-center">
 								<form method="post" action="?name=car&amp;file=manage_drivers" onsubmit="return confirm('ยืนยันยกเลิกการแต่งตั้งพนักงานขับรถของ <?= htmlspecialchars($dname, ENT_QUOTES, 'UTF-8'); ?> ?');">
 									<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
