@@ -26,11 +26,13 @@ if ($__logout_u !== '') {
 session_unset();
 session_destroy();
 
-if (($_GET['reason'] ?? '') === 'idle') {
+$__logout_reason = (string)($_GET['reason'] ?? '');
+if ($__logout_reason === 'idle' || $__logout_reason === 'new_year') {
+	$__exp_val = ($__logout_reason === 'new_year') ? 'new_year' : '1';
 	if (!headers_sent()) {
-		header('Location: index.php?expired=1');
+		header('Location: index.php?expired=' . $__exp_val);
 	} else {
-		echo "<script language='javascript'>window.top.location.replace('index.php?expired=1');</script>";
+		echo "<script language='javascript'>window.top.location.replace('index.php?expired=" . $__exp_val . "');</script>";
 	}
 	exit();
 }

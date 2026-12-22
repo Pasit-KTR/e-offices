@@ -22,10 +22,11 @@ use App\Core\Security;
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form method="get" action="index.php" class="row g-2 align-items-center">
+			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="kamsang">
 				<input type="hidden" name="file" value="tabainkamsang">
 				<input type="hidden" name="op" value="kamsang_read">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto">
 					<label for="mo-s-ks" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเลขที่คำสั่ง / เรื่อง / กลุ่มงาน</label>
 				</div>

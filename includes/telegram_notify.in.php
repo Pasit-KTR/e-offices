@@ -102,6 +102,9 @@ function mo_tg_notify_make_url($query = '') {
 	$base = mo_tg_notify_base_url();
 	if ($base === '') return '';
 	$q = ltrim((string)$query, '?');
+	if ($q !== '' && defined('MO_ACTIVE_YEAR') && MO_ACTIVE_YEAR !== '' && !preg_match('/(?:^|&)yr=/i', $q)) {
+		$q = rtrim($q, '&') . '&yr=' . rawurlencode((string)MO_ACTIVE_YEAR);
+	}
 	return $q === '' ? ($base . '/index.php') : ($base . '/index.php?' . $q);
 }
 

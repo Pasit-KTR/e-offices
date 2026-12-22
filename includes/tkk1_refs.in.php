@@ -62,12 +62,13 @@ function mo_tkk1_ref_popup_url($ref_type, $doc_id) {
 	$did = intval($doc_id);
 	if ($did <= 0) return '';
 	$t = strtolower(trim((string)$ref_type));
-	if ($t === 'tkk2') return 'popup.php?name=tkk2&file=readtkk2&id=' . $did;
-	if ($t === 'tkk4') return 'popup.php?name=tkk4&file=readtkk4&id=' . $did;
-	if ($t === 'tkk3') return 'popup.php?name=tkk3&file=readtkk3&id=' . $did;
-	if ($t === 'tkk1') return 'popup2.php?name=tkk1&file=readtkk1&id=' . $did;
-	if ($t === 'kamsang') return 'popup.php?name=kamsang&file=readkamsang&id=' . $did;
-	if ($t === 'publish') return 'index.php?name=publish&file=readpublish&id=' . $did;
+	$yr_qs = (defined('MO_ACTIVE_YEAR') && MO_ACTIVE_YEAR !== '') ? ('&yr=' . rawurlencode((string)MO_ACTIVE_YEAR)) : '';
+	if ($t === 'tkk2') return 'popup.php?name=tkk2&file=readtkk2&id=' . $did . $yr_qs;
+	if ($t === 'tkk4') return 'popup.php?name=tkk4&file=readtkk4&id=' . $did . $yr_qs;
+	if ($t === 'tkk3') return 'popup.php?name=tkk3&file=readtkk3&id=' . $did . $yr_qs;
+	if ($t === 'tkk1') return 'popup2.php?name=tkk1&file=readtkk1&id=' . $did . $yr_qs;
+	if ($t === 'kamsang') return 'popup.php?name=kamsang&file=readkamsang&id=' . $did . $yr_qs;
+	if ($t === 'publish') return 'index.php?name=publish&file=readpublish&id=' . $did . $yr_qs;
 	return '';
 }
 

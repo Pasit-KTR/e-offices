@@ -87,12 +87,13 @@ $clear_url = '?name=lab&file=tabain' . $__scope_qs;
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">
+			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="lab">
 				<input type="hidden" name="file" value="tabain">
 				<?php if ($__scope === 'person' || $__scope === 'group' || $__scope === 'pending'): ?>
 					<input type="hidden" name="scope" value="<?= htmlspecialchars($__scope, ENT_QUOTES, 'UTF-8') ?>">
 				<?php endif; ?>
+				<?php include dirname(__DIR__, 2) . '/app/Views/partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto">
 					<label for="mo-s-lab" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเลขหนังสือ / เรื่อง</label>
 				</div>

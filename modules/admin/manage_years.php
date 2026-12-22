@@ -3,6 +3,7 @@ CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 mo_require_admin_pin(2); // ต้องผ่าน Admin PIN ระดับ 2 (จัดการฐานข้อมูล)
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/schema_upgrader.in.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/sql_importer.in.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/year_rollover.in.php');
 
 $mo_msg = '';
 $mo_err = '';
@@ -11,6 +12,7 @@ $mo_schema_report = null;
 $cfg = mo_years_load_config();
 $years = $cfg['years'];
 $latest_year = $cfg['latest_year'];
+$auto_rollover = !empty($cfg['auto_rollover']);
 
 // ตารางเอกสารรายปีที่จะล้างเมื่อกดปุ่ม "ล้างข้อมูลสำหรับขึ้นปีใหม่" (เก็บผู้ใช้/โรงเรียน/หมวดหมู่ไว้ครบ)
 $mo_new_year_wipe_tables = array(
@@ -46,8 +48,106 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 	} else {
 		$act = (string)$_POST['mo_year_action'];
 
-		// 1) สลับโหมดดูอย่างเดียว / เปิดแก้ไข
-		if ($act === 'toggle_readonly') {
+		if ($act === 'toggle_auto_rollover') {
+			$new_ar = !$auto_rollover;
+			if (mo_years_save_config($years, $latest_year, $new_ar)) {
+				$GLOBALS['MO_AUTO_ROLLOVER'] = $new_ar;
+				$auto_rollover = $new_ar;
+				$mo_msg = $new_ar
+					? 'เปิดใช้งานระบบสลับปีอัตโนมัติ (Auto-Rollover) เรียบร้อยแล้ว'
+					: 'ปิดระบบสลับปีอัตโนมัติแล้ว (แอดมินต้องมากดตั้งปีปัจจุบันเองเมื่อขึ้นปีใหม่)';
+			} else {
+				$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+			}
+		}
+
+		// สลับการโชว์/ไม่โชว์งานค้างหน้าแรกของแต่ละปี พ.ศ.
+		elseif ($act === 'toggle_show_pending') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการตั้งค่าการแสดงงานค้าง';
+			} else {
+				$cur_sp = array_key_exists('show_pending', $years[$target_yr]) ? !empty($years[$target_yr]['show_pending']) : true;
+				$years[$target_yr]['show_pending'] = !$cur_sp;
+				if (mo_years_save_config($years, $latest_year)) {
+					$GLOBALS['MO_YEARS'] = $years;
+					if (function_exists('mo_sec_audit_log')) {
+						$sp_lbl = $years[$target_yr]['show_pending'] ? 'โชว์งานค้างหน้าแรก' : 'ไม่โชว์งานค้างหน้าแรก';
+						mo_sec_audit_log('toggle_year_show_pending', (string)($_SESSION['admin_user'] ?? 'admin'), "ตั้งค่าปี พ.ศ. {$target_yr}: {$sp_lbl}", 'admin');
+					}
+					$mo_msg = $years[$target_yr]['show_pending']
+						? "เปิดให้โชว์งานค้างหน้าแรกของปี พ.ศ. {$target_yr} เรียบร้อยแล้ว"
+						: "ตั้งค่าเป็นไม่โชว์งานค้างหน้าแรกของปี พ.ศ. {$target_yr} เรียบร้อยแล้ว (ยังเปิดดูรายงานย้อนหลังได้ปกติ)";
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// ตั้งค่าด่วนการแสดงงานค้างหน้าแรกสำหรับปีเก่าทั้งหมด
+		elseif ($act === 'pending_preset') {
+			$preset = trim((string)($_POST['preset'] ?? ''));
+			$prev_one = (string)(intval($latest_year) - 1);
+			if (!in_array($preset, array('prev_one', 'all_on', 'all_off'), true)) {
+				$mo_err = 'รูปแบบคำสั่งตั้งค่าด่วนไม่ถูกต้อง';
+			} else {
+				foreach ($years as $yk => $yinfo) {
+					$yk_str = (string)$yk;
+					if (function_exists('mo_is_future_year') && mo_is_future_year($yk_str, $latest_year)) {
+						continue;
+					}
+					if ($yk_str === (string)$latest_year) {
+						$years[$yk]['show_pending'] = true;
+					} elseif ($preset === 'prev_one') {
+						$years[$yk]['show_pending'] = ($yk_str === $prev_one);
+					} elseif ($preset === 'all_on') {
+						$years[$yk]['show_pending'] = true;
+					} elseif ($preset === 'all_off') {
+						$years[$yk]['show_pending'] = false;
+					}
+				}
+				if (mo_years_save_config($years, $latest_year)) {
+					$GLOBALS['MO_YEARS'] = $years;
+					if (function_exists('mo_sec_audit_log')) {
+						mo_sec_audit_log('pending_preset', (string)($_SESSION['admin_user'] ?? 'admin'), "ตั้งค่าด่วนปีงานค้างหน้าแรก: {$preset}", 'admin');
+					}
+					if ($preset === 'prev_one') {
+						$mo_msg = "ตั้งค่าให้โชว์งานค้างหน้าแรกเฉพาะปีก่อนหน้าล่าสุด (พ.ศ. {$prev_one}) เรียบร้อยแล้ว (ปีเก่ากว่านี้จะซ่อนจากกล่องงานค้างหน้าแรก)";
+					} elseif ($preset === 'all_on') {
+						$mo_msg = 'เปิดให้โชว์งานค้างหน้าแรกสำหรับทุกปีเก่าเรียบร้อยแล้ว';
+					} else {
+						$mo_msg = 'ปิดการโชว์งานค้างหน้าแรกของปีเก่าทั้งหมดเรียบร้อยแล้ว (แสดงเฉพาะปีปัจจุบัน)';
+					}
+				} else {
+					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
+				}
+			}
+		}
+
+		// เตรียมฐานข้อมูลปีใหม่ล่วงหน้า (โคลนโครงสร้าง + ข้อมูลตั้งต้นจากปีปัจจุบัน)
+		elseif ($act === 'prepare_future_year') {
+			$target_yr = trim((string)($_POST['target_year'] ?? ''));
+			if (!isset($years[$target_yr])) {
+				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการเตรียมฐานข้อมูล';
+			} elseif ($target_yr === $latest_year) {
+				$mo_err = 'ปีที่เลือกเป็นปีหลักปัจจุบันอยู่แล้ว';
+			} else {
+				$wipe_leave = !empty($_POST['wipe_leave']);
+				$cres = mo_clone_year_database($latest_year, $target_yr, array('wipe_leave' => $wipe_leave));
+				if (!empty($cres['ok'])) {
+					if (function_exists('mo_sec_audit_log')) {
+						mo_sec_audit_log('prepare_future_year', (string)($_SESSION['admin_user'] ?? 'admin'), "เตรียมฐานข้อมูลปี พ.ศ. {$target_yr} จาก {$latest_year} ({$cres['tables']} ตาราง, {$cres['rows']} แถว)", 'admin');
+					}
+					$mo_msg = "เตรียมฐานข้อมูลปี พ.ศ. {$target_yr} จากปี {$latest_year} เรียบร้อยแล้ว! (สร้าง {$cres['tables']} ตาราง, คัดลอกข้อมูลตั้งต้น {$cres['rows']} แถว, สร้างโฟลเดอร์ไฟล์แนบพร้อมใช้งาน)"
+						. ($cres['error'] !== '' ? ' · หมายเหตุ: ' . $cres['error'] : '');
+				} else {
+					$mo_err = 'เตรียมฐานข้อมูลไม่สำเร็จ: ' . ($cres['error'] ?? 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ');
+				}
+			}
+		}
+
+		// 1) สลับโหมดดูอย่างเดียว / เปิดแก้ไข (คงไว้เพื่อ backward-compat)
+		elseif ($act === 'toggle_readonly') {
 			$target_yr = trim((string)($_POST['target_year'] ?? ''));
 			if (!isset($years[$target_yr])) {
 				$mo_err = 'ไม่พบปี พ.ศ. ที่ต้องการแก้ไข';
@@ -130,8 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 			} else {
 				$latest_year = $target_yr;
 				if (mo_years_save_config($years, $latest_year)) {
-					$_SESSION['mo_active_year'] = $latest_year;
-					$mo_msg = "ตั้งปี พ.ศ. {$target_yr} เป็นปีปัจจุบัน (ฐานข้อมูลหลักสำหรับ Login) เรียบร้อยแล้ว";
+					$mo_msg = "ตั้งปี พ.ศ. {$target_yr} เป็นปีปัจจุบัน (ฐานข้อมูลหลักสำหรับ Login และสร้างเอกสารใหม่) เรียบร้อยแล้ว";
 				} else {
 					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
 				}
@@ -150,9 +249,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 				$old_dir = $years[$target_yr]['data_dir'];
 				unset($years[$target_yr]);
 				if (mo_years_save_config($years, $latest_year)) {
-					if (isset($_SESSION['mo_active_year']) && (string)$_SESSION['mo_active_year'] === $target_yr) {
-						$_SESSION['mo_active_year'] = $latest_year;
-					}
 					$mo_msg = "นำปี พ.ศ. {$target_yr} ออกจากรายการแล้ว (ฐานข้อมูล {$old_db} และโฟลเดอร์ {$old_dir} ยังไม่ได้ถูกลบ)";
 				} else {
 					$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
@@ -218,22 +314,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 					}
 				}
 				if ($mo_err === '') {
-					if (!$is_edit && $lock_old) {
-						foreach ($years as $yk => $_) $years[$yk]['readonly'] = true;
-					}
+					$keep_sp = !empty($_POST['has_show_pending_field'])
+						? !empty($_POST['show_pending'])
+						: ($is_edit && isset($years[$yr]) && array_key_exists('show_pending', $years[$yr]) ? !empty($years[$yr]['show_pending']) : true);
 					$years[$yr] = array(
 						'db'            => $db_name,
 						'db_user'       => $db_user,
 						'db_pass'       => $db_pass,
 						'data_dir'      => $data_dir,
 						'external_path' => $external_path,
-						'readonly'      => ($is_edit && isset($years[$yr])) ? !empty($years[$yr]['readonly']) : false,
+						'readonly'      => false,
+						'show_pending'  => $keep_sp,
 						'color'         => $new_color,
 					);
 					if ($set_lat) $latest_year = $yr;
 					if (mo_years_save_config($years, $latest_year)) {
 						$GLOBALS['MO_YEARS'] = $years;
-						if ($set_lat) $_SESSION['mo_active_year'] = $yr;
 						$mo_msg = ($is_edit ? "อัปเดตการเชื่อมต่อปี พ.ศ. {$yr}" : "เพิ่มปี พ.ศ. {$yr} เข้าระบบ") . " เรียบร้อยแล้ว (ฐานข้อมูล: {$db_name}, โฟลเดอร์: {$data_dir})" . $symlink_note;
 					} else {
 						$mo_err = 'ไม่สามารถบันทึกไฟล์ includes/years_config.json ได้';
@@ -429,6 +525,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 	$cfg = mo_years_load_config();
 	$years = $cfg['years'];
 	$latest_year = $cfg['latest_year'];
+	$auto_rollover = !empty($cfg['auto_rollover']);
 }
 
 $mo_token = mo_form_token_new('manage_years');
@@ -446,7 +543,7 @@ $edit_cfg = ($edit_yr !== '' && isset($years[$edit_yr])) ? $years[$edit_yr] : nu
 <?php
 mo_ui_page_header(
 	'จัดการปี พ.ศ. (Multi-Year) & เชื่อมต่อฐานข้อมูล',
-	'ปีที่กำลังใช้งาน: พ.ศ. ' . MO_ACTIVE_YEAR . ' (' . DB_NAME . ' / ' . DATA_DIR . '/) · ปีหลักสำหรับ Login: พ.ศ. ' . $latest_year,
+	'โหมดใช้งานข้ามปีแบบไร้รอยต่อ · ปีหลักปัจจุบัน: พ.ศ. ' . $latest_year . ' (' . DB_NAME . ' / ' . DATA_DIR . '/)',
 	array(
 		array('label' => '← กลับหน้าจัดการระบบ', 'href' => 'index.php?name=admin&file=main', 'class' => 'btn-outline-secondary'),
 		array('label' => '📁 จัดการ / Mount โฟลเดอร์รายปี', 'href' => 'index.php?name=admin&file=data_subfolders', 'class' => 'btn-outline-primary'),
@@ -454,6 +551,31 @@ mo_ui_page_header(
 );
 mo_ui_alert($mo_msg, 'success');
 mo_ui_alert($mo_err, 'danger');
+?>
+
+<div class="card border-0 shadow-sm mb-3">
+	<div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+		<div>
+			<div class="fw-bold text-dark">🔄 ระบบสลับปีอัตโนมัติ (Auto-Rollover) &amp; การซ่อนปีอนาคต</div>
+			<div class="small text-muted">
+				สามารถสร้างฐานข้อมูลเปล่า (0 ตาราง) ล่วงหน้า 1–10 ปีมารอไว้ได้ โดยปีที่ยังไม่ถึงวันที่ 1 ม.ค. ของปีนั้นจะถูก <strong>ซ่อนจากผู้ใช้ทั่วไปอัตโนมัติ</strong>
+				และเมื่อถึงปี พ.ศ. ใหม่ ระบบจะโคลนโครงสร้าง + ข้อมูลตั้งต้นจากปีปัจจุบันพร้อมสลับใช้งานทันที
+			</div>
+		</div>
+		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0 d-flex align-items-center gap-2">
+			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+			<input type="hidden" name="mo_year_action" value="toggle_auto_rollover">
+			<span class="badge <?=$auto_rollover ? 'text-bg-success' : 'text-bg-secondary';?>">
+				<?=$auto_rollover ? 'เปิดอัตโนมัติอยู่' : 'ปิดอยู่';?>
+			</span>
+			<button type="submit" class="btn btn-sm <?=$auto_rollover ? 'btn-outline-secondary' : 'btn-primary';?> fw-semibold">
+				<?=$auto_rollover ? 'ปิดสลับปีอัตโนมัติ' : 'เปิดสลับปีอัตโนมัติ';?>
+			</button>
+		</form>
+	</div>
+</div>
+
+<?php
 
 if (!empty($mo_schema_report) && !empty($mo_schema_report['plan']['needs_attention'])) {
 	$sr_yr = $mo_schema_report['year'];
@@ -588,30 +710,80 @@ if (!empty($mo_schema_report) && !empty($mo_schema_report['plan']['needs_attenti
 <?php }
 
 mo_ui_card_start('รายการปี พ.ศ. ที่มีในระบบ (' . count($years) . ' ปี)');
+$__past_shown = array();
+$__past_hidden = array();
+foreach ($years as $__yk => $__ycfg) {
+	$__yk_s = (string)$__yk;
+	if ($__yk_s === (string)$latest_year) continue;
+	if (function_exists('mo_is_future_year') && mo_is_future_year($__yk_s, $latest_year)) continue;
+	if (function_exists('mo_year_shows_pending') && mo_year_shows_pending($__yk_s, $years)) {
+		$__past_shown[] = $__yk_s;
+	} else {
+		$__past_hidden[] = $__yk_s;
+	}
+}
+$__prev_one_yr = (string)(intval($latest_year) - 1);
+?>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 mb-3 rounded border bg-light">
+	<div class="small">
+		<strong>📋 การแสดง "งานค้างหน้าแรก" (ปีเก่า):</strong>
+		<?php if (!empty($__past_shown)) { ?>
+			<span class="badge text-bg-success ms-1">โชว์อยู่: พ.ศ. <?=mo_e(implode(', ', $__past_shown));?></span>
+		<?php } else { ?>
+			<span class="badge text-bg-secondary ms-1">ปิดโชว์งานค้างปีเก่าทั้งหมด</span>
+		<?php } ?>
+		<?php if (!empty($__past_hidden)) { ?>
+			<span class="badge text-bg-light text-dark border ms-1">ไม่โชว์: พ.ศ. <?=mo_e(implode(', ', $__past_hidden));?></span>
+		<?php } ?>
+		<div class="text-muted mt-1" style="font-size:0.78rem;">ปีที่ตั้งเป็น <strong>ไม่โชว์งานค้าง</strong> จะถูกซ่อนจากกล่อง "เอกสารรอดำเนินการ" หน้าแรกและข้ามการคิวรีเพื่อให้หน้าแรกเร็วขึ้น (ยังเปิดดูรายงานย้อนหลังได้ปกติ)</div>
+	</div>
+	<div class="d-flex flex-wrap gap-1">
+		<?php if (isset($years[$__prev_one_yr])) { ?>
+		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+			<input type="hidden" name="mo_year_action" value="pending_preset">
+			<input type="hidden" name="preset" value="prev_one">
+			<button type="submit" class="btn btn-outline-primary btn-sm">โชว์เฉพาะปี <?=mo_e($__prev_one_yr);?></button>
+		</form>
+		<?php } ?>
+		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+			<input type="hidden" name="mo_year_action" value="pending_preset">
+			<input type="hidden" name="preset" value="all_on">
+			<button type="submit" class="btn btn-outline-success btn-sm">โชว์ทุกปีเก่า</button>
+		</form>
+		<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+			<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+			<input type="hidden" name="mo_year_action" value="pending_preset">
+			<input type="hidden" name="preset" value="all_off">
+			<button type="submit" class="btn btn-outline-secondary btn-sm">ซ่อนปีเก่าทั้งหมด</button>
+		</form>
+	</div>
+</div>
+<?php
 mo_ui_table_start(array(
 	array('label' => 'ปี พ.ศ.', 'class' => 'text-center'),
 	'สีธีมประจำปี',
 	'ฐานข้อมูล / ผู้ใช้ DB',
 	'โฟลเดอร์ไฟล์แนบ',
-	array('label' => 'สถานะการเขียน', 'class' => 'text-center'),
+	array('label' => 'สถานะระบบปี', 'class' => 'text-center'),
 	array('label' => 'จัดการ', 'class' => 'text-center'),
 ));
 foreach ($years as $yr => $ycfg) {
-	$rc_chk = mo_my_connect_year_db($ycfg['db'], $ycfg['db_user'] ?? '', $ycfg['db_pass'] ?? '');
-	$db_ok = !empty($rc_chk['ok']);
-	if ($db_ok) @mysqli_close($rc_chk['conn']);
+	$tbl_cnt = mo_year_db_table_count($ycfg);
+	$db_ok = ($tbl_cnt >= 0);
 	$dir_ok = is_dir(dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . $ycfg['data_dir']);
 	$is_latest = ((string)$yr === (string)$latest_year);
-	$is_active = ((string)$yr === (string)MO_ACTIVE_YEAR);
+	$is_future = function_exists('mo_is_future_year') && mo_is_future_year($yr, $latest_year);
 	$y_color = mo_year_sanitize_color(isset($ycfg['color']) ? $ycfg['color'] : '', $yr);
 	$y_user_lbl = !empty($ycfg['db_user']) ? $ycfg['db_user'] : (DB_USERNAME . ' (ค่ากลาง)');
 ?>
-	<tr class="<?=$is_active ? 'table-primary' : '';?>">
+	<tr class="<?=$is_latest ? 'table-primary' : ($is_future ? 'table-light' : '');?>">
 		<td class="text-center">
 			<div class="fw-bold fs-6">พ.ศ. <?=mo_e($yr);?></div>
 			<div class="d-flex flex-wrap justify-content-center gap-1 mt-1">
-				<?php if ($is_latest) echo mo_ui_badge('ปีหลัก Login', 'primary'); ?>
-				<?php if ($is_active) echo mo_ui_badge('กำลังดูอยู่', 'success'); ?>
+				<?php if ($is_latest) echo mo_ui_badge('ปีหลักปัจจุบัน', 'primary'); ?>
+				<?php if ($is_future) echo mo_ui_badge('ปีอนาคต', 'secondary'); ?>
 			</div>
 		</td>
 		<td>
@@ -627,7 +799,15 @@ foreach ($years as $yr => $ycfg) {
 		<td>
 			<div class="fw-semibold font-monospace"><?=mo_e($ycfg['db']);?></div>
 			<div class="small text-muted">User: <code><?=mo_e($y_user_lbl);?></code></div>
-			<div class="mt-1"><?=$db_ok ? mo_ui_badge('เชื่อมต่อได้ปกติ', 'success') : mo_ui_badge('เชื่อมต่อไม่ได้', 'danger');?></div>
+			<div class="mt-1">
+				<?php if (!$db_ok) { ?>
+					<?=mo_ui_badge('เชื่อมต่อไม่ได้', 'danger');?>
+				<?php } elseif ($tbl_cnt === 0) { ?>
+					<?=mo_ui_badge('เชื่อมต่อได้ · ฐานข้อมูลเปล่า (0 ตาราง)', 'warning');?>
+				<?php } else { ?>
+					<?=mo_ui_badge('เชื่อมต่อได้ปกติ (' . $tbl_cnt . ' ตาราง)', 'success');?>
+				<?php } ?>
+			</div>
 		</td>
 		<td>
 			<div class="fw-semibold font-monospace"><?=mo_e($ycfg['data_dir']);?>/</div>
@@ -637,23 +817,56 @@ foreach ($years as $yr => $ycfg) {
 			<div class="mt-1"><?=$dir_ok ? mo_ui_badge('พบโฟลเดอร์', 'success') : mo_ui_badge('ยังไม่พบโฟลเดอร์', 'warning');?></div>
 		</td>
 		<td class="text-center">
-			<?=!empty($ycfg['readonly']) ? mo_ui_badge('ดูอย่างเดียว', 'warning') : mo_ui_badge('เปิดบันทึกได้', 'success');?>
+			<?php if ($is_future) { ?>
+				<div class="d-flex flex-column align-items-center gap-1">
+					<?=mo_ui_badge('🔒 ซ่อนจากผู้ใช้ทั่วไป (ยังไม่ถึงปี)', 'secondary');?>
+					<span class="text-muted" style="font-size:0.75rem;">
+						<?=$tbl_cnt === 0 ? 'รอโคลนอัตโนมัติ 1 ม.ค. ' . mo_e($yr) : 'เตรียมฐานข้อมูลแล้ว · รอ 1 ม.ค. ' . mo_e($yr);?>
+					</span>
+				</div>
+			<?php } elseif ($is_latest) { ?>
+				<div class="d-flex flex-column align-items-center gap-1">
+					<?=mo_ui_badge('ปีปัจจุบัน (บันทึกใหม่)', 'success');?>
+					<span class="text-muted" style="font-size:0.74rem;">แสดงงานค้างปีปัจจุบันอัตโนมัติ</span>
+				</div>
+			<?php } else {
+				$show_pending = function_exists('mo_year_shows_pending') ? mo_year_shows_pending($yr, $years) : true;
+			?>
+				<div class="d-flex flex-column align-items-center gap-1">
+					<?php if ($show_pending) { ?>
+						<?=mo_ui_badge('📋 โชว์งานค้าง', 'success');?>
+					<?php } else { ?>
+						<?=mo_ui_badge('🙈 ไม่โชว์งานค้าง', 'secondary');?>
+					<?php } ?>
+					<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
+						<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
+						<input type="hidden" name="mo_year_action" value="toggle_show_pending">
+						<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
+						<button type="submit" class="btn btn-sm py-0 px-2 <?=$show_pending ? 'btn-outline-secondary' : 'btn-outline-primary';?>" style="font-size:0.76rem;white-space:nowrap;">
+							<?=$show_pending ? 'ซ่อนงานค้างปีนี้' : 'เปิดโชว์งานค้างปีนี้';?>
+						</button>
+					</form>
+					<span class="text-muted" style="font-size:0.72rem;">ดูรายงานย้อนหลังได้ปกติ</span>
+				</div>
+			<?php } ?>
 		</td>
 		<td class="text-center">
 			<div class="d-flex flex-wrap justify-content-center gap-1">
-				<a href="index.php?switch_year=<?=urlencode($yr);?>&amp;return=manage_years" class="btn btn-outline-primary btn-sm">สลับดู</a>
+				<?php if (!$is_future && $db_ok && $tbl_cnt > 0) { ?>
+					<a href="index.php?name=tkk1&amp;file=tabainban&amp;op=tkk1_read&amp;yr=<?=urlencode($yr);?>" class="btn btn-outline-primary btn-sm">ดูรายงานปีนี้</a>
+				<?php } ?>
 				<a href="index.php?name=admin&amp;file=manage_years&amp;edit_year=<?=urlencode($yr);?>#mo-year-form" class="btn btn-outline-secondary btn-sm">แก้ไข DB</a>
 
+				<?php if ($db_ok && $tbl_cnt === 0 && !$is_latest) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
-					<input type="hidden" name="mo_year_action" value="toggle_readonly">
+					<input type="hidden" name="mo_year_action" value="prepare_future_year">
 					<input type="hidden" name="target_year" value="<?=mo_e($yr);?>">
-					<button type="submit" class="btn btn-sm <?=!empty($ycfg['readonly']) ? 'btn-success' : 'btn-warning';?>">
-						<?=!empty($ycfg['readonly']) ? 'ปลดล็อก' : 'ล็อกดูอย่างเดียว';?>
-					</button>
+					<button type="submit" class="btn btn-warning btn-sm fw-semibold text-dark" onclick="return confirm('โคลนโครงสร้างและข้อมูลตั้งต้น (บุคลากร โรงเรียน หมวดหมู่ และข้อมูลลาปีงบประมาณ) จากปี <?=mo_e($latest_year);?> ไปเตรียมไว้ในฐานข้อมูล <?=mo_e($ycfg['db']);?> ล่วงหน้า?');">⚡ เตรียมฐานข้อมูลล่วงหน้า</button>
 				</form>
+				<?php } ?>
 
-				<?php if (!$is_latest) { ?>
+				<?php if (!$is_latest && $db_ok && $tbl_cnt > 0) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="set_latest">
@@ -662,7 +875,7 @@ foreach ($years as $yr => $ycfg) {
 				</form>
 				<?php } ?>
 
-				<?php if ($db_ok) { ?>
+				<?php if ($db_ok && $tbl_cnt > 0) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="check_schema">
@@ -741,18 +954,20 @@ mo_ui_card_start(
 				</div>
 			</div>
 
-			<?php if (!$edit_cfg) { ?>
+			<?php $init_show_pending = $edit_cfg ? (array_key_exists('show_pending', $edit_cfg) ? !empty($edit_cfg['show_pending']) : true) : true; ?>
 			<div class="col-12">
+				<input type="hidden" name="has_show_pending_field" value="1">
+				<div class="form-check mb-1">
+					<input class="form-check-input" type="checkbox" id="mo-show-pending" name="show_pending" value="1" <?=$init_show_pending ? 'checked' : '';?>>
+					<label class="form-check-label small" for="mo-show-pending">โชว์งานค้างข้ามปีบนหน้าแรก (<code>เอกสารรอดำเนินการ</code> / <code>หนังสือรอดำเนินการ</code>)</label>
+				</div>
+				<?php if (!$edit_cfg) { ?>
 				<div class="form-check mb-1">
 					<input class="form-check-input" type="checkbox" id="mo-set-latest" name="set_as_latest" value="1">
-					<label class="form-check-label small" for="mo-set-latest">ตั้งปีนี้เป็น <strong>ปีปัจจุบัน (ฐานข้อมูล Login กลาง)</strong> ทันที</label>
+					<label class="form-check-label small" for="mo-set-latest">ตั้งปีนี้เป็น <strong>ปีปัจจุบัน (ฐานข้อมูลหลักสำหรับ Login และสร้างเอกสารใหม่)</strong> ทันที</label>
 				</div>
-				<div class="form-check">
-					<input class="form-check-input" type="checkbox" id="mo-lock-old" name="lock_old_years" value="1">
-					<label class="form-check-label small" for="mo-lock-old">ล็อกปีก่อนหน้าทั้งหมดเป็น <strong>โหมดดูอย่างเดียว (Read-only)</strong></label>
-				</div>
+				<?php } ?>
 			</div>
-			<?php } ?>
 
 			<div class="col-12 pt-1 d-flex flex-wrap gap-2">
 				<button type="submit" class="btn btn-primary fw-semibold px-4">

@@ -15,7 +15,15 @@ if ($res_duty) {
 ?>
 <section class="mo-guest-hero">
 	<div class="container-xl py-4 py-lg-5">
-		<?php if (($_GET['expired'] ?? '') === '1'): ?>
+		<?php if (($_GET['expired'] ?? '') === 'new_year'): ?>
+			<div class="alert alert-info border-info-subtle shadow-sm d-flex align-items-center gap-2 mb-4" role="alert">
+				<span style="font-size:1.15rem;">🎆</span>
+				<div>
+					<strong>ขึ้นปี พ.ศ. ใหม่แล้ว — ออกจากระบบอัตโนมัติ</strong>
+					ระบบเข้าสู่ปี พ.ศ. <?=htmlspecialchars(function_exists('mo_current_be_year') ? mo_current_be_year() : (defined('MO_LATEST_YEAR') ? MO_LATEST_YEAR : ''), ENT_QUOTES, 'UTF-8');?> เรียบร้อยแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง
+				</div>
+			</div>
+		<?php elseif (($_GET['expired'] ?? '') === '1'): ?>
 			<div class="alert alert-warning border-warning-subtle shadow-sm d-flex align-items-center gap-2 mb-4" role="alert">
 				<span style="font-size:1.15rem;">⏰</span>
 				<div>

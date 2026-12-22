@@ -21,10 +21,11 @@ use App\Core\Security;
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form method="get" action="index.php" class="row g-2 align-items-center">
+			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="tkk1">
 				<input type="hidden" name="file" value="tabainban">
 				<input type="hidden" name="op" value="tkk1_read">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto">
 					<label for="mo-s-tkk1" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเรื่อง / กลุ่มงาน</label>
 				</div>
@@ -66,22 +67,22 @@ use App\Core\Security;
 							<td class="text-center"><img src="myoffice/<?= $praphet ?>.png" width="18" height="18" alt=""></td>
 							<td>
 								<a href="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&op=tkk1_read&id=<?= $rid ?>','acepopup','1024','720','center','front');" class="text-decoration-none fw-medium text-dark">
-									<?= $r['topic'] ?>
+									<?= thainumDigit($r['topic']) ?>
 								</a>
 								<?php if (!empty($r['kom'])): ?>
-									<div class="text-muted" style="font-size:11.5px;"><?= Security::e($r['kom']) ?></div>
+									<div class="text-muted" style="font-size:11.5px;"><?= Security::e(thainumDigit((string)$r['kom'])) ?></div>
 								<?php endif; ?>
 							</td>
 							<td>
-								<div class="fw-medium text-dark"><?= Security::e($r['_author_name']) ?></div>
-								<div class="text-muted" style="font-size:11.5px;"><?= !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '2') : '-' ?></div>
+								<div class="fw-medium text-dark"><?= Security::e(thainumDigit((string)$r['_author_name'])) ?></div>
+								<div class="text-muted" style="font-size:11.5px;"><?= !empty($r['post_date']) ? thainumDigit(ThaiTimeConvert($r['post_date'], '', '2')) : '-' ?></div>
 							</td>
 							<td>
-								<div class="text-secondary"><?= Security::e($r['_handler_name']) ?></div>
-								<div class="text-muted" style="font-size:11.5px;"><?= !empty($r['update_date']) ? ThaiTimeConvert($r['update_date'], '', '2') : '-' ?></div>
+								<div class="text-secondary"><?= Security::e(thainumDigit((string)$r['_handler_name'])) ?></div>
+								<div class="text-muted" style="font-size:11.5px;"><?= !empty($r['update_date']) ? thainumDigit(ThaiTimeConvert($r['update_date'], '', '2')) : '-' ?></div>
 							</td>
 							<td class="text-center">
-								<span class="badge rounded-pill text-bg-light border text-dark"><?= Security::e(trim((string)($r['comment1'] ?? '') . ' ' . (string)($r['comment3'] ?? '')) ?: '-') ?></span>
+								<span class="badge rounded-pill text-bg-light border text-dark"><?= Security::e(thainumDigit(trim((string)($r['comment1'] ?? '') . ' ' . (string)($r['comment3'] ?? '')) ?: '-')) ?></span>
 								<?php if (!empty($r['comment_b'])): ?>
 									<div class="mt-1"><img src="myoffice/<?= Security::e($r['comment_b']) ?>.png" height="18" alt=""></div>
 								<?php endif; ?>
@@ -112,7 +113,7 @@ use App\Core\Security;
 							<td class="text-center"><img src="myoffice/<?= $praphet ?>.png" width="16" height="16" alt=""></td>
 							<td>
 								<a href="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&op=tkk1_read&id=<?= $rid ?>','acepopup','1024','720','center','front');" class="text-decoration-none fw-medium text-dark">
-									<?= $r['topic'] ?>
+									<?= thainumDigit($r['topic']) ?>
 								</a>
 							</td>
 						</tr>

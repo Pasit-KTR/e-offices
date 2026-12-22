@@ -22,9 +22,10 @@ $curUid = (int)($user['id'] ?? 0);
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form method="get" action="index.php" class="row g-2 align-items-center">
+			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="publish">
 				<input type="hidden" name="file" value="tabainpublish">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto">
 					<label for="mo-s-pub" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเลขที่ประกาศ / เรื่อง</label>
 				</div>

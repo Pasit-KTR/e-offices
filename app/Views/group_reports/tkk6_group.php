@@ -13,7 +13,14 @@ use App\Core\Security;
 			</h4>
 			<div class="text-muted small">คลิกที่ชื่อบุคลากรเพื่อดูประวัติการลาโดยละเอียด</div>
 		</div>
-		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<form method="get" action="index.php" class="row g-1 align-items-center m-0" data-mo-year-picker="1">
+				<input type="hidden" name="name" value="tkk6">
+				<input type="hidden" name="file" value="lagroup">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
+			</form>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
 	</div>
 
 	<?php if (empty($rows)): ?>

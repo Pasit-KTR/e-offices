@@ -1,7 +1,9 @@
 <?php
 mo_require_any_login();
 
-$years_all = function_exists('mo_years_list') ? mo_years_list() : array(MO_ACTIVE_YEAR => array('db' => DB_NAME, 'data_dir' => DATA_DIR));
+$years_all = function_exists('mo_visible_years_list')
+	? mo_visible_years_list()
+	: (function_exists('mo_years_list') ? mo_years_list() : array(MO_ACTIVE_YEAR => array('db' => DB_NAME, 'data_dir' => DATA_DIR)));
 $q_text = trim((string)($_REQUEST['q'] ?? ''));
 $sel_year = trim((string)($_REQUEST['y'] ?? 'all'));
 if ($sel_year !== 'all' && !isset($years_all[$sel_year])) {
@@ -43,7 +45,7 @@ if ($q_text !== '' && mb_strlen($q_text, 'UTF-8') >= 2) {
 		@mysqli_set_charset($conn, 'utf8');
 		$searched_years[] = (string)$yr;
 		$q_esc = mysqli_real_escape_string($conn, $q_text);
-		$sw = ((string)$yr !== (string)MO_ACTIVE_YEAR) ? '&switch_year=' . urlencode((string)$yr) : '';
+		$sw = ((string)$yr !== (string)MO_ACTIVE_YEAR) ? '&yr=' . urlencode((string)$yr) : '';
 
 		// 1) บันทึกข้อความ (tkk1)
 		if ($sel_type === 'all' || $sel_type === 'tkk1') {

@@ -15,10 +15,11 @@ use App\Core\Security;
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form method="get" action="index.php" class="row g-2 align-items-center">
+			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="approval">
 				<input type="hidden" name="file" value="tabainratchakangroup">
 				<input type="hidden" name="op" value="approval_read">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto"><label for="mo-g-app" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเรื่อง / ผู้ขออนุญาต</label></div>
 				<div class="col-12 col-md">
 					<div class="input-group input-group-sm">

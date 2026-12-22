@@ -512,15 +512,54 @@ function mo_touch_useronline($username = '', $force = false) {
 	}
 }
 
+function mo_check_session_year_expired($sess, $now, $cur_be_year, $cur_latest_year = '') {
+	$now = intval($now);
+	$cur_be = trim((string)$cur_be_year);
+	$cur_lat = trim((string)$cur_latest_year);
+	$last = isset($sess['mo_last_activity']) ? intval($sess['mo_last_activity']) : 0;
+	$sess_be = isset($sess['mo_session_be_year']) ? trim((string)$sess['mo_session_be_year']) : '';
+	$sess_lat = isset($sess['mo_session_latest_year']) ? trim((string)$sess['mo_session_latest_year']) : '';
+
+	$jan1_0001_ts = strtotime(date('Y', $now) . '-01-01 00:01:00');
+	if ($jan1_0001_ts === false) $jan1_0001_ts = $now + 1;
+
+	if ($sess_be !== '' && $cur_be !== '' && $sess_be !== $cur_be && $now >= $jan1_0001_ts) {
+		return true;
+	}
+	if ($sess_be === '' && $last > 0 && intval(date('Y', $last)) < intval(date('Y', $now)) && $now >= $jan1_0001_ts) {
+		return true;
+	}
+	if ($sess_lat !== '' && $cur_lat !== '' && $sess_lat !== $cur_lat) {
+		return true;
+	}
+	return false;
+}
+
 function mo_enforce_session_idle_timeout() {
 	if (session_status() !== PHP_SESSION_ACTIVE) return;
 	$logged_in = !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']) || !empty($_SESSION['admin_user']);
 	if (!$logged_in) return;
-	if (strtolower((string)($_GET['file'] ?? '')) === 'logout') return;
+	$req_file = strtolower((string)($_GET['file'] ?? ''));
+	if ($req_file === 'logout') return;
 
 	$now = time();
 	$last = isset($_SESSION['mo_last_activity']) ? intval($_SESSION['mo_last_activity']) : 0;
-	if ($last > 0 && ($now - $last) > MO_SESSION_IDLE_TIMEOUT) {
+	$cur_be_year = function_exists('mo_current_be_year') ? (string)mo_current_be_year() : (string)(intval(date('Y', $now)) + 543);
+	$cur_latest_year = defined('MO_LATEST_YEAR') ? (string)MO_LATEST_YEAR : '';
+
+	// ยอมให้ฟอร์ม Login ใหม่ทำงานต่อได้และรีเซ็ตปีของ Session แทนการดีดวนลูป
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $req_file === 'login') {
+		$_SESSION['mo_session_be_year'] = $cur_be_year;
+		$_SESSION['mo_session_latest_year'] = $cur_latest_year;
+		$_SESSION['mo_last_activity'] = $now;
+		return;
+	}
+
+	$is_new_year_expired = mo_check_session_year_expired($_SESSION, $now, $cur_be_year, $cur_latest_year);
+	$is_idle_expired = ($last > 0 && ($now - $last) > MO_SESSION_IDLE_TIMEOUT);
+
+	if ($is_new_year_expired || $is_idle_expired) {
+		$exp_val = $is_new_year_expired ? 'new_year' : '1';
 		mo_clear_auth_session();
 		$is_ajax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
 			|| !empty($_GET['mo_ping'])
@@ -530,15 +569,21 @@ function mo_enforce_session_idle_timeout() {
 				http_response_code(401);
 				header('Content-Type: application/json; charset=UTF-8');
 			}
-			echo '{"ok":false,"expired":true}';
+			echo '{"ok":false,"expired":true,"reason":"' . ($is_new_year_expired ? 'new_year' : 'idle') . '"}';
 			exit();
 		}
 		if (!headers_sent()) {
-			header('Location: index.php?expired=1');
+			header('Location: index.php?expired=' . $exp_val);
 		} else {
-			echo "<script language='javascript'>window.top.location.replace('index.php?expired=1');</script>";
+			echo "<script language='javascript'>window.top.location.replace('index.php?expired=" . $exp_val . "');</script>";
 		}
 		exit();
+	}
+	if (empty($_SESSION['mo_session_be_year'])) {
+		$_SESSION['mo_session_be_year'] = $cur_be_year;
+	}
+	if (empty($_SESSION['mo_session_latest_year']) && $cur_latest_year !== '') {
+		$_SESSION['mo_session_latest_year'] = $cur_latest_year;
 	}
 	$_SESSION['mo_last_activity'] = $now;
 	mo_touch_useronline();
@@ -551,7 +596,15 @@ function mo_render_idle_logout_script() {
 	$js_path = dirname(__DIR__) . '/assets/js/idle-logout.js';
 	$v = is_file($js_path) ? @filemtime($js_path) : 1;
 	$timeout = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : 1800;
-	echo '<script src="assets/js/idle-logout.js?v=' . intval($v) . '" data-timeout-sec="' . $timeout . '" data-logout-url="index.php?name=user&amp;file=logout&amp;reason=idle" data-ping-url="index.php?mo_ping=1" defer></script>' . "\n";
+	$now = time();
+	$cur_year_ce = intval(date('Y', $now));
+	$cur_be = function_exists('mo_current_be_year') ? (string)mo_current_be_year() : (string)($cur_year_ce + 543);
+	$sess_be = isset($_SESSION['mo_session_be_year']) ? trim((string)$_SESSION['mo_session_be_year']) : $cur_be;
+	$this_jan1_0001 = strtotime($cur_year_ce . '-01-01 00:01:00');
+	$ny_logout_ts = ($sess_be !== '' && $sess_be !== $cur_be && $this_jan1_0001 !== false && $now < $this_jan1_0001)
+		? $this_jan1_0001
+		: strtotime(($cur_year_ce + 1) . '-01-01 00:01:00');
+	echo '<script src="assets/js/idle-logout.js?v=' . intval($v) . '" data-timeout-sec="' . $timeout . '" data-logout-url="index.php?name=user&amp;file=logout&amp;reason=idle" data-new-year-logout-url="index.php?name=user&amp;file=logout&amp;reason=new_year" data-new-year-logout-ts="' . intval($ny_logout_ts) . '" data-server-now-ts="' . intval($now) . '" data-ping-url="index.php?mo_ping=1" defer></script>' . "\n";
 }
 
 function mo_clear_auth_session($username = '') {

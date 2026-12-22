@@ -35,9 +35,10 @@ $months = [1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ
 
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
-			<form method="get" action="index.php" class="row g-2 align-items-center">
+			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">
 				<input type="hidden" name="name" value="tkk2">
 				<input type="hidden" name="file" value="tabainrub">
+				<?php include __DIR__ . '/../partials/year_filter.php'; ?>
 				<div class="col-12 col-md-auto">
 					<label for="mo-s-tkk2" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาเลขรับ / เลขหนังสือ / เรื่อง / หน่วยงาน</label>
 				</div>

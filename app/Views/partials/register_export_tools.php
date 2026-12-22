@@ -131,7 +131,8 @@ $fullTotal = max(0, (int)($cfg['fullTotal'] ?? 0));
 		minSeq: <?= (int)$minSeq ?>,
 		maxSeq: <?= (int)$maxSeq ?>,
 		fullTotal: <?= (int)$fullTotal ?>,
-		csrf: <?= json_encode(Security::csrfToken()) ?>
+		csrf: <?= json_encode(Security::csrfToken()) ?>,
+		activeYear: <?= json_encode(defined('MO_ACTIVE_YEAR') ? (string)MO_ACTIVE_YEAR : '') ?>
 	};
 
 	var STORAGE_KEY = 'mo_reg_sel_' + CFG.type + '_' + CFG.scope + '_' + CFG.year;
@@ -399,6 +400,13 @@ $fullTotal = max(0, (int)($cfg['fullTotal'] ?? 0));
 			csrfInp.name = 'mo_csrf';
 			csrfInp.value = String(CFG.csrf);
 			f.appendChild(csrfInp);
+		}
+		if (!Object.prototype.hasOwnProperty.call(params, 'yr') && CFG.activeYear) {
+			var yrInp = document.createElement('input');
+			yrInp.type = 'hidden';
+			yrInp.name = 'yr';
+			yrInp.value = String(CFG.activeYear);
+			f.appendChild(yrInp);
 		}
 		document.body.appendChild(f);
 		f.submit();

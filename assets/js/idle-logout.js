@@ -16,6 +16,9 @@
 	if (!timeoutSec || timeoutSec < 60) timeoutSec = 1800;
 	var warnSec = Math.min(60, Math.floor(timeoutSec / 3));
 	var logoutUrl = (script && script.getAttribute('data-logout-url')) || 'index.php?name=user&file=logout&reason=idle';
+	var newYearLogoutUrl = (script && script.getAttribute('data-new-year-logout-url')) || 'index.php?name=user&file=logout&reason=new_year';
+	var newYearLogoutTs = parseInt((script && script.getAttribute('data-new-year-logout-ts')) || '0', 10);
+	var serverNowTs = parseInt((script && script.getAttribute('data-server-now-ts')) || '0', 10);
 	var pingUrl = (script && script.getAttribute('data-ping-url')) || 'index.php?mo_ping=1';
 
 	var KEY_LAST = 'mo_idle_last_ts';
@@ -23,6 +26,7 @@
 	var PING_INTERVAL_MS = 5 * 60 * 1000; // ต่ออายุ session ฝั่งเซิร์ฟเวอร์ทุก 5 นาที เฉพาะตอนที่ยังใช้งานอยู่
 
 	var now = Date.now();
+	var serverOffsetMs = (serverNowTs > 0) ? ((serverNowTs * 1000) - now) : 0;
 	var lastActivity = now;
 	var lastPingAt = now;
 	var lastWriteAt = 0;
@@ -68,17 +72,19 @@
 			'<div style="font-size:12px;opacity:.85;margin-top:4px;">ขยับเมาส์หรือคลิกหน้าจอเพื่อใช้งานต่อ</div>';
 	}
 
-	function triggerLogout() {
+	function triggerLogout(targetUrl, reason) {
 		if (isLoggingOut) return;
 		isLoggingOut = true;
 		hideWarning();
+		var dest = targetUrl || logoutUrl;
+		var rsn = reason || 'idle';
 		try {
-			localStorage.setItem(KEY_LOGOUT, String(Date.now()));
+			localStorage.setItem(KEY_LOGOUT, rsn + ':' + String(Date.now()));
 		} catch (e) {}
 		try {
-			window.top.location.replace(logoutUrl);
+			window.top.location.replace(dest);
 		} catch (e) {
-			window.location.replace(logoutUrl);
+			window.location.replace(dest);
 		}
 	}
 
@@ -96,7 +102,15 @@
 			if (typeof fetch === 'function') {
 				fetch(pingUrl, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
 					.then(function (res) {
-						if (res && res.status === 401) triggerLogout();
+						if (res && res.status === 401) {
+							return res.json().catch(function () { return {}; }).then(function (data) {
+								if (data && data.reason === 'new_year') {
+									triggerLogout(newYearLogoutUrl, 'new_year');
+								} else {
+									triggerLogout(logoutUrl, 'idle');
+								}
+							});
+						}
 					})
 					.catch(function () {});
 			}
@@ -120,13 +134,17 @@
 				hideWarning();
 			}
 		} else if (e.key === KEY_LOGOUT && e.newValue) {
-			var lv = parseInt(e.newValue, 10);
+			var raw = String(e.newValue);
+			var sepIdx = raw.indexOf(':');
+			var lvReason = sepIdx !== -1 ? raw.slice(0, sepIdx) : 'idle';
+			var lv = parseInt(sepIdx !== -1 ? raw.slice(sepIdx + 1) : raw, 10);
 			if (lv >= now && !isLoggingOut) {
 				isLoggingOut = true;
+				var expDest = (lvReason === 'new_year') ? 'index.php?expired=new_year' : 'index.php?expired=1';
 				try {
-					window.top.location.replace('index.php?expired=1');
+					window.top.location.replace(expDest);
 				} catch (err) {
-					window.location.replace('index.php?expired=1');
+					window.location.replace(expDest);
 				}
 			}
 		}
@@ -134,11 +152,18 @@
 
 	setInterval(function () {
 		if (isLoggingOut) return;
+		if (newYearLogoutTs > 0) {
+			var approxServerNowSec = Math.floor((Date.now() + serverOffsetMs) / 1000);
+			if (approxServerNowSec >= newYearLogoutTs) {
+				triggerLogout(newYearLogoutUrl, 'new_year');
+				return;
+			}
+		}
 		var latest = readLastActivity();
 		var elapsedSec = Math.floor((Date.now() - latest) / 1000);
 		var remSec = timeoutSec - elapsedSec;
 		if (remSec <= 0) {
-			triggerLogout();
+			triggerLogout(logoutUrl, 'idle');
 		} else if (remSec <= warnSec) {
 			showWarning(remSec);
 		} else {

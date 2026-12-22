@@ -165,6 +165,18 @@ while ($__duty = $db->fetch($res['duty'])){
 <A HREF="?name=tkk2&file=backarea&op=tkk2_read&category=<?=$arr['usersch']['id'];?> "><?=$tkk2_1_count_unread_txt ?></A>
 <A HREF="?name=tkk7&category=<?=$arr['usersch']['id'];?>"><?=$tkk7_count_unread_txt ?></A>
 <A HREF="?name=tkk2&file=sarabanschool&posted=<?=$arr['usersch']['id'];?>"><?=$tkk2sch_count_unread_txt ?></A>
+<?php
+require_once __DIR__ . '/includes/cross_year_pending.in.php';
+$__cyp_sch = mo_cross_year_pending_school($arr['usersch']);
+foreach ($__cyp_sch as $__cy_yr => $__cy_items):
+?>
+<div class="mt-2 pt-2 border-top">
+	<div class="small fw-bold text-primary mb-1">📅 งานค้างปี พ.ศ. <?=htmlspecialchars($__cy_yr, ENT_QUOTES, 'UTF-8');?></div>
+	<?php foreach ($__cy_items as $__cy_it): ?>
+		<a href="<?=$__cy_it['href'];?>"><?=mo_wait($__cy_it['label'], $__cy_it['count'], $__cy_it['tone']);?></a>
+	<?php endforeach; ?>
+</div>
+<?php endforeach; ?>
 </div>
 <HR>
 	<table width="100%" border="0" cellspacing="0" cellpadding="0">
@@ -513,6 +525,18 @@ if ($__lab_unread_txt !== ''): ?>
 <?php if ($room_mgr_unread_txt !== ''): ?>
 <A HREF="?name=calendar#room-mgr-queue"><?=$room_mgr_unread_txt ?></A>
 <?php endif; ?>
+<?php
+require_once __DIR__ . '/includes/cross_year_pending.in.php';
+$__cyp_staff = mo_cross_year_pending_staff($arr['user']);
+foreach ($__cyp_staff as $__cy_yr => $__cy_items):
+?>
+<div class="mt-2 pt-2 border-top">
+	<div class="small fw-bold text-primary mb-1">📅 งานค้างปี พ.ศ. <?=htmlspecialchars($__cy_yr, ENT_QUOTES, 'UTF-8');?></div>
+	<?php foreach ($__cy_items as $__cy_it): ?>
+		<a href="<?=$__cy_it['href'];?>"><?=mo_wait($__cy_it['label'], $__cy_it['count'], $__cy_it['tone']);?></a>
+	<?php endforeach; ?>
+</div>
+<?php endforeach; ?>
 </div>
  <?php 
 					 if(($arr['user']['level']!=3)AND($arr['user']['status']==1)){ 	  

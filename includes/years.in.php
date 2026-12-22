@@ -84,10 +84,10 @@ function mo_years_default_config() {
     return array(
         'latest_year' => '2568',
         'years' => array(
-            '2568' => array('db' => 'myoffice2568', 'data_dir' => 'data2568', 'readonly' => false, 'color' => '#0b5cad'),
-            '2567' => array('db' => 'myoffice2567', 'data_dir' => 'data2567', 'readonly' => true,  'color' => '#0f766e'),
-            '2566' => array('db' => 'myoffice2566', 'data_dir' => 'data2566', 'readonly' => true,  'color' => '#6d28d9'),
-            '2565' => array('db' => 'myoffice2565', 'data_dir' => 'data2565', 'readonly' => true,  'color' => '#b45309'),
+            '2568' => array('db' => 'myoffice2568', 'data_dir' => 'data2568', 'readonly' => false, 'show_pending' => true, 'color' => '#0b5cad'),
+            '2567' => array('db' => 'myoffice2567', 'data_dir' => 'data2567', 'readonly' => true,  'show_pending' => true, 'color' => '#0f766e'),
+            '2566' => array('db' => 'myoffice2566', 'data_dir' => 'data2566', 'readonly' => true,  'show_pending' => true, 'color' => '#6d28d9'),
+            '2565' => array('db' => 'myoffice2565', 'data_dir' => 'data2565', 'readonly' => true,  'show_pending' => true, 'color' => '#b45309'),
         ),
     );
 }
@@ -115,6 +115,7 @@ function mo_years_load_config() {
                     'data_dir' => $data_dir,
                     'external_path' => $external_path,
                     'readonly' => !empty($cfg['readonly']),
+                    'show_pending' => array_key_exists('show_pending', $cfg) ? !empty($cfg['show_pending']) : true,
                     'color' => $color,
                 );
             }
@@ -125,16 +126,17 @@ function mo_years_load_config() {
                     $keys = array_keys($years);
                     $latest = $keys[0];
                 }
-                return array('latest_year' => $latest, 'years' => $years);
+                $auto_rollover = array_key_exists('auto_rollover', $data) ? !empty($data['auto_rollover']) : true;
+                return array('latest_year' => $latest, 'auto_rollover' => $auto_rollover, 'years' => $years);
             }
             // กรณีติดตั้งใหม่และยังไม่ได้เพิ่มฐานข้อมูลปีสารบรรณ
-            return array('latest_year' => '', 'years' => array());
+            return array('latest_year' => '', 'auto_rollover' => true, 'years' => array());
         }
     }
-    return array('latest_year' => '', 'years' => array());
+    return array('latest_year' => '', 'auto_rollover' => true, 'years' => array());
 }
 
-function mo_years_save_config($years, $latest_year) {
+function mo_years_save_config($years, $latest_year, $auto_rollover = null) {
     if (!is_array($years) || empty($years)) return false;
     krsort($years, SORT_NUMERIC);
     $latest_year = (string)$latest_year;
@@ -142,9 +144,13 @@ function mo_years_save_config($years, $latest_year) {
         $keys = array_keys($years);
         $latest_year = $keys[0];
     }
+    if ($auto_rollover === null) {
+        $auto_rollover = isset($GLOBALS['MO_AUTO_ROLLOVER']) ? (bool)$GLOBALS['MO_AUTO_ROLLOVER'] : true;
+    }
     $payload = array(
-        'latest_year' => $latest_year,
-        'years' => $years,
+        'latest_year'   => $latest_year,
+        'auto_rollover' => (bool)$auto_rollover,
+        'years'         => $years,
     );
     $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) return false;
@@ -422,13 +428,54 @@ function mo_years_unmount_symlink($data_dir) {
     return array('ok' => true, 'message' => "ล้างค่า Path ภายนอกของ {$data_dir} แล้ว (ไม่ได้เป็น Symlink อยู่ก่อนแล้ว)", 'was_link' => false);
 }
 
+function mo_current_be_year() {
+    $tz_prev = @date_default_timezone_get();
+    if ($tz_prev !== 'Asia/Bangkok') {
+        @date_default_timezone_set('Asia/Bangkok');
+    }
+    $be = (string)((int)date('Y') + 543);
+    if ($tz_prev && $tz_prev !== 'Asia/Bangkok') {
+        @date_default_timezone_set($tz_prev);
+    }
+    return $be;
+}
+
+function mo_is_future_year($yr, $latest_year = null) {
+    $y_int = intval($yr);
+    if ($y_int <= 0) return false;
+    $ref = $latest_year !== null ? intval($latest_year) : (defined('MO_LATEST_YEAR') ? intval(MO_LATEST_YEAR) : 0);
+    $limit = max(intval(mo_current_be_year()), $ref);
+    return $y_int > $limit;
+}
+
 // โหลดการตั้งค่าปีทั้งหมด
 $__mo_ycfg = mo_years_load_config();
 $GLOBALS['MO_YEARS'] = $__mo_ycfg['years'];
+$GLOBALS['MO_AUTO_ROLLOVER'] = isset($__mo_ycfg['auto_rollover']) ? (bool)$__mo_ycfg['auto_rollover'] : true;
+
+$__init_latest = $__mo_ycfg['latest_year'] !== '' ? $__mo_ycfg['latest_year'] : mo_current_be_year();
+
+// ตรวจสอบและสลับปีอัตโนมัติเมื่อถึงวันที่ 1 มกราคม ของปี พ.ศ. ใหม่ (หากสร้างฐานข้อมูลรอไว้แล้ว)
+$__rollover_file = dirname(__FILE__) . '/year_rollover.in.php';
+if (is_file($__rollover_file)) {
+    require_once $__rollover_file;
+    if ($GLOBALS['MO_AUTO_ROLLOVER'] && !empty($GLOBALS['MO_YEARS']) && intval(mo_current_be_year()) > intval($__init_latest)) {
+        if (!defined('MO_LATEST_YEAR')) {
+            define('MO_LATEST_YEAR', $__init_latest);
+        }
+        $__rolled = mo_auto_rollover_if_due();
+        if ($__rolled !== null && $__rolled !== '') {
+            $__init_latest = $__rolled;
+        }
+    }
+}
+unset($__rollover_file);
 
 if (!defined('MO_LATEST_YEAR')) {
-    define('MO_LATEST_YEAR', $__mo_ycfg['latest_year'] !== '' ? $__mo_ycfg['latest_year'] : (string)(date('Y') + 543));
+    define('MO_LATEST_YEAR', $__init_latest);
 }
+unset($__init_latest);
+
 if (!defined('AUTH_DB_NAME')) {
     $__auth_fallback = (!empty($GLOBALS['MO_YEARS']) && isset($GLOBALS['MO_YEARS'][MO_LATEST_YEAR]['db']))
         ? $GLOBALS['MO_YEARS'][MO_LATEST_YEAR]['db']
@@ -438,47 +485,30 @@ if (!defined('AUTH_DB_NAME')) {
 }
 unset($__mo_ycfg);
 
-// รองรับการสลับปีผ่าน ?switch_year=2565..25XX
-if (isset($_REQUEST['switch_year']) && is_scalar($_REQUEST['switch_year'])) {
-    $__req_year = trim((string)$_REQUEST['switch_year']);
-    if (isset($GLOBALS['MO_YEARS'][$__req_year])) {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION['mo_active_year'] = $__req_year;
-        }
-        // รีไดเรกต์กลับหน้าแรกอย่างสะอาดเมื่อกดสลับปีจากหน้า index.php
-        if (
-            isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET'
-            && isset($_SERVER['SCRIPT_NAME']) && basename($_SERVER['SCRIPT_NAME']) === 'index.php'
-            && !headers_sent()
-        ) {
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_write_close();
-            }
-            $__next = 'index.php';
-            if (isset($_GET['return']) && is_string($_GET['return']) && $_GET['return'] === 'manage_years') {
-                $__next = 'index.php?name=admin&file=manage_years';
-            }
-            header('Location: ' . $__next);
-            exit();
-        }
-    }
-    unset($__req_year);
+// ยกเลิกระบบสลับปีค้างใน Session: ค่าเริ่มต้นเป็นปีปัจจุบัน (MO_LATEST_YEAR) เสมอ
+// และรองรับ ?yr=256X (หรือ ?switch_year=256X จากลิงก์เดิม) เฉพาะคำขอ (Scoped Per-Request) แบบไร้รอยต่อ
+if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['mo_active_year'])) {
+    unset($_SESSION['mo_active_year']);
 }
 
 $__active_year = MO_LATEST_YEAR;
-if (
-    isset($_SESSION['mo_active_year'])
-    && is_scalar($_SESSION['mo_active_year'])
-    && isset($GLOBALS['MO_YEARS'][(string)$_SESSION['mo_active_year']])
-) {
-    $__active_year = (string)$_SESSION['mo_active_year'];
+$__req_year = '';
+if (isset($_REQUEST['yr']) && is_scalar($_REQUEST['yr'])) {
+    $__req_year = trim((string)$_REQUEST['yr']);
+} elseif (isset($_REQUEST['switch_year']) && is_scalar($_REQUEST['switch_year'])) {
+    $__req_year = trim((string)$_REQUEST['switch_year']);
 }
+if ($__req_year !== '' && isset($GLOBALS['MO_YEARS'][$__req_year]) && !mo_is_future_year($__req_year)) {
+    $__active_year = $__req_year;
+}
+unset($__req_year);
 
 if (!defined('MO_ACTIVE_YEAR')) {
     define('MO_ACTIVE_YEAR', $__active_year);
 }
 if (!defined('MO_IS_READONLY_YEAR')) {
-    define('MO_IS_READONLY_YEAR', !empty($GLOBALS['MO_YEARS'][$__active_year]['readonly']));
+    // ยกเลิกระบบล็อกปี (Read-only): ให้พิจารณางานค้างข้ามปีและใช้งานแบบไร้รอยต่อได้ตลอด
+    define('MO_IS_READONLY_YEAR', false);
 }
 if (!defined('MO_ACTIVE_DB_NAME')) {
     $__active_db = isset($GLOBALS['MO_YEARS'][$__active_year]['db']) && $GLOBALS['MO_YEARS'][$__active_year]['db'] !== ''
@@ -500,12 +530,33 @@ function mo_years_list() {
     return $GLOBALS['MO_YEARS'];
 }
 
+function mo_visible_years_list() {
+    $all = is_array($GLOBALS['MO_YEARS'] ?? null) ? $GLOBALS['MO_YEARS'] : array();
+    $visible = array();
+    foreach ($all as $yr => $ycfg) {
+        if (mo_is_future_year($yr)) continue;
+        $visible[$yr] = $ycfg;
+    }
+    return $visible;
+}
+
+/**
+ * ตรวจสอบว่าปี พ.ศ. นี้เปิดให้แสดงกล่องงานค้างหน้าแรกหรือไม่ (ค่าเริ่มต้น: เปิด)
+ */
+function mo_year_shows_pending($yr, $years = null) {
+    $y = (string)$yr;
+    $list = is_array($years) ? $years : (is_array($GLOBALS['MO_YEARS'] ?? null) ? $GLOBALS['MO_YEARS'] : array());
+    if (!isset($list[$y]) || !is_array($list[$y])) return false;
+    if (mo_is_future_year($y)) return false;
+    return array_key_exists('show_pending', $list[$y]) ? !empty($list[$y]['show_pending']) : true;
+}
+
 function mo_active_year() {
     return defined('MO_ACTIVE_YEAR') ? MO_ACTIVE_YEAR : MO_LATEST_YEAR;
 }
 
 function mo_is_readonly_year() {
-    return defined('MO_IS_READONLY_YEAR') && MO_IS_READONLY_YEAR;
+    return false;
 }
 
 function mo_data_dir($sub = '') {
@@ -552,6 +603,46 @@ function mo_year_creds_for_db($db_name) {
     return array('db_user' => '', 'db_pass' => '');
 }
 
+function mo_append_year_to_url($url, $yr, $docs_only = false) {
+    $u = trim((string)$url);
+    $y = trim((string)$yr);
+    if ($u === '' || $y === '') return $url;
+    if ($u[0] === '#' || preg_match('#^(?:https?:|//|javascript:|mailto:|tel:|data:)#i', $u)) {
+        return $url;
+    }
+    if (preg_match('/(?:^|[?&])(?:yr|switch_year)=/i', $u)) {
+        return $url;
+    }
+    if (preg_match('/(?:^|[?&])file=logout(?:&|#|$)/i', $u)) {
+        return $url;
+    }
+    $hash_pos = strpos($u, '#');
+    $frag = '';
+    $base = $u;
+    if ($hash_pos !== false) {
+        $frag = substr($u, $hash_pos);
+        $base = substr($u, 0, $hash_pos);
+    }
+    if (strpos($base, '?') === false) {
+        return $url;
+    }
+    if (!preg_match('/^(?:\?|(?:\.\/)?(?:index|popup|popup2|export_register_excel)\.php\?)/i', $base)) {
+        return $url;
+    }
+    if ($docs_only) {
+        $is_popup_or_export = (bool)preg_match('/^(?:\.\/)?(?:popup|popup2|export_register_excel)\.php\?/i', $base);
+        $is_doc_index_link = (bool)(
+            preg_match('/^(?:\?|(?:\.\/)?index\.php\?)/i', $base)
+            && preg_match('/(?:^|[?&])id=\d+(?:&|$)/i', $base)
+        );
+        if (!$is_popup_or_export && !$is_doc_index_link) {
+            return $url;
+        }
+    }
+    $sep = (substr($base, -1) === '?' || substr($base, -1) === '&') ? '' : '&';
+    return $base . $sep . 'yr=' . rawurlencode($y) . $frag;
+}
+
 // แปลงลิงก์ "data/..." ไปโฟลเดอร์ DATA_DIR ของปีปัจจุบัน + แปลงไอคอนรูปภาพ myoffice/(1|2|3|4|100).png เป็น CSS Badge น้ำหนักเบา (ไม่ใช้รูปภาพ)
 if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
     ob_start(function ($buf) {
@@ -564,6 +655,79 @@ if (PHP_SAPI !== 'cli' && empty($GLOBALS['MO_NO_DATA_REWRITE'])) {
             );
             if (is_string($__rewritten)) {
                 $buf = $__rewritten;
+            }
+        }
+        // แนบ yr=... ในลิงก์เปิดดู/ส่งออกเอกสารทุกปี (รวมปีปัจจุบัน) เพื่อให้กลับมาดูย้อนหลังได้ไม่สับสนปี
+        // และเมื่อเปิดดู/พิจารณางานของปีอื่น (MO_ACTIVE_YEAR != MO_LATEST_YEAR) ให้แนบ yr=... ทุกหน้าและฟอร์มอัตโนมัติ
+        if (defined('MO_ACTIVE_YEAR') && MO_ACTIVE_YEAR !== '') {
+            $__scoped_yr = (string)MO_ACTIVE_YEAR;
+            $__scoped_yr_esc = htmlspecialchars($__scoped_yr, ENT_QUOTES, 'UTF-8');
+            $__docs_only = !(defined('MO_LATEST_YEAR') && MO_ACTIVE_YEAR !== MO_LATEST_YEAR);
+            $__rewritten = preg_replace_callback(
+                '#\b(href|action)\s*=\s*(["\'])([^"\']+)\2#i',
+                function ($m) use ($__scoped_yr, $__docs_only) {
+                    $attr = $m[1];
+                    $q = $m[2];
+                    $val = $m[3];
+                    $decoded = html_entity_decode($val, ENT_QUOTES, 'UTF-8');
+                    $updated = mo_append_year_to_url($decoded, $__scoped_yr, $__docs_only);
+                    if ($updated === $decoded) {
+                        return $m[0];
+                    }
+                    return $attr . '=' . $q . htmlspecialchars($updated, ENT_QUOTES, 'UTF-8') . $q;
+                },
+                $buf
+            );
+            if (is_string($__rewritten)) {
+                $buf = $__rewritten;
+            }
+            if (stripos($buf, 'NewWindow(') !== false) {
+                $__rewritten = preg_replace_callback(
+                    '#\bNewWindow\(\s*(["\'])([^"\']+)\1#i',
+                    function ($m) use ($__scoped_yr, $__docs_only) {
+                        $q = $m[1];
+                        $updated = mo_append_year_to_url($m[2], $__scoped_yr, $__docs_only);
+                        if ($updated === $m[2]) return $m[0];
+                        return 'NewWindow(' . $q . $updated . $q;
+                    },
+                    $buf
+                );
+                if (is_string($__rewritten)) {
+                    $buf = $__rewritten;
+                }
+            }
+            if (!$__docs_only) {
+                if (stripos($buf, 'http-equiv') !== false) {
+                    $__rewritten = preg_replace_callback(
+                        '#(<meta\b[^>]*\bcontent\s*=\s*(["\'])\s*\d+\s*;\s*url\s*=\s*)([^"\']+?)(\2[^>]*>)#i',
+                        function ($m) use ($__scoped_yr) {
+                            $decoded = html_entity_decode($m[3], ENT_QUOTES, 'UTF-8');
+                            $updated = mo_append_year_to_url($decoded, $__scoped_yr);
+                            if ($updated === $decoded) return $m[0];
+                            return $m[1] . htmlspecialchars($updated, ENT_QUOTES, 'UTF-8') . $m[4];
+                        },
+                        $buf
+                    );
+                    if (is_string($__rewritten)) {
+                        $buf = $__rewritten;
+                    }
+                }
+                if (stripos($buf, '<form') !== false) {
+                    $__rewritten = preg_replace_callback(
+                        '#<form\b[^>]*>#i',
+                        function ($m) use ($__scoped_yr_esc) {
+                            $tag = $m[0];
+                            if (stripos($tag, 'data-mo-year-picker') !== false || stripos($tag, 'switch_year') !== false) {
+                                return $tag;
+                            }
+                            return $tag . '<input type="hidden" name="yr" value="' . $__scoped_yr_esc . '">';
+                        },
+                        $buf
+                    );
+                    if (is_string($__rewritten)) {
+                        $buf = $__rewritten;
+                    }
+                }
             }
         }
         if (stripos($buf, 'myoffice/') !== false) {

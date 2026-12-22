@@ -77,26 +77,24 @@ html:root {
 <a class="mo-skip" href="#mo-main">ข้ามไปยังเนื้อหา</a>
 
 <header class="mo-header">
-	<!-- แถบสีประจำปี พ.ศ. ช่วยแยกแยะปีได้ชัดเจนทันที -->
+	<!-- แถบสีประจำปี พ.ศ. (ทำงานปีปัจจุบันอัตโนมัติ หรือแสดงแถบแจ้งเตือนเมื่อเปิดข้อมูลข้ามปี) -->
 	<div class="mo-year-ribbon">
 		<div class="mo-year-ribbon__inner">
 			<div class="mo-year-pill">
 				<span class="mo-year-pill__dot" aria-hidden="true"></span>
-				<span>กำลังใช้งานปี พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></span>
-				<?php if (defined('MO_IS_READONLY_YEAR') && MO_IS_READONLY_YEAR) { ?>
-					<span class="badge rounded-pill text-bg-warning text-dark ms-1">ดูอย่างเดียว</span>
+				<?php if (defined('MO_LATEST_YEAR') && MO_ACTIVE_YEAR !== MO_LATEST_YEAR) { ?>
+					<span>กำลังเปิดข้อมูลปี พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></span>
+					<span class="badge rounded-pill text-bg-warning text-dark ms-1"><?=intval(MO_ACTIVE_YEAR) < intval(MO_LATEST_YEAR) ? 'ข้อมูลย้อนหลัง / งานค้างข้ามปี' : 'ข้อมูลต่างปี';?></span>
 				<?php } else { ?>
+					<span>กำลังใช้งานปี พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?></span>
 					<span class="badge rounded-pill bg-white text-dark ms-1">ปีปัจจุบัน</span>
 				<?php } ?>
 			</div>
-			<form class="mo-year-switcher" method="get" action="index.php" aria-label="เลือกปี พ.ศ.">
-				<label for="mo-year-select">สลับปี พ.ศ.</label>
-				<select id="mo-year-select" name="switch_year" onchange="window.location.href='index.php?switch_year='+encodeURIComponent(this.value);">
-					<?php foreach ($mo_years_all as $__yr => $__ycfg) { ?>
-					<option value="<?=htmlspecialchars((string)$__yr, ENT_QUOTES, 'UTF-8');?>"<?=(string)$__yr === (string)MO_ACTIVE_YEAR ? ' selected' : '';?>>พ.ศ. <?=htmlspecialchars((string)$__yr, ENT_QUOTES, 'UTF-8');?><?=!empty($__ycfg['readonly']) ? ' (ดูอย่างเดียว)' : ' (ปีปัจจุบัน)';?></option>
-					<?php } ?>
-				</select>
-			</form>
+			<?php if (defined('MO_LATEST_YEAR') && MO_ACTIVE_YEAR !== MO_LATEST_YEAR) { ?>
+				<div class="mo-year-switcher">
+					<a href="index.php" class="btn btn-light btn-sm fw-semibold py-0 px-2" style="font-size:0.8rem;">&larr; กลับสู่ปีปัจจุบัน (พ.ศ. <?=htmlspecialchars(MO_LATEST_YEAR, ENT_QUOTES, 'UTF-8');?>)</a>
+				</div>
+			<?php } ?>
 		</div>
 	</div>
 
@@ -167,13 +165,5 @@ while ($res['tkk5'] && ($arr['tkk5'] = $db->fetch($res['tkk5']))) {
 	</div>
 <?php } ?>
 
-<?php if (defined('MO_IS_READONLY_YEAR') && MO_IS_READONLY_YEAR) { ?>
-	<div class="mo-readonly-bar" role="status">
-		<div class="mo-readonly-bar__inner">
-			<span>กำลังดูข้อมูลย้อนหลัง พ.ศ. <?=htmlspecialchars(MO_ACTIVE_YEAR, ENT_QUOTES, 'UTF-8');?> (โหมดดูอย่างเดียว ไม่สามารถเพิ่มหรือแก้ไขข้อมูลได้)</span>
-			<a class="mo-readonly-bar__btn" href="index.php?switch_year=<?=urlencode(MO_LATEST_YEAR);?>">กลับสู่ปีปัจจุบัน พ.ศ. <?=htmlspecialchars(MO_LATEST_YEAR, ENT_QUOTES, 'UTF-8');?></a>
-		</div>
-	</div>
-<?php } ?>
 </header>
 <main class="mo-main" id="mo-main" tabindex="-1">
