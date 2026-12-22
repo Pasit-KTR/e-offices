@@ -13,6 +13,66 @@ if (empty($_SESSION['user_user']) && empty($_SESSION['admin_user'])) {
 }
 
 $db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
+
+if (trim((string)($_GET['mode'] ?? '')) === 'all') {
+	$res_y = $db->select_query("SELECT name FROM `" . TB_YEARS_CAT . "` ORDER BY id DESC LIMIT 1");
+	$arr_y = $res_y ? $db->fetch($res_y) : array();
+	$cur_year = trim((string)($arr_y['name'] ?? ''));
+	$all_where = ($cur_year !== '') ? ("year='" . mysql_real_escape_string($cur_year) . "'") : '1=1';
+
+	$q_all = $db->select_query(
+		"SELECT id, topic, na, date1, time1, date2, time2, tabain, driver, name, comment1 "
+		. "FROM `" . TB_CAR . "` WHERE {$all_where} ORDER BY id DESC"
+	);
+	$fmt_d = function($d) use ($th_m_short) {
+		$d = trim((string)$d);
+		$ts = ($d !== '' && $d !== '0000-00-00') ? strtotime($d) : false;
+		if (!$ts) return '-';
+		return intval(date('j', $ts)) . ' ' . $th_m_short[intval(date('n', $ts))] . ' ' . (intval(date('Y', $ts)) + 543);
+	};
+	$fmt_st = function($raw) {
+		$s = trim((string)$raw);
+		if ($s === 'อนุญาต') return 'อนุญาตแล้ว';
+		if ($s === 'ไม่อนุญาต') return 'ไม่อนุญาต';
+		if ($s === 'ยกเลิก' || $s === 'ยกเลิกการอนุญาต') return 'ยกเลิกแล้ว';
+		if ($s === 'ส่งคืน') return 'ส่งคืนแก้ไข';
+		if ($s === '5' || $s === 'B') return 'เสนอ ผอ.กลุ่ม';
+		if ($s === '7') return 'เสนอ รอง ผอ.เขต';
+		if ($s === '9') return 'เสนอ ผอ.เขต';
+		return 'รอดำเนินการ';
+	};
+	$headers   = array('ลำดับ', 'วันที่ใช้รถ', 'เวลา', 'ทะเบียนรถ', 'พนักงานขับรถ', 'เรื่อง / สถานที่', 'ผู้จองรถ', 'สถานะ');
+	$colWidths = array(8, 22, 15, 20, 22, 42, 22, 18);
+	$rowsOut   = array();
+	$seq = 0;
+	while ($q_all && ($r = $db->fetch($q_all))) {
+		$seq++;
+		$d1 = trim((string)($r['date1'] ?? ''));
+		$d2 = trim((string)($r['date2'] ?? ''));
+		$d_lbl = ($d1 !== '' && $d2 !== '' && $d1 !== $d2) ? ($fmt_d($d1) . ' - ' . $fmt_d($d2)) : $fmt_d($d1 !== '' ? $d1 : $d2);
+		$t_str = trim((string)($r['time1'] ?? ''));
+		if (trim((string)($r['time2'] ?? '')) !== '') $t_str .= '-' . trim((string)$r['time2']);
+		$topic = trim((string)($r['topic'] ?? ''));
+		$na    = trim((string)($r['na'] ?? ''));
+		$desc  = $topic !== '' ? $topic : '-';
+		if ($na !== '') $desc .= ' (ณ ' . $na . ')';
+		$rowsOut[] = array(
+			$seq,
+			$d_lbl,
+			$t_str !== '' ? $t_str : '-',
+			trim((string)($r['tabain'] ?? '-')) ?: '-',
+			trim((string)($r['driver'] ?? '-')) ?: '-',
+			$desc,
+			trim((string)($r['name'] ?? '-')) ?: '-',
+			$fmt_st($r['comment1'] ?? ''),
+		);
+	}
+	$db->closedb();
+	$year_lbl = $cur_year !== '' ? $cur_year : (defined('MO_ACTIVE_YEAR') ? MO_ACTIVE_YEAR : (intval(date('Y')) + 543));
+	mo_xlsx_download("รายการจองรถยนต์ทั้งหมด_{$year_lbl}.xlsx", "รายการจองรถยนต์ทั้งหมด", $headers, $rowsOut, $colWidths, array());
+	exit();
+}
 
 $f_date = trim((string)($_GET['date'] ?? ''));
 if ($f_date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $f_date)) {

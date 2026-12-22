@@ -17,6 +17,7 @@ function mo_schema_upgrade_expected_tables() {
         'web_comment_snapshot',
         'web_exec_secretary',
         'web_holidays',
+        'web_lab_history',
         'web_odpr_history',
         'web_role_permissions',
         'web_telegram_config',

@@ -487,6 +487,29 @@ if  (($arr['user']['saraban']=='8')AND($arr['user']['status']==1)) {  // ตร�
 <A HREF="?name=tkk3&op=tkk3_read&category=<?=$arr['user']['id'];?> "><?=$tkk3_count_unread_txt ?></A>
 <A HREF="?name=tkk9&op=tkk9_read&category=<?=$arr['user']['id'];?> "><?=$tkk9_count_unread_txt ?></A>
 <A HREF="?name=car&op=car_read&category=<?=$arr['user']['id'];?> "><?=$car_count_unread_txt ?> </A>
+<?php
+$__lab_unread_txt = '';
+$__lab_uid = intval($arr['user']['id'] ?? 0);
+$__lab_wg  = intval($arr['user']['working'] ?? 0);
+$__lab_is_odg = ((string)($arr['user']['work'] ?? '') === '4' || (string)($arr['user']['odgroup'] ?? '') === '4');
+$__lab_is_sar = ((string)($arr['user']['work'] ?? '') === '8' || (string)($arr['user']['saraban'] ?? '') === '8');
+if ($__lab_uid > 0 && defined('TB_LAB')) {
+	$__lab_parts = array("posted='" . $__lab_uid . "'");
+	if ($__lab_is_odg && $__lab_wg > 0) $__lab_parts[] = "posted='WG:" . $__lab_wg . "'";
+	if ($__lab_is_sar) $__lab_parts[] = "posted='B1'";
+	$__q_ly = @mysql_query("SELECT name FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+	$__r_ly = $__q_ly ? @mysql_fetch_assoc($__q_ly) : false;
+	$__ly_esc = mysql_real_escape_string((string)($__r_ly['name'] ?? ''));
+	$__q_lc = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_LAB . " WHERE category='o' AND praphet!='0'" . ($__ly_esc !== '' ? " AND year='{$__ly_esc}'" : "") . " AND (" . implode(' OR ', $__lab_parts) . ")");
+	$__r_lc = $__q_lc ? @mysql_fetch_assoc($__q_lc) : false;
+	$__lab_cnt = intval($__r_lc['cnt'] ?? 0);
+	if ($__lab_cnt > 0) {
+		$__lab_unread_txt = mo_wait('ทะเบียนรับหนังสือลับ', $__lab_cnt);
+	}
+}
+if ($__lab_unread_txt !== ''): ?>
+<A HREF="?name=lab&amp;file=tabain&amp;scope=pending"><?=$__lab_unread_txt ?></A>
+<?php endif; ?>
 <?php if ($room_mgr_unread_txt !== ''): ?>
 <A HREF="?name=calendar#room-mgr-queue"><?=$room_mgr_unread_txt ?></A>
 <?php endif; ?>
@@ -1211,6 +1234,11 @@ if (!function_exists('mo_render_person_reports_fold')) {
 			$links[] = array('?name=tkknola&amp;file=indexsent&amp;op=tkknola_read&amp;cat=' . $puid, 'ทะเบียนยกเลิกวันลา');
 			$links[] = array('?name=tkk6&amp;file=myla&amp;category=' . $puid, 'สถิติการลา');
 		}
+		if (mo_role_can($user, 'secret_person_reg') || (string)($user['lab'] ?? '') === '17' || (string)($user['work'] ?? '') === '17') {
+			$links[] = array('?name=lab&amp;file=tabain&amp;scope=person', 'ทะเบียนรับหนังสือลับ');
+			$links[] = array('?name=sent&amp;scope=person', 'ทะเบียนส่งหนังสือลับ');
+			$links[] = array('?name=sang&amp;scope=person', 'ทะเบียนคำสั่งหนังสือลับ');
+		}
 		echo '<details class="mo-report-fold" open>';
 		echo '<summary class="mo-report-fold__head">รายงานระดับบุคคล</summary>';
 		echo '<div class="mo-report-fold__body">';
@@ -1472,8 +1500,7 @@ if (((string)($arr['user']['car'] ?? '') === '13' || (string)($arr['user']['work
 	<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold text-primary"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=officer_home">&raquo; ศูนย์จัดการยานพาหนะ / การจัดรถวันนี้</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;op=car_read&amp;category=<?= $__car_uid_mid; ?>">&raquo; รายการขอใช้รถยนต์ (รอดำเนินการ)</a></div>
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=tabaincar&amp;op=car_read">&raquo; ทะเบียนจองรถยนต์ที่อนุญาตแล้ว</a></div>
-		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=indexcar">&raquo; ปฏิทินการใช้รถยนต์ส่วนกลาง</a></div>
+		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=tabaincar&amp;op=car_read">&raquo; ทะเบียนจองรถยนต์ทั้งหมด</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_cars">&raquo; จัดการทะเบียนรถยนต์</a></div>
 		<div class="col"><a class="d-block p-2 rounded border bg-light-subtle text-decoration-none fw-semibold"<?=mo_report_accent_style('car');?> href="?name=car&amp;file=manage_drivers">&raquo; แต่งตั้งพนักงานขับรถ</a></div>
 	</div>

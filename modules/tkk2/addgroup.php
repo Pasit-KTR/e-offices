@@ -91,17 +91,22 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 		}
 
 		if ($is_secret) {
-			// หาผู้รับปลายทางสำหรับหนังสือลับ: ถ้าเลือกกลุ่มงาน (WG:X) ให้ส่งถึง ผอ.กลุ่ม (odgroup=4 / work=4) ของกลุ่มนั้นเท่านั้น
+			// ผูกหนังสือลับกับรหัสกลุ่มงาน (WG:X) เพื่อให้ติดตามเฉพาะ ผอ.กลุ่มปัจจุบันเท่านั้น (เปลี่ยน ผอ.กลุ่ม คนเก่าจะดูไม่ได้)
 			$lab_posted = (string)$cur_uid;
 			if (strpos($raw_cat, 'WG:') === 0) {
 				$t_wg = intval(substr($raw_cat, 3));
 				if ($t_wg > 0) {
-					$q_odg = $db->select_query("SELECT id FROM " . TB_user . " WHERE working='{$t_wg}' AND status='1' AND (odgroup='4' OR work='4') ORDER BY id ASC LIMIT 1");
-					$r_odg = $q_odg ? $db->fetch($q_odg) : false;
-					$lab_posted = !empty($r_odg['id']) ? (string)intval($r_odg['id']) : ('WG:' . $t_wg);
+					$lab_posted = 'WG:' . $t_wg;
 				}
 			} elseif (ctype_digit($raw_cat) && intval($raw_cat) > 0) {
-				$lab_posted = (string)intval($raw_cat);
+				$t_uid = intval($raw_cat);
+				$q_tu = $db->select_query("SELECT id, working, work, odgroup FROM " . TB_user . " WHERE id='{$t_uid}' LIMIT 1");
+				$r_tu = $q_tu ? $db->fetch($q_tu) : false;
+				if ($r_tu && intval($r_tu['working'] ?? 0) > 0 && ((string)($r_tu['odgroup'] ?? '') === '4' || (string)($r_tu['work'] ?? '') === '4')) {
+					$lab_posted = 'WG:' . intval($r_tu['working']);
+				} else {
+					$lab_posted = (string)$t_uid;
+				}
 			}
 
 			// --- Route to TB_LAB ---
@@ -167,6 +172,32 @@ if (($_GET['op'] ?? '') == "tkk2_add" && ($_GET['action'] ?? '') == "add") {
 			if (!$ins_ok) {
 				$db->closedb();
 				$fail('ไม่สามารถบันทึกข้อมูลหนังสือลับลงฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง', 500);
+			}
+			if ($ins_ok && $inserted_id > 0) {
+				require_once __DIR__ . '/../lab/_lab_helpers.php';
+				$lab_to_label = $lab_posted;
+				if (strpos($lab_posted, 'WG:') === 0) {
+					$twg_id = intval(substr($lab_posted, 3));
+					$q_wgn = $db->select_query("SELECT category_name FROM " . TB_WORKING_CAT . " WHERE id='{$twg_id}' LIMIT 1");
+					$r_wgn = $q_wgn ? $db->fetch($q_wgn) : false;
+					if (!empty($r_wgn['category_name'])) $lab_to_label = (string)$r_wgn['category_name'];
+				} elseif (ctype_digit($lab_posted) && intval($lab_posted) > 0) {
+					$q_un = $db->select_query("SELECT category_name FROM " . TB_user . " WHERE id='" . intval($lab_posted) . "' LIMIT 1");
+					$r_un = $q_un ? $db->fetch($q_un) : false;
+					if (!empty($r_un['category_name'])) $lab_to_label = (string)$r_un['category_name'];
+				}
+				$cur_uname_lab = trim((string)($cur_u['category_name'] ?? ''));
+				mo_lab_log_history(
+					$inserted_id,
+					'REGISTER',
+					$cur_uid,
+					$cur_uname_lab,
+					$school_val,
+					$lab_to_label,
+					"ลงรับหนังสือลับ ({$secret_level}) โดย {$cur_uname_lab} จาก {$school_val} → นำส่งถึง {$lab_to_label}",
+					(string)$cur_uid,
+					$lab_posted
+				);
 			}
 			if (function_exists('mo_telegram_dispatch_db_event')) {
 				mo_telegram_dispatch_db_event('insert', TB_LAB, $lab_row, $inserted_id, '');
