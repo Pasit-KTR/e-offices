@@ -477,9 +477,10 @@ else if($_GET['op'] == "approval_del" AND $_GET['action'] == "multidel"){
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<CENTER><A HREF=\"?name=approval&file=mytabain&op=approval_read\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=user&file=approval\"><B>กลับหน้า จัดการ</B></A>";
+		$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read\"><B>กลับหน้า จัดการ</B></A>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url=?name=approval&file=mytabain&op=approval_read\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -502,9 +503,10 @@ else if($_GET['op'] == "approval_del"){
 			@unlink("approval/".$arr['approval']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<CENTER><A HREF=\"?name=approval&file=mytabain&op=approval_read\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-		$ProcessOutput .= "<A HREF=\"?name=user&file=approval\"><B>กลับหน้า จัดการขุมความรู้</B></A>";
+		$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read\"><B>กลับหน้า จัดการ</B></A>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url=?name=approval&file=mytabain&op=approval_read\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{

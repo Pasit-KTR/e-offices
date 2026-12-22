@@ -46,15 +46,17 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 			$deleted_cnt++;
 			$db->closedb ();
 		}
+		$back_url = "?name=approval&file=mytabain&op=approval_read&id=" . $cur_uid;
 		$ProcessOutput .= "<BR><BR>";
-		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+		$ProcessOutput .= "<CENTER><A HREF=\"{$back_url}\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		if ($deleted_cnt > 0) {
 			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว ({$deleted_cnt} รายการ)</B></FONT><BR><BR>";
 		}
 		if ($blocked_cnt > 0) {
 			$ProcessOutput .= "<FONT COLOR=\"#CC0000\"><B>ไม่สามารถลบรายการที่อนุมัติหรือไม่อนุมัติแล้ว ({$blocked_cnt} รายการ)</B></FONT><BR><BR>";
 		}
-		$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id=".$cur_uid."\"><B>กลับหน้า จัดการ</B></A>";
+		$ProcessOutput .= "<A HREF=\"{$back_url}\"><B>กลับหน้า จัดการ</B></A>";
+		$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url={$back_url}\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
 	}else{
@@ -87,10 +89,12 @@ else if($_GET['op'] == "approval_del"){
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_textu']);
 			@unlink(DATA_DIR."/approval/".$arr['approval']['full_texto']);
 			$db->closedb ();
+			$back_url = "?name=approval&file=mytabain&op=approval_read&id=" . $cur_uid;
 			$ProcessOutput .= "<BR><BR>";
-			$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
+			$ProcessOutput .= "<CENTER><A HREF=\"{$back_url}\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 			$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";
-			$ProcessOutput .= "<A HREF=\"?name=approval&file=mytabain&op=approval_read&id=".$cur_uid."\"><B>กลับหน้า จัดการ</B></A>";
+			$ProcessOutput .= "<A HREF=\"{$back_url}\"><B>กลับหน้า จัดการ</B></A>";
+			$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1;url={$back_url}\">";
 			$ProcessOutput .= "</CENTER>";
 			$ProcessOutput .= "<BR><BR>";
 		}

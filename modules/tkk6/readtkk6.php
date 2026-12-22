@@ -89,7 +89,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	width: 100%;
 	border-collapse: collapse;
 	margin-bottom: 4mm;
-	font-size: 14pt !important;
+	font-size: 15pt !important;
 	line-height: 1.15 !important;
 }
 .tkk6-stats-table th,
@@ -108,10 +108,14 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-cols-table > tbody > tr > td {
 	vertical-align: top;
 	padding-top: 4mm;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-comment-item {
 	padding-bottom: 3mm;

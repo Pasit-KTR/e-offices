@@ -342,19 +342,19 @@ if($arr['approval']['enable_comment']){
 				<?=($__app_signer['posit']);?><BR>
 			<?php }?>
 			<?php if($arr['comment']['work']=='1'){ ?>
-				<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><?=WEB_TITLE;?><br>
+				<?=WEB_D_DIRECTOR;?> <?=WEB_P_DIRECTOR;?><br>
 			<?php }?>
 			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='2')){ ?>
-				<?=WEB_D_DIRECTOR;?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+				<?=WEB_D_DIRECTOR;?> <?=WEB_R_DIRECTOR;?><BR>
 			<?php }?>
 			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='4')){ ?>
-				<?=($__app_signer['posit']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+				<?=($__app_signer['posit']);?> <?=WEB_R_DIRECTOR;?><BR>
 			<?php }?>
 			<?php if(($arr['comment']['work']=='2')AND($__app_signer['working']=='12')){ ?>
-				<?=($__app_signer['posit']);?><?=($__app_signer['school']);?> <?=WEB_R_DIRECTOR;?><?=WEB_TITLE;?><BR>
+				<?=($__app_signer['posit']);?><?=($__app_signer['school']);?> <?=WEB_R_DIRECTOR;?><BR>
 			<?php }?>
 			<?php if($arr['comment']['work']=='3'){ ?>
-				<?=($__app_signer['posit']);?><?=WEB_TITLE;?><br>
+				<?=($__app_signer['posit']);?><br>
 			<?php }?>
 			<font color=blue><?php echo thainumDigit("".ThaiTimeConvert($arr['comment']['post_date'],'1','')." ");?></font>
 			<BR><BR>
