@@ -527,6 +527,17 @@ class DocumentFormController extends Controller
 		}
 		$year  = Security::activeYearName();
 		$uid   = (int)($user['id'] ?? 0);
+		$cars  = $this->model->getTabainCars();
+		$drivers = $this->model->getCarDrivers();
+		$groups = $this->model->getRecipientsGrouped();
+		$myWgs = $this->model->getWorkgroups((int)($user['working'] ?? 0));
+		$defaultKom = !empty($myWgs[0]['category_name']) ? (string)$myWgs[0]['category_name'] : '';
+		if (!empty($proxy['active'])) {
+			$officeFull = trim(strip_tags(defined('WEB_TITLE') ? (string)WEB_TITLE : ''));
+			if ($officeFull !== '') {
+				$defaultKom = $officeFull;
+			}
+		}
 		$error = '';
 
 		if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'add') {
@@ -542,10 +553,32 @@ class DocumentFormController extends Controller
 				$day3     = Security::safeStr($_POST['DAY3'] ?? '', 20);
 				$pahana   = Security::safeStr($_POST['PAHANA'] ?? '', 120);
 				$ao       = Security::safeStr($_POST['AO'] ?? '', 200);
-				$tabain   = Security::safeStr($_POST['TABAIN'] ?? '', 60);
 				$money    = Security::safeStr($_POST['MONEY'] ?? '', 40);
 				$praman   = ($money === 'ขอเบิก') ? Security::safeStr($_POST['PRAMAN'] ?? '', 120) : '';
 				$ao2      = ($money === 'ขอเบิก') ? Security::safeStr($_POST['AO2'] ?? '', 150) : '';
+
+				$isPoolCar        = ($pahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
+				$isPrivateVehicle = in_array($pahana, [
+					'รถยนต์ส่วนบุคคล หมายเลขทะเบียน',
+					'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน',
+				], true);
+
+				$carTabain = Security::safeStr($_POST['CAR_TABAIN'] ?? '', 100);
+				$driverSel = Security::safeStr($_POST['DRIVER_SEL'] ?? '', 150);
+				$driver    = ($driverSel === '__OTHER__')
+					? Security::safeStr($_POST['DRIVER_OTHER'] ?? '', 150)
+					: $driverSel;
+				$carTime1  = Security::safeStr($_POST['CAR_TIME1'] ?? '08:30', 20);
+				$carTime2  = Security::safeStr($_POST['CAR_TIME2'] ?? '16:30', 20);
+				$carPay    = Security::safeStr($_POST['CAR_PAY'] ?? 'ส่วนกลาง', 50);
+
+				if ($isPoolCar) {
+					$tabain = $carTabain;
+				} elseif ($isPrivateVehicle) {
+					$tabain = Security::safeStr($_POST['TABAIN'] ?? '', 60);
+				} else {
+					$tabain = '';
+				}
 
 				$persons = [];
 				if (isset($_POST['PERSON']) && is_array($_POST['PERSON'])) {
@@ -561,63 +594,127 @@ class DocumentFormController extends Controller
 					$error = 'กรอกวันที่ไม่ถูกต้อง: วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น (จำนวนวันต้องมากกว่า 0)';
 				} elseif ($pahana === '' && $ao === '') {
 					$error = 'กรุณาเลือกยานพาหนะหรือระบุพาหนะอื่น ๆ';
+				} elseif ($isPoolCar && $carTabain === '') {
+					$error = 'กรุณาเลือกรถยนต์ส่วนกลาง (หมายเลขทะเบียน)';
+				} elseif ($isPoolCar && ($carTime1 === '' || $carTime2 === '')) {
+					$error = 'กรุณาระบุเวลาไปและเวลากลับสำหรับจองรถยนต์ส่วนกลาง';
 				} elseif ($money === '') {
 					$error = 'กรุณาเลือกความประสงค์ในการเบิกค่าใช้จ่าย';
 				} else {
-					$u1 = Security::handleUpload('files1', 'approval');
-					$u2 = Security::handleUpload('files2', 'approval');
-					if (!$u1['ok']) {
-						$error = $u1['error'];
-					} elseif (!$u2['ok']) {
-						$error = $u2['error'];
-					} else {
-						$newApprovalId = $this->model->createApproval([
-							'category'   => $uid,
-							'year'       => $year,
-							'persons'    => array_values($persons),
-							'name'       => (string)($user['category_name'] ?? ''),
-							'working'    => (int)($user['working'] ?? 0),
-							'rachakan'   => $rachakan,
-							'na'         => $na,
-							'date'       => $date,
-							'date1'      => $date1,
-							'day3'       => $day3,
-							'pahana'     => $pahana,
-							'ao'         => $ao,
-							'money'      => $money,
-							'praman'     => $praman,
-							'ao2'        => $ao2,
-							'tabain'     => $tabain,
-							'status'     => (string)($user['status'] ?? '1'),
-							'cat'        => $uid,
-							'full_text'  => $u1['filename'],
-							'full_texts' => $u2['filename'],
-						]);
-						if (!empty($proxy['active'])) {
-							mo_proxy_audit($proxy, 'proxy_approval_add', 'ขออนุมัติไปราชการ: ' . $rachakan);
+					if ($isPoolCar) {
+						$chkConflict = $this->model->checkCarBookingConflict($carTabain, $driver, $date, $carTime1, $date1, $carTime2);
+						if (!$chkConflict['ok']) {
+							$error = (string)$chkConflict['message'];
 						}
-						$nextUrl = (!empty($proxy['active']) && $newApprovalId > 0)
-							? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . ($proxy['qs_raw'] ?? '&for_director=1'))
-							: ('?name=approval&op=approval_read&category=' . $uid);
-						$this->renderResult(
-							!empty($proxy['active']) ? 'บันทึกคำขอไปราชการในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว',
-							$nextUrl,
-							'success',
-							1,
-							$rachakan
-						);
-						return;
+					}
+
+					if ($error === '') {
+						$u1 = Security::handleUpload('files1', 'approval');
+						$u2 = Security::handleUpload('files2', 'approval');
+						if (!$u1['ok']) {
+							$error = $u1['error'];
+						} elseif (!$u2['ok']) {
+							$error = $u2['error'];
+						} else {
+							$isProxy = !empty($proxy['active']);
+							$newApprovalId = $this->model->createApproval([
+								'category'   => $uid,
+								'year'       => $year,
+								'persons'    => array_values($persons),
+								'name'       => (string)($user['category_name'] ?? ''),
+								'working'    => (int)($user['working'] ?? 0),
+								'rachakan'   => $rachakan,
+								'na'         => $na,
+								'date'       => $date,
+								'date1'      => $date1,
+								'day3'       => $day3,
+								'pahana'     => $pahana,
+								'ao'         => $ao,
+								'money'      => $money,
+								'praman'     => $praman,
+								'ao2'        => $ao2,
+								'tabain'     => $tabain,
+								'status'     => (string)($user['status'] ?? '1'),
+								'cat'        => $uid,
+								'full_text'  => $u1['filename'],
+								'full_texts' => $u2['filename'],
+							]);
+
+							if ($isPoolCar) {
+								$nameById = [];
+								foreach ($groups as $g) {
+									foreach ((array)($g['members'] ?? []) as $m) {
+										$mid = (int)($m['id'] ?? 0);
+										if ($mid > 0) $nameById[$mid] = (string)($m['name'] ?? '');
+									}
+								}
+								$compNames = [];
+								foreach ($persons as $pid) {
+									if (!empty($nameById[$pid])) $compNames[] = $nameById[$pid];
+								}
+								$carPerson = implode(', ', array_unique($compNames));
+								$numPassengers = 1 + count($persons);
+
+								$this->model->createCarBooking([
+									'year'      => $year,
+									'category'  => $isProxy ? 'CAR_POOL' : $uid,
+									'date'      => date('Y-m-d'),
+									'name'      => (string)($user['category_name'] ?? ''),
+									'position'  => (string)($user['posit'] ?? ''),
+									'kom'       => $defaultKom,
+									'person'    => $carPerson,
+									'tabain'    => $carTabain,
+									'driver'    => $driver,
+									'topic'     => $rachakan,
+									'na'        => $na,
+									'num'       => (string)$numPassengers,
+									'date1'     => $date,
+									'time1'     => $carTime1,
+									'date2'     => $date1,
+									'time2'     => $carTime2,
+									'sumday'    => $day3,
+									'pay'       => $carPay !== '' ? $carPay : 'ส่วนกลาง',
+									'cat'       => $uid,
+									'comment1'  => $isProxy ? '3' : 'A',
+									'full_text' => '',
+								]);
+								if ($isProxy) {
+									mo_proxy_audit($proxy, 'proxy_car_add', 'จองรถยนต์ส่วนกลางพร้อมคำขอไปราชการ: ' . $rachakan . ' (' . $carTabain . ')');
+								}
+							}
+
+							if ($isProxy) {
+								mo_proxy_audit($proxy, 'proxy_approval_add', 'ขออนุมัติไปราชการ: ' . $rachakan);
+							}
+							$nextUrl = ($isProxy && $newApprovalId > 0)
+								? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . ($proxy['qs_raw'] ?? '&for_director=1'))
+								: ('?name=approval&op=approval_read&category=' . $uid);
+							$msg = $isProxy
+								? ($isPoolCar ? 'บันทึกคำขอไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabain . ') ในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขอไปราชการในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ')
+								: ($isPoolCar ? 'บันทึกคำขออนุญาตไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabain . ') เรียบร้อยแล้ว' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว');
+							$this->renderResult(
+								$msg,
+								$nextUrl,
+								'success',
+								1,
+								$rachakan
+							);
+							return;
+						}
 					}
 				}
 			}
 		}
 
 		$this->render('forms/approval_add', [
-			'user'   => $user,
-			'year'   => $year,
-			'groups' => $this->model->getRecipientsGrouped(),
-			'proxy'  => $proxy,
-			'error'  => $error,
+			'user'           => $user,
+			'year'           => $year,
+			'groups'         => $groups,
+			'cars'           => $cars,
+			'drivers'        => $drivers,
+			'activeBookings' => $this->model->getActiveCarBookings(),
+			'proxy'          => $proxy,
+			'error'          => $error,
 		]);
 	}
 

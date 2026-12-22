@@ -23,7 +23,7 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 
 	<div class="card border-0 shadow-sm">
 		<div class="card-body p-3 p-md-4">
-			<form method="post" action="?name=approval&amp;file=add&amp;op=approval_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
+			<form id="mo-app-form" method="post" action="?name=approval&amp;file=add&amp;op=approval_add&amp;action=add<?= !empty($proxy['qs_amp']) ? $proxy['qs_amp'] : '' ?>" enctype="multipart/form-data" class="row g-3">
 				<?= Security::csrfField() ?>
 				<?php if (!empty($proxy['active'])): ?><?= $proxy['hidden_fields'] ?? '<input type="hidden" name="for_director" value="1">' ?><?php endif; ?>
 
@@ -101,27 +101,91 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 					<div class="row row-cols-1 row-cols-sm-2 g-2 mb-2">
 						<?php
 						$vehicles = [
+							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'          => 'รถยนต์ส่วนกลาง',
+							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน'         => 'รถยนต์ส่วนบุคคล',
+							'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'  => 'รถจักรยานยนต์ส่วนบุคคล',
 							'เครื่องบิน'                             => 'เครื่องบิน',
 							'เรือ'                                   => 'เรือ',
 							'รถไฟ'                                   => 'รถไฟ',
 							'รถยนต์โดยสารประจำทาง'                   => 'รถยนต์โดยสารประจำทาง',
-							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'          => 'รถยนต์ส่วนกลาง',
-							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน'         => 'รถยนต์ส่วนบุคคล',
-							'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'  => 'รถจักรยานยนต์ส่วนบุคคล',
 						];
 						foreach ($vehicles as $val => $lbl):
 						?>
 						<div class="col">
 							<label class="d-flex align-items-center gap-2 border rounded p-2 bg-white small mb-0" style="cursor:pointer;">
-								<input type="radio" name="PAHANA" value="<?= Security::e($val) ?>" class="form-check-input m-0"<?= $selPahana === $val ? ' checked' : '' ?>>
+								<input type="radio" name="PAHANA" value="<?= Security::e($val) ?>" class="form-check-input m-0 mo-app-pahana-radio"<?= $selPahana === $val ? ' checked' : '' ?> onchange="moAppToggleVehicle()">
 								<span><?= Security::e($lbl) ?></span>
 							</label>
 						</div>
 						<?php endforeach; ?>
 					</div>
+
+					<!-- ส่วนจองรถยนต์ส่วนกลาง (แสดงเฉพาะเมื่อเลือก รถยนต์ส่วนกลาง) -->
+					<?php
+					$valCarTabain = (string)($_POST['CAR_TABAIN'] ?? '');
+					$valDriverSel = (string)($_POST['DRIVER_SEL'] ?? '');
+					$valCarPay    = (string)($_POST['CAR_PAY'] ?? 'ส่วนกลาง');
+					$showPoolBox  = ($selPahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
+					$showPrivBox  = in_array($selPahana, ['รถยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'], true);
+					?>
+					<div id="mo-app-pool-car-box" class="border border-primary border-opacity-25 rounded-3 bg-primary-subtle bg-opacity-10 p-3 mb-2<?= $showPoolBox ? '' : ' d-none' ?>">
+						<div class="fw-semibold small text-primary mb-2">🚗 จองรถยนต์ส่วนกลางไปในตัว (ระบบจะตรวจสอบคิวว่างและบันทึกการจองรถให้อัตโนมัติ)</div>
+						<div class="row g-2 mb-2">
+							<div class="col-12 col-md-7">
+								<label class="form-label fw-semibold small mb-1" for="mo-app-car-tabain">🚗 เลือกรถยนต์ส่วนกลาง (หมายเลขทะเบียน) <span class="text-danger">*</span></label>
+								<select class="form-select form-select-sm" id="mo-app-car-tabain" name="CAR_TABAIN" onchange="moAppCheckCarConflict()">
+									<option value="">-- เลือกหมายเลขทะเบียนรถ --</option>
+									<?php foreach ((array)($cars ?? []) as $carItem):
+										$cname = (string)($carItem['name'] ?? '');
+										if ($cname === '') continue;
+									?>
+										<option value="<?= Security::e($cname) ?>"<?= $valCarTabain === $cname ? ' selected' : '' ?>><?= Security::e($cname) ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="col-12 col-md-5">
+								<label class="form-label fw-semibold small mb-1" for="mo-app-driver-sel">🚘 พนักงานขับรถ (ถ้ามี)</label>
+								<select class="form-select form-select-sm" id="mo-app-driver-sel" name="DRIVER_SEL" onchange="moAppToggleDriverOther()">
+									<option value=""<?= $valDriverSel === '' ? ' selected' : '' ?>>ไม่ระบุชื่อคนขับ</option>
+									<?php foreach ((array)($drivers ?? []) as $drv):
+										$dname = trim((string)($drv['category_name'] ?? ''));
+										if ($dname === '') continue;
+									?>
+										<option value="<?= Security::e($dname) ?>"<?= $valDriverSel === $dname ? ' selected' : '' ?>><?= Security::e($dname) ?></option>
+									<?php endforeach; ?>
+									<option value="__OTHER__"<?= $valDriverSel === '__OTHER__' ? ' selected' : '' ?>>อื่น ๆ (ระบุชื่อ)</option>
+								</select>
+								<div id="mo-app-driver-other-wrap" class="mt-2<?= $valDriverSel === '__OTHER__' ? '' : ' d-none' ?>">
+									<input type="text" class="form-control form-control-sm" id="mo-app-driver-other" name="DRIVER_OTHER"
+										value="<?= Security::e($_POST['DRIVER_OTHER'] ?? '') ?>" placeholder="ระบุชื่อพนักงานขับรถ..." oninput="moAppCheckCarConflict()">
+								</div>
+							</div>
+						</div>
+						<div class="row g-2 mb-2">
+							<div class="col-6 col-sm-4">
+								<label class="form-label small text-secondary mb-1" for="mo-app-car-t1">เวลาไป <span class="text-danger">*</span></label>
+								<input type="time" class="form-control form-control-sm" id="mo-app-car-t1" name="CAR_TIME1" value="<?= Security::e($_POST['CAR_TIME1'] ?? '08:30') ?>" onchange="moAppCheckCarConflict()" oninput="moAppCheckCarConflict()">
+							</div>
+							<div class="col-6 col-sm-4">
+								<label class="form-label small text-secondary mb-1" for="mo-app-car-t2">เวลากลับ <span class="text-danger">*</span></label>
+								<input type="time" class="form-control form-control-sm" id="mo-app-car-t2" name="CAR_TIME2" value="<?= Security::e($_POST['CAR_TIME2'] ?? '16:30') ?>" onchange="moAppCheckCarConflict()" oninput="moAppCheckCarConflict()">
+							</div>
+							<div class="col-12 col-sm-4">
+								<label class="form-label small text-secondary mb-1 d-block">⛽ น้ำมันเชื้อเพลิงจาก</label>
+								<select class="form-select form-select-sm" name="CAR_PAY">
+									<?php foreach (['ส่วนกลาง', 'โครงการ', 'ผู้ใช้'] as $pOpt): ?>
+										<option value="<?= Security::e($pOpt) ?>"<?= $valCarPay === $pOpt ? ' selected' : '' ?>><?= Security::e($pOpt) ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+						</div>
+						<div id="mo-app-car-conflict-alert" class="alert alert-danger py-2 px-3 small fw-semibold mt-2 mb-0 d-none"></div>
+					</div>
+
+					<!-- ส่วนหมายเลขทะเบียนรถส่วนตัว (แสดงเฉพาะเมื่อเลือก รถยนต์ส่วนบุคคล หรือ รถจักรยานยนต์ส่วนบุคคล) -->
 					<div class="row g-2">
-						<div class="col-12 col-sm-5">
-							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ (ถ้าใช้รถยนต์/จยย.)</label>
+						<div class="col-12 col-sm-5<?= $showPrivBox ? '' : ' d-none' ?>" id="mo-app-private-tabain-wrap">
+							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ</label>
 							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข 1234 กาญจนบุรี" value="<?= Security::e($_POST['TABAIN'] ?? '') ?>">
 						</div>
 						<div class="col-12 col-sm-7">
@@ -189,13 +253,105 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 
 				<div class="col-12 pt-2 d-grid d-sm-flex justify-content-sm-end gap-2">
 					<button type="reset" class="btn btn-outline-secondary">ล้างข้อมูล</button>
-					<button type="submit" class="btn btn-primary fw-semibold px-4">บันทึกเอกสารขอไปราชการ</button>
+					<button type="submit" id="mo-app-submit" class="btn btn-primary fw-semibold px-4">บันทึกเอกสารขอไปราชการ</button>
 				</div>
 			</form>
 		</div>
 	</div>
 </div>
 <script>
+var MO_APP_CAR_ACTIVE = <?= json_encode($activeBookings ?? [], JSON_UNESCAPED_UNICODE); ?>;
+function moAppCarToTs(d, t, isEnd) {
+	if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return 0;
+	var ts = String(t || '').replace('.', ':').trim();
+	var m = ts.match(/^(\d{1,2}):(\d{2})/);
+	var hh = m ? String(Math.min(23, Math.max(0, parseInt(m[1], 10)))).padStart(2, '0') : (isEnd ? '23' : '00');
+	var mm = m ? String(Math.min(59, Math.max(0, parseInt(m[2], 10)))).padStart(2, '0') : (isEnd ? '59' : '00');
+	return new Date(d + 'T' + hh + ':' + mm + ':00').getTime();
+}
+function moAppSelectedPahana() {
+	var r = document.querySelector('input[name="PAHANA"]:checked');
+	return r ? r.value : '';
+}
+function moAppToggleVehicle() {
+	var val = moAppSelectedPahana();
+	var isPool = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
+	var isPriv = (val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' || val === 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน');
+	var poolBox = document.getElementById('mo-app-pool-car-box');
+	var privWrap = document.getElementById('mo-app-private-tabain-wrap');
+	var carSel = document.getElementById('mo-app-car-tabain');
+	if (poolBox) poolBox.classList.toggle('d-none', !isPool);
+	if (privWrap) privWrap.classList.toggle('d-none', !isPriv);
+	if (carSel) carSel.required = isPool;
+	moAppCheckCarConflict();
+}
+function moAppToggleDriverOther() {
+	var sel = document.getElementById('mo-app-driver-sel');
+	var wrap = document.getElementById('mo-app-driver-other-wrap');
+	var inp = document.getElementById('mo-app-driver-other');
+	if (!sel || !wrap) return;
+	var isOther = (sel.value === '__OTHER__');
+	wrap.classList.toggle('d-none', !isOther);
+	if (isOther && inp) inp.focus();
+	moAppCheckCarConflict();
+}
+function moAppCheckCarConflict() {
+	var isPool = (moAppSelectedPahana() === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
+	var alertEl = document.getElementById('mo-app-car-conflict-alert');
+	var btn = document.getElementById('mo-app-submit');
+	if (!isPool) {
+		if (alertEl) alertEl.classList.add('d-none');
+		if (btn) btn.disabled = false;
+		return '';
+	}
+	var tabain = (document.getElementById('mo-app-car-tabain') ? document.getElementById('mo-app-car-tabain').value : '').trim();
+	var drvSel = document.getElementById('mo-app-driver-sel') ? document.getElementById('mo-app-driver-sel').value : '';
+	var driver = (drvSel === '__OTHER__')
+		? ((document.getElementById('mo-app-driver-other') ? document.getElementById('mo-app-driver-other').value : '').trim())
+		: drvSel.trim();
+	var d1 = document.getElementById('mo-app-d1') ? document.getElementById('mo-app-d1').value : '';
+	var t1 = document.getElementById('mo-app-car-t1') ? document.getElementById('mo-app-car-t1').value : '';
+	var d2 = document.getElementById('mo-app-d2') ? document.getElementById('mo-app-d2').value : '';
+	var t2 = document.getElementById('mo-app-car-t2') ? document.getElementById('mo-app-car-t2').value : '';
+
+	var msg = '';
+	var sTs = moAppCarToTs(d1, t1, false);
+	var eTs = moAppCarToTs(d2, t2, true);
+	if (sTs > 0 && eTs > 0 && eTs <= sTs) {
+		msg = '⚠️ วันและเวลากลับต้องมากกว่าวันและเวลาไป';
+	} else if ((tabain || driver) && sTs > 0 && eTs > sTs) {
+		var carHit = null, drvHit = null;
+		for (var i = 0; i < MO_APP_CAR_ACTIVE.length; i++) {
+			var b = MO_APP_CAR_ACTIVE[i];
+			var bS = moAppCarToTs(b.date1, b.time1, false);
+			var bE = moAppCarToTs(b.date2, b.time2, true);
+			if (bS <= 0 || bE <= bS) continue;
+			if (!(bS < eTs && bE > sTs)) continue;
+			var bTab = String(b.tabain || '').trim();
+			var bDrv = String(b.driver || '').trim();
+			if (!carHit && tabain && bTab && bTab === tabain) carHit = b;
+			if (!drvHit && driver && bDrv && bDrv === driver) drvHit = b;
+			if (carHit && drvHit) break;
+		}
+		if (carHit && drvHit) {
+			msg = '⚠️ ทั้งรถยนต์ (ทะเบียน ' + tabain + ') และพนักงานขับรถ (' + driver + ') ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
+		} else if (carHit) {
+			msg = '⚠️ รถยนต์หมายเลขทะเบียน "' + tabain + '" ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
+		} else if (drvHit) {
+			msg = '⚠️ พนักงานขับรถ "' + driver + '" ไม่ว่างในช่วงวันและเวลานี้ (' + drvHit.date1 + ' ' + drvHit.time1 + ' น. – ' + drvHit.date2 + ' ' + drvHit.time2 + ' น.)';
+		}
+	}
+	if (alertEl) {
+		if (msg) {
+			alertEl.textContent = msg;
+			alertEl.classList.remove('d-none');
+		} else {
+			alertEl.classList.add('d-none');
+		}
+	}
+	if (btn) btn.disabled = !!msg;
+	return msg;
+}
 function moAppCalcDays() {
 	var el1 = document.getElementById('mo-app-d1');
 	var el2 = document.getElementById('mo-app-d2');
@@ -210,12 +366,33 @@ function moAppCalcDays() {
 	}
 	var diff = Math.round((t2 - t1) / 86400000) + 1;
 	daysEl.value = diff > 0 ? diff : 1;
+	moAppCheckCarConflict();
 }
 (function(){
 	var el1 = document.getElementById('mo-app-d1');
 	var el2 = document.getElementById('mo-app-d2');
 	if (el1) el1.addEventListener('input', moAppCalcDays);
 	if (el2) el2.addEventListener('input', moAppCalcDays);
+	var form = document.getElementById('mo-app-form');
+	if (form) {
+		form.addEventListener('submit', function(e) {
+			if (moAppSelectedPahana() === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน') {
+				var tabain = (document.getElementById('mo-app-car-tabain') ? document.getElementById('mo-app-car-tabain').value : '').trim();
+				if (!tabain) {
+					e.preventDefault();
+					alert('กรุณาเลือกรถยนต์ส่วนกลาง (หมายเลขทะเบียน)');
+					return;
+				}
+				var cMsg = moAppCheckCarConflict();
+				if (cMsg) {
+					e.preventDefault();
+					alert(cMsg);
+					return;
+				}
+			}
+		});
+	}
+	moAppToggleVehicle();
 })();
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');
