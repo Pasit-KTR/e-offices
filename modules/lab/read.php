@@ -326,6 +326,10 @@ if ($__lab_id_hist > 0) {
 			$__badge = 'ส่งกลับสารบรรณกลาง';
 			$__color = 'warning';
 			$__icon  = '↩️';
+		} elseif ($__st === 'ACK') {
+			$__badge = 'รับเรื่องแล้ว';
+			$__color = 'info';
+			$__icon  = '📥';
 		} elseif ($__st === 'RECEIVE') {
 			$__badge = 'รับทราบ / จัดเก็บ';
 			$__color = 'success';

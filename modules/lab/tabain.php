@@ -18,17 +18,15 @@ if ($__scope !== 'person' && $__scope !== 'group' && $__scope !== 'pending') {
 if ($__scope === 'group' && !$__is_odgroup && !$__is_full_secret) {
 	$__scope = 'person';
 }
+if ($__scope === 'pending') {
+	$db->closedb();
+	require __DIR__ . '/pending.php';
+	return;
+}
 
 $__scope_where = '';
 $__scope_label = '';
-if ($__scope === 'pending') {
-	$__scope_label = ' (รอดำเนินการ)';
-	$__wg = intval($__cur_u['working'] ?? 0);
-	$__p_parts = array("posted='" . $__uid . "'");
-	if ($__is_odgroup && $__wg > 0) $__p_parts[] = "posted='WG:" . $__wg . "'";
-	if ($__is_saraban) $__p_parts[] = "posted='B1'";
-	$__scope_where = " AND category='o' AND (" . implode(' OR ', $__p_parts) . ") ";
-} elseif ($__scope === 'person') {
+if ($__scope === 'person') {
 	$__scope_label = ' (เฉพาะของฉัน)';
 	$__un_esc = mysql_real_escape_string($__uname);
 	$__scope_where = " AND (posted='{$__uid}' OR posted='{$__un_esc}') ";

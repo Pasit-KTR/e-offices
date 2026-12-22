@@ -64,3 +64,63 @@ if (!function_exists('mo_lab_log_history')) {
 		return (bool)@mysql_query($sql);
 	}
 }
+
+if (!function_exists('mo_lab_get_received_map')) {
+	/**
+	 * Batch-fetch latest 'ACK' history record for given lab IDs (cleared on FORWARD/RETURN).
+	 * @param array<int> $ids
+	 * @return array<int, array{actor_id:int, actor_name:string, created_at:int}>
+	 */
+	function mo_lab_get_received_map($ids) {
+		$map = array();
+		$clean = array();
+		foreach ((array)$ids as $id) {
+			$i = intval($id);
+			if ($i > 0) $clean[$i] = $i;
+		}
+		if (empty($clean)) return $map;
+		mo_lab_ensure_history_schema();
+		$in = implode(',', $clean);
+		$res = @mysql_query("SELECT lab_id, step_type, actor_id, actor_name, created_at, send_date FROM `web_lab_history` WHERE lab_id IN ({$in}) AND step_type IN ('ACK', 'FORWARD', 'RETURN', 'RECEIVE') ORDER BY history_id ASC");
+		while ($res && ($row = @mysql_fetch_assoc($res))) {
+			$lid = intval($row['lab_id']);
+			$st = strtoupper(trim((string)($row['step_type'] ?? '')));
+			if ($st === 'ACK') {
+				$map[$lid] = array(
+					'actor_id'   => intval($row['actor_id']),
+					'actor_name' => (string)($row['actor_name'] ?? ''),
+					'created_at' => intval($row['created_at'] ?: $row['send_date']),
+				);
+			} elseif ($st === 'FORWARD' || $st === 'RETURN') {
+				unset($map[$lid]);
+			}
+		}
+		return $map;
+	}
+}
+
+if (!function_exists('mo_lab_format_posted_label')) {
+	function mo_lab_format_posted_label($posted) {
+		$val = trim((string)$posted);
+		if ($val === '' || $val === '0') return '-';
+		if ($val === 'B1') return 'สารบรรณกลาง';
+		if (strpos($val, 'WG:') === 0) {
+			$wg_id = intval(substr($val, 3));
+			if ($wg_id > 0 && defined('TB_WORKING_CAT')) {
+				$r = @mysql_query("SELECT category_name FROM `" . TB_WORKING_CAT . "` WHERE id='{$wg_id}' LIMIT 1");
+				$row = $r ? @mysql_fetch_assoc($r) : false;
+				if (!empty($row['category_name'])) return trim((string)$row['category_name']);
+			}
+			return 'กลุ่มงาน #' . $wg_id;
+		}
+		if (ctype_digit($val)) {
+			$uid = intval($val);
+			$tbUser = defined('TB_user') ? TB_user : 'web_user';
+			$r = @mysql_query("SELECT category_name FROM `{$tbUser}` WHERE id='{$uid}' LIMIT 1");
+			$row = $r ? @mysql_fetch_assoc($r) : false;
+			if (!empty($row['category_name'])) return trim((string)$row['category_name']);
+			return 'ผู้ใช้ #' . $uid;
+		}
+		return $val;
+	}
+}
