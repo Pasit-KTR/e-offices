@@ -80,7 +80,7 @@ if ($res_rm) {
 // โหลดรายการจองที่ยังใช้งานอยู่ (รออนุมัติ / อนุมัติแล้ว — ไม่รวม "ไม่อนุมัติ") สำหรับเช็คเวลาซ้ำแบบเรียลไทม์
 $active_bookings = array();
 $min_date_q = date('Y-m-d', strtotime('-7 day'));
-$res_bk = $db->select_query("SELECT room, date_event, timein, timeout, subject, approve_status FROM " . TB_CALENDAR . " WHERE date_event >= '{$min_date_q}' AND (approve_status IS NULL OR approve_status <> 'rejected') ORDER BY date_event ASC, timein ASC");
+$res_bk = $db->select_query("SELECT room, date_event, timein, timeout, subject, approve_status FROM " . TB_CALENDAR . " WHERE date_event >= '{$min_date_q}' AND (approve_status IS NULL OR approve_status NOT IN ('rejected','cancelled')) ORDER BY date_event ASC, timein ASC");
 if ($res_bk) {
 	while ($bk = $db->fetch($res_bk)) {
 		$active_bookings[] = array(

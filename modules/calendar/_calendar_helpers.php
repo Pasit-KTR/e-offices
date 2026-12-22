@@ -67,11 +67,24 @@ if (!function_exists('mo_cal_is_room_manager')) {
 	}
 }
 
+if (!function_exists('mo_cal_is_past_day')) {
+	function mo_cal_is_past_day($date_event) {
+		$s = trim((string)$date_event);
+		if ($s === '') return false;
+		$ts = strtotime($s);
+		if (!$ts) return false;
+		return date('Y-m-d', $ts) < date('Y-m-d');
+	}
+}
+
 if (!function_exists('mo_cal_status_badge')) {
 	function mo_cal_status_badge($status) {
 		$st = strtolower(trim((string)$status));
 		if ($st === 'approved') {
 			return '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">✅ อนุมัติแล้ว</span>';
+		}
+		if ($st === 'cancelled') {
+			return '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">🚫 ยกเลิกอนุมัติ</span>';
 		}
 		if ($st === 'rejected') {
 			return '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">❌ ไม่อนุมัติ</span>';
@@ -82,7 +95,7 @@ if (!function_exists('mo_cal_status_badge')) {
 
 if (!function_exists('mo_cal_find_conflict')) {
 	/**
-	 * ตรวจสอบช่วงเวลาทับซ้อนในห้องประชุมเดียวกัน (ข้ามรายการที่ "ไม่อนุมัติ" แล้ว เพื่อให้คนอื่นจองได้)
+	 * ตรวจสอบช่วงเวลาทับซ้อนในห้องประชุมเดียวกัน (ข้ามรายการที่ "ไม่อนุมัติ" หรือ "ยกเลิกอนุมัติ" แล้ว เพื่อให้คนอื่นจองได้)
 	 */
 	function mo_cal_find_conflict($room, $ev_date, $num_day, $m_in, $m_out, $exclude_id = 0) {
 		mo_cal_ensure_schema();
@@ -96,7 +109,7 @@ if (!function_exists('mo_cal_find_conflict')) {
 			$d_esc = mysql_real_escape_string($chk_date);
 			$sql = "SELECT id, timein, timeout, subject, approve_status FROM `{$cal_tbl}` "
 				. "WHERE TRIM(room)='{$room_esc}' AND date_event='{$d_esc}' "
-				. "AND (approve_status IS NULL OR approve_status <> 'rejected'){$ex_sql}";
+				. "AND (approve_status IS NULL OR approve_status NOT IN ('rejected','cancelled')){$ex_sql}";
 			$res = @mysql_query($sql);
 			if ($res) {
 				while ($ex = @mysql_fetch_assoc($res)) {

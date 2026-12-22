@@ -18,8 +18,8 @@ $is_room_mgr = mo_cal_is_room_manager($cur_u);
 $mgr_flash = '';
 $mgr_err   = '';
 
-// จัดการอนุมัติ / ไม่อนุมัติ สำหรับเจ้าหน้าที่จัดการห้องประชุม
-if ($is_room_mgr && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['cal_mgr_action'] ?? ''), array('approve', 'reject'), true)) {
+// จัดการอนุมัติ / ไม่อนุมัติ / ยกเลิกอนุมัติ สำหรับเจ้าหน้าที่จัดการห้องประชุม
+if ($is_room_mgr && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['cal_mgr_action'] ?? ''), array('approve', 'reject', 'cancel_approve'), true)) {
 	$act_type = (string)$_POST['cal_mgr_action'];
 	$bk_id    = intval($_POST['booking_id'] ?? 0);
 	$bk_note  = trim((string)($_POST['approve_note'] ?? ''));
@@ -45,6 +45,24 @@ if ($is_room_mgr && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($
 					'approve_date'   => (string)TIMESTAMP,
 				), " id='{$bk_id}' ");
 				$mgr_flash = 'อนุมัติการจองห้องประชุม "' . strip_tags((string)($bk_row['subject'] ?? '')) . '" เรียบร้อยแล้ว';
+			}
+		} elseif ($act_type === 'cancel_approve') {
+			$cur_st = strtolower(trim((string)($bk_row['approve_status'] ?? '')));
+			if ($cur_st !== 'approved') {
+				$mgr_err = 'รายการนี้ไม่ได้อยู่ในสถานะอนุมัติแล้ว';
+			} elseif (mo_cal_is_past_day($bk_row['date_event'] ?? '')) {
+				$mgr_err = 'ไม่สามารถยกเลิกอนุมัติได้ เนื่องจากรายการนี้ผ่านวันไปแล้ว';
+			} elseif ($bk_note === '') {
+				$mgr_err = 'กรุณาระบุเหตุผลในการยกเลิกอนุมัติ';
+			} else {
+				$db->update_db(TB_CALENDAR, array(
+					'approve_status' => 'cancelled',
+					'approve_by'     => (string)$uid,
+					'approve_name'   => $cur_uname,
+					'approve_note'   => $bk_note,
+					'approve_date'   => (string)TIMESTAMP,
+				), " id='{$bk_id}' ");
+				$mgr_flash = 'ยกเลิกอนุมัติการจองห้องประชุม "' . strip_tags((string)($bk_row['subject'] ?? '')) . '" เรียบร้อยแล้ว — ช่วงเวลานี้เปิดว่างให้ผู้อื่นจองได้ทันที';
 			}
 		} else {
 			$db->update_db(TB_CALENDAR, array(
@@ -151,6 +169,35 @@ $th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.
 ?>
 <style>
 .mo-cal-center table { margin-left: auto !important; margin-right: auto !important; }
+.mo-cal-act-btn {
+	width: 112px;
+	min-width: 112px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	padding: 0.2rem 0.45rem !important;
+	white-space: nowrap;
+}
+.mo-cal-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(15, 23, 42, 0.45);
+	display: none;
+	align-items: center;
+	justify-content: center;
+	z-index: 1080;
+	padding: 16px;
+}
+.mo-cal-modal-backdrop.is-open { display: flex; }
+.mo-cal-modal {
+	background: #fff;
+	border-radius: 10px;
+	box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+	width: 100%;
+	max-width: 460px;
+	overflow: hidden;
+}
 </style>
 <div class="container-xl py-3 px-2 px-md-3">
 <?php
@@ -204,7 +251,7 @@ mo_ui_page_header(
 								<th style="min-width:150px;">ห้องประชุม</th>
 								<th style="min-width:200px;">หัวข้อการประชุม / ผู้จอง</th>
 								<th class="text-center" style="width:110px;">สถานะ</th>
-								<th class="text-center" style="width:170px;">พิจารณา</th>
+								<th class="text-center" style="width:240px;">พิจารณา</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -216,15 +263,22 @@ mo_ui_page_header(
 							if ($mst === '') $mst = 'pending';
 							$mpid = intval($mr['person'] ?? 0);
 							$mreq = $user_name_map[$mpid] ?? ('ผู้ใช้ #' . $mpid);
+							$m_past = mo_cal_is_past_day($mr['date_event'] ?? '');
+							$m_subj_plain = strip_tags((string)($mr['subject'] ?? '-'));
 						?>
 							<tr class="<?= $mst === 'pending' ? 'table-warning bg-opacity-10' : ''; ?>">
 								<td class="text-center text-nowrap"><?=mo_e($md);?></td>
 								<td class="text-center text-nowrap">🕒 <?=mo_e($mr['timein'] ?? '');?>–<?=mo_e($mr['timeout'] ?? '');?> น.</td>
 								<td class="fw-semibold text-primary"><?=mo_e($mr['room'] ?? '-');?></td>
 								<td>
-									<div class="fw-semibold text-dark"><?=mo_e(strip_tags((string)($mr['subject'] ?? '-')));?></div>
+									<div class="fw-semibold text-dark"><?=mo_e($m_subj_plain);?></div>
 									<div class="text-muted" style="font-size:0.78rem;">ผู้จอง: <?=mo_e($mreq);?> · <?=mo_e($mr['detail'] ?? '-');?> คน</div>
-									<?php if (!empty($mr['approve_note'])): ?>
+									<?php if ($mst === 'cancelled'): ?>
+										<div class="text-danger" style="font-size:0.76rem;">เหตุผลยกเลิก: <?=mo_e($mr['approve_note'] ?? '-');?></div>
+										<?php if (!empty($mr['approve_name'])): ?>
+											<div class="text-muted" style="font-size:0.74rem;">ผู้ยกเลิก: <?=mo_e($mr['approve_name']);?></div>
+										<?php endif; ?>
+									<?php elseif (!empty($mr['approve_note'])): ?>
 										<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($mr['approve_note']);?></div>
 									<?php endif; ?>
 								</td>
@@ -235,16 +289,22 @@ mo_ui_page_header(
 									<?php endif; ?>
 								</td>
 								<td class="text-center text-nowrap">
-									<div class="d-inline-flex gap-1">
+									<div class="d-inline-flex gap-1 align-items-center justify-content-center">
 										<?php if ($mst !== 'approved'): ?>
 											<form method="post" action="?name=calendar&amp;mgr_page=<?=$mgr_page;?>#room-mgr-queue" class="d-inline" onsubmit="return confirm('ยืนยันอนุมัติการจองห้องประชุมนี้?');">
 												<input type="hidden" name="cal_mgr_action" value="approve">
 												<input type="hidden" name="booking_id" value="<?=$mid;?>">
-												<button type="submit" class="btn btn-success btn-sm py-0 px-2 fw-semibold">✅ อนุมัติ</button>
+												<button type="submit" class="btn btn-success btn-sm fw-semibold mo-cal-act-btn">✅ อนุมัติ</button>
 											</form>
 										<?php endif; ?>
-										<?php if ($mst !== 'rejected'): ?>
-											<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="moCalReject(<?=$mid;?>);">❌ ไม่อนุมัติ</button>
+										<?php if ($mst === 'approved'): ?>
+											<?php if ($m_past): ?>
+												<button type="button" class="btn btn-outline-secondary btn-sm fw-semibold mo-cal-act-btn" disabled title="ไม่สามารถยกเลิกอนุมัติรายการที่ผ่านวันไปแล้วได้">เลยวันแล้ว</button>
+											<?php else: ?>
+												<button type="button" class="btn btn-outline-danger btn-sm fw-semibold mo-cal-act-btn" data-subject="<?=mo_e($m_subj_plain);?>" onclick="moCalCancelApprove(<?=$mid;?>, this.getAttribute('data-subject'));">🚫 ยกเลิกอนุมัติ</button>
+											<?php endif; ?>
+										<?php elseif ($mst !== 'rejected' && $mst !== 'cancelled'): ?>
+											<button type="button" class="btn btn-outline-danger btn-sm fw-semibold mo-cal-act-btn" onclick="moCalReject(<?=$mid;?>);">❌ ไม่อนุมัติ</button>
 										<?php endif; ?>
 									</div>
 								</td>
@@ -295,6 +355,28 @@ mo_ui_page_header(
 		<input type="hidden" name="booking_id" id="mo-cal-reject-id" value="">
 		<input type="hidden" name="approve_note" id="mo-cal-reject-note" value="">
 	</form>
+	<div id="mo-cal-cancel-modal" class="mo-cal-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mo-cal-cancel-title">
+		<div class="mo-cal-modal">
+			<div class="px-3 py-2 bg-danger bg-opacity-10 border-bottom d-flex align-items-center justify-content-between">
+				<div id="mo-cal-cancel-title" class="fw-bold text-danger small">🚫 ยกเลิกอนุมัติการจองห้องประชุม</div>
+				<button type="button" class="btn-close btn-sm" aria-label="ปิด" onclick="moCalCloseCancelModal();"></button>
+			</div>
+			<form id="mo-cal-cancel-form" method="post" action="?name=calendar&amp;mgr_page=<?=$mgr_page;?>#room-mgr-queue" onsubmit="return moCalSubmitCancel(event);">
+				<input type="hidden" name="cal_mgr_action" value="cancel_approve">
+				<input type="hidden" name="booking_id" id="mo-cal-cancel-id" value="">
+				<div class="p-3">
+					<div class="small text-muted mb-2">หัวข้อ: <strong class="text-dark" id="mo-cal-cancel-subj">-</strong></div>
+					<label for="mo-cal-cancel-note" class="form-label small fw-semibold mb-1">เหตุผลในการยกเลิกอนุมัติ <span class="text-danger">*</span></label>
+					<textarea name="approve_note" id="mo-cal-cancel-note" class="form-control form-control-sm" rows="3" placeholder="กรุณาระบุเหตุผลในการยกเลิกอนุมัติ..." required></textarea>
+					<div id="mo-cal-cancel-err" class="text-danger small mt-1" style="display:none;">กรุณาระบุเหตุผลในการยกเลิกอนุมัติ</div>
+				</div>
+				<div class="px-3 py-2 bg-light border-top d-flex justify-content-end gap-2">
+					<button type="button" class="btn btn-outline-secondary btn-sm" onclick="moCalCloseCancelModal();">ปิด</button>
+					<button type="submit" class="btn btn-danger btn-sm fw-semibold">ยืนยันยกเลิกอนุมัติ</button>
+				</div>
+			</form>
+		</div>
+	</div>
 	<script>
 	function moCalReject(id) {
 		var reason = prompt('ระบุเหตุผลที่ไม่อนุมัติ (เว้นว่างได้):', '');
@@ -303,6 +385,36 @@ mo_ui_page_header(
 		document.getElementById('mo-cal-reject-note').value = reason;
 		document.getElementById('mo-cal-reject-form').submit();
 	}
+	function moCalCancelApprove(id, subj) {
+		document.getElementById('mo-cal-cancel-id').value = String(id);
+		document.getElementById('mo-cal-cancel-subj').textContent = subj || '-';
+		var noteEl = document.getElementById('mo-cal-cancel-note');
+		noteEl.value = '';
+		document.getElementById('mo-cal-cancel-err').style.display = 'none';
+		document.getElementById('mo-cal-cancel-modal').classList.add('is-open');
+		setTimeout(function () { noteEl.focus(); }, 50);
+	}
+	function moCalCloseCancelModal() {
+		document.getElementById('mo-cal-cancel-modal').classList.remove('is-open');
+	}
+	function moCalSubmitCancel(e) {
+		var noteEl = document.getElementById('mo-cal-cancel-note');
+		var val = (noteEl.value || '').trim();
+		if (!val) {
+			document.getElementById('mo-cal-cancel-err').style.display = 'block';
+			noteEl.focus();
+			if (e) e.preventDefault();
+			return false;
+		}
+		noteEl.value = val;
+		return true;
+	}
+	document.getElementById('mo-cal-cancel-modal').addEventListener('click', function (e) {
+		if (e.target === this) moCalCloseCancelModal();
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape') moCalCloseCancelModal();
+	});
 	</script>
 	<?php endif; ?>
 
@@ -352,7 +464,12 @@ mo_ui_page_header(
 			</td>
 			<td>
 				<?=mo_e(strip_tags((string)($cr['subject'] ?? '-')));?>
-				<?php if (!empty($cr['approve_note'])): ?>
+				<?php if ($cst === 'cancelled'): ?>
+					<div class="text-danger" style="font-size:0.76rem;">เหตุผลยกเลิก: <?=mo_e($cr['approve_note'] ?? '-');?></div>
+					<?php if (!empty($cr['approve_name'])): ?>
+						<div class="text-muted" style="font-size:0.74rem;">ผู้ยกเลิก: <?=mo_e($cr['approve_name']);?></div>
+					<?php endif; ?>
+				<?php elseif (!empty($cr['approve_note'])): ?>
 					<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($cr['approve_note']);?></div>
 				<?php endif; ?>
 			</td>
@@ -415,7 +532,12 @@ mo_ui_page_header(
 			</td>
 			<td>
 				<?=mo_e(strip_tags((string)($or['subject'] ?? '-')));?>
-				<?php if (!empty($or['approve_note'])): ?>
+				<?php if ($ost === 'cancelled'): ?>
+					<div class="text-danger" style="font-size:0.76rem;">เหตุผลยกเลิก: <?=mo_e($or['approve_note'] ?? '-');?></div>
+					<?php if (!empty($or['approve_name'])): ?>
+						<div class="text-muted" style="font-size:0.74rem;">ผู้ยกเลิก: <?=mo_e($or['approve_name']);?></div>
+					<?php endif; ?>
+				<?php elseif (!empty($or['approve_note'])): ?>
 					<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($or['approve_note']);?></div>
 				<?php endif; ?>
 			</td>
