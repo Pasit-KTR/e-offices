@@ -77,7 +77,7 @@ while($arr['tkk1'] = $db->fetch($res['tkk1'])){
      <td align="center" >
       <IMG SRC="myoffice/<?php  echo $arr['tkk1']['praphet'];?>.png">
      </td> 
-     <td align="left"valign="top"><A HREF="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&op=tkk1_read&id=<?php echo $arr['tkk1']['id'];?>','acepopup','1024','720','center','front');"><?php echo $arr['tkk1']['topic'];?></A>
+     <td align="left"valign="top"><A HREF="javascript:NewWindow('popup2.php?name=tkk1&file=readtkk1&op=tkk1_read&id=<?php echo $arr['tkk1']['id'];?>','acepopup','1024','720','center','front');"><?php echo thainumDigit($arr['tkk1']['topic']);?></A>
 	 <?php 
 					 if($arr['tkk1']['postedit']){ 	  
 ?>
@@ -94,7 +94,7 @@ while($arr['tkk1'] = $db->fetch($res['tkk1'])){
 	$arr['user'] = $db->fetch($res['user']);
 	$__tkk1_author = mo_tkk1_author_info($arr['tkk1'], $arr['user']);
 ?>
-	<?php  echo $__tkk1_author['name'];?><br><?php echo ThaiTimeConvert($arr['tkk1']['post_date'],'','2');?>
+	<?php  echo thainumDigit($__tkk1_author['name']);?><br><?php echo thainumDigit(ThaiTimeConvert($arr['tkk1']['post_date'],'','2'));?>
 	 </td>
 	 <td align="center"  >
 <?php 
@@ -103,17 +103,17 @@ while($arr['tkk1'] = $db->fetch($res['tkk1'])){
 	$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE id='".$arr['tkk1']['namecom']."'  ");
 	$arr['user'] = $db->fetch($res['user']);
 ?>	 
- <?=$arr['user']['category_name'];?>
+ <?=thainumDigit($arr['user']['category_name']);?>
  <br>
  <?php 
 					 if($arr['tkk1']['update_date']){ 	  
 ?>
-  <?php echo ThaiTimeConvert($arr['tkk1']['update_date'],'','2');?>
+  <?php echo thainumDigit(ThaiTimeConvert($arr['tkk1']['update_date'],'','2'));?>
 <?php  } else {echo "-";}?>
 	 </td>
 <td align="center"  >
-<?=$arr['tkk1']['comment1'];?> 
-<?=$arr['tkk1']['comment3'];?> 
+<?=thainumDigit($arr['tkk1']['comment1']);?> 
+<?=thainumDigit($arr['tkk1']['comment3']);?> 
 <?php 
 					 if($arr['tkk1']['comment_b']){ 	  
 ?>

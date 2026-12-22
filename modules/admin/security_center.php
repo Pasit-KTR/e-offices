@@ -2,7 +2,7 @@
 CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd']);
 
 $tab = trim((string)($_GET['tab'] ?? 'locks'));
-if (!in_array($tab, array('locks', 'scanner', 'logs', 'settings'), true)) $tab = 'locks';
+if (!in_array($tab, array('locks', 'scanner', 'logs', 'settings', 'online'), true)) $tab = 'locks';
 
 $mo_msg = '';
 $mo_err = '';
@@ -40,6 +40,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sec_save_config'])) {
 		$mo_err = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
 	}
 	$tab = 'settings';
+}
+
+// 2.5) จัดการเตะผู้ใช้ออนไลน์ออกจากรายการออนไลน์
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sec_kick_user'])) {
+	if (mo_form_token_ok('sec_center_online', (string)($_POST['mo_token'] ?? ''))) {
+		$kick_u = trim((string)$_POST['sec_kick_user']);
+		if ($kick_u !== '') {
+			$tbl_on = defined('TB_useronline') ? TB_useronline : 'web_useronline';
+			$db_u = defined('DB_USERNAME') ? DB_USERNAME : 'root';
+			$db_p = defined('DB_PASSWORD') ? DB_PASSWORD : '';
+			$k_dbs = array();
+			if (function_exists('mo_online_auth_db') && mo_online_auth_db() !== '') $k_dbs[mo_online_auth_db()] = true;
+			if (function_exists('mo_user_auth_db') && mo_user_auth_db() !== '') $k_dbs[mo_user_auth_db()] = true;
+			if (defined('DB_NAME') && DB_NAME !== '') $k_dbs[DB_NAME] = true;
+			foreach (array_keys($k_dbs) as $kdb) {
+				$db->connectdb($kdb, $db_u, $db_p);
+				if (!empty($db->db)) {
+					@mysql_query("DELETE FROM `" . $tbl_on . "` WHERE useronline='" . mysql_real_escape_string($kick_u) . "'");
+				}
+			}
+			if (defined('DB_NAME') && DB_NAME !== '') $db->connectdb(DB_NAME, $db_u, $db_p);
+			mo_sec_audit_log('kick_online_user', $admin_actor, 'นำผู้ใช้ออกจากสถานะออนไลน์: ' . $kick_u, 'admin');
+			$mo_msg = 'นำผู้ใช้ ' . htmlspecialchars($kick_u, ENT_QUOTES, 'UTF-8') . ' ออกจากรายการออนไลน์แล้ว';
+		}
+	} else {
+		$mo_err = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
+	}
+	$tab = 'online';
 }
 
 // 3) รันสแกนไฟล์แปลกปลอม
@@ -194,11 +222,101 @@ if ($locks_dirty) {
 		return $r;
 	}, $locks));
 }
-$tok_locks = mo_form_token_new('sec_center_locks');
-$tok_scan  = mo_form_token_new('sec_center_scan');
-$tok_http  = mo_form_token_new('sec_center_httpcheck');
-$tok_cfg   = mo_form_token_new('sec_center_cfg');
-$csrf_dl   = mo_csrf_token();
+$tok_locks  = mo_form_token_new('sec_center_locks');
+$tok_scan   = mo_form_token_new('sec_center_scan');
+$tok_http   = mo_form_token_new('sec_center_httpcheck');
+$tok_cfg    = mo_form_token_new('sec_center_cfg');
+$tok_online = mo_form_token_new('sec_center_online');
+$csrf_dl    = mo_csrf_token();
+
+// ดึงข้อมูลผู้ใช้ออนไลน์ปัจจุบัน
+$online_window = defined('MO_SESSION_IDLE_TIMEOUT') ? intval(MO_SESSION_IDLE_TIMEOUT) : 1800;
+$online_cutoff = $now_ts - $online_window;
+$online_map = array();
+$online_dbs = array();
+if (function_exists('mo_online_auth_db') && mo_online_auth_db() !== '') $online_dbs[mo_online_auth_db()] = true;
+if (function_exists('mo_user_auth_db') && mo_user_auth_db() !== '') $online_dbs[mo_user_auth_db()] = true;
+if (empty($online_dbs) && defined('DB_NAME') && DB_NAME !== '') $online_dbs[DB_NAME] = true;
+$tbl_online = defined('TB_useronline') ? TB_useronline : 'web_useronline';
+$db_u_on = defined('DB_USERNAME') ? DB_USERNAME : 'root';
+$db_p_on = defined('DB_PASSWORD') ? DB_PASSWORD : '';
+foreach (array_keys($online_dbs) as $odb) {
+	$db->connectdb($odb, $db_u_on, $db_p_on);
+	if (empty($db->db)) continue;
+	$qo = @mysql_query("SELECT useronline, MAX(CAST(post_date AS UNSIGNED)) AS last_seen FROM `" . $tbl_online . "` WHERE useronline <> '' AND CAST(post_date AS UNSIGNED) >= " . intval($online_cutoff) . " GROUP BY useronline");
+	while ($qo && ($ro = @mysql_fetch_assoc($qo))) {
+		$un = trim((string)($ro['useronline'] ?? ''));
+		if ($un === '') continue;
+		$uk = strtolower($un);
+		$ls = intval($ro['last_seen'] ?? 0);
+		if (!isset($online_map[$uk]) || $ls > $online_map[$uk]['last_seen']) {
+			$online_map[$uk] = array(
+				'username'  => $un,
+				'last_seen' => $ls,
+				'name'      => '',
+				'role'      => 'ผู้ใช้งาน',
+				'extra'     => '',
+			);
+		}
+	}
+}
+$online_count = count($online_map);
+$online_rows = array();
+if ($tab === 'online' && !empty($online_map)) {
+	$in_list = array();
+	foreach ($online_map as $om) {
+		$in_list[] = "'" . mysql_real_escape_string($om['username']) . "'";
+	}
+	$in_sql = implode(',', $in_list);
+
+	// 1) ตรวจสอบจาก TB_ADMIN
+	$adm_db = function_exists('mo_admin_auth_db') ? mo_admin_auth_db() : (defined('DB_NAME') ? DB_NAME : '');
+	if ($adm_db !== '' && defined('TB_ADMIN')) {
+		$db->connectdb($adm_db, $db_u_on, $db_p_on);
+		$qa = @mysql_query("SELECT username, name FROM `" . TB_ADMIN . "` WHERE username IN ({$in_sql})");
+		while ($qa && ($ra = @mysql_fetch_assoc($qa))) {
+			$uk = strtolower(trim((string)($ra['username'] ?? '')));
+			if (isset($online_map[$uk])) {
+				$online_map[$uk]['name'] = trim((string)($ra['name'] ?? ''));
+				$online_map[$uk]['role'] = 'ผู้ดูแลระบบ (Admin)';
+			}
+		}
+	}
+
+	// 2) ตรวจสอบจาก TB_user และ TB_usersch
+	$usr_db = function_exists('mo_user_auth_db') ? mo_user_auth_db() : (defined('DB_NAME') ? DB_NAME : '');
+	if ($usr_db !== '') {
+		$db->connectdb($usr_db, $db_u_on, $db_p_on);
+		if (defined('TB_user')) {
+			$qu = @mysql_query("SELECT username, category_name, posit FROM `" . TB_user . "` WHERE username IN ({$in_sql})");
+			while ($qu && ($ru = @mysql_fetch_assoc($qu))) {
+				$uk = strtolower(trim((string)($ru['username'] ?? '')));
+				if (isset($online_map[$uk]) && $online_map[$uk]['name'] === '') {
+					$online_map[$uk]['name']  = trim((string)($ru['category_name'] ?? ''));
+					$online_map[$uk]['role']  = 'บุคลากรสำนักงาน';
+					$online_map[$uk]['extra'] = trim((string)($ru['posit'] ?? ''));
+				}
+			}
+		}
+		if (defined('TB_usersch')) {
+			$qs = @mysql_query("SELECT username, name FROM `" . TB_usersch . "` WHERE username IN ({$in_sql})");
+			while ($qs && ($rs = @mysql_fetch_assoc($qs))) {
+				$uk = strtolower(trim((string)($rs['username'] ?? '')));
+				if (isset($online_map[$uk]) && $online_map[$uk]['name'] === '') {
+					$online_map[$uk]['name'] = trim((string)($rs['name'] ?? ''));
+					$online_map[$uk]['role'] = 'โรงเรียน';
+				}
+			}
+		}
+	}
+	$online_rows = array_values($online_map);
+	usort($online_rows, function ($a, $b) {
+		return intval($b['last_seen']) - intval($a['last_seen']);
+	});
+}
+if (defined('DB_NAME') && DB_NAME !== '') {
+	$db->connectdb(DB_NAME, $db_u_on, $db_p_on);
+}
 $is_https  = function_exists('mo_is_https')
 	? mo_is_https()
 	: ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
@@ -231,6 +349,11 @@ mo_ui_alert($mo_err, 'danger');
 		</li>
 		<li class="nav-item">
 			<a class="nav-link<?=$tab === 'settings' ? ' active' : '';?>" href="?name=admin&amp;file=security_center&amp;tab=settings">⚙️ ตั้งค่าแจ้งเตือน &amp; สำรองข้อมูล</a>
+		</li>
+		<li class="nav-item">
+			<a class="nav-link<?=$tab === 'online' ? ' active' : '';?>" href="?name=admin&amp;file=security_center&amp;tab=online">
+				🟢 ผู้ใช้ออนไลน์ปัจจุบัน <span class="badge rounded-pill text-bg-success ms-1"><?=intval($online_count);?></span>
+			</a>
 		</li>
 	</ul>
 
@@ -268,7 +391,7 @@ mo_ui_alert($mo_err, 'danger');
 			<td class="text-center">
 				<?php if ($is_lk) { ?>
 					<span class="badge rounded-pill text-bg-danger">ถูกล็อก<?php if (!empty($lr['_remaining_sec'])) { ?> (เหลือ <?=max(1, (int)ceil($lr['_remaining_sec'] / 60));?> นาที)<?php } else { ?> (รอปลดล็อก)<?php } ?></span>
-				<?php } else { ?>
+				<?php } elseif ($tab === 'settings') { ?>
 					<span class="badge rounded-pill text-bg-warning text-dark">พยายามผิด</span>
 				<?php } ?>
 			</td>
@@ -533,7 +656,7 @@ mo_ui_alert($mo_err, 'danger');
 		?>
 	<?php mo_ui_card_end(); ?>
 
-	<?php } else { ?>
+	<?php } elseif ($tab === 'settings') { ?>
 	<!-- TAB 4: ตั้งค่าแจ้งเตือน & สำรองฐานข้อมูล -->
 	<div class="row g-3">
 		<div class="col-12 col-lg-7">
@@ -607,7 +730,7 @@ mo_ui_alert($mo_err, 'danger');
 						HTTPS (SSL):
 						<?php if ($is_https) { ?>
 							<span class="badge text-bg-success">เปิดใช้งานแล้ว (HSTS Active)</span>
-						<?php } else { ?>
+						<?php } elseif ($tab === 'settings') { ?>
 							<span class="badge text-bg-warning text-dark">HTTP (แนะนำเปิด SSL บนเซิร์ฟเวอร์จริง)</span>
 						<?php } ?>
 					</div>
@@ -616,5 +739,69 @@ mo_ui_alert($mo_err, 'danger');
 			<?php mo_ui_card_end(); ?>
 		</div>
 	</div>
+
+	<?php } else { ?>
+	<!-- TAB 5: ผู้ใช้ออนไลน์ปัจจุบัน -->
+	<?php
+	$online_min = max(1, (int)round($online_window / 60));
+	mo_ui_card_start('ผู้ใช้ออนไลน์ปัจจุบัน (' . count($online_rows) . ' คน · ช่วง ' . $online_min . ' นาทีล่าสุด)');
+	?>
+		<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+			<div class="small text-muted">แสดงรายชื่อผู้ใช้งานที่มีความเคลื่อนไหวล่าสุดภายใน <?=intval($online_min);?> นาที</div>
+			<a href="?name=admin&amp;file=security_center&amp;tab=online" class="btn btn-outline-primary btn-sm fw-semibold">🔄 รีเฟรชรายชื่อ</a>
+		</div>
+		<?php if (empty($online_rows)) {
+			mo_ui_empty('ขณะนี้ยังไม่มีผู้ใช้งานออนไลน์');
+		} else { ?>
+		<div class="table-responsive">
+			<table class="table table-sm table-hover align-middle mb-0 small">
+				<thead class="table-light">
+					<tr>
+						<th class="text-center" style="width:60px;">ลำดับ</th>
+						<th>ชื่อผู้ใช้ (Username)</th>
+						<th>ชื่อ - สกุล / หน่วยงาน</th>
+						<th>ประเภท</th>
+						<th class="text-nowrap">ใช้งานล่าสุด</th>
+						<th class="text-end" style="width:120px;">จัดการ</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ($online_rows as $idx => $or) {
+					$ls_ts = intval($or['last_seen'] ?? 0);
+					$diff_sec = max(0, $now_ts - $ls_ts);
+					if ($diff_sec < 60) {
+						$ago_txt = 'เมื่อสักครู่';
+					} else {
+						$ago_txt = floor($diff_sec / 60) . ' นาทีที่แล้ว';
+					}
+				?>
+					<tr>
+						<td class="text-center text-muted"><?=($idx + 1);?></td>
+						<td class="fw-semibold font-monospace"><?=mo_e($or['username']);?></td>
+						<td>
+							<div><?=mo_e($or['name'] !== '' ? $or['name'] : '-');?></div>
+							<?php if ($or['extra'] !== '') { ?>
+								<div class="text-muted" style="font-size:0.75rem;"><?=mo_e($or['extra']);?></div>
+							<?php } ?>
+						</td>
+						<td><span class="badge text-bg-light border text-dark"><?=mo_e($or['role']);?></span></td>
+						<td class="text-nowrap">
+							<div><?=mo_e($ls_ts > 0 ? date('H:i:s', $ls_ts) : '-');?></div>
+							<div class="text-muted" style="font-size:0.75rem;"><?=mo_e($ago_txt);?></div>
+						</td>
+						<td class="text-end">
+							<form method="post" action="index.php?name=admin&amp;file=security_center&amp;tab=online" class="m-0 d-inline">
+								<input type="hidden" name="mo_token" value="<?=mo_e($tok_online);?>">
+								<input type="hidden" name="sec_kick_user" value="<?=mo_e($or['username']);?>">
+								<button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="return confirm('นำผู้ใช้ <?=mo_e($or['username']);?> ออกจากสถานะออนไลน์?');">นำออก</button>
+							</form>
+						</td>
+					</tr>
+				<?php } ?>
+				</tbody>
+			</table>
+		</div>
+		<?php } ?>
+	<?php mo_ui_card_end(); ?>
 	<?php } ?>
 </div>
