@@ -94,6 +94,8 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	vertical-align: top;
 	padding-top: 4mm;
 	text-align: left;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-comment-item {
 	padding-bottom: 3mm;
@@ -246,6 +248,9 @@ if (!empty($arr['car']['enable_comment'])) {
 		$comments[] = $cmt_row;
 	}
 }
+require_once dirname(__DIR__, 2) . '/includes/car_swap.in.php';
+mo_car_ensure_swap_schema($db);
+$swap_logs = mo_car_get_swap_logs($db, $doc_id);
 $db->closedb();
 
 $esc = function ($v) {
@@ -358,12 +363,21 @@ $fmt_thai_date = function ($val) {
 					<tr>
 						<!-- คอลัมน์ซ้าย: ความเห็นเจ้าหน้าที่ควบคุมยานพาหนะ -->
 						<td style="width: 48%; padding-right: 4mm;">
+							<?php
+							$__has_swap = !empty($swap_logs) || intval($arr['car']['swap_count'] ?? 0) > 0;
+							$__disp_tabain = ($__has_swap && trim((string)($arr['car']['orig_tabain'] ?? '')) !== '')
+								? trim((string)$arr['car']['orig_tabain'])
+								: trim((string)($arr['car']['tabain'] ?? ''));
+							$__disp_driver = ($__has_swap && trim((string)($arr['car']['orig_driver'] ?? '')) !== '')
+								? trim((string)$arr['car']['orig_driver'])
+								: trim((string)($arr['car']['driver'] ?? ''));
+							?>
 							<div class="tkk6-no-break">
 								<div class="tkk6-label" style="margin-bottom: 2mm;"><u>ความเห็นเจ้าหน้าที่ควบคุมยานพาหนะ</u></div>
 								<div>
 									๑. ควรอนุญาตให้ใช้รถยนต์ส่วนกลาง หมายเลขทะเบียน
-									<?= $esc(thainumDigit((string)($arr['car']['tabain'] ?? ''))); ?>
-									โดยมี <?= $esc($arr['car']['driver'] ?? ''); ?> ทำหน้าที่พนักงานขับรถ
+									<?= $esc(thainumDigit($__disp_tabain)); ?>
+									โดยมี <?= $esc($__disp_driver); ?> ทำหน้าที่พนักงานขับรถ
 								</div>
 								<div>
 									๒. อื่นๆ
@@ -392,6 +406,34 @@ $fmt_thai_date = function ($val) {
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>
+
+							<?php if (!empty($swap_logs)): ?>
+								<div class="tkk6-no-break" style="margin-top: 4mm; padding-top: 2mm; border-top: 1px dotted #999999; text-align: left;">
+									<div class="tkk6-label" style="margin-bottom: 1mm;"><u>หมายเหตุ</u></div>
+									<?php
+									$__note_no = 0;
+									foreach ($swap_logs as $__sl):
+										$__sl_lines = mo_car_swap_lines($__sl);
+										$__sl_reason = trim((string)($__sl['reason'] ?? ''));
+										$__sl_by = trim((string)($__sl['swapped_by_name'] ?? ''));
+										$__sl_at = mo_car_fmt_th_datetime($__sl['swapped_at'] ?? '');
+										foreach ($__sl_lines as $__line_txt):
+											$__note_no++;
+									?>
+										<div style="margin-bottom: 1mm;">
+											<?= $esc(thainumDigit($__note_no . '. ' . $__line_txt)); ?>
+										</div>
+									<?php endforeach; ?>
+										<?php if ($__sl_reason !== '' || $__sl_by !== ''): ?>
+											<div style="font-size: 13pt; color: #333333; margin-bottom: 2mm; padding-left: 4mm;">
+												<?php if ($__sl_reason !== ''): ?>เหตุผล: <?= $esc(thainumDigit($__sl_reason)); ?><?php endif; ?>
+												<?php if ($__sl_by !== ''): ?><?= $__sl_reason !== '' ? ' · ' : ''; ?>ผู้บันทึก: <?= $esc($__sl_by); ?><?php endif; ?>
+												<?php if ($__sl_at !== ''): ?> (<?= $esc(thainumDigit($__sl_at)); ?>)<?php endif; ?>
+											</div>
+										<?php endif; ?>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
 						</td>
 
 						<!-- คอลัมน์ขวา: ความเห็นผู้บังคับบัญชา -->

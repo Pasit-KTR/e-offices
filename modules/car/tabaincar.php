@@ -8,67 +8,41 @@ $cur_u = $res_u ? $db->fetch($res_u) : array();
 $actor_name = trim((string)($cur_u['category_name'] ?? $_SESSION['user_user'] ?? 'staff'));
 $is_car_officer = (intval($cur_u['status'] ?? 0) === 1 && ((string)($cur_u['car'] ?? '') === '13' || (string)($cur_u['work'] ?? '') === '13'));
 
-// ตรวจสอบให้มีคอลัมน์บันทึกเหตุผลการยกเลิกการอนุญาต (additive-only)
-foreach (array(
-	'cancel_reason' => "VARCHAR(500) NOT NULL DEFAULT ''",
-	'cancel_by'     => "VARCHAR(150) NOT NULL DEFAULT ''",
-	'cancel_date'   => "DATETIME DEFAULT NULL",
-) as $__col => $__def) {
-	$__chk = @mysql_query("SHOW COLUMNS FROM `" . TB_CAR . "` LIKE '{$__col}'");
-	if (!$__chk || @mysql_num_rows($__chk) === 0) {
-		@$db->select_query("ALTER TABLE `" . TB_CAR . "` ADD COLUMN `{$__col}` {$__def}");
-	}
-}
+require_once dirname(__DIR__, 2) . '/includes/car_swap.in.php';
+mo_car_ensure_swap_schema($db);
 
 $today = date('Y-m-d');
 $mo_msg = '';
 $mo_err = '';
 
-// จัดการยกเลิกการอนุญาต (POST + CSRF + ตรวจวันที่ยังไม่ผ่าน)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && trim((string)($_POST['act'] ?? '')) === 'cancel_approval') {
-	if (!mo_form_token_ok('car_tabain_cancel', (string)($_POST['mo_token'] ?? ''))) {
-		$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
-	} else {
-		$cid = intval($_POST['car_id'] ?? 0);
-		$reason = trim((string)($_POST['cancel_reason'] ?? ''));
-		if ($cid <= 0 || $reason === '') {
-			$mo_err = 'กรุณาระบุเหตุผลการยกเลิกการอนุญาต';
-		} else {
-			$q_row = $db->select_query("SELECT id, topic, date1, date2, comment1 FROM `" . TB_CAR . "` WHERE id='{$cid}' LIMIT 1");
-			$c_row = $q_row ? $db->fetch($q_row) : null;
-			if (!$c_row) {
-				$mo_err = 'ไม่พบรายการขอใช้รถยนต์ที่ต้องการยกเลิก';
+// จัดการสลับรถ/คนขับ และยกเลิกการอนุญาต (POST + CSRF + สิทธิ์เจ้าหน้าที่ยานพาหนะ)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+	$act = trim((string)($_POST['act'] ?? ''));
+	if ($act === 'cancel_approval' || $act === 'swap_car') {
+		if (!$is_car_officer) {
+			$mo_err = 'เฉพาะเจ้าหน้าที่ยานพาหนะเท่านั้นที่สามารถดำเนินการนี้ได้';
+		} elseif (!mo_form_token_ok('car_tabain_cancel', (string)($_POST['mo_token'] ?? ''))) {
+			$mo_err = 'แบบฟอร์มหมดอายุหรือส่งซ้ำ กรุณาลองใหม่อีกครั้ง';
+		} elseif ($act === 'swap_car') {
+			$sw_res = mo_car_handle_swap_post($db, intval($cur_u['id'] ?? 0), $actor_name);
+			if ($sw_res['ok']) {
+				$mo_msg = $sw_res['msg'];
 			} else {
-				$d_end = trim((string)($c_row['date2'] ?? ''));
-				if ($d_end === '' || $d_end === '0000-00-00') {
-					$d_end = trim((string)($c_row['date1'] ?? ''));
-				}
-				if ($d_end !== '' && $d_end < $today) {
-					$mo_err = 'ไม่สามารถยกเลิกการอนุญาตรายการที่วันที่ผ่านมาแล้วได้';
-				} elseif (trim((string)($c_row['comment1'] ?? '')) !== 'อนุญาต') {
-					$mo_err = 'รายการนี้ไม่ได้อยู่ในสถานะอนุญาตแล้ว';
-				} else {
-					$ok = $db->update_db(TB_CAR, array(
-						'comment1'      => 'ยกเลิกการอนุญาต',
-						'cancel_reason' => $reason,
-						'cancel_by'     => $actor_name,
-						'cancel_date'   => date('Y-m-d H:i:s'),
-					), "id='{$cid}'");
-					if ($ok) {
-						$mo_msg = 'ยกเลิกการอนุญาตใช้รถยนต์เรียบร้อยแล้ว (เหตุผลจะไปแสดงใต้ความเห็นผู้บังคับบัญชาในบันทึก)';
-						if (function_exists('mo_sec_audit_log')) {
-							mo_sec_audit_log('car_cancel_approval', $actor_name, 'ยกเลิกการอนุญาต car_id=' . $cid . ' reason=' . $reason, 'car_officer');
-						}
-					} else {
-						$mo_err = 'ไม่สามารถบันทึกการยกเลิกการอนุญาตได้';
-					}
-				}
+				$mo_err = $sw_res['err'];
+			}
+		} else {
+			$cn_res = mo_car_handle_cancel_post($db, $actor_name);
+			if ($cn_res['ok']) {
+				$mo_msg = $cn_res['msg'];
+			} else {
+				$mo_err = $cn_res['err'];
 			}
 		}
 	}
 }
 
 $mo_token = mo_form_token_new('car_tabain_cancel');
+$__swap_opts = $is_car_officer ? mo_car_active_options($db) : array('cars' => array(), 'drivers' => array());
 
 $res_years = $db->select_query("SELECT * FROM `" . TB_YEARS_CAT . "` ORDER BY id DESC LIMIT 1");
 $arr_years = $res_years ? $db->fetch($res_years) : array();
@@ -85,7 +59,7 @@ $goto = ($page - 1) * $limit;
 
 $rows = array();
 $res_car = $db->select_query(
-	"SELECT id, topic, na, date1, date2, tabain, driver, name, comment1, cancel_reason, cancel_by, cancel_date "
+	"SELECT id, topic, na, date1, date2, tabain, driver, orig_tabain, orig_driver, swap_count, last_swap_by, last_swap_at, name, comment1, cancel_reason, cancel_by, cancel_date "
 	. "FROM `" . TB_CAR . "` "
 	. "WHERE {$where_sql} "
 	. "ORDER BY id DESC LIMIT {$goto}, {$limit}"
@@ -139,7 +113,7 @@ $fmt_th_date = function($d) use ($th_m_short) {
 						<th class="text-center" style="width:140px;">เลขทะเบียน</th>
 						<th style="width:145px;">คนขับ</th>
 						<th style="width:145px;">ผู้ขอใช้</th>
-						<th class="text-center" style="width:120px;">ยกเลิกการอนุญาต</th>
+						<th class="text-center" style="width:165px;">จัดการ (จนท.ยานพาหนะ)</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -160,7 +134,21 @@ $fmt_th_date = function($d) use ($th_m_short) {
 								: $fmt_th_date($d1 !== '' ? $d1 : $d2);
 							$st = trim((string)($row['comment1'] ?? ''));
 							$is_cancelled = ($st === 'ยกเลิกการอนุญาต');
-							$can_cancel = (!$is_cancelled && ($d_end === '' || $d_end >= $today));
+							$can_manage = ($is_car_officer && !$is_cancelled && ($d_end === '' || $d_end >= $today));
+							$cur_tb = trim((string)($row['tabain'] ?? ''));
+							$cur_drv = trim((string)($row['driver'] ?? ''));
+							$orig_tb = trim((string)($row['orig_tabain'] ?? ''));
+							$orig_drv = trim((string)($row['orig_driver'] ?? ''));
+							$swap_cnt = intval($row['swap_count'] ?? 0);
+							$swap_payload = json_encode(array(
+								'id' => $cid,
+								'topic' => $topic !== '' ? $topic : ('รายการ #' . $cid),
+								'tabain' => $cur_tb,
+								'driver' => $cur_drv,
+								'orig_tabain' => $orig_tb,
+								'orig_driver' => $orig_drv,
+								'swap_count' => $swap_cnt,
+							), JSON_UNESCAPED_UNICODE);
 						?>
 						<tr>
 							<td class="text-center fw-semibold"><?= $cid; ?></td>
@@ -168,6 +156,9 @@ $fmt_th_date = function($d) use ($th_m_short) {
 								<a href="popup2.php?name=car&amp;file=readcar&amp;id=<?= $cid; ?>" target="_blank" class="text-decoration-none fw-semibold <?= $is_cancelled ? 'text-muted text-decoration-line-through' : 'text-dark'; ?>">
 									<?= htmlspecialchars($topic !== '' ? $topic : '(ไม่ระบุเรื่อง)', ENT_QUOTES, 'UTF-8'); ?>
 								</a>
+								<?php if ($swap_cnt > 0): ?>
+									<span class="badge text-bg-warning text-dark ms-1">⇄ สลับ<?= $swap_cnt > 1 ? ' ×' . $swap_cnt : ''; ?></span>
+								<?php endif; ?>
 								<?php if ($na !== ''): ?>
 									<div class="text-muted" style="font-size:0.78rem;">ณ <?= htmlspecialchars($na, ENT_QUOTES, 'UTF-8'); ?></div>
 								<?php endif; ?>
@@ -176,24 +167,39 @@ $fmt_th_date = function($d) use ($th_m_short) {
 								<?php endif; ?>
 							</td>
 							<td class="text-center text-nowrap"><?= htmlspecialchars($d_lbl, ENT_QUOTES, 'UTF-8'); ?></td>
-							<td class="text-center fw-semibold text-primary"><?= htmlspecialchars(trim((string)($row['tabain'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?= htmlspecialchars(trim((string)($row['driver'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
+							<td class="text-center fw-semibold text-primary">
+								<?= htmlspecialchars($cur_tb !== '' ? $cur_tb : '-', ENT_QUOTES, 'UTF-8'); ?>
+								<?php if ($swap_cnt > 0 && $orig_tb !== '' && $orig_tb !== $cur_tb): ?>
+									<div class="text-muted fw-normal" style="font-size:0.74rem;">เดิม: <?= htmlspecialchars($orig_tb, ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+							</td>
+							<td>
+								<?= htmlspecialchars($cur_drv !== '' ? $cur_drv : '-', ENT_QUOTES, 'UTF-8'); ?>
+								<?php if ($swap_cnt > 0 && $orig_drv !== '' && $orig_drv !== $cur_drv): ?>
+									<div class="text-muted" style="font-size:0.74rem;">เดิม: <?= htmlspecialchars($orig_drv, ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+							</td>
 							<td><?= htmlspecialchars(trim((string)($row['name'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center">
 								<?php if ($is_cancelled): ?>
 									<span class="badge rounded-pill text-bg-danger">ยกเลิกแล้ว</span>
-								<?php elseif ($can_cancel): ?>
-									<button type="button"
-											class="btn btn-outline-danger btn-sm py-1 px-2"
-											title="ยกเลิกการอนุญาต"
-											onclick="moOpenCarCancelModal(<?= $cid; ?>, <?= htmlspecialchars(json_encode($topic !== '' ? $topic : 'รายการ #' . $cid, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
-										<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;">
-											<path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/>
-											<path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708"/>
-										</svg>
-									</button>
+								<?php elseif ($can_manage): ?>
+									<div class="d-flex flex-wrap justify-content-center gap-1">
+										<button type="button"
+												class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold"
+												title="สลับรถ/คนขับ"
+												onclick='moOpenCarSwapModal(<?= htmlspecialchars($swap_payload, ENT_QUOTES, "UTF-8"); ?>)'>
+											⇄ สลับ
+										</button>
+										<button type="button"
+												class="btn btn-outline-danger btn-sm py-0 px-2"
+												title="ยกเลิกการอนุญาต"
+												onclick="moOpenCarCancelModal(<?= $cid; ?>, <?= htmlspecialchars(json_encode($topic !== '' ? $topic : 'รายการ #' . $cid, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
+											ยกเลิก
+										</button>
+									</div>
 								<?php else: ?>
-									<span class="text-muted" title="ไม่สามารถยกเลิกรายการที่ผ่านมาแล้ว">—</span>
+									<span class="text-muted" title="<?= $is_car_officer ? 'ไม่สามารถแก้ไขรายการที่ผ่านมาแล้ว' : 'เฉพาะเจ้าหน้าที่ยานพาหนะ'; ?>">—</span>
 								<?php endif; ?>
 							</td>
 						</tr>
@@ -211,41 +217,9 @@ $fmt_th_date = function($d) use ($th_m_short) {
 	</div>
 </div>
 
-<!-- Modal ยกเลิกการอนุญาต -->
-<div class="modal fade" id="moCarCancelModal" tabindex="-1" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-centered">
-		<div class="modal-content border-0 shadow" style="border-radius:14px;">
-			<form method="post" action="?name=car&amp;file=tabaincar&amp;op=car_read">
-				<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
-				<input type="hidden" name="act" value="cancel_approval">
-				<input type="hidden" name="car_id" id="mo-cancel-car-id" value="">
-				<div class="modal-header border-bottom">
-					<h6 class="modal-title fw-bold text-danger mb-0">ยกเลิกการอนุญาตใช้รถยนต์</h6>
-					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-				</div>
-				<div class="modal-body">
-					<div class="small text-muted mb-2">เรื่อง: <strong class="text-dark" id="mo-cancel-car-topic">-</strong></div>
-					<label for="mo-cancel-reason" class="form-label small fw-semibold">เหตุผลการยกเลิกการอนุญาต (เจ้าหน้าที่ควบคุมยานพาหนะ)</label>
-					<textarea id="mo-cancel-reason" name="cancel_reason" class="form-control" rows="3" required placeholder="ระบุเหตุผลที่ยกเลิกการอนุญาต เช่น ยกเลิกภารกิจ / เปลี่ยนแปลงกำหนดการ..."></textarea>
-					<div class="form-text">ข้อความนี้จะนำไปแสดงบนบันทึก ใต้ความเห็นผู้บังคับบัญชา</div>
-				</div>
-				<div class="modal-footer border-top">
-					<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">ปิด</button>
-					<button type="submit" class="btn btn-danger btn-sm fw-semibold">ยืนยันยกเลิกการอนุญาต</button>
-				</div>
-			</form>
-		</div>
-	</div>
-</div>
-
-<script>
-function moOpenCarCancelModal(id, topic) {
-	document.getElementById('mo-cancel-car-id').value = id;
-	document.getElementById('mo-cancel-car-topic').textContent = topic;
-	document.getElementById('mo-cancel-reason').value = '';
-	var el = document.getElementById('moCarCancelModal');
-	if (window.bootstrap && bootstrap.Modal) {
-		bootstrap.Modal.getOrCreateInstance(el).show();
-	}
+<?php
+if ($is_car_officer) {
+	mo_car_render_swap_modal('?name=car&file=tabaincar&op=car_read', $mo_token, $__swap_opts['cars'], $__swap_opts['drivers']);
+	mo_car_render_cancel_modal('?name=car&file=tabaincar&op=car_read', $mo_token);
 }
-</script>
+?>

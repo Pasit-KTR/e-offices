@@ -15,6 +15,9 @@ if (!$is_car_officer) {
 	return;
 }
 
+require_once dirname(__DIR__, 2) . '/includes/car_swap.in.php';
+mo_car_ensure_swap_schema($db);
+
 // ตรวจสอบให้มีคอลัมน์จัดการรถว่าง / คืนรถก่อนกำหนด (additive-only)
 foreach (array(
 	'return_early'      => "TINYINT(1) NOT NULL DEFAULT 0",
@@ -66,10 +69,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				$mo_err = 'ไม่สามารถปรับปรุงสถานะได้';
 			}
 		}
+	} elseif ($act === 'swap_car') {
+		$sw_res = mo_car_handle_swap_post($db, $cur_uid, $actor_name);
+		if ($sw_res['ok']) {
+			$mo_msg = $sw_res['msg'];
+		} else {
+			$mo_err = $sw_res['err'];
+		}
+	} elseif ($act === 'cancel_approval') {
+		$cn_res = mo_car_handle_cancel_post($db, $actor_name);
+		if ($cn_res['ok']) {
+			$mo_msg = $cn_res['msg'];
+		} else {
+			$mo_err = $cn_res['err'];
+		}
 	}
 }
 
 $mo_token = mo_form_token_new('car_officer_home');
+$__swap_opts = mo_car_active_options($db);
 
 $today = date('Y-m-d');
 $today_esc = mysql_real_escape_string($today);
@@ -131,7 +149,7 @@ $busy_cars = array();
 $freed_cars = array();
 $ended_cars = array();
 $res_tb = $db->select_query(
-	"SELECT id, topic, name, na, date1, date2, time1, time2, tabain, driver, comment1, return_early, return_early_note, return_early_at "
+	"SELECT id, topic, name, na, date1, date2, time1, time2, tabain, driver, orig_tabain, orig_driver, swap_count, last_swap_by, last_swap_at, comment1, return_early, return_early_note, return_early_at "
 	. "FROM `" . TB_CAR . "` "
 	. "WHERE date1 <= '{$today_esc}' AND date2 >= '{$today_esc}' AND comment1 NOT IN ('ไม่อนุญาต','ยกเลิก','ยกเลิกการอนุญาต') "
 	. "ORDER BY id DESC"
@@ -353,7 +371,7 @@ $today_used_count = count($busy_cars);
 						<th style="width:145px;">พนักงานขับรถ</th>
 						<th style="width:145px;">ผู้ขอใช้รถ</th>
 						<th class="text-center" style="width:110px;">สถานะ</th>
-						<th class="text-center" style="width:145px;">จัดการรถว่าง</th>
+						<th class="text-center" style="width:190px;">จัดการ</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -364,19 +382,37 @@ $today_used_count = count($busy_cars);
 							$bid = intval($b['id'] ?? 0);
 							$btopic = trim((string)($b['topic'] ?? ''));
 							$st = trim((string)($b['comment1'] ?? ''));
+							$is_approved = ($st === 'อนุญาต');
 							$is_early = (intval($b['return_early'] ?? 0) === 1);
 							$is_ended = !empty($b['_is_ended']);
+							$swap_cnt = intval($b['swap_count'] ?? 0);
+							$orig_tb = trim((string)($b['orig_tabain'] ?? ''));
+							$orig_drv = trim((string)($b['orig_driver'] ?? ''));
+							$cur_tb = trim((string)($b['tabain'] ?? ''));
+							$cur_drv = trim((string)($b['driver'] ?? ''));
 							$st_badge = $is_early
 								? 'text-bg-info text-dark'
-								: ($is_ended ? 'text-bg-secondary' : (($st === 'อนุญาต') ? 'text-bg-success' : 'text-bg-warning text-dark'));
+								: ($is_ended ? 'text-bg-secondary' : ($is_approved ? 'text-bg-success' : 'text-bg-warning text-dark'));
 							$t1_disp = trim((string)($b['time1'] ?? ''));
 							$t2_disp = trim((string)($b['time2'] ?? ''));
+							$swap_payload = json_encode(array(
+								'id' => $bid,
+								'topic' => $btopic !== '' ? $btopic : ('รายการ #' . $bid),
+								'tabain' => $cur_tb,
+								'driver' => $cur_drv,
+								'orig_tabain' => $orig_tb,
+								'orig_driver' => $orig_drv,
+								'swap_count' => $swap_cnt,
+							), JSON_UNESCAPED_UNICODE);
 						?>
 						<tr>
 							<td>
 								<a href="popup2.php?name=car&amp;file=readcar&amp;id=<?= $bid; ?>" target="_blank" class="text-decoration-none fw-semibold text-dark">
 									<?= htmlspecialchars($btopic !== '' ? $btopic : '(ไม่ระบุเรื่อง)', ENT_QUOTES, 'UTF-8'); ?>
 								</a>
+								<?php if ($swap_cnt > 0): ?>
+									<span class="badge text-bg-warning text-dark ms-1">⇄ สลับ<?= $swap_cnt > 1 ? ' ×' . $swap_cnt : ''; ?></span>
+								<?php endif; ?>
 								<?php if (trim((string)($b['na'] ?? '')) !== ''): ?>
 									<div class="text-muted">ณ <?= htmlspecialchars(trim((string)$b['na']), ENT_QUOTES, 'UTF-8'); ?></div>
 								<?php endif; ?>
@@ -390,13 +426,36 @@ $today_used_count = count($busy_cars);
 									<div class="text-muted" style="font-size:0.78rem;"><?= htmlspecialchars($t1_disp . ' - ' . $t2_disp . ' น.', ENT_QUOTES, 'UTF-8'); ?></div>
 								<?php endif; ?>
 							</td>
-							<td class="text-center fw-semibold text-primary"><?= htmlspecialchars(trim((string)($b['tabain'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?= htmlspecialchars(trim((string)($b['driver'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
+							<td class="text-center fw-semibold text-primary">
+								<?= htmlspecialchars($cur_tb !== '' ? $cur_tb : '-', ENT_QUOTES, 'UTF-8'); ?>
+								<?php if ($swap_cnt > 0 && $orig_tb !== '' && $orig_tb !== $cur_tb): ?>
+									<div class="text-muted fw-normal" style="font-size:0.74rem;">เดิม: <?= htmlspecialchars($orig_tb, ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+							</td>
+							<td>
+								<?= htmlspecialchars($cur_drv !== '' ? $cur_drv : '-', ENT_QUOTES, 'UTF-8'); ?>
+								<?php if ($swap_cnt > 0 && $orig_drv !== '' && $orig_drv !== $cur_drv): ?>
+									<div class="text-muted" style="font-size:0.74rem;">เดิม: <?= htmlspecialchars($orig_drv, ENT_QUOTES, 'UTF-8'); ?></div>
+								<?php endif; ?>
+							</td>
 							<td><?= htmlspecialchars(trim((string)($b['name'] ?? '-')) ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
 							<td class="text-center">
 								<span class="badge <?= $st_badge; ?>"><?= $is_early ? 'คืนรถแล้ว/ว่าง' : ($is_ended ? 'ครบกำหนดเวลา' : htmlspecialchars($st !== '' ? $st : 'รอดำเนินการ', ENT_QUOTES, 'UTF-8')); ?></span>
 							</td>
-							<td class="text-center text-nowrap">
+							<td class="text-center">
+								<div class="d-flex flex-wrap justify-content-center gap-1">
+								<?php if ($is_approved): ?>
+									<button type="button"
+											class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold"
+											onclick='moOpenCarSwapModal(<?= htmlspecialchars($swap_payload, ENT_QUOTES, "UTF-8"); ?>)'>
+										⇄ สลับ
+									</button>
+									<button type="button"
+											class="btn btn-outline-danger btn-sm py-0 px-2"
+											onclick="moOpenCarCancelModal(<?= $bid; ?>, <?= htmlspecialchars(json_encode($btopic !== '' ? $btopic : 'รายการ #' . $bid, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
+										ยกเลิก
+									</button>
+								<?php endif; ?>
 								<?php if ($is_early): ?>
 									<form method="post" action="?name=car&amp;file=officer_home" class="d-inline">
 										<input type="hidden" name="mo_token" value="<?= htmlspecialchars($mo_token, ENT_QUOTES, 'UTF-8'); ?>">
@@ -407,10 +466,11 @@ $today_used_count = count($busy_cars);
 								<?php else: ?>
 									<button type="button"
 											class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold"
-											onclick="moOpenFreeCarModal(<?= $bid; ?>, <?= htmlspecialchars(json_encode(trim((string)($b['tabain'] ?? '')) !== '' ? trim((string)$b['tabain']) : $btopic, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
-										คืนรถ / รถว่าง
+											onclick="moOpenFreeCarModal(<?= $bid; ?>, <?= htmlspecialchars(json_encode($cur_tb !== '' ? $cur_tb : $btopic, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>)">
+										คืนรถ
 									</button>
 								<?php endif; ?>
+								</div>
 							</td>
 						</tr>
 						<?php endforeach; ?>
@@ -513,3 +573,7 @@ function moOpenFreeCarModal(id, label) {
 	}
 }
 </script>
+<?php
+mo_car_render_swap_modal('?name=car&file=officer_home', $mo_token, $__swap_opts['cars'], $__swap_opts['drivers']);
+mo_car_render_cancel_modal('?name=car&file=officer_home', $mo_token);
+?>
