@@ -275,9 +275,7 @@ $base_url = '?name=lab&file=tabain&scope=pending';
 									<td class="text-center small"><?= htmlspecialchars((string)$doc['school'], ENT_QUOTES, 'UTF-8', false) ?></td>
 									<td class="text-center small"><?= htmlspecialchars($toLabel, ENT_QUOTES, 'UTF-8') ?></td>
 									<td class="text-center small">
-										<a href="popup.php?name=lab&amp;file=read&amp;id=<?= $lid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 600 })" class="highslide btn btn-outline-primary btn-sm py-0 px-2">
-											ดูรายละเอียด
-										</a>
+										<a href="?name=lab&amp;file=sentperson&amp;id=<?= $lid ?>" class="btn btn-outline-primary btn-sm py-0 px-2">นำส่ง</a>
 									</td>
 									<?php if ($__uwork !== '2'): ?>
 										<td class="text-center">
