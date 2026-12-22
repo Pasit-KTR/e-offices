@@ -61,7 +61,9 @@ if (!function_exists('mo_xlsx_build_file')) {
 		$hasTitle     = ($titleText !== '');
 		$landscape    = !empty($options['landscape']);
 		$printBorders = !empty($options['printBorders']);
+		$noBorders    = !empty($options['noBorders']);
 		$borderRgb    = $printBorders ? 'FF595959' : 'FFD9D9D9';
+		$dataBorderId = $noBorders ? '0' : '1';
 
 		// Sanitize sheet name (Excel limit: 31 chars, no \ / ? * [ ] :)
 		$cleanSheet = (string)preg_replace('/[\\\\\/\?\*\[\]:]/u', '', $sheetName);
@@ -126,9 +128,9 @@ if (!function_exists('mo_xlsx_build_file')) {
 			. '</borders>'
 			. '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
 			. '<cellXfs count="4">'
-			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
-			.   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
-			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>'
+			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="' . $dataBorderId . '" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+			.   '<xf numFmtId="0" fontId="1" fillId="2" borderId="' . $dataBorderId . '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+			.   '<xf numFmtId="0" fontId="0" fillId="0" borderId="' . $dataBorderId . '" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>'
 			.   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
 			. '</cellXfs>'
 			. '</styleSheet>';
@@ -147,7 +149,10 @@ if (!function_exists('mo_xlsx_build_file')) {
 		}
 
 		// Center-aligned header names
-		$centerHeaders = ['ลำดับ', 'เลขรับ', 'เลขส่ง', 'วัน-เดือน-ปี', 'วันที่ส่ง', 'เลขที่คำสั่ง', 'คำสั่งที่', 'ทั้งนี้ตั้งแต่วันที่', 'สั่ง ณ วันที่', 'ปี'];
+		$centerHeaders = array_merge(
+			['ลำดับ', 'เลขรับ', 'เลขส่ง', 'วัน-เดือน-ปี', 'วันที่ส่ง', 'เลขที่คำสั่ง', 'คำสั่งที่', 'ทั้งนี้ตั้งแต่วันที่', 'สั่ง ณ วันที่', 'ปี'],
+			array_map('strval', range(1, 31))
+		);
 		$isCenterCol = [];
 		foreach ($headers as $ci => $h) {
 			$isCenterCol[$ci] = in_array(trim((string)$h), $centerHeaders, true);

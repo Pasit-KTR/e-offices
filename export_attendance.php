@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/session.in.php';
 mo_session_start();
 
 require_once("mainfile.php");
+require_once("includes/xlsx_writer.in.php");
 
 if (empty($_SESSION['user_user']) && empty($_SESSION['admin_user'])) {
 	header('HTTP/1.1 403 Forbidden');
@@ -91,52 +92,145 @@ if ($mode === 'month') {
 	$ym = trim((string)($_GET['ym'] ?? date('Y-m')));
 	if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym)) $ym = date('Y-m');
 	$ym_esc = mysql_real_escape_string($ym);
-	$where_wg = $sel_working > 0 ? " AND u.working='{$sel_working}'" : '';
+	$days_in_month = intval(date('t', strtotime($ym . '-01')));
+	$ym_start = $ym . '-01';
+	$ym_end   = sprintf('%s-%02d', $ym, $days_in_month);
+	$today_ymd = date('Y-m-d');
 
-	$filename = "attendance_{$ym}" . ($sel_working > 0 ? "_wg{$sel_working}" : '') . ".csv";
-	header('Content-Type: text/csv; charset=UTF-8');
-	header('Content-Disposition: attachment; filename="' . $filename . '"');
-	header('Cache-Control: no-store, no-cache, must-revalidate');
-
-	$out = fopen('php://output', 'w');
-	fwrite($out, "\xEF\xBB\xBF");
-	fputcsv($out, array('วันที่', 'ชื่อ-สกุล', 'ตำแหน่ง', 'กลุ่มงาน', 'สถานะ', 'เวลาเข้างาน', 'เวลาเลิกงาน', 'พิกัดเข้า', 'พิกัดออก', 'หมายเหตุ / งาน WFH'));
-
-	$res = $db->select_query(
-		"SELECT c.*, u.category_name AS full_name, u.posit, u.working "
-		. "FROM " . TB_CALENDARSWORK . " c "
-		. "LEFT JOIN " . TB_user . " u ON u.id = c.person "
-		. $wg_join
-		. "WHERE TRIM(c.date_event) LIKE '{$ym_esc}-%'{$where_wg} "
-		. "ORDER BY TRIM(c.date_event) ASC, {$wg_ord}u.working ASC, " . mo_user_order_sql('u')
-	);
-	if ($res) {
-		$cur_day_wg = null;
-		while ($r = $db->fetch($res)) {
-			$d_ev = trim((string)($r['date_event'] ?? ''));
-			$wid_r = intval($r['working'] ?? 0);
-			$wg_n = isset($workgroups[$wid_r]) ? $workgroups[$wid_r] : 'ไม่ระบุกลุ่มงาน';
-			$day_wg_key = $d_ev . '|' . $wid_r;
-			if ($cur_day_wg !== $day_wg_key) {
-				$cur_day_wg = $day_wg_key;
-				fputcsv($out, array($d_ev, 'กลุ่มงาน: ' . $wg_n, '', '', '', '', '', '', '', ''));
-			}
-			list($st_disp, $nt_disp) = $format_status_note($r['p_work'] ?? '', $r['work_detail'] ?? '');
-			fputcsv($out, array(
-				$csv_safe($d_ev),
-				$csv_safe($r['full_name'] ?? ''),
-				$csv_safe($r['posit'] ?? ''),
-				$csv_safe($wg_n),
-				$st_disp === '-' ? '-' : $csv_safe($st_disp),
-				$csv_safe($r['timeout'] ?? ''),
-				$csv_safe($r['timeout2'] ?? ''),
-				$csv_safe($r['gps_in'] ?? ''),
-				$csv_safe($r['gps_out'] ?? ''),
-				$csv_safe($nt_disp),
-			));
+	// วันหยุดราชการในเดือนที่เลือก
+	$holidays = array();
+	$q_htbl = @mysql_query("SHOW TABLES LIKE 'web_holidays'");
+	if ($q_htbl && @mysql_num_rows($q_htbl) > 0) {
+		$q_hol = $db->select_query("SELECT TRIM(holiday_date) AS d FROM `web_holidays` WHERE TRIM(holiday_date) LIKE '{$ym_esc}-%'");
+		while ($q_hol && ($hr = $db->fetch($q_hol))) {
+			$holidays[(string)$hr['d']] = true;
 		}
 	}
-	fclose($out);
+
+	// บุคลากรทั้งหมดเรียงตามกลุ่มงานและลำดับเดียวกับ admin/user_cp
+	$where_u = "u.level > 1 AND u.status = '1'";
+	if ($sel_working > 0) $where_u .= " AND u.working='{$sel_working}'";
+	$m_users = array();
+	$res_mu = $db->select_query("SELECT u.id, u.category_name, u.posit, u.working FROM " . TB_user . " u {$wg_join}WHERE {$where_u} ORDER BY {$wg_ord}u.working ASC, " . mo_user_order_sql('u'));
+	while ($res_mu && ($u = $db->fetch($res_mu))) {
+		$m_users[] = $u;
+	}
+
+	// การลงเวลาในเดือน
+	$cw_map = array();
+	$res_mc = $db->select_query("SELECT person, TRIM(date_event) AS d, p_work FROM " . TB_CALENDARSWORK . " WHERE TRIM(date_event) LIKE '{$ym_esc}-%'");
+	while ($res_mc && ($cr = $db->fetch($res_mc))) {
+		$pid = intval($cr['person'] ?? 0);
+		$dk  = (string)($cr['d'] ?? '');
+		if ($pid > 0 && $dk !== '') {
+			$cw_map[$pid][$dk] = trim((string)($cr['p_work'] ?? ''));
+		}
+	}
+
+	// การลาในเดือน
+	$leave_map = array();
+	$res_ml = $db->select_query("SELECT cat, date1, date2, comment1 FROM " . TB_TKK6 . " WHERE date1 <= '{$ym_end}' AND date2 >= '{$ym_start}'");
+	while ($res_ml && ($lr = $db->fetch($res_ml))) {
+		$c1 = trim((string)($lr['comment1'] ?? ''));
+		if (in_array($c1, array('ไม่อนุญาต', 'ยกเลิก'), true)) continue;
+		$uid_l = intval($lr['cat'] ?? 0);
+		if ($uid_l <= 0) continue;
+		$t1 = strtotime(max($ym_start, trim((string)$lr['date1'])));
+		$t2 = strtotime(min($ym_end, trim((string)$lr['date2'])));
+		if ($t1 && $t2 && $t2 >= $t1) {
+			for ($t = $t1; $t <= $t2; $t += 86400) {
+				$leave_map[$uid_l][date('Y-m-d', $t)] = true;
+			}
+		}
+	}
+
+	// ไปราชการในเดือน
+	$travel_map = array();
+	$res_ma = $db->select_query("SELECT cat, person, date, date1, comment FROM " . TB_APPROVAL . " WHERE date <= '{$ym_end}' AND date1 >= '{$ym_start}'");
+	while ($res_ma && ($ar = $db->fetch($res_ma))) {
+		if (trim((string)($ar['comment'] ?? '')) === 'ไม่อนุญาต') continue;
+		$t1 = strtotime(max($ym_start, trim((string)$ar['date'])));
+		$t2 = strtotime(min($ym_end, trim((string)$ar['date1'])));
+		if (!$t1 || !$t2 || $t2 < $t1) continue;
+		$pids = array();
+		$cid_a = intval($ar['cat'] ?? 0);
+		if ($cid_a > 0) $pids[$cid_a] = true;
+		foreach (explode(',', (string)($ar['person'] ?? '')) as $rp) {
+			$iv = intval(trim($rp));
+			if ($iv > 0) $pids[$iv] = true;
+		}
+		for ($t = $t1; $t <= $t2; $t += 86400) {
+			$dk = date('Y-m-d', $t);
+			foreach ($pids as $pid => $_) {
+				$travel_map[$pid][$dk] = true;
+			}
+		}
+	}
+	$db->closedb();
+
+	$headers   = array('ลำดับ', 'ชื่อ-สกุล', 'ตำแหน่ง');
+	$colWidths = array(7, 28, 26);
+	for ($d = 1; $d <= $days_in_month; $d++) {
+		$headers[]   = (string)$d;
+		$colWidths[] = 4.5;
+	}
+
+	$rowsOut = array();
+	$seq = 0;
+	$last_wg = null;
+	foreach ($m_users as $u) {
+		$uid = intval($u['id']);
+		$wid = intval($u['working'] ?? 0);
+		$wg_n = isset($workgroups[$wid]) ? $workgroups[$wid] : 'ไม่ระบุกลุ่มงาน';
+		if ($last_wg !== $wid) {
+			$last_wg = $wid;
+			$gRow = array('', 'กลุ่มงาน: ' . $wg_n, '');
+			for ($d = 1; $d <= $days_in_month; $d++) $gRow[] = '';
+			$rowsOut[] = $gRow;
+		}
+		$seq++;
+		$rowOut = array(
+			$seq,
+			trim((string)($u['category_name'] ?? '')),
+			trim((string)($u['posit'] ?? '')),
+		);
+		for ($d = 1; $d <= $days_in_month; $d++) {
+			$ymd = sprintf('%s-%02d', $ym, $d);
+			if ($ymd > $today_ymd) {
+				$rowOut[] = '';
+				continue;
+			}
+			$dow = intval(date('N', strtotime($ymd)));
+			if ($dow >= 6 || isset($holidays[$ymd])) {
+				$rowOut[] = '-';
+				continue;
+			}
+			$pw = $cw_map[$uid][$ymd] ?? '';
+			if ($pw !== '' && (mb_strpos($pw, 'มาปฏิบัติราชการ') !== false || stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false)) {
+				$rowOut[] = 1;
+			} elseif (($pw !== '' && mb_strpos($pw, 'ไปราชการ') !== false) || isset($travel_map[$uid][$ymd])) {
+				$rowOut[] = 'ปร';
+			} elseif (($pw !== '' && mb_strpos($pw, 'ลา') !== false) || isset($leave_map[$uid][$ymd])) {
+				$rowOut[] = 'ล';
+			} else {
+				$rowOut[] = 0;
+			}
+		}
+		$rowsOut[] = $rowOut;
+	}
+
+	list($y_en, $m_en) = explode('-', $ym);
+	$th_m_full = array(1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม');
+	$ym_th = sprintf('%04d-%02d', intval($y_en) + 543, intval($m_en));
+	$office_title = trim(strip_tags(defined('WEB_TITLE') ? (string)WEB_TITLE : 'สำนักงานเขตพื้นที่การศึกษามัธยมศึกษากาญจนบุรี'));
+	if ($office_title === '') $office_title = 'สำนักงานเขตพื้นที่การศึกษามัธยมศึกษากาญจนบุรี';
+	$title_str = 'บัญชีลงเวลาปฏิบัติราชการ ' . $office_title . ' ประจำเดือน ' . ($th_m_full[intval($m_en)] ?? '') . ' พ.ศ. ' . (intval($y_en) + 543);
+	$filename = "รายงานการลงเวลา_{$ym_th}" . ($sel_working > 0 ? "_wg{$sel_working}" : '') . ".xlsx";
+	mo_xlsx_download($filename, "ลงเวลา_{$ym_th}", $headers, $rowsOut, $colWidths, array(
+		'title'     => $title_str,
+		'landscape' => true,
+		'noBorders' => true,
+	));
 	exit();
 }
 

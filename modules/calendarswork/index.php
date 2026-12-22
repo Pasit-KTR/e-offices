@@ -154,47 +154,21 @@ foreach ($missing_rows as $__mr) {
 	$missing_wg_counts[$k] = ($missing_wg_counts[$k] ?? 0) + 1;
 }
 
-$cal_month = !empty($_GET['month']) ? intval($_GET['month']) : intval(date('m', $today_ts));
-$cal_year  = !empty($_GET['year'])  ? intval($_GET['year'])  : intval(date('Y', $today_ts));
+$cal_month = !empty($_GET['month']) ? max(1, min(12, intval($_GET['month']))) : intval(date('n', $today_ts));
+$cal_year  = (!empty($_GET['year']) && intval($_GET['year']) >= 2000) ? min(2100, intval($_GET['year'])) : intval(date('Y', $today_ts));
 $cal_ym_prefix = sprintf('%04d-%02d-', $cal_year, $cal_month);
-$cal_days_with_data = array();
-$res_cd = $db->select_query("SELECT DISTINCT TRIM(date_event) AS d FROM " . TB_CALENDARSWORK . " WHERE TRIM(date_event) LIKE '" . mysql_real_escape_string($cal_ym_prefix) . "%'");
+$cal_day_counts = array();
+$res_cd = $db->select_query("SELECT TRIM(date_event) AS d, COUNT(*) AS cnt FROM " . TB_CALENDARSWORK . " WHERE TRIM(date_event) LIKE '" . mysql_real_escape_string($cal_ym_prefix) . "%' GROUP BY TRIM(date_event)");
 while ($res_cd && ($cdr = $db->fetch($res_cd))) {
-	$cal_days_with_data[(string)$cdr['d']] = true;
-}
-
-class MoCalendarsworkInline extends Mycalendarswork {
-	public $personId = 0;
-	public $selectedDate = '';
-	public $daysWithData = array();
-
-	function getcalendarsworkLink($month, $year) {
-		$q = '?name=' . _MNAME . '&file=' . _MFILE;
-		if ($this->personId > 0) $q .= '&person=' . $this->personId;
-		if ($this->selectedDate !== '') $q .= '&date=' . urlencode($this->selectedDate);
-		return $q . '&month=' . intval($month) . '&year=' . intval($year);
-	}
-
-	function getDateLink($day, $month, $year) {
-		$ymd = sprintf('%04d-%02d-%02d', intval($year), intval($month), intval($day));
-		$q = '?name=' . _MNAME . '&file=' . _MFILE;
-		if ($this->personId > 0) $q .= '&person=' . $this->personId;
-		$q .= '&date=' . $ymd . '&month=' . intval($month) . '&year=' . intval($year);
-		return array(
-			'link'     => $q,
-			'popup'    => false,
-			'active'   => ($ymd === $this->selectedDate),
-			'has_data' => !empty($this->daysWithData[$ymd]),
-		);
-	}
+	$cal_day_counts[(string)$cdr['d']] = intval($cdr['cnt']);
 }
 ?>
 <div class="container-xl py-3 px-2 px-md-3">
 <?php
 $hdrButtons = array(
 	array('label' => '🖨️ พิมพ์เอกสาร (A4)', 'href' => '?name=calendarswork&file=print&date=' . urlencode($today_ymd), 'class' => 'btn-primary'),
-	array('label' => '📊 Export Excel (วันนี้)', 'href' => 'export_attendance.php?mode=day&date=' . urlencode($today_ymd), 'class' => 'btn-success'),
-	array('label' => '📊 Export Excel (เดือนนี้)', 'href' => 'export_attendance.php?mode=month&ym=' . urlencode(substr($today_ymd, 0, 7)), 'class' => 'btn-outline-success'),
+	array('label' => '📊 Export Excel (รายวัน)', 'href' => 'export_attendance.php?mode=day&date=' . urlencode($today_ymd), 'class' => 'btn-success'),
+	array('label' => '📊 Export Excel (รายเดือน)', 'href' => 'export_attendance.php?mode=month&ym=' . urlencode(sprintf('%04d-%02d', $cal_year, $cal_month)), 'class' => 'btn-outline-success'),
 	array('label' => 'บันทึกผู้ไม่ลงเวลา', 'href' => '?name=calendarswork&file=nowork', 'class' => 'btn-outline-primary'),
 );
 if ($today_ymd !== date('Y-m-d')) {
@@ -212,18 +186,75 @@ mo_ui_page_header(
 ?>
 
 	<!-- ปฏิทินดูบัญชีย้อนหลังรายวัน -->
-	<div class="card shadow-sm border mb-3 mx-auto" style="max-width:760px;">
-		<div class="card-header bg-light fw-bold small text-center">ปฏิทินบัญชีลงเวลา (คลิกวันที่เพื่อแสดงข้อมูลด้านล่าง)</div>
-		<div class="card-body p-2 p-md-3 table-responsive d-flex justify-content-center">
-			<div class="mo-cal mx-auto">
-			<?php
-			$cal = new MoCalendarsworkInline();
-			$cal->personId = $person_q;
-			$cal->selectedDate = $today_ymd;
-			$cal->daysWithData = $cal_days_with_data;
-			echo $cal->getmonthView($cal_month, $cal_year);
-			?>
+	<?php
+	$cw_ym_start = sprintf('%04d-%02d-01', $cal_year, $cal_month);
+	$cw_prev_ts  = mktime(0, 0, 0, $cal_month - 1, 1, $cal_year);
+	$cw_next_ts  = mktime(0, 0, 0, $cal_month + 1, 1, $cal_year);
+	$cw_prev_m   = intval(date('n', $cw_prev_ts));
+	$cw_prev_y   = intval(date('Y', $cw_prev_ts));
+	$cw_next_m   = intval(date('n', $cw_next_ts));
+	$cw_next_y   = intval(date('Y', $cw_next_ts));
+	$cw_days     = intval(date('t', strtotime($cw_ym_start)));
+	$cw_wday     = intval(date('w', strtotime($cw_ym_start)));
+	$cw_real_today = date('Y-m-d');
+	$cw_base_qs  = '?name=calendarswork&amp;file=index' . ($person_q > 0 ? ('&amp;person=' . $person_q) : '');
+	?>
+	<div class="card shadow-sm border mb-3" style="border-radius:14px;">
+		<div class="card-header bg-light fw-bold small d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<span>📅 ปฏิทินบัญชีลงเวลา (คลิกวันที่เพื่อแสดงข้อมูลด้านล่าง)</span>
+			<div class="d-flex align-items-center gap-2">
+				<a href="<?= $cw_base_qs; ?>&amp;date=<?= urlencode($today_ymd); ?>&amp;month=<?= $cw_prev_m; ?>&amp;year=<?= $cw_prev_y; ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">&lsaquo;</a>
+				<span class="fw-bold text-primary"><?= $thaimonth[$cal_month - 1] . ' ' . ($cal_year + 543); ?></span>
+				<a href="<?= $cw_base_qs; ?>&amp;date=<?= urlencode($today_ymd); ?>&amp;month=<?= $cw_next_m; ?>&amp;year=<?= $cw_next_y; ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">&rsaquo;</a>
 			</div>
+		</div>
+		<div class="card-body p-2 p-md-3 table-responsive">
+			<table class="table table-bordered text-center align-middle mb-0 small" style="table-layout:fixed;min-width:520px;">
+				<thead class="table-light">
+					<tr>
+						<th class="text-danger">อา.</th>
+						<th>จ.</th>
+						<th>อ.</th>
+						<th>พ.</th>
+						<th>พฤ.</th>
+						<th>ศ.</th>
+						<th class="text-primary">ส.</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php
+				$cell = 0;
+				echo '<tr>';
+				for ($i = 0; $i < $cw_wday; $i++) {
+					echo '<td class="bg-light-subtle"></td>';
+					$cell++;
+				}
+				for ($d = 1; $d <= $cw_days; $d++) {
+					if ($cell > 0 && $cell % 7 === 0) {
+						echo '</tr><tr>';
+					}
+					$ymd = sprintf('%04d-%02d-%02d', $cal_year, $cal_month, $d);
+					$cnt = $cal_day_counts[$ymd] ?? 0;
+					$is_sel   = ($ymd === $today_ymd);
+					$is_today = ($ymd === $cw_real_today);
+					$td_cls   = $is_sel ? 'table-primary' : ($is_today ? 'table-warning' : '');
+					echo '<td class="' . $td_cls . ' p-1" style="height:56px;vertical-align:top;">';
+					echo '<a href="' . $cw_base_qs . '&amp;date=' . $ymd . '&amp;month=' . $cal_month . '&amp;year=' . $cal_year . '" class="d-block text-decoration-none text-dark h-100">';
+					echo '<div class="fw-semibold">' . $d . '</div>';
+					if ($cnt > 0) {
+						echo '<span class="badge rounded-pill text-bg-info text-dark" style="font-size:10.5px;">' . $cnt . ' คน</span>';
+					}
+					echo '</a></td>';
+					$cell++;
+				}
+				while ($cell % 7 !== 0) {
+					echo '<td class="bg-light-subtle"></td>';
+					$cell++;
+				}
+				echo '</tr>';
+				?>
+				</tbody>
+			</table>
 		</div>
 	</div>
 	<div class="text-center fw-semibold text-primary mb-3">📅 <?= mo_e($thai_today); ?></div>
