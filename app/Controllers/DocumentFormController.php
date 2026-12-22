@@ -551,8 +551,9 @@ class DocumentFormController extends Controller
 				$date     = Security::safeDate($_POST['DATE'] ?? '');
 				$date1    = Security::safeDate($_POST['DATE1'] ?? '');
 				$day3     = Security::safeStr($_POST['DAY3'] ?? '', 20);
-				$pahana   = Security::safeStr($_POST['PAHANA'] ?? '', 120);
-				$ao       = Security::safeStr($_POST['AO'] ?? '', 200);
+				$pahanaRaw  = Security::safeStr($_POST['PAHANA'] ?? '', 120);
+				$pahana     = ($pahanaRaw === '__OTHER__') ? '' : $pahanaRaw;
+				$ao         = ($pahanaRaw === '__OTHER__') ? Security::safeStr($_POST['AO'] ?? '', 200) : '';
 				$money      = Security::safeStr($_POST['MONEY'] ?? '', 40);
 				$pramanRaw  = ($money === 'ขอเบิก') ? Security::safeStr($_POST['PRAMAN'] ?? '', 120) : '';
 				$praman     = ($pramanRaw === '__OTHER__') ? '' : $pramanRaw;

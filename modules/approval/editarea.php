@@ -37,8 +37,9 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 		}
 		mo_require_valid_date_range($date, $date1, $day3);
 
-		$pahana = trim((string)($_POST['PAHANA'] ?? ''));
-		$ao     = trim((string)($_POST['AO'] ?? ''));
+		$pahanaRaw = trim((string)($_POST['PAHANA'] ?? ''));
+		$pahana    = ($pahanaRaw === '__OTHER__') ? '' : $pahanaRaw;
+		$ao        = ($pahanaRaw === '__OTHER__') ? trim((string)($_POST['AO'] ?? '')) : '';
 		$money  = trim((string)($_POST['MONEY'] ?? 'ไม่ขอเบิก'));
 		$isPrivateVehicle = in_array($pahana, array(
 			'รถยนต์ส่วนบุคคล หมายเลขทะเบียน',
@@ -170,6 +171,8 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 		$ao2Val    = (string)($appRow['ao2'] ?? '');
 		$showAo2   = ($selPraman === '__OTHER__' || ($selPraman === '' && trim($ao2Val) !== ''));
 		$showPrivBox = in_array($selPahana, array('รถยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถยนต์ส่วนกลาง หมายเลขทะเบียน'), true);
+		$aoVal       = (string)($appRow['ao'] ?? '');
+		$showAoBox   = ($selPahana === '__OTHER__' || ($selPahana === '' && trim($aoVal) !== ''));
 		?>
 
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -268,12 +271,14 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 							'เรือ'                                   => 'เรือ',
 							'รถไฟ'                                   => 'รถไฟ',
 							'รถยนต์โดยสารประจำทาง'                   => 'รถยนต์โดยสารประจำทาง',
+							'__OTHER__'                              => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
 						);
 						foreach ($vehicles as $val => $lbl):
+							$isVehChk = ($selPahana === $val) || ($val === '__OTHER__' && $showAoBox);
 						?>
 						<div class="col">
 							<label class="d-flex align-items-center gap-2 border rounded p-2 bg-white small mb-0" style="cursor:pointer;">
-								<input type="radio" name="PAHANA" value="<?= $esc($val); ?>" class="form-check-input m-0 mo-app-pahana-radio"<?= $selPahana === $val ? ' checked' : ''; ?> onchange="moAppToggleVehicle()">
+								<input type="radio" name="PAHANA" value="<?= $esc($val); ?>" class="form-check-input m-0 mo-app-pahana-radio"<?= $isVehChk ? ' checked' : ''; ?> onchange="moAppToggleVehicle()">
 								<span><?= $esc($lbl); ?></span>
 							</label>
 						</div>
@@ -285,9 +290,9 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ</label>
 							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข 1234 กาญจนบุรี" value="<?= $esc($appRow['tabain'] ?? ''); ?>">
 						</div>
-						<div class="col-12 col-sm-7">
-							<label for="mo-app-ao" class="form-label small text-muted mb-1">พาหนะอื่น ๆ (ระบุเพิ่มเติม)</label>
-							<input type="text" id="mo-app-ao" name="AO" class="form-control form-control-sm" placeholder="ระบุหากไม่มีในตัวเลือกด้านบน..." value="<?= $esc($appRow['ao'] ?? ''); ?>">
+						<div class="col-12 col-sm-7<?= $showAoBox ? '' : ' d-none'; ?>" id="mo-app-ao-wrap">
+							<label for="mo-app-ao" class="form-label small text-muted mb-1">ระบุพาหนะอื่น ๆ <span class="text-danger">*</span></label>
+							<input type="text" id="mo-app-ao" name="AO" class="form-control form-control-sm" placeholder="ระบุพาหนะที่ใช้เดินทาง..." value="<?= $esc($aoVal); ?>">
 						</div>
 					</div>
 				</div>
@@ -391,8 +396,13 @@ function moAppToggleVehicle() {
 	var r = document.querySelector('input[name="PAHANA"]:checked');
 	var val = r ? r.value : '';
 	var showTabain = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน' || val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' || val === 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน');
+	var isOther = (val === '__OTHER__');
 	var privWrap = document.getElementById('mo-app-private-tabain-wrap');
+	var aoWrap = document.getElementById('mo-app-ao-wrap');
+	var aoInp = document.getElementById('mo-app-ao');
 	if (privWrap) privWrap.classList.toggle('d-none', !showTabain);
+	if (aoWrap) aoWrap.classList.toggle('d-none', !isOther);
+	if (isOther && aoInp) aoInp.focus();
 }
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');

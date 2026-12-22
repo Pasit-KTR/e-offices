@@ -108,12 +108,16 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 							'เรือ'                                   => 'เรือ',
 							'รถไฟ'                                   => 'รถไฟ',
 							'รถยนต์โดยสารประจำทาง'                   => 'รถยนต์โดยสารประจำทาง',
+							'__OTHER__'                              => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
 						];
+						$aoVal = (string)($_POST['AO'] ?? '');
+						$showAoBox = ($selPahana === '__OTHER__' || ($selPahana === '' && trim($aoVal) !== ''));
 						foreach ($vehicles as $val => $lbl):
+							$isVehChk = ($selPahana === $val) || ($val === '__OTHER__' && $showAoBox);
 						?>
 						<div class="col">
 							<label class="d-flex align-items-center gap-2 border rounded p-2 bg-white small mb-0" style="cursor:pointer;">
-								<input type="radio" name="PAHANA" value="<?= Security::e($val) ?>" class="form-check-input m-0 mo-app-pahana-radio"<?= $selPahana === $val ? ' checked' : '' ?> onchange="moAppToggleVehicle()">
+								<input type="radio" name="PAHANA" value="<?= Security::e($val) ?>" class="form-check-input m-0 mo-app-pahana-radio"<?= $isVehChk ? ' checked' : '' ?> onchange="moAppToggleVehicle()">
 								<span><?= Security::e($lbl) ?></span>
 							</label>
 						</div>
@@ -188,9 +192,9 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ</label>
 							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข 1234 กาญจนบุรี" value="<?= Security::e($_POST['TABAIN'] ?? '') ?>">
 						</div>
-						<div class="col-12 col-sm-7">
-							<label for="mo-app-ao" class="form-label small text-muted mb-1">พาหนะอื่น ๆ (ระบุเพิ่มเติม)</label>
-							<input type="text" id="mo-app-ao" name="AO" class="form-control form-control-sm" placeholder="ระบุหากไม่มีในตัวเลือกด้านบน..." value="<?= Security::e($_POST['AO'] ?? '') ?>">
+						<div class="col-12 col-sm-7<?= $showAoBox ? '' : ' d-none' ?>" id="mo-app-ao-wrap">
+							<label for="mo-app-ao" class="form-label small text-muted mb-1">ระบุพาหนะอื่น ๆ <span class="text-danger">*</span></label>
+							<input type="text" id="mo-app-ao" name="AO" class="form-control form-control-sm" placeholder="ระบุพาหนะที่ใช้เดินทาง..." value="<?= Security::e($aoVal) ?>">
 						</div>
 					</div>
 				</div>
@@ -300,12 +304,17 @@ function moAppToggleVehicle() {
 	var val = moAppSelectedPahana();
 	var isPool = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
 	var isPriv = (val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' || val === 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน');
+	var isOther = (val === '__OTHER__');
 	var poolBox = document.getElementById('mo-app-pool-car-box');
 	var privWrap = document.getElementById('mo-app-private-tabain-wrap');
+	var aoWrap = document.getElementById('mo-app-ao-wrap');
+	var aoInp = document.getElementById('mo-app-ao');
 	var carSel = document.getElementById('mo-app-car-tabain');
 	if (poolBox) poolBox.classList.toggle('d-none', !isPool);
 	if (privWrap) privWrap.classList.toggle('d-none', !isPriv);
+	if (aoWrap) aoWrap.classList.toggle('d-none', !isOther);
 	if (carSel) carSel.required = isPool;
+	if (isOther && aoInp) aoInp.focus();
 	moAppCheckCarConflict();
 }
 function moAppToggleDriverOther() {
