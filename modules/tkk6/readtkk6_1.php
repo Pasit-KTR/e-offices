@@ -157,8 +157,9 @@ if ($la_type === '') {
 .tkk6-print-shell p,
 .tkk6-print-shell span {
 	font-family: <?=$__tkk6_font_stack;?> !important;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+	word-break: normal;
+	overflow-wrap: break-word;
+	line-break: strict;
 }
 .tkk6-print-shell > tbody > tr > td {
 	padding: 0 2cm;

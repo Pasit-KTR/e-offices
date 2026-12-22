@@ -9,8 +9,8 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 <link href="style_web.css" rel="stylesheet" type="text/css" />
 <style type="text/css">
 .tkk1-print-footer, .tkk1-print-head, .tkk1-print-foot { display: none; }
-.tkk1-print-shell { width: 80%; margin: 0 auto; background: #ffffff; table-layout: fixed; font-family: <?=$__tkk1_font_stack;?> !important; }
-.tkk1-print-shell > tbody > tr > td { overflow-wrap: anywhere; word-break: break-word; }
+.tkk1-print-shell { width: 21cm; max-width: 100%; margin: 0 auto 24px; background: #ffffff; table-layout: fixed; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); font-family: <?=$__tkk1_font_stack;?> !important; }
+.tkk1-print-shell > tbody > tr > td { padding-left: <?=$__pm['left_css'];?>; padding-right: <?=$__pm['right_css'];?>; word-break: normal; overflow-wrap: break-word; line-break: strict; }
 .tkk1-head-wrap {
 	position: relative;
 	min-height: 1.5cm;
@@ -73,6 +73,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	color: #000000;
 }
 .tkk1-print-shell > tbody > tr.tkk1-head-row > td {
+	padding-top: <?=$__pm['top_css'];?>;
 	padding-bottom: 2mm !important;
 }
 .tkk1-print-shell > tbody > tr.tkk1-meta-row > td {
@@ -91,8 +92,17 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	margin-top: 0 !important;
 	margin-bottom: 0 !important;
 	line-height: 1.15 !important;
+}
+.tkk1-print-shell .mo-memo-body p:not([style*="text-align"]):not(.mo-justify-normal),
+.tkk1-print-shell .mo-memo-body .mo-thai-dist {
 	text-align: justify;
 	text-justify: inter-character;
+	text-align-last: left;
+}
+.tkk1-print-shell .mo-memo-body .mo-justify-normal {
+	text-align: justify;
+	text-justify: inter-word;
+	text-align-last: left;
 }
 .tkk1-print-shell .mo-memo-body table {
 	border-collapse: collapse;
@@ -115,9 +125,13 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	overflow-wrap: break-word;
 }
 .tkk1-print-shell .mo-memo-body th p,
-.tkk1-print-shell .mo-memo-body td p {
+.tkk1-print-shell .mo-memo-body td p,
+.tkk1-print-shell .mo-memo-body th p:not([style*="text-align"]):not(.mo-thai-dist),
+.tkk1-print-shell .mo-memo-body td p:not([style*="text-align"]):not(.mo-thai-dist) {
 	margin: 0 !important;
 	line-height: 1.15 !important;
+	text-align: inherit;
+	text-justify: auto;
 }
 .tkk1-print-shell .mo-memo-body thead { display: table-header-group; }
 .tkk1-print-shell .mo-memo-body tr { page-break-inside: avoid; break-inside: avoid; }
@@ -147,8 +161,10 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	.noprint, .mo-footer { display: none !important; }
 	.tkk1-print-shell {
 		width: 100% !important;
+		max-width: none !important;
 		height: auto !important;
 		border-collapse: collapse;
+		box-shadow: none !important;
 		margin: 0 !important;
 	}
 	.tkk1-print-head { display: table-header-group; }
@@ -162,6 +178,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 		padding-right: <?=$__pm['right_css'];?> !important;
 	}
 	.tkk1-print-shell > tbody > tr.tkk1-head-row > td {
+		padding-top: 0 !important;
 		padding-left: <?=$__pm['left_css'];?> !important;
 		padding-right: <?=$__pm['right_css'];?> !important;
 	}
@@ -260,10 +277,7 @@ if(!$arr['tkk1']['id']){
 			}
 		}
 	}
-	if (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
-		$__splitHtml = preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml);
-		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
-	} elseif (stripos($detailHtml, '<table') !== false && class_exists('DOMDocument')) {
+	if (class_exists('DOMDocument')) {
 		$detailBlocks = array();
 		$__prevLibxml = libxml_use_internal_errors(true);
 		$__dom = new DOMDocument('1.0', 'UTF-8');
@@ -311,6 +325,10 @@ if(!$arr['tkk1']['id']){
 		if (empty($detailBlocks)) {
 			$detailBlocks = array($detailHtml);
 		}
+	} elseif (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
+		$__splitPat = (stripos($detailHtml, '<p') !== false) ? '~(</p>|</div>)~i' : '~(</p>|</div>|<br\s*/?>)~i';
+		$__splitHtml = preg_replace($__splitPat, "$1\x00", $detailHtml);
+		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
 	} else {
 		$detailBlocks = array($detailHtml);
 	}

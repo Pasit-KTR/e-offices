@@ -38,8 +38,9 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 .tkk6-print-shell p,
 .tkk6-print-shell span {
 	font-family: <?=$__nola_font_stack;?> !important;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+	word-break: normal;
+	overflow-wrap: break-word;
+	line-break: strict;
 }
 .tkk6-print-shell > tbody > tr > td {
 	padding: 0 2cm;

@@ -307,16 +307,22 @@ function mo_fonts_render_css() {
 	if (!preg_match('/^\d+(px|pt)$/', $ds)) $ds = '16pt';
 	$df_css = str_replace(array("'", '"', ';', '<', '>'), '', $df);
 
-	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;text-align:left;}\n";
+	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;line-break:strict;text-align:left;}\n";
 	$css .= ".mo-memo-body p{margin:0 0 4px 0;}\n";
+	$css .= ".mo-memo-body p:not([style*=\"text-align\"]):not(.mo-justify-normal),.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}\n";
+	$css .= ".mo-justify-normal{text-align:justify;text-justify:inter-word;text-align-last:left;}\n";
+	$css .= ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}\n";
 	$css .= ".mo-memo-body table{border-collapse:collapse;max-width:100% !important;margin:6px 0;font-family:inherit;font-size:inherit;line-height:1.25;color:#000;}\n";
 	$css .= ".mo-memo-body table[border]:not([border=\"0\"]) th,.mo-memo-body table[border]:not([border=\"0\"]) td{border:1px solid #000;}\n";
-	$css .= ".mo-memo-body th,.mo-memo-body td{padding:3px 6px;vertical-align:top;word-break:normal;overflow-wrap:break-word;}\n";
-	$css .= ".mo-memo-body th p,.mo-memo-body td p{margin:0;}\n";
+	$css .= ".mo-memo-body th,.mo-memo-body td{padding:3px 6px;vertical-align:top;word-break:normal;overflow-wrap:break-word;line-break:strict;}\n";
+	$css .= ".mo-memo-body th p,.mo-memo-body td p,.mo-memo-body th p:not([style*=\"text-align\"]):not(.mo-thai-dist),.mo-memo-body td p:not([style*=\"text-align\"]):not(.mo-thai-dist){margin:0;text-align:inherit;text-justify:auto;}\n";
+	$css .= ".mo-memo-body th p.mo-thai-dist,.mo-memo-body td p.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}\n";
 	$css .= ".mo-memo-body thead{display:table-header-group;}\n";
 	$css .= ".mo-memo-body tr{break-inside:avoid;page-break-inside:avoid;}\n";
 	$css .= "@media screen{div.mo-memo-body{overflow-x:auto;}}\n";
 	$pm = mo_print_margins();
 	$css .= "@media print{@page{size:A4;margin:{$pm['top_css']} {$pm['right_css']} {$pm['bottom_css']} {$pm['left_css']};}}\n";
-	return "<style id=\"mo-custom-fonts\">\n" . $css . "</style>\n";
+	$tj_path = dirname(__DIR__) . '/assets/js/thai-justify.js';
+	$tj_v = @filemtime($tj_path) ?: 1;
+	return "<style id=\"mo-custom-fonts\">\n" . $css . "</style>\n<script defer src=\"assets/js/thai-justify.js?v={$tj_v}\"></script>\n";
 }

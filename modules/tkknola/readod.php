@@ -227,8 +227,9 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 .nola-print-shell p,
 .nola-print-shell span {
 	font-family: <?= $__font_stack; ?> !important;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+	word-break: normal;
+	overflow-wrap: break-word;
+	line-break: strict;
 }
 .nola-doc-title {
 	font-size: 20pt !important;

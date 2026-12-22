@@ -134,8 +134,41 @@ if(!$arr['supper']['id']){
 			}
 		}
 	}
-	if (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
-		$__splitHtml = preg_replace('~(</p>|</div>|<br\s*/?>)~i', "$1\x00", $detailHtml);
+	if (class_exists('DOMDocument')) {
+		$detailBlocks = array();
+		$__prevLibxml = libxml_use_internal_errors(true);
+		$__dom = new DOMDocument('1.0', 'UTF-8');
+		$__wrapped = '<?xml encoding="utf-8" ?><div id="__mo_split_root__">' . $detailHtml . '</div>';
+		$__loaded = @$__dom->loadHTML($__wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+		libxml_clear_errors();
+		libxml_use_internal_errors($__prevLibxml);
+		$__root = $__loaded ? $__dom->getElementById('__mo_split_root__') : null;
+		if ($__root) {
+			$__blockTags = array('p', 'div', 'table', 'ul', 'ol', 'blockquote', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6');
+			$__buf = '';
+			foreach ($__root->childNodes as $__ch) {
+				if ($__ch instanceof DOMElement) {
+					$__tag = strtolower($__ch->nodeName);
+					if ($__tag === 'br') {
+						$detailBlocks[] = $__buf . $__dom->saveHTML($__ch);
+						$__buf = '';
+						continue;
+					}
+					if (in_array($__tag, $__blockTags, true)) {
+						if (trim($__buf) !== '') $detailBlocks[] = $__buf;
+						$__buf = '';
+						$detailBlocks[] = $__dom->saveHTML($__ch);
+						continue;
+					}
+				}
+				$__buf .= $__dom->saveHTML($__ch);
+			}
+			if (trim($__buf) !== '') $detailBlocks[] = $__buf;
+		}
+		if (empty($detailBlocks)) $detailBlocks = array($detailHtml);
+	} elseif (stripos($detailHtml, '<table') === false && !$__hasNestedDiv) {
+		$__splitPat = (stripos($detailHtml, '<p') !== false) ? '~(</p>|</div>)~i' : '~(</p>|</div>|<br\s*/?>)~i';
+		$__splitHtml = preg_replace($__splitPat, "$1\x00", $detailHtml);
 		$detailBlocks = is_string($__splitHtml) ? explode("\x00", $__splitHtml) : array($detailHtml);
 	} else {
 		$detailBlocks = array($detailHtml);

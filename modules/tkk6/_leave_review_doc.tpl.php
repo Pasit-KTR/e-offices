@@ -119,8 +119,9 @@ $snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_deleg
 .tkk6-print-shell p,
 .tkk6-print-shell span {
 	font-family: <?=$__tkk6_font_stack;?> !important;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+	word-break: normal;
+	overflow-wrap: break-word;
+	line-break: strict;
 }
 .tkk6-doc-title {
 	font-size: 20pt !important;

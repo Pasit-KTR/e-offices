@@ -263,6 +263,9 @@ function _mo_tkk1_fmt_split_br_into_paragraphs(DOMDocument $dom, DOMElement $blo
 	if ($block->hasAttribute('align')) {
 		$cur_p->setAttribute('align', $block->getAttribute('align'));
 	}
+	if ($block->hasAttribute('class')) {
+		$cur_p->setAttribute('class', $block->getAttribute('class'));
+	}
 
 	$walk = function (DOMNode $node, array $wrappers) use (&$walk, $dom, &$paras, &$cur_p, $block) {
 		if ($node instanceof DOMElement && strtolower($node->nodeName) === 'br') {
@@ -273,6 +276,9 @@ function _mo_tkk1_fmt_split_br_into_paragraphs(DOMDocument $dom, DOMElement $blo
 			}
 			if ($block->hasAttribute('align')) {
 				$cur_p->setAttribute('align', $block->getAttribute('align'));
+			}
+			if ($block->hasAttribute('class')) {
+				$cur_p->setAttribute('class', $block->getAttribute('class'));
 			}
 			return;
 		}
@@ -322,7 +328,15 @@ function _mo_tkk1_fmt_finalize_paragraph(DOMElement $p) {
 	if ($orig_align === '') {
 		$orig_align = strtolower(_mo_tkk1_fmt_get_style_prop($orig_style, 'text-align'));
 	}
+	$orig_tj     = strtolower(_mo_tkk1_fmt_get_style_prop($orig_style, 'text-justify'));
 	$orig_indent = _mo_tkk1_fmt_get_style_prop($orig_style, 'text-indent');
+	$orig_cls    = $p->hasAttribute('class') ? preg_split('/\s+/', trim($p->getAttribute('class'))) : array();
+	$kept_cls    = array();
+	foreach ((array)$orig_cls as $cname) {
+		if ($cname === 'mo-justify-normal' || $cname === 'mo-thai-dist') {
+			$kept_cls[$cname] = $cname;
+		}
+	}
 
 	$tabs = 0;
 	$nbsp = 0;
@@ -346,8 +360,13 @@ function _mo_tkk1_fmt_finalize_paragraph(DOMElement $p) {
 
 	$p->removeAttribute('align');
 	$styles = array();
-	if (in_array($orig_align, array('center', 'right', 'justify'), true)) {
+	if (in_array($orig_align, array('left', 'center', 'right', 'justify'), true)) {
 		$styles[] = 'text-align: ' . $orig_align . ';';
+		if ($orig_align === 'justify' && in_array($orig_tj, array('inter-word', 'inter-character', 'distribute', 'auto'), true)) {
+			$styles[] = 'text-justify: ' . $orig_tj . ';';
+		} elseif ($orig_align === 'justify' && isset($kept_cls['mo-justify-normal'])) {
+			$styles[] = 'text-justify: inter-word;';
+		}
 	}
 	if ($orig_align !== 'center' && $orig_align !== 'right') {
 		if ($tabs >= 4) {
@@ -357,6 +376,11 @@ function _mo_tkk1_fmt_finalize_paragraph(DOMElement $p) {
 		} elseif ($orig_indent !== '' && $orig_indent !== '0' && $orig_indent !== '0cm' && $orig_indent !== '0px') {
 			$styles[] = 'text-indent: ' . $orig_indent . ';';
 		}
+	}
+	if (!empty($kept_cls)) {
+		$p->setAttribute('class', implode(' ', $kept_cls));
+	} elseif ($p->hasAttribute('class')) {
+		$p->removeAttribute('class');
 	}
 	if (!empty($styles)) {
 		$p->setAttribute('style', implode(' ', $styles));

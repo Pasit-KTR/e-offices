@@ -247,8 +247,9 @@ if ($op === 'approval_edit' && $action === 'edit') {
 .app-print-shell p,
 .app-print-shell span {
 	font-family: <?= $__font_stack; ?> !important;
-	overflow-wrap: anywhere;
-	word-break: break-word;
+	word-break: normal;
+	overflow-wrap: break-word;
+	line-break: strict;
 }
 .app-head-wrap {
 	position: relative;

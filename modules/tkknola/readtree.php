@@ -178,7 +178,7 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 .nola-review-wrap { width:100%; max-width:960px; margin:0 auto 24px; text-align:left !important; }
 .nola-toolbar { margin:12px 0 10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
 .nola-print-shell { width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:6px; box-shadow:0 2px 12px rgba(0,0,0,.06); padding:1.2cm 1.4cm; box-sizing:border-box; font-family:<?= $__font_stack; ?> !important; color:#000; text-align:left !important; }
-.nola-print-shell td,.nola-print-shell th,.nola-print-shell div,.nola-print-shell p,.nola-print-shell span { font-family:<?= $__font_stack; ?> !important; overflow-wrap:anywhere; word-break:break-word; }
+.nola-print-shell td,.nola-print-shell th,.nola-print-shell div,.nola-print-shell p,.nola-print-shell span { font-family:<?= $__font_stack; ?> !important; word-break:normal; overflow-wrap:break-word; line-break:strict; }
 .nola-doc-title { font-size:20pt !important; font-weight:700 !important; text-align:center; margin-bottom:4mm; }
 .nola-body-text { font-size:16pt !important; line-height:1.3 !important; color:#000; }
 .nola-label { font-size:16pt !important; font-weight:700 !important; color:#000; }

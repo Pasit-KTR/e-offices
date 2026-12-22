@@ -1014,7 +1014,24 @@ img[src$="myoffice/4.png"] { background: #FF0000; }
 }
 
 /* Thai distributed text justification for memo bodies */
-.mo-memo-body p {
+.mo-memo-body p:not([style*="text-align"]):not(.mo-justify-normal),
+.mo-thai-dist {
 	text-align: justify;
 	text-justify: inter-character;
+	text-align-last: left;
+}
+.mo-memo-body th p:not([style*="text-align"]):not(.mo-thai-dist),
+.mo-memo-body td p:not([style*="text-align"]):not(.mo-thai-dist) {
+	text-align: inherit;
+	text-justify: auto;
+}
+.mo-justify-normal {
+	text-align: justify;
+	text-justify: inter-word;
+	text-align-last: left;
+}
+.mo-td-measuring,
+.mo-td-applied {
+	text-align: left !important;
+	text-justify: auto !important;
 }
