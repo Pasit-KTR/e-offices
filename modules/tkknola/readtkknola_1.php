@@ -76,6 +76,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 .tkk6-indent {
 	text-indent: 2.5cm;
 	text-align: justify;
+	text-justify: inter-character;
 	margin: 2mm 0;
 }
 .tkk6-sign-img {

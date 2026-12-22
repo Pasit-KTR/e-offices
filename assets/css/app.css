@@ -1012,3 +1012,9 @@ img[src$="myoffice/4.png"] { background: #FF0000; }
 	body { background: #fff; }
 	.mo-content { border: 0; box-shadow: none; padding: 0; overflow: visible; }
 }
+
+/* Thai distributed text justification for memo bodies */
+.mo-memo-body p {
+	text-align: justify;
+	text-justify: inter-character;
+}

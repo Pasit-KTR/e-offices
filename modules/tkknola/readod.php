@@ -253,6 +253,7 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 .nola-indent {
 	text-indent: 2.5cm;
 	text-align: justify;
+	text-justify: inter-character;
 	margin: 2mm 0;
 }
 .nola-sign-img {

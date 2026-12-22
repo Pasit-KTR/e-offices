@@ -182,7 +182,7 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 .nola-doc-title { font-size:20pt !important; font-weight:700 !important; text-align:center; margin-bottom:4mm; }
 .nola-body-text { font-size:16pt !important; line-height:1.3 !important; color:#000; }
 .nola-label { font-size:16pt !important; font-weight:700 !important; color:#000; }
-.nola-indent { text-indent:2.5cm; text-align:justify; margin:2mm 0; }
+.nola-indent { text-indent:2.5cm; text-align:justify; text-justify:inter-character; margin:2mm 0; }
 .nola-sign-img { max-height:60px; max-width:160px; width:auto; object-fit:contain; display:inline-block; }
 .nola-comment-item { padding:3mm 0; border-bottom:1px dotted #999; font-size:16pt !important; line-height:1.3 !important; text-align:center; }
 .nola-comment-item:last-child { border-bottom:none; }

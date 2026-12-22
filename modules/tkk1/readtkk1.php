@@ -91,6 +91,8 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	margin-top: 0 !important;
 	margin-bottom: 0 !important;
 	line-height: 1.15 !important;
+	text-align: justify;
+	text-justify: inter-character;
 }
 .tkk1-print-shell .mo-memo-body table {
 	border-collapse: collapse;

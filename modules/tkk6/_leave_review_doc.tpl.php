@@ -147,6 +147,7 @@ $snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_deleg
 .tkk6-indent {
 	text-indent: 2.5cm;
 	text-align: justify;
+	text-justify: inter-character;
 	margin: 2mm 0;
 }
 .tkk6-sign-img {

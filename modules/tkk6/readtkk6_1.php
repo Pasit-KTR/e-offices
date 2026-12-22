@@ -195,6 +195,7 @@ if ($la_type === '') {
 .tkk6-indent {
 	text-indent: 2.5cm;
 	text-align: justify;
+	text-justify: inter-character;
 	margin: 2mm 0;
 }
 .tkk6-sign-img {

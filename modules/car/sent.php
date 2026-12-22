@@ -32,7 +32,7 @@ $__car_font_stack = ($__car_memo_font !== '' ? "'{$__car_memo_font}', " : "") . 
 .mo-doc-title { font-size: 20pt !important; font-weight: 700 !important; font-synthesis: weight; text-align: center; line-height: 1.15; margin-bottom: 2mm; color: #000; }
 .mo-doc-body { font-size: 16pt !important; font-weight: 400; line-height: 1.25 !important; color: #000; text-align: left; }
 .mo-doc-label { font-size: 16pt !important; font-weight: 700 !important; font-synthesis: weight; color: #000; }
-.mo-doc-indent { text-indent: 2.5cm; text-align: justify; margin: 2mm 0; }
+.mo-doc-indent { text-indent: 2.5cm; text-align: justify; text-justify: inter-character; margin: 2mm 0; }
 .mo-doc-sign-img { max-height: 60px; max-width: 160px; width: auto; object-fit: contain; display: inline-block; }
 @media (max-width: 640px) {
 	.mo-doc-sheet { padding: 20px 18px; }
