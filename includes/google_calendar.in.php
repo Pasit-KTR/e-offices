@@ -193,15 +193,10 @@ function mo_gcal_save_config($enabled, $title, $raw_url, $height = 420, $executi
 }
 
 /**
- * ถอดรหัส Calendar ID จากพารามิเตอร์ src= ใน Google Calendar Embed URL
+ * แปลงค่าพารามิเตอร์ src จาก Google Calendar Embed URL เป็น Calendar ID (อีเมล)
  */
-function mo_gcal_extract_calendar_id($embed_url) {
-	$url = trim((string)$embed_url);
-	if ($url === '') return '';
-	$parts = @parse_url($url);
-	if (empty($parts['query'])) return '';
-	parse_str($parts['query'], $qs);
-	$src = trim((string)($qs['src'] ?? ''));
+function mo_gcal_decode_calendar_src($raw_src) {
+	$src = trim((string)$raw_src);
 	if ($src === '') return '';
 	if (strpos($src, '@') !== false) return $src;
 
@@ -214,6 +209,97 @@ function mo_gcal_extract_calendar_id($embed_url) {
 		return trim($dec);
 	}
 	return '';
+}
+
+/**
+ * ถอดรหัส Calendar ID ตัวแรกจากพารามิเตอร์ src= ใน Google Calendar Embed URL
+ */
+function mo_gcal_extract_calendar_id($embed_url) {
+	$all = mo_gcal_extract_all_calendar_ids($embed_url);
+	return !empty($all) ? $all[0] : '';
+}
+
+/**
+ * ดึง Calendar ID ทั้งหมดที่ฝังอยู่ใน Google Calendar Embed URL (รองรับหลาย src= ในลิงก์เดียว)
+ */
+function mo_gcal_extract_all_calendar_ids($embed_url) {
+	$url = trim((string)$embed_url);
+	if ($url === '') return array();
+	$parts = @parse_url($url);
+	if (empty($parts['query'])) return array();
+
+	$ids = array();
+	if (preg_match_all('/(?:^|&)src=([^&]+)/i', (string)$parts['query'], $matches)) {
+		foreach ($matches[1] as $raw) {
+			$cid = mo_gcal_decode_calendar_src(urldecode((string)$raw));
+			if ($cid !== '' && !in_array($cid, $ids, true)) {
+				$ids[] = $cid;
+			}
+		}
+	}
+	return $ids;
+}
+
+/**
+ * อ่านชื่อปฏิทินจากแคช .ics ในเครื่อง (ไม่ยิงเครือข่ายตอนโหลดหน้า)
+ */
+function mo_gcal_cached_ics_name($calendar_id) {
+	$cid = trim((string)$calendar_id);
+	if ($cid === '' || strpos($cid, '@') === false) return '';
+	$cache_file = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'mo_gcal_' . md5($cid) . '.ics';
+	if (!is_file($cache_file)) return '';
+	$raw = @file_get_contents($cache_file);
+	if (!is_string($raw) || $raw === '') return '';
+	$meta = mo_gcal_parse_ics_meta($raw);
+	return $meta['name'];
+}
+
+/**
+ * รวมรายการ Calendar ID ที่ใส่ไว้ในปฏิทินหน้า Login พร้อมระบุอันที่เป็นปฏิทินวันหยุดอัตโนมัติ
+ * @return array<int, array{id:string, label:string, is_holiday_candidate:bool, is_exec:bool}>
+ */
+function mo_gcal_login_holiday_candidates() {
+	$cfg = mo_gcal_load_config();
+	$login_cids = mo_gcal_extract_all_calendar_ids($cfg['embed_url'] ?? '');
+	if (empty($login_cids)) return array();
+
+	$exec_titles = array();
+	foreach ((array)($cfg['executives'] ?? array()) as $ex) {
+		foreach (mo_gcal_extract_all_calendar_ids($ex['embed_url'] ?? '') as $ecid) {
+			if (!isset($exec_titles[$ecid]) && !empty($ex['title'])) {
+				$exec_titles[$ecid] = (string)$ex['title'];
+			}
+		}
+	}
+
+	$items = array();
+	foreach ($login_cids as $idx => $cid) {
+		$is_exec = isset($exec_titles[$cid]);
+		$cached_name = mo_gcal_cached_ics_name($cid);
+		$looks_holiday = ($cached_name !== '' && preg_match('/(?:วันหยุด|holiday)/iu', $cached_name))
+			|| (stripos($cid, 'holiday') !== false);
+		if ($cached_name !== '') {
+			$label = $cached_name;
+		} elseif ($is_exec) {
+			$label = $exec_titles[$cid];
+		} else {
+			$label = 'ปฏิทินเพิ่มเติมในหน้า Login #' . ($idx + 1);
+		}
+		$items[] = array(
+			'id'                   => $cid,
+			'label'                => $label,
+			'is_holiday_candidate' => ($looks_holiday || !$is_exec),
+			'is_exec'              => $is_exec,
+			'looks_holiday'        => $looks_holiday,
+		);
+	}
+
+	usort($items, function ($a, $b) {
+		$sa = ($a['looks_holiday'] ? 2 : 0) + (!$a['is_exec'] ? 1 : 0);
+		$sb = ($b['looks_holiday'] ? 2 : 0) + (!$b['is_exec'] ? 1 : 0);
+		return $sb <=> $sa;
+	});
+	return $items;
 }
 
 /**
@@ -312,23 +398,35 @@ function mo_gcal_thai_date_short($ymd) {
 	return intval(date('j', $ts)) . ' ' . $months[intval(date('n', $ts))] . ' ' . (intval(date('Y', $ts)) + 543);
 }
 
+function mo_gcal_parse_ics_meta($ics_text) {
+	$name = '';
+	$desc = '';
+	if (!is_string($ics_text) || $ics_text === '') {
+		return array('name' => '', 'description' => '');
+	}
+	$unfolded = preg_replace("/\r\n[ \t]|\n[ \t]/", '', $ics_text);
+	if (preg_match('/^X-WR-CALNAME(?:;[^:]*)?:([^\r\n]+)/mi', $unfolded, $m)) {
+		$name = mo_gcal_unescape_ics($m[1]);
+	}
+	if (preg_match('/^X-WR-CALDESC(?:;[^:]*)?:([^\r\n]+)/mi', $unfolded, $m)) {
+		$desc = mo_gcal_unescape_ics($m[1]);
+	}
+	return array('name' => $name, 'description' => $desc);
+}
+
 /**
- * แปลงไฟล์ .ics เป็นรายการกิจกรรมเฉพาะเดือนที่ระบุ (เรียงตามวันและเวลา)
+ * แปลงไฟล์ .ics เป็นโครงสร้าง VEVENT ดิบ (ใช้ร่วมกันทั้งปฏิทินผู้บริหารและดึงวันหยุดราชการ)
  */
-function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
+function mo_gcal_parse_ics_raw_events($ics_text) {
 	if (!is_string($ics_text) || $ics_text === '') return array();
 	$bkk_tz = new DateTimeZone('Asia/Bangkok');
-	$yr = intval($year);
-	$mo = intval($month);
-	$month_start = sprintf('%04d-%02d-01', $yr, $mo);
-	$month_end   = date('Y-m-t', strtotime($month_start));
 
 	// Unfold RFC 5545 folded lines
 	$unfolded = preg_replace("/\r\n[ \t]|\n[ \t]/", '', $ics_text);
 	$blocks = explode('BEGIN:VEVENT', $unfolded);
 	array_shift($blocks);
 
-	$events = array();
+	$raw_events = array();
 	foreach ($blocks as $blk) {
 		$end_pos = strpos($blk, 'END:VEVENT');
 		if ($end_pos !== false) $blk = substr($blk, 0, $end_pos);
@@ -340,6 +438,7 @@ function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 		$location = '';
 		$description = '';
 		$status = '';
+		$rrule = '';
 
 		foreach ($lines as $line) {
 			if ($line === '' || strpos($line, ':') === false) continue;
@@ -360,6 +459,8 @@ function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 				$description = mo_gcal_unescape_ics($val);
 			} elseif ($prop === 'STATUS') {
 				$status = strtoupper(trim($val));
+			} elseif ($prop === 'RRULE') {
+				$rrule = strtoupper(trim($val));
 			}
 		}
 
@@ -381,6 +482,39 @@ function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 			$end_ymd = $start_ymd;
 		}
 
+		$raw_events[] = array(
+			'start_dt'    => $start_dt,
+			'end_dt'      => $end_dt,
+			'start_ymd'   => $start_ymd,
+			'end_ymd'     => $end_ymd,
+			'dtend_raw'   => $dtend,
+			'is_all_day'  => $is_all_day,
+			'summary'     => $summary,
+			'location'    => $location,
+			'description' => $description,
+			'rrule'       => $rrule,
+		);
+	}
+	return $raw_events;
+}
+
+/**
+ * แปลงไฟล์ .ics เป็นรายการกิจกรรมเฉพาะเดือนที่ระบุ (เรียงตามวันและเวลา)
+ */
+function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
+	$raw_events = mo_gcal_parse_ics_raw_events($ics_text);
+	if (empty($raw_events)) return array();
+
+	$yr = intval($year);
+	$mo = intval($month);
+	$month_start = sprintf('%04d-%02d-01', $yr, $mo);
+	$month_end   = date('Y-m-t', strtotime($month_start));
+
+	$events = array();
+	foreach ($raw_events as $ev) {
+		$start_ymd = $ev['start_ymd'];
+		$end_ymd   = $ev['end_ymd'];
+
 		// เฉพาะกิจกรรมที่คาบเกี่ยวกับเดือนปัจจุบัน
 		if ($end_ymd < $month_start || $start_ymd > $month_end) continue;
 
@@ -388,22 +522,22 @@ function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 			? mo_gcal_thai_date_short($start_ymd)
 			: (mo_gcal_thai_date_short($start_ymd) . ' – ' . mo_gcal_thai_date_short($end_ymd));
 
-		if ($is_all_day) {
+		if ($ev['is_all_day']) {
 			$time_label = 'ตลอดวัน';
 		} else {
-			$t1 = $start_dt->format('H:i');
-			$t2 = $dtend ? $dtend['dt']->format('H:i') : '';
+			$t1 = $ev['start_dt']->format('H:i');
+			$t2 = $ev['dtend_raw'] ? $ev['dtend_raw']['dt']->format('H:i') : '';
 			$time_label = ($t2 !== '' && $t2 !== $t1) ? ($t1 . ' – ' . $t2 . ' น.') : ($t1 . ' น.');
 		}
 
 		$events[] = array(
 			'date_ymd'    => $start_ymd,
-			'start_ts'    => $start_dt->getTimestamp(),
+			'start_ts'    => $ev['start_dt']->getTimestamp(),
 			'date_label'  => $date_label,
 			'time_label'  => $time_label,
-			'summary'     => $summary !== '' ? $summary : '(ไม่มีชื่อเรื่อง)',
-			'location'    => $location,
-			'description' => $description,
+			'summary'     => $ev['summary'] !== '' ? $ev['summary'] : '(ไม่มีชื่อเรื่อง)',
+			'location'    => $ev['location'],
+			'description' => $ev['description'],
 		);
 	}
 
@@ -412,6 +546,88 @@ function mo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 		return $a['start_ts'] <=> $b['start_ts'];
 	});
 	return $events;
+}
+
+/**
+ * แปลงไฟล์ .ics เป็นรายการวันหยุดรายวัน (ขยายกิจกรรมหลายวัน + รองรับ RRULE:FREQ=YEARLY)
+ * @return array<int, array{holiday_date:string, title:string, yearla:string}>
+ */
+function mo_gcal_parse_ics_holidays($ics_text, $filter_year_be = '') {
+	$raw_events = mo_gcal_parse_ics_raw_events($ics_text);
+	if (empty($raw_events)) return array();
+
+	$fy = trim((string)$filter_year_be);
+	$by_date = array();
+	$bkk_tz = new DateTimeZone('Asia/Bangkok');
+
+	$add_span = function ($start_ymd, $end_ymd, $title) use (&$by_date, $fy) {
+		$t = trim((string)$title);
+		if ($t === '') return;
+		try {
+			$cur = new DateTime($start_ymd);
+			$end = new DateTime($end_ymd);
+		} catch (Exception $e) {
+			return;
+		}
+		if ($end < $cur) $end = clone $cur;
+		$days = (int)$cur->diff($end)->days;
+		if ($days > 60) $days = 60; // ป้องกันรายการผิดปกติ
+
+		for ($i = 0; $i <= $days; $i++) {
+			$ymd = $cur->format('Y-m-d');
+			$be  = (string)(intval($cur->format('Y')) + 543);
+			if ($fy === '' || $fy === 'all' || $be === $fy) {
+				if (!isset($by_date[$ymd])) {
+					$by_date[$ymd] = array(
+						'holiday_date' => $ymd,
+						'title'        => $t,
+						'yearla'       => $be,
+					);
+				} elseif (strpos($by_date[$ymd]['title'], $t) === false) {
+					$by_date[$ymd]['title'] .= ' / ' . $t;
+				}
+			}
+			$cur->modify('+1 day');
+		}
+	};
+
+	$cur_ce = intval(date('Y'));
+	$target_ces = ($fy !== '' && $fy !== 'all' && ctype_digit($fy))
+		? array(intval($fy) - 543)
+		: array($cur_ce - 1, $cur_ce, $cur_ce + 1);
+
+	foreach ($raw_events as $ev) {
+		$title = trim((string)$ev['summary']);
+		if ($title === '') continue;
+
+		if ($ev['rrule'] !== '' && strpos($ev['rrule'], 'FREQ=YEARLY') !== false) {
+			$start_ce = intval($ev['start_dt']->format('Y'));
+			$span_days = (int)$ev['start_dt']->diff($ev['end_dt'])->days;
+			$md = $ev['start_dt']->format('m-d');
+			$until_ymd = '';
+			if (preg_match('/UNTIL=(\d{4})(\d{2})(\d{2})/', $ev['rrule'], $um)) {
+				$until_ymd = "{$um[1]}-{$um[2]}-{$um[3]}";
+			}
+			foreach ($target_ces as $tce) {
+				if ($tce < $start_ce) continue;
+				$cand_start = sprintf('%04d-%s', $tce, $md);
+				$dt_test = DateTime::createFromFormat('!Y-m-d', $cand_start, $bkk_tz);
+				if (!$dt_test || $dt_test->format('Y-m-d') !== $cand_start) continue;
+				if ($until_ymd !== '' && $cand_start > $until_ymd) continue;
+				$dt_end = clone $dt_test;
+				if ($span_days > 0 && $span_days <= 60) {
+					$dt_end->modify('+' . $span_days . ' day');
+				}
+				$add_span($cand_start, $dt_end->format('Y-m-d'), $title);
+			}
+			continue;
+		}
+
+		$add_span($ev['start_ymd'], $ev['end_ymd'], $title);
+	}
+
+	ksort($by_date);
+	return array_values($by_date);
 }
 
 /**

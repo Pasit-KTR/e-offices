@@ -4,6 +4,7 @@
  * Accessible by Leave Officers (la='10' OR work='10') or Admin.
  */
 require_once __DIR__ . '/holiday_helper.php';
+require_once dirname(dirname(__DIR__)) . '/includes/google_calendar.in.php';
 
 $is_admin = !empty($_SESSION['admin_user']);
 if (!$is_admin) {
@@ -40,6 +41,12 @@ if (!$can_manage) {
 $flash_msg  = '';
 $flash_type = 'success';
 $action     = (string)($_POST['mo_action'] ?? $_GET['action'] ?? '');
+$gcal_candidates   = function_exists('mo_gcal_login_holiday_candidates') ? mo_gcal_login_holiday_candidates() : array();
+$gcal_selected_cid = !empty($gcal_candidates) ? (string)$gcal_candidates[0]['id'] : '';
+$gcal_pull_year    = 'all';
+$gcal_preview      = null;
+$gcal_meta         = array('name' => '', 'description' => '');
+$gcal_pick_err     = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 	$h_date  = trim((string)($_POST['holiday_date'] ?? ''));
@@ -81,6 +88,112 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 				$flash_msg  = 'ไม่สามารถบันทึกวันหยุดราชการได้';
 				$flash_type = 'danger';
 			}
+		}
+	}
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'fetch_gcal_preview') {
+	$req_cid = trim((string)($_POST['gcal_cid'] ?? ''));
+	$gcal_pull_year = trim((string)($_POST['gcal_year'] ?? 'all'));
+	if ($gcal_pull_year === '') $gcal_pull_year = 'all';
+
+	$allowed_cids = array();
+	foreach ($gcal_candidates as $gc) {
+		$allowed_cids[(string)$gc['id']] = true;
+	}
+	if ($req_cid !== '' && isset($allowed_cids[$req_cid])) {
+		$gcal_selected_cid = $req_cid;
+	}
+
+	if ($gcal_selected_cid === '') {
+		$flash_msg  = 'ยังไม่ได้ตั้งค่าปฏิทิน Google Calendar บนหน้าเข้าสู่ระบบ';
+		$flash_type = 'warning';
+	} else {
+		$ics = mo_gcal_fetch_ics($gcal_selected_cid, true, 0);
+		if ($ics === '') {
+			$flash_msg  = 'ไม่สามารถเชื่อมต่อดึงข้อมูลจาก Google Calendar ได้ (ตรวจสอบอินเทอร์เน็ตของเซิร์ฟเวอร์ หรือการเปิดแชร์สาธารณะของปฏิทิน)';
+			$flash_type = 'danger';
+		} else {
+			$gcal_meta = mo_gcal_parse_ics_meta($ics);
+			$gcal_candidates = mo_gcal_login_holiday_candidates();
+			$parsed = mo_gcal_parse_ics_holidays($ics, $gcal_pull_year);
+			$existing_map = mo_tkk6_get_holidays_map($db);
+
+			$gcal_preview = array();
+			foreach ($parsed as $row) {
+				$ymd = $row['holiday_date'];
+				$has = isset($existing_map[$ymd]);
+				$same = $has && (trim((string)$existing_map[$ymd]) === trim((string)$row['title']));
+				$gcal_preview[] = array(
+					'holiday_date' => $ymd,
+					'title'        => $row['title'],
+					'yearla'       => $row['yearla'],
+					'status'       => !$has ? 'new' : ($same ? 'exists_same' : 'exists_diff'),
+					'old_title'    => $has ? (string)$existing_map[$ymd] : '',
+					'checked'      => (!$has || !$same),
+				);
+			}
+			if (empty($gcal_preview)) {
+				$gcal_pick_err = 'ไม่พบรายการวันหยุดในปฏิทิน' . ($gcal_pull_year !== 'all' ? ' สำหรับปี พ.ศ. ' . $gcal_pull_year . ' (ลองเลือก "ทั้งหมดในปฏิทิน")' : '');
+			}
+		}
+	}
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'import_gcal') {
+	$picks   = (array)($_POST['gcal_picks'] ?? array());
+	$dates   = (array)($_POST['gcal_dates'] ?? array());
+	$titles  = (array)($_POST['gcal_titles'] ?? array());
+	$cal_lbl = trim((string)($_POST['gcal_cal_name'] ?? 'Google Calendar หน้า Login'));
+	$req_cid = trim((string)($_POST['gcal_cid'] ?? ''));
+	if ($req_cid !== '') $gcal_selected_cid = $req_cid;
+
+	if (empty($picks)) {
+		$flash_msg  = 'กรุณาเลือกรายการวันหยุดอย่างน้อย 1 รายการก่อนกดนำเข้า';
+		$flash_type = 'warning';
+	} else {
+		$uid = intval($me['id'] ?? 0);
+		$now = time();
+		$added = 0;
+		$updated = 0;
+		$imported_years = array();
+
+		foreach ($picks as $idx_raw) {
+			$idx = (string)$idx_raw;
+			$d = trim((string)($dates[$idx] ?? ''));
+			$t = trim((string)($titles[$idx] ?? ''));
+			if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || strtotime($d) === false || $t === '') {
+				continue;
+			}
+			$yr_be = (string)(intval(substr($d, 0, 4)) + 543);
+			$d_esc = mysql_real_escape_string($d);
+			$t_esc = mysql_real_escape_string($t);
+			$y_esc = mysql_real_escape_string($yr_be);
+
+			$exists = $db->fetch($db->select_query("SELECT id FROM web_holidays WHERE holiday_date='{$d_esc}' LIMIT 1"));
+			if (!empty($exists)) {
+				if (@mysql_query("UPDATE web_holidays SET title='{$t_esc}', yearla='{$y_esc}' WHERE id='" . intval($exists['id']) . "'")) {
+					$updated++;
+					$imported_years[$yr_be] = true;
+				}
+			} else {
+				if (@mysql_query("INSERT INTO web_holidays (holiday_date, title, yearla, created_by, created_at) VALUES ('{$d_esc}', '{$t_esc}', '{$y_esc}', '{$uid}', '{$now}')")) {
+					$added++;
+					$imported_years[$yr_be] = true;
+				}
+			}
+		}
+
+		if (function_exists('mo_sec_audit_log') && ($added > 0 || $updated > 0)) {
+			$actor = (string)($_SESSION['user_user'] ?? ($_SESSION['admin_user'] ?? 'staff'));
+			mo_sec_audit_log('tkk6_holidays_import_gcal', $actor, "นำเข้าวันหยุดจาก {$cal_lbl} (+{$added} ใหม่, อัปเดต {$updated})", $is_admin ? 'admin' : 'user');
+		}
+
+		if ($added > 0 || $updated > 0) {
+			$flash_msg  = "นำเข้าวันหยุดจากปฏิทิน \"{$cal_lbl}\" เรียบร้อยแล้ว (เพิ่มใหม่ {$added} รายการ, อัปเดต {$updated} รายการ)";
+			$flash_type = 'success';
+			if (!empty($imported_years) && isset($_GET['year']) && $_GET['year'] !== 'all' && !isset($imported_years[(string)$_GET['year']])) {
+				$_GET['year'] = 'all';
+			}
+		} else {
+			$flash_msg  = 'ไม่มีรายการที่ถูกบันทึกเพิ่ม (กรุณาตรวจสอบวันที่และชื่อวันหยุด)';
+			$flash_type = 'warning';
 		}
 	}
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
@@ -156,6 +269,128 @@ $thai_days = array(
 		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 	</div>
 	<?php endif; ?>
+
+	<!-- ดึงวันหยุดจากปฏิทินหน้า Login (Google Calendar) -->
+	<div class="card border-0 shadow-sm mb-3">
+		<div class="card-header bg-white py-2 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="fw-bold text-success">📆 ดึงวันหยุดราชการจากปฏิทินหน้า Login (Google Calendar)</div>
+			<?php if ($is_admin): ?>
+				<a href="?name=admin&amp;file=google_calendar" class="small text-decoration-none">⚙️ ตั้งค่าปฏิทินหน้า Login</a>
+			<?php endif; ?>
+		</div>
+		<div class="card-body p-3 p-md-4">
+			<?php if (empty($gcal_candidates)): ?>
+				<div class="small text-muted">
+					ยังไม่ได้ตั้งค่าลิงก์ Google Calendar ในหน้าเข้าสู่ระบบ
+					<?php if ($is_admin): ?>— สามารถเพิ่มได้ที่ <a href="?name=admin&amp;file=google_calendar">ตั้งค่า Google Calendar</a><?php endif; ?>
+				</div>
+			<?php else: ?>
+				<form method="post" action="?name=tkk6&amp;file=holidays&amp;year=<?= urlencode($filter_year) ?>" class="row g-2 align-items-end">
+					<input type="hidden" name="mo_action" value="fetch_gcal_preview">
+					<div class="col-12 col-md-6">
+						<label for="mo-hol-gcal-cid" class="form-label small fw-semibold mb-1">ปฏิทินที่เชื่อมไว้บนหน้าเข้าสู่ระบบ</label>
+						<select id="mo-hol-gcal-cid" name="gcal_cid" class="form-select form-select-sm">
+							<?php foreach ($gcal_candidates as $gc):
+								$g_lbl = (string)$gc['label'];
+								if (!empty($gc['looks_holiday'])) {
+									$g_lbl .= ' (แนะนำ · วันหยุด)';
+								} elseif (!$gc['is_exec']) {
+									$g_lbl .= ' (ปฏิทินเพิ่มเติมหน้า Login)';
+								}
+							?>
+								<option value="<?= htmlspecialchars((string)$gc['id'], ENT_QUOTES, 'UTF-8') ?>"<?= $gcal_selected_cid === (string)$gc['id'] ? ' selected' : '' ?>>
+									<?= htmlspecialchars($g_lbl, ENT_QUOTES, 'UTF-8') ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="col-6 col-md-3">
+						<label for="mo-hol-gcal-yr" class="form-label small fw-semibold mb-1">ช่วงปี พ.ศ. ที่ดึง</label>
+						<select id="mo-hol-gcal-yr" name="gcal_year" class="form-select form-select-sm">
+							<option value="all"<?= $gcal_pull_year === 'all' ? ' selected' : '' ?>>ทั้งหมดที่มีในปฏิทิน</option>
+							<?php foreach ($years as $yv): ?>
+								<option value="<?= htmlspecialchars($yv, ENT_QUOTES, 'UTF-8') ?>"<?= $gcal_pull_year === $yv ? ' selected' : '' ?>>พ.ศ. <?= htmlspecialchars($yv, ENT_QUOTES, 'UTF-8') ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="col-6 col-md-3">
+						<button type="submit" class="btn btn-success btn-sm fw-semibold w-100 py-2">🔄 ดึงรายการมาตรวจสอบ</button>
+					</div>
+				</form>
+
+				<?php if ($gcal_pick_err !== ''): ?>
+					<div class="alert alert-warning border-0 small mt-3 mb-0"><?= htmlspecialchars($gcal_pick_err, ENT_QUOTES, 'UTF-8') ?></div>
+				<?php elseif (is_array($gcal_preview) && !empty($gcal_preview)):
+					$cal_title_disp = $gcal_meta['name'] !== '' ? $gcal_meta['name'] : 'Google Calendar หน้า Login';
+				?>
+					<hr class="my-3">
+					<form method="post" action="?name=tkk6&amp;file=holidays&amp;year=<?= urlencode($filter_year) ?>">
+						<input type="hidden" name="mo_action" value="import_gcal">
+						<input type="hidden" name="gcal_cid" value="<?= htmlspecialchars($gcal_selected_cid, ENT_QUOTES, 'UTF-8') ?>">
+						<input type="hidden" name="gcal_cal_name" value="<?= htmlspecialchars($cal_title_disp, ENT_QUOTES, 'UTF-8') ?>">
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+							<div class="small fw-semibold text-dark">
+								พบ <span class="badge text-bg-success"><?= count($gcal_preview) ?></span> รายการจากปฏิทิน
+								<span class="text-primary">"<?= htmlspecialchars($cal_title_disp, ENT_QUOTES, 'UTF-8') ?>"</span>
+								<span class="text-muted fw-normal">— ตรวจสอบ/แก้ชื่อแล้วติ๊กเลือกรายการที่ต้องการนำเข้า</span>
+							</div>
+							<button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">✅ นำเข้าวันหยุดที่เลือก</button>
+						</div>
+						<div class="table-responsive border rounded">
+							<table class="table table-sm table-hover align-middle mb-0">
+								<thead class="table-light">
+									<tr class="small text-secondary">
+										<th class="text-center" style="width:42px;">
+											<input type="checkbox" class="form-check-input" id="mo-gcal-check-all" title="เลือกทั้งหมด / ยกเลิกทั้งหมด">
+										</th>
+										<th style="width:190px;">วันที่</th>
+										<th>ชื่อวันหยุดราชการ (แก้ไขก่อนนำเข้าได้)</th>
+										<th class="text-center" style="width:80px;">พ.ศ.</th>
+										<th class="text-center" style="width:125px;">สถานะ</th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php foreach ($gcal_preview as $pidx => $pr):
+										$pts = strtotime($pr['holiday_date']);
+										$pdow = $pts ? (int)date('N', $pts) : 0;
+										$pdow_txt = $thai_days[$pdow] ?? '';
+										$pthai_dt = ($pts && function_exists('thai_date_fullmonth')) ? thai_date_fullmonth($pts) : $pr['holiday_date'];
+									?>
+									<tr>
+										<td class="text-center">
+											<input type="checkbox" class="form-check-input mo-gcal-pick" name="gcal_picks[]" value="<?= intval($pidx) ?>"<?= !empty($pr['checked']) ? ' checked' : '' ?>>
+											<input type="hidden" name="gcal_dates[<?= intval($pidx) ?>]" value="<?= htmlspecialchars($pr['holiday_date'], ENT_QUOTES, 'UTF-8') ?>">
+										</td>
+										<td>
+											<div class="fw-semibold small text-dark"><?= htmlspecialchars($pthai_dt, ENT_QUOTES, 'UTF-8') ?></div>
+											<?php if ($pdow_txt !== ''): ?><div class="text-muted" style="font-size:.74rem;"><?= htmlspecialchars($pdow_txt, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+										</td>
+										<td>
+											<input type="text" name="gcal_titles[<?= intval($pidx) ?>]" class="form-control form-control-sm" maxlength="255" value="<?= htmlspecialchars($pr['title'], ENT_QUOTES, 'UTF-8') ?>">
+											<?php if ($pr['status'] === 'exists_diff'): ?>
+												<div class="text-muted" style="font-size:.72rem;">ชื่อเดิมในระบบ: <?= htmlspecialchars($pr['old_title'], ENT_QUOTES, 'UTF-8') ?></div>
+											<?php endif; ?>
+										</td>
+										<td class="text-center"><span class="badge bg-light text-dark border"><?= htmlspecialchars($pr['yearla'], ENT_QUOTES, 'UTF-8') ?></span></td>
+										<td class="text-center">
+											<?php if ($pr['status'] === 'new'): ?>
+												<span class="badge text-bg-success">🆕 ใหม่</span>
+											<?php elseif ($pr['status'] === 'exists_same'): ?>
+												<span class="badge text-bg-secondary">✓ มีแล้ว</span>
+											<?php else: ?>
+												<span class="badge text-bg-warning text-dark">🔄 ชื่อต่าง</span>
+											<?php endif; ?>
+										</td>
+									</tr>
+									<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+					</form>
+				<?php endif; ?>
+			<?php endif; ?>
+		</div>
+	</div>
 
 	<!-- ฟอร์มเพิ่มวันหยุดราชการ -->
 	<div class="card border-0 shadow-sm mb-3">
@@ -265,6 +500,15 @@ $thai_days = array(
 			var m = v.match(/^(\d{4})-\d{2}-\d{2}$/);
 			if (m) {
 				yearInput.value = String(parseInt(m[1], 10) + 543);
+			}
+		});
+	}
+	var checkAll = document.getElementById('mo-gcal-check-all');
+	if (checkAll) {
+		var picks = document.querySelectorAll('.mo-gcal-pick');
+		checkAll.addEventListener('change', function() {
+			for (var i = 0; i < picks.length; i++) {
+				picks[i].checked = checkAll.checked;
 			}
 		});
 	}
