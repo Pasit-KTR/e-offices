@@ -309,9 +309,9 @@ if(!$arr['approval']['id']){
 			(<?=$__app_req['name'];?>)
 			<BR>
 			<?=$__app_req['posit'];?>
-			<?php if(!empty($__app_req['school'])){ ?>
+			<?php if($__req_school !== '' && $__req_school !== trim(strip_tags((string)WEB_TITLE))){ ?>
 			<BR>
-			<?=$__app_req['school'];?>
+			<?=$__req_school;?>
 			<?php } ?>
 			<BR><BR>
 		</td>
