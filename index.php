@@ -1090,6 +1090,7 @@ if (!function_exists('mo_render_office_reports_fold')) {
 			array('?name=number',                                                     'ทะเบียนเลขเกียรติบัตร',         false),
 			array('?name=publish&amp;file=tabainpublish',                             'ทะเบียนประกาศ',               false),
 			array('?name=supper&amp;file=tabainsupper',                               'ทะเบียนรายงานการนิเทศ',        false),
+			array('?name=calendar',                                                   'ทะเบียนจองห้องประชุม',          false),
 			array('?name=user&amp;file=user_area',                                    'โทรศัพท์บุคลากรสำนักงาน',       false),
 			array('?name=user&amp;file=user_od_school',                               'โทรศัพท์ผู้บริหารโรงเรียน',     false),
 		);
@@ -1356,6 +1357,7 @@ if ($_SESSION['user_user'] != "" && $__u_status_lv === 1 && mo_role_can($arr['us
 				array('?name=number',                                                     'ทะเบียนเลขเกียรติบัตร',         false),
 				array('?name=publish&amp;file=tabainpublish',                             'ทะเบียนประกาศ',               false),
 				array('?name=supper&amp;file=tabainsupper',                               'ทะเบียนรายงานการนิเทศ',        false),
+				array('?name=calendar',                                                   'ทะเบียนจองห้องประชุม',          false),
 				array('?name=user&amp;file=user_area',                                    'โทรศัพท์บุคลากรสำนักงาน',       false),
 				array('?name=user&amp;file=user_od_school',                               'โทรศัพท์ผู้บริหารโรงเรียน',     false),
 			);

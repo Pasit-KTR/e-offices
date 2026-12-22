@@ -116,6 +116,37 @@ if ($is_room_mgr) {
 		}
 	}
 }
+
+// โหลดรายการจองห้องประชุมของสำนักงาน (เห็นทุกคนที่จอง แบ่งหน้าละ 10 รายการ)
+$office_limit = 10;
+$q_off_tot = @mysql_query("SELECT COUNT(*) AS cnt FROM " . TB_CALENDAR);
+$office_total_rows = ($q_off_tot && ($r_off_tot = @mysql_fetch_assoc($q_off_tot))) ? intval($r_off_tot['cnt']) : 0;
+$office_total_pages = max(1, (int)ceil($office_total_rows / $office_limit));
+$office_page = max(1, min($office_total_pages, intval($_GET['office_page'] ?? 1)));
+$office_goto = ($office_page - 1) * $office_limit;
+
+$office_rows = array();
+$res_off = $db->select_query(
+	"SELECT * FROM " . TB_CALENDAR . " ORDER BY date_event DESC, timein DESC, id DESC LIMIT {$office_goto}, {$office_limit}"
+);
+$off_missing_ids = array();
+if ($res_off) {
+	while ($r = $db->fetch($res_off)) {
+		$office_rows[] = $r;
+		$pid = intval($r['person'] ?? 0);
+		if ($pid > 0 && !isset($user_name_map[$pid])) {
+			$off_missing_ids[$pid] = $pid;
+		}
+	}
+}
+if (!empty($off_missing_ids)) {
+	$in_off_ids = implode(',', $off_missing_ids);
+	$q_off_us = $db->select_query("SELECT id, category_name FROM " . TB_user . " WHERE id IN ({$in_off_ids})");
+	while ($q_off_us && ($ur = $db->fetch($q_off_us))) {
+		$user_name_map[intval($ur['id'])] = trim((string)($ur['category_name'] ?? ''));
+	}
+}
+
 $th_m_short = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
 ?>
 <style>
@@ -344,4 +375,100 @@ mo_ui_page_header(
 	}
 	mo_ui_card_end();
 	?>
+
+	<!-- รายการจองห้องประชุมของสำนักงาน (แสดงของทุกคนที่จอง) -->
+	<div id="office-room-bookings" class="mt-4">
+	<?php
+	mo_ui_card_start('รายการจองห้องประชุมของสำนักงาน (' . $office_total_rows . ' รายการ)');
+	if (empty($office_rows)) {
+		mo_ui_empty('ยังไม่มีรายการจองห้องประชุมของสำนักงาน');
+	} else {
+		mo_ui_table_start(array(
+			array('label' => 'ที่', 'class' => 'text-center', 'width' => '48'),
+			'ห้องประชุม',
+			array('label' => 'วัน เดือน ปี', 'class' => 'text-center', 'width' => '130'),
+			array('label' => 'ช่วงเวลา', 'class' => 'text-center', 'width' => '135'),
+			'หัวข้อการประชุม',
+			array('label' => 'ผู้จอง', 'width' => '180'),
+			array('label' => 'จำนวน (คน)', 'class' => 'text-center', 'width' => '95'),
+			array('label' => 'สถานะ', 'class' => 'text-center', 'width' => '115'),
+		), 'table table-hover table-striped table-bordered align-middle mb-0 small');
+		$off_rank = $office_goto + 1;
+		foreach ($office_rows as $or) {
+			$ots = strtotime(trim((string)($or['date_event'] ?? '')));
+			$od_lbl = $ots ? (intval(date('j', $ots)) . ' ' . $th_m_short[intval(date('n', $ots))] . ' ' . (intval(date('Y', $ots)) + 543)) : trim((string)($or['date_event'] ?? '-'));
+			$otin  = trim((string)($or['timein'] ?? ''));
+			$otout = trim((string)($or['timeout'] ?? ''));
+			$ost   = strtolower(trim((string)($or['approve_status'] ?? 'pending')));
+			if ($ost === '') $ost = 'pending';
+			$opid  = intval($or['person'] ?? 0);
+			$oreq  = $user_name_map[$opid] ?? ($opid > 0 ? 'ผู้ใช้ #' . $opid : '-');
+	?>
+		<tr>
+			<td class="text-center text-muted fw-semibold"><?=$off_rank++;?></td>
+			<td class="fw-semibold text-primary"><?=mo_e($or['room'] ?? '-');?></td>
+			<td class="text-center text-nowrap"><?=mo_e($od_lbl);?></td>
+			<td class="text-center text-nowrap">
+				<span class="badge rounded-pill text-bg-light border text-dark px-2 py-1">
+					🕒 <?=mo_e($otin);?> – <?=mo_e($otout);?> น.
+				</span>
+			</td>
+			<td>
+				<?=mo_e(strip_tags((string)($or['subject'] ?? '-')));?>
+				<?php if (!empty($or['approve_note'])): ?>
+					<div class="text-danger" style="font-size:0.76rem;">หมายเหตุ: <?=mo_e($or['approve_note']);?></div>
+				<?php endif; ?>
+			</td>
+			<td class="text-nowrap"><?=mo_e($oreq);?></td>
+			<td class="text-center"><?=mo_e($or['detail'] ?? '-');?></td>
+			<td class="text-center text-nowrap"><?=mo_cal_status_badge($ost);?></td>
+		</tr>
+	<?php
+		}
+		mo_ui_table_end();
+		if ($office_total_pages > 1) {
+			$off_params = array('name' => 'calendar');
+			if (!empty($_GET['month'])) $off_params['month'] = (string)$_GET['month'];
+			if (!empty($_GET['year']))  $off_params['year']  = (string)$_GET['year'];
+			if ($page > 1)              $off_params['page']  = $page;
+			if ($is_room_mgr && $mgr_page > 1) $off_params['mgr_page'] = $mgr_page;
+			$off_url = function ($p) use ($off_params) {
+				$off_params['office_page'] = $p;
+				return '?' . http_build_query($off_params) . '#office-room-bookings';
+			};
+			$off_start = max(1, $office_page - 2);
+			$off_end   = min($office_total_pages, $office_page + 2);
+	?>
+		<div class="mt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<div class="small text-muted">ทั้งหมด <b><?=$office_total_rows;?></b> รายการ · หน้า <b><?=$office_page;?></b> / <b><?=$office_total_pages;?></b></div>
+			<nav aria-label="แบ่งหน้ารายการจองห้องประชุมของสำนักงาน">
+				<ul class="pagination pagination-sm flex-wrap mb-0">
+					<li class="page-item<?=($office_page <= 1 ? ' disabled' : '');?>">
+						<a class="page-link" href="<?=mo_e($off_url(max(1, $office_page - 1)));?>">&laquo; ก่อนหน้า</a>
+					</li>
+					<?php if ($off_start > 1): ?>
+						<li class="page-item"><a class="page-link" href="<?=mo_e($off_url(1));?>">1</a></li>
+						<?php if ($off_start > 2): ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+					<?php endif; ?>
+					<?php for ($op = $off_start; $op <= $off_end; $op++): ?>
+						<li class="page-item<?=($op === $office_page ? ' active' : '');?>">
+							<a class="page-link" href="<?=mo_e($off_url($op));?>"><?=$op;?></a>
+						</li>
+					<?php endfor; ?>
+					<?php if ($off_end < $office_total_pages): ?>
+						<?php if ($off_end < $office_total_pages - 1): ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+						<li class="page-item"><a class="page-link" href="<?=mo_e($off_url($office_total_pages));?>"><?=$office_total_pages;?></a></li>
+					<?php endif; ?>
+					<li class="page-item<?=($office_page >= $office_total_pages ? ' disabled' : '');?>">
+						<a class="page-link" href="<?=mo_e($off_url(min($office_total_pages, $office_page + 1)));?>">หน้าถัดไป &raquo;</a>
+					</li>
+				</ul>
+			</nav>
+		</div>
+	<?php
+		}
+	}
+	mo_ui_card_end();
+	?>
+	</div>
 </div>
