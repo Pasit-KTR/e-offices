@@ -127,19 +127,20 @@ if ($mode === 'month') {
 		}
 	}
 
-	// การลาในเดือน
+	// การลาในเดือน (เก็บประเภทการลา เช่น กิจ, พักผ่อน, ป่วย, คลอด)
 	$leave_map = array();
-	$res_ml = $db->select_query("SELECT cat, date1, date2, comment1 FROM " . TB_TKK6 . " WHERE date1 <= '{$ym_end}' AND date2 >= '{$ym_start}'");
+	$res_ml = $db->select_query("SELECT cat, la, date1, date2, comment1 FROM " . TB_TKK6 . " WHERE date1 <= '{$ym_end}' AND date2 >= '{$ym_start}'");
 	while ($res_ml && ($lr = $db->fetch($res_ml))) {
 		$c1 = trim((string)($lr['comment1'] ?? ''));
 		if (in_array($c1, array('ไม่อนุญาต', 'ยกเลิก'), true)) continue;
 		$uid_l = intval($lr['cat'] ?? 0);
 		if ($uid_l <= 0) continue;
+		$la_type = trim((string)($lr['la'] ?? ''));
 		$t1 = strtotime(max($ym_start, trim((string)$lr['date1'])));
 		$t2 = strtotime(min($ym_end, trim((string)$lr['date2'])));
 		if ($t1 && $t2 && $t2 >= $t1) {
 			for ($t = $t1; $t <= $t2; $t += 86400) {
-				$leave_map[$uid_l][date('Y-m-d', $t)] = true;
+				$leave_map[$uid_l][date('Y-m-d', $t)] = $la_type;
 			}
 		}
 	}
@@ -175,6 +176,15 @@ if ($mode === 'month') {
 		$colWidths[] = 4.5;
 	}
 
+	$map_leave_code = function ($raw) {
+		$s = trim((string)$raw);
+		if (mb_strpos($s, 'กิจ', 0, 'UTF-8') !== false) return 'ก';
+		if (mb_strpos($s, 'พักผ่อน', 0, 'UTF-8') !== false) return 'พ';
+		if (mb_strpos($s, 'ป่วย', 0, 'UTF-8') !== false) return 'ป';
+		if (mb_strpos($s, 'คลอด', 0, 'UTF-8') !== false) return 'ค';
+		return 'ล';
+	};
+
 	$rowsOut = array();
 	$seq = 0;
 	$last_wg = null;
@@ -209,14 +219,37 @@ if ($mode === 'month') {
 			if ($pw !== '' && (mb_strpos($pw, 'มาปฏิบัติราชการ') !== false || stripos($pw, 'WFH') !== false || mb_strpos($pw, 'นอกสถานที่') !== false)) {
 				$rowOut[] = 1;
 			} elseif (($pw !== '' && mb_strpos($pw, 'ไปราชการ') !== false) || isset($travel_map[$uid][$ymd])) {
-				$rowOut[] = 'ปร';
-			} elseif (($pw !== '' && mb_strpos($pw, 'ลา') !== false) || isset($leave_map[$uid][$ymd])) {
-				$rowOut[] = 'ล';
+				$rowOut[] = 'ร';
+			} elseif (isset($leave_map[$uid][$ymd])) {
+				$rowOut[] = $map_leave_code($leave_map[$uid][$ymd]);
+			} elseif ($pw !== '' && mb_strpos($pw, 'ลา') !== false) {
+				$rowOut[] = $map_leave_code($pw);
 			} else {
 				$rowOut[] = 0;
 			}
 		}
 		$rowsOut[] = $rowOut;
+	}
+
+	// เว้น 2 แถว แล้วใส่หมายเหตุคำอธิบายสัญลักษณ์เรียงลงมาทีละบรรทัดด้านล่าง
+	$emptyRow = array_fill(0, 3 + $days_in_month, '');
+	$rowsOut[] = $emptyRow;
+	$rowsOut[] = $emptyRow;
+	$legendLines = array(
+		'หมายเหตุ :',
+		'1 = มาปฏิบัติราชการ',
+		'0 = ขาดราชการ',
+		'ร = ไปราชการ',
+		'ก = ลากิจ',
+		'พ = ลาพักผ่อน',
+		'ป = ลาป่วย',
+		'ค = ลาคลอด',
+		'- = วันหยุดราชการ/เสาร์-อาทิตย์',
+	);
+	foreach ($legendLines as $ll) {
+		$rNote = $emptyRow;
+		$rNote[1] = $ll;
+		$rowsOut[] = $rNote;
 	}
 
 	list($y_en, $m_en) = explode('-', $ym);
