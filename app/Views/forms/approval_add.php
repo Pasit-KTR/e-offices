@@ -101,14 +101,13 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 					<div class="row row-cols-1 row-cols-sm-2 g-2 mb-2">
 						<?php
 						$vehicles = [
-							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'          => 'รถยนต์ส่วนกลาง',
-							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน'         => 'รถยนต์ส่วนบุคคล',
-							'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'  => 'รถจักรยานยนต์ส่วนบุคคล',
-							'เครื่องบิน'                             => 'เครื่องบิน',
-							'เรือ'                                   => 'เรือ',
-							'รถไฟ'                                   => 'รถไฟ',
-							'รถยนต์โดยสารประจำทาง'                   => 'รถยนต์โดยสารประจำทาง',
-							'__OTHER__'                              => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
+							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'  => 'รถยนต์ส่วนกลาง',
+							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' => 'รถยนต์ส่วนบุคคล',
+							'เครื่องบิน'                     => 'เครื่องบิน',
+							'เรือ'                           => 'เรือ',
+							'รถไฟ'                           => 'รถไฟ',
+							'รถยนต์โดยสารประจำทาง'           => 'รถยนต์โดยสารประจำทาง',
+							'__OTHER__'                      => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
 						];
 						$aoVal = (string)($_POST['AO'] ?? '');
 						$showAoBox = ($selPahana === '__OTHER__' || ($selPahana === '' && trim($aoVal) !== ''));
@@ -130,7 +129,7 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 					$valDriverSel = (string)($_POST['DRIVER_SEL'] ?? '');
 					$valCarPay    = (string)($_POST['CAR_PAY'] ?? 'ส่วนกลาง');
 					$showPoolBox  = ($selPahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
-					$showPrivBox  = in_array($selPahana, ['รถยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'], true);
+					$showPrivBox  = ($selPahana === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน');
 					?>
 					<div id="mo-app-pool-car-box" class="border border-primary border-opacity-25 rounded-3 bg-primary-subtle bg-opacity-10 p-3 mb-2<?= $showPoolBox ? '' : ' d-none' ?>">
 						<div class="fw-semibold small text-primary mb-2">🚗 จองรถยนต์ส่วนกลางไปในตัว (ระบบจะตรวจสอบคิวว่างและบันทึกการจองรถให้อัตโนมัติ)</div>
@@ -142,8 +141,9 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 									<?php foreach ((array)($cars ?? []) as $carItem):
 										$cname = (string)($carItem['name'] ?? '');
 										if ($cname === '') continue;
+										$cnameDisp = function_exists('thainumDigit') ? thainumDigit($cname) : $cname;
 									?>
-										<option value="<?= Security::e($cname) ?>"<?= $valCarTabain === $cname ? ' selected' : '' ?>><?= Security::e($cname) ?></option>
+										<option value="<?= Security::e($cname) ?>"<?= $valCarTabain === $cname ? ' selected' : '' ?>><?= Security::e($cnameDisp) ?></option>
 									<?php endforeach; ?>
 								</select>
 							</div>
@@ -186,11 +186,16 @@ $selPraman = (string)($_POST['PRAMAN'] ?? '');
 						<div id="mo-app-car-conflict-alert" class="alert alert-danger py-2 px-3 small fw-semibold mt-2 mb-0 d-none"></div>
 					</div>
 
-					<!-- ส่วนหมายเลขทะเบียนรถส่วนตัว (แสดงเฉพาะเมื่อเลือก รถยนต์ส่วนบุคคล หรือ รถจักรยานยนต์ส่วนบุคคล) -->
+					<!-- ส่วนหมายเลขทะเบียนรถส่วนตัว (แสดงเฉพาะเมื่อเลือก รถยนต์ส่วนบุคคล) -->
+					<?php
+					$tabainRaw  = (string)($_POST['TABAIN'] ?? '');
+					$tabainDisp = function_exists('thainumDigit') ? thainumDigit($tabainRaw) : $tabainRaw;
+					?>
 					<div class="row g-2">
 						<div class="col-12 col-sm-5<?= $showPrivBox ? '' : ' d-none' ?>" id="mo-app-private-tabain-wrap">
 							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ</label>
-							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข 1234 กาญจนบุรี" value="<?= Security::e($_POST['TABAIN'] ?? '') ?>">
+							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข ๑๒๓๔ กาญจนบุรี" value="<?= Security::e($tabainDisp) ?>" oninput="moAppUpdateTabainPreview()" onblur="moAppFormatTabainThai(this)">
+							<div id="mo-app-tabain-preview" class="form-text text-primary small mt-1 d-none"></div>
 						</div>
 						<div class="col-12 col-sm-7<?= $showAoBox ? '' : ' d-none' ?>" id="mo-app-ao-wrap">
 							<label for="mo-app-ao" class="form-label small text-muted mb-1">ระบุพาหนะอื่น ๆ <span class="text-danger">*</span></label>
@@ -300,10 +305,36 @@ function moAppSelectedPahana() {
 	var r = document.querySelector('input[name="PAHANA"]:checked');
 	return r ? r.value : '';
 }
+function moAppToThaiDigits(s) {
+	var map = {'0':'๐','1':'๑','2':'๒','3':'๓','4':'๔','5':'๕','6':'๖','7':'๗','8':'๘','9':'๙'};
+	return String(s == null ? '' : s).replace(/[0-9]/g, function(d) { return map[d] || d; });
+}
+function moAppUpdateTabainPreview() {
+	var inp = document.getElementById('mo-app-tabain');
+	var note = document.getElementById('mo-app-tabain-preview');
+	if (!inp || !note) return;
+	var raw = String(inp.value || '');
+	var thai = moAppToThaiDigits(raw).trim();
+	if (/[0-9]/.test(raw) && thai !== '') {
+		note.textContent = 'แสดงเป็นเลขไทย: ' + thai;
+		note.classList.remove('d-none');
+	} else {
+		note.textContent = '';
+		note.classList.add('d-none');
+	}
+}
+function moAppFormatTabainThai(inp) {
+	if (!inp) return;
+	var conv = moAppToThaiDigits(inp.value || '');
+	if (conv !== inp.value) {
+		inp.value = conv;
+	}
+	moAppUpdateTabainPreview();
+}
 function moAppToggleVehicle() {
 	var val = moAppSelectedPahana();
 	var isPool = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
-	var isPriv = (val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' || val === 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน');
+	var isPriv = (val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน');
 	var isOther = (val === '__OTHER__');
 	var poolBox = document.getElementById('mo-app-pool-car-box');
 	var privWrap = document.getElementById('mo-app-private-tabain-wrap');
@@ -365,10 +396,11 @@ function moAppCheckCarConflict() {
 			if (!drvHit && driver && bDrv && bDrv === driver) drvHit = b;
 			if (carHit && drvHit) break;
 		}
+		var tabainThai = moAppToThaiDigits(tabain);
 		if (carHit && drvHit) {
-			msg = '⚠️ ทั้งรถยนต์ (ทะเบียน ' + tabain + ') และพนักงานขับรถ (' + driver + ') ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
+			msg = '⚠️ ทั้งรถยนต์ (ทะเบียน ' + tabainThai + ') และพนักงานขับรถ (' + driver + ') ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
 		} else if (carHit) {
-			msg = '⚠️ รถยนต์หมายเลขทะเบียน "' + tabain + '" ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
+			msg = '⚠️ รถยนต์หมายเลขทะเบียน "' + tabainThai + '" ไม่ว่างในช่วงวันและเวลานี้ (' + carHit.date1 + ' ' + carHit.time1 + ' น. – ' + carHit.date2 + ' ' + carHit.time2 + ' น.)';
 		} else if (drvHit) {
 			msg = '⚠️ พนักงานขับรถ "' + driver + '" ไม่ว่างในช่วงวันและเวลานี้ (' + drvHit.date1 + ' ' + drvHit.time1 + ' น. – ' + drvHit.date2 + ' ' + drvHit.time2 + ' น.)';
 		}
@@ -408,6 +440,8 @@ function moAppCalcDays() {
 	var form = document.getElementById('mo-app-form');
 	if (form) {
 		form.addEventListener('submit', function(e) {
+			var tabainInp = document.getElementById('mo-app-tabain');
+			if (tabainInp) moAppFormatTabainThai(tabainInp);
 			if (moAppSelectedPahana() === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน') {
 				var tabain = (document.getElementById('mo-app-car-tabain') ? document.getElementById('mo-app-car-tabain').value : '').trim();
 				if (!tabain) {
@@ -423,8 +457,15 @@ function moAppCalcDays() {
 				}
 			}
 		});
+		form.addEventListener('reset', function() {
+			setTimeout(function() {
+				moAppToggleVehicle();
+				moAppUpdateTabainPreview();
+			}, 0);
+		});
 	}
 	moAppToggleVehicle();
+	moAppUpdateTabainPreview();
 })();
 function moAppToggleBudget() {
 	var checked = document.querySelector('input[name="MONEY"]:checked');

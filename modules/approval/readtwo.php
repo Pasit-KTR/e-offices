@@ -434,7 +434,7 @@ if ($op === 'approval_edit' && $action === 'edit') {
 				$__topic_two = 'ขออนุมัติไปราชการและขอเบิกค่าชดเชยพาหนะส่วนตัว';
 			}
 			?>
-			<div><span class="app-label-lg">เรื่อง</span>&nbsp;&nbsp;<?= $esc($__topic_two); ?></div>
+			<div><span class="app-label-lg">เรื่อง</span>&nbsp;&nbsp;<?= $esc(thainumDigit($__topic_two)); ?></div>
 			<div style="margin-top: 1mm;"><span class="app-label">เรียน</span>&nbsp;&nbsp;ผู้อำนวยการ<?= $esc(WEB_TITLE); ?></div>
 		</div>
 
@@ -453,7 +453,7 @@ if ($op === 'approval_edit' && $action === 'edit') {
 				&nbsp;ตั้งแต่วันที่&nbsp;<?= $esc($fmt_thai_date($arr_a['date'] ?? '')); ?>
 				&nbsp;ถึงวันที่&nbsp;<?= $esc($fmt_thai_date($arr_a['date1'] ?? '')); ?>
 				&nbsp;มีกำหนด&nbsp;<?= $esc(thainumDigit((string)($arr_a['day3'] ?? '-'))); ?>&nbsp;วัน
-				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ&nbsp;<?= $esc(trim((string)($arr_a['pahana'] ?? '') . ' ' . (string)($arr_a['tabain'] ?? '') . ' ' . (string)($arr_a['ao'] ?? ''))); ?>
+				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ&nbsp;<?= $esc(thainumDigit(trim((string)($arr_a['pahana'] ?? '') . ' ' . (string)($arr_a['tabain'] ?? '') . ' ' . (string)($arr_a['ao'] ?? '')))); ?>
 				&nbsp;และมีความประสงค์&nbsp;<?= $esc($arr_a['money'] ?? ''); ?>&nbsp;ค่าใช้จ่ายในการเดินทางไปราชการจาก&nbsp;<?= $esc($arr_a['praman'] ?? ''); ?>
 				<?php if (trim((string)($arr_a['ao2'] ?? '')) !== ''): ?>
 					<?= trim((string)($arr_a['praman'] ?? '')) !== '' ? ' และ' : ' '; ?><?= $esc($arr_a['ao2']); ?>

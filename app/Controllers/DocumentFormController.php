@@ -562,10 +562,7 @@ class DocumentFormController extends Controller
 				$distanceKm = ($money === 'ขอเบิก') ? Security::safeStr($_POST['DISTANCE_KM'] ?? '', 50) : '';
 
 				$isPoolCar        = ($pahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน');
-				$isPrivateVehicle = in_array($pahana, [
-					'รถยนต์ส่วนบุคคล หมายเลขทะเบียน',
-					'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน',
-				], true);
+				$isPrivateVehicle = ($pahana === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน');
 
 				$carTabain = Security::safeStr($_POST['CAR_TABAIN'] ?? '', 100);
 				$driverSel = Security::safeStr($_POST['DRIVER_SEL'] ?? '', 150);
@@ -580,6 +577,9 @@ class DocumentFormController extends Controller
 					$tabain = $carTabain;
 				} elseif ($isPrivateVehicle) {
 					$tabain = Security::safeStr($_POST['TABAIN'] ?? '', 60);
+					if (function_exists('thainumDigit')) {
+						$tabain = thainumDigit($tabain);
+					}
 				} else {
 					$tabain = '';
 				}
@@ -699,9 +699,10 @@ class DocumentFormController extends Controller
 							$nextUrl = ($isProxy && $newApprovalId > 0)
 								? ('?name=approval&file=sent&op=approval_edit&id=' . $newApprovalId . ($proxy['qs_raw'] ?? '&for_director=1'))
 								: ('?name=approval&op=approval_read&category=' . $uid);
+							$carTabainDisp = ($carTabain !== '' && function_exists('thainumDigit')) ? thainumDigit($carTabain) : $carTabain;
 							$msg = $isProxy
-								? ($isPoolCar ? 'บันทึกคำขอไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabain . ') ในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขอไปราชการในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ')
-								: ($isPoolCar ? 'บันทึกคำขออนุญาตไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabain . ') เรียบร้อยแล้ว' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว');
+								? ($isPoolCar ? 'บันทึกคำขอไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabainDisp . ') ในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ' : 'บันทึกคำขอไปราชการในนามผู้บริหารแล้ว — กำลังพาไปเลือกผู้อนุมัติ')
+								: ($isPoolCar ? 'บันทึกคำขออนุญาตไปราชการและจองรถยนต์ส่วนกลาง (' . $carTabainDisp . ') เรียบร้อยแล้ว' : 'บันทึกคำขออนุญาตไปราชการเรียบร้อยแล้ว');
 							$this->renderResult(
 								$msg,
 								$nextUrl,

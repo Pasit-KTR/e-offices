@@ -41,11 +41,11 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 		$pahana    = ($pahanaRaw === '__OTHER__') ? '' : $pahanaRaw;
 		$ao        = ($pahanaRaw === '__OTHER__') ? trim((string)($_POST['AO'] ?? '')) : '';
 		$money  = trim((string)($_POST['MONEY'] ?? 'ไม่ขอเบิก'));
-		$isPrivateVehicle = in_array($pahana, array(
-			'รถยนต์ส่วนบุคคล หมายเลขทะเบียน',
-			'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน',
-		), true);
-		$tabain = $isPrivateVehicle ? trim((string)($_POST['TABAIN'] ?? '')) : ($pahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน' ? trim((string)($_POST['TABAIN'] ?? '')) : '');
+		$isPrivateVehicle = ($pahana === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน');
+		$tabain = ($isPrivateVehicle || $pahana === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน') ? trim((string)($_POST['TABAIN'] ?? '')) : '';
+		if ($tabain !== '' && function_exists('thainumDigit')) {
+			$tabain = thainumDigit($tabain);
+		}
 
 		$pramanRaw  = ($money === 'ขอเบิก') ? trim((string)($_POST['PRAMAN'] ?? '')) : '';
 		$praman     = ($pramanRaw === '__OTHER__') ? '' : $pramanRaw;
@@ -170,7 +170,7 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 		$selPraman = (string)($appRow['praman'] ?? '');
 		$ao2Val    = (string)($appRow['ao2'] ?? '');
 		$showAo2   = ($selPraman === '__OTHER__' || ($selPraman === '' && trim($ao2Val) !== ''));
-		$showPrivBox = in_array($selPahana, array('รถยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถยนต์ส่วนกลาง หมายเลขทะเบียน'), true);
+		$showPrivBox = in_array($selPahana, array('รถยนต์ส่วนบุคคล หมายเลขทะเบียน', 'รถยนต์ส่วนกลาง หมายเลขทะเบียน'), true);
 		$aoVal       = (string)($appRow['ao'] ?? '');
 		$showAoBox   = ($selPahana === '__OTHER__' || ($selPahana === '' && trim($aoVal) !== ''));
 		?>
@@ -264,14 +264,13 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 					<div class="row row-cols-1 row-cols-sm-2 g-2 mb-2">
 						<?php
 						$vehicles = array(
-							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'          => 'รถยนต์ส่วนกลาง',
-							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน'         => 'รถยนต์ส่วนบุคคล',
-							'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน'  => 'รถจักรยานยนต์ส่วนบุคคล',
-							'เครื่องบิน'                             => 'เครื่องบิน',
-							'เรือ'                                   => 'เรือ',
-							'รถไฟ'                                   => 'รถไฟ',
-							'รถยนต์โดยสารประจำทาง'                   => 'รถยนต์โดยสารประจำทาง',
-							'__OTHER__'                              => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
+							'รถยนต์ส่วนกลาง หมายเลขทะเบียน'  => 'รถยนต์ส่วนกลาง',
+							'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' => 'รถยนต์ส่วนบุคคล',
+							'เครื่องบิน'                     => 'เครื่องบิน',
+							'เรือ'                           => 'เรือ',
+							'รถไฟ'                           => 'รถไฟ',
+							'รถยนต์โดยสารประจำทาง'           => 'รถยนต์โดยสารประจำทาง',
+							'__OTHER__'                      => 'พาหนะอื่น ๆ (ระบุเพิ่มเติม)',
 						);
 						foreach ($vehicles as $val => $lbl):
 							$isVehChk = ($selPahana === $val) || ($val === '__OTHER__' && $showAoBox);
@@ -288,7 +287,8 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 					<div class="row g-2">
 						<div class="col-12 col-sm-5<?= $showPrivBox ? '' : ' d-none'; ?>" id="mo-app-private-tabain-wrap">
 							<label for="mo-app-tabain" class="form-label small text-muted mb-1">หมายเลขทะเบียนรถ</label>
-							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข 1234 กาญจนบุรี" value="<?= $esc($appRow['tabain'] ?? ''); ?>">
+							<input type="text" id="mo-app-tabain" name="TABAIN" class="form-control form-control-sm" placeholder="เช่น กข ๑๒๓๔ กาญจนบุรี" value="<?= $esc(function_exists('thainumDigit') ? thainumDigit((string)($appRow['tabain'] ?? '')) : (string)($appRow['tabain'] ?? '')); ?>" oninput="moAppUpdateTabainPreview()" onblur="moAppFormatTabainThai(this)">
+							<div id="mo-app-tabain-preview" class="form-text text-primary small mt-1 d-none"></div>
 						</div>
 						<div class="col-12 col-sm-7<?= $showAoBox ? '' : ' d-none'; ?>" id="mo-app-ao-wrap">
 							<label for="mo-app-ao" class="form-label small text-muted mb-1">ระบุพาหนะอื่น ๆ <span class="text-danger">*</span></label>
@@ -392,10 +392,36 @@ if (($_GET['op'] ?? '') === "approval_edit" && ($_GET['action'] ?? '') === "edit
 		</div>
 	</div>
 <script>
+function moAppToThaiDigits(s) {
+	var map = {'0':'๐','1':'๑','2':'๒','3':'๓','4':'๔','5':'๕','6':'๖','7':'๗','8':'๘','9':'๙'};
+	return String(s == null ? '' : s).replace(/[0-9]/g, function(d) { return map[d] || d; });
+}
+function moAppUpdateTabainPreview() {
+	var inp = document.getElementById('mo-app-tabain');
+	var note = document.getElementById('mo-app-tabain-preview');
+	if (!inp || !note) return;
+	var raw = String(inp.value || '');
+	var thai = moAppToThaiDigits(raw).trim();
+	if (/[0-9]/.test(raw) && thai !== '') {
+		note.textContent = 'แสดงเป็นเลขไทย: ' + thai;
+		note.classList.remove('d-none');
+	} else {
+		note.textContent = '';
+		note.classList.add('d-none');
+	}
+}
+function moAppFormatTabainThai(inp) {
+	if (!inp) return;
+	var conv = moAppToThaiDigits(inp.value || '');
+	if (conv !== inp.value) {
+		inp.value = conv;
+	}
+	moAppUpdateTabainPreview();
+}
 function moAppToggleVehicle() {
 	var r = document.querySelector('input[name="PAHANA"]:checked');
 	var val = r ? r.value : '';
-	var showTabain = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน' || val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน' || val === 'รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน');
+	var showTabain = (val === 'รถยนต์ส่วนกลาง หมายเลขทะเบียน' || val === 'รถยนต์ส่วนบุคคล หมายเลขทะเบียน');
 	var isOther = (val === '__OTHER__');
 	var privWrap = document.getElementById('mo-app-private-tabain-wrap');
 	var aoWrap = document.getElementById('mo-app-ao-wrap');
@@ -454,6 +480,16 @@ function moAppFilter(q) {
 		grp.style.display = shown > 0 ? '' : 'none';
 	});
 }
+(function() {
+	var form = document.getElementById('mo-app-edit-form');
+	if (form) {
+		form.addEventListener('submit', function() {
+			var inp = document.getElementById('mo-app-tabain');
+			if (inp) moAppFormatTabainThai(inp);
+		});
+	}
+	moAppUpdateTabainPreview();
+})();
 </script>
 <?php
 	} else {

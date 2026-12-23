@@ -292,7 +292,7 @@ if(!$arr['approval']['id']){
 				ถึงวันที่ <?php echo thainumDigit("".thai_date_fullmonth(strtotime($arr['approval']['date1']))."");?>
 				มีกำหนด <?php echo thainumDigit("".$arr['approval']['day3']."");?> วัน
 				ในการเดินทางไปราชการครั้งนี้ ข้าพเจ้าขออนุญาตเดินทางไปราชการโดยยานพาหนะ
-				<?=$arr['approval']['pahana'];?> <?php echo thainumDigit("".$arr['approval']['tabain']."");?><?=$arr['approval']['ao'];?>
+				<?= htmlspecialchars(thainumDigit(trim((string)($arr['approval']['pahana'] ?? '') . ' ' . (string)($arr['approval']['tabain'] ?? '') . ' ' . (string)($arr['approval']['ao'] ?? ''))), ENT_QUOTES, 'UTF-8'); ?>
 				และมีความประสงค์ <?=$arr['approval']['money'];?> ค่าใช้จ่ายในการเดินทางไปราชการ<?=$__expense_tail;?>
 				<?php if (!empty($arr['approval']['depart_from'])) { ?> โดยออกเดินทางจาก <?=thainumDigit(htmlspecialchars((string)$arr['approval']['depart_from'], ENT_QUOTES, 'UTF-8'));?><?php } ?>
 				<?php if (isset($arr['approval']['distance_km']) && trim((string)$arr['approval']['distance_km']) !== '') { ?> เป็นระยะทางไปกลับ รวม <?=thainumDigit((string)$arr['approval']['distance_km']);?> กิโลเมตร<?php } ?>

@@ -72,7 +72,7 @@ function checkregis() {
 		document.myform.DAY3.select() ;
 		return false ;
 	}
-	if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false && document.myform.rdo4.checked == false && document.myform.rdo5.checked == false && document.myform.rdo6.checked == false && document.myform.rdo7.checked == false && document.myform.rdo8.checked == false)   
+	if(document.myform.rdo1.checked == false && document.myform.rdo2.checked == false && document.myform.rdo3.checked == false && document.myform.rdo4.checked == false && document.myform.rdo5.checked == false && document.myform.rdo6.checked == false)   
 	{        
 		alert('กรุณาเลือกพาหนะ ');       
 		return false;    
@@ -210,7 +210,7 @@ if($op == "approval_add" AND $action == "add"){
 			"money"=> isset($_POST['MONEY']) ? $_POST['MONEY'] : "",
 			"praman"=> isset($_POST['PRAMAN']) ? $_POST['PRAMAN'] : "",
 			"ao2"=> isset($_POST['AO2']) ? $_POST['AO2'] : "",
-			"tabain"=> isset($_POST['TABAIN']) ? $_POST['TABAIN'] : "",
+			"tabain"=> isset($_POST['TABAIN']) ? (function_exists('thainumDigit') ? thainumDigit($_POST['TABAIN']) : $_POST['TABAIN']) : "",
 			"comment"=> "รอเสนอแฟ้ม",
 			"edit"=> "15",
 			"status"=> isset($_POST['STATUS']) ? $_POST['STATUS'] : "",
@@ -361,10 +361,7 @@ if ($count % 2 != 0) {
 <INPUT TYPE="radio" id="rdo3" NAME="PAHANA" size="40" VALUE="รถยนต์ส่วนกลาง หมายเลขทะเบียน" style="background-color:#FFFF99">รถยนต์ส่วนกลาง<font color=red>**</font> 
 <BR>
  <INPUT TYPE="radio" NAME="PAHANA" id="rdo6" size="10" VALUE="รถยนต์ส่วนบุคคล หมายเลขทะเบียน" style="background-color:#FFFF99">รถยนต์ส่วนบุคคล<font color=red>**</font>  
-  &nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;หมายเลขทะเบียน<font color=red>**</font> <INPUT TYPE="text" NAME="TABAIN" size="15" style="background-color:#FFFF99">
- <BR>
- <INPUT TYPE="radio" id="rdo7" NAME="PAHANA" size="10" VALUE="รถจักรยานยนต์ส่วนบุคคล หมายเลขทะเบียน" style="background-color:#FFFF99">
- รถจักรยานยนต์ส่วนบุคคล<font color=red>**</font>  
+  &nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;หมายเลขทะเบียน<font color=red>**</font> <INPUT TYPE="text" NAME="TABAIN" size="15" style="background-color:#FFFF99" onblur="this.value=this.value.replace(/[0-9]/g,function(d){return '๐๑๒๓๔๕๖๗๘๙'[d]||d;})">
  <BR>
  อื่นๆ   <INPUT TYPE="text" NAME="AO" size="55" style="background-color:#FFFF99"><FONT COLOR=RED>**ระบุพาหนะ</FONT></td>
   </tr>
