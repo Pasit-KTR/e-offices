@@ -450,6 +450,8 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 
 	static $notified_tkk1_result = array();
 	static $__tg_tkk6_notified_req = array();
+	static $__tg_approval_notified_req = array();
+	static $__tg_car_notified_req = array();
 	$in_notify = true;
 	try {
 		if ($row_id <= 0 && $where !== '') {
@@ -695,35 +697,68 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$cmt_state = trim((string)($data['comment'] ?? ($row['comment'] ?? '')));
 			$q_link = $row_id > 0 ? ('name=approval&file=readapproval&id=' . $row_id) : '';
 			$is_draft = in_array($cmt_state, array('รอเสนอแฟ้ม', 'รอเสนอ'), true);
+			$req_id = intval(
+				!empty($row['cat']) ? $row['cat']
+				: (!empty($row['posted']) ? $row['posted']
+				: ($data['cat'] ?? ($data['posted'] ?? 0)))
+			);
+			$target_cat = intval($data['category'] ?? 0);
+			$is_final_or_owner = ($target_cat > 0 && $req_id > 0 && $target_cat === $req_id)
+				|| in_array($cmt_state, array('อนุมัติ', 'ไม่อนุมัติ', 'แก้ไข', 'แก้ไช', 'ส่งคืน'), true);
 
-			if (!$is_draft && isset($data['category']) && intval($data['category']) > 0) {
-				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => intval($data['category']))), '✈️ มีคำขออนุญาตไปราชการเสนอมาถึงคุณ', array(
+			// แจ้งผู้มีอำนาจพิจารณา/อนุมัติคนถัดไป (ข้ามกรณีร่างหรือส่งกลับเจ้าของเรื่อง)
+			if (!$is_draft && !$is_final_or_owner && $target_cat > 0) {
+				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => $target_cat)), '✈️ มีคำขออนุญาตไปราชการเสนอมาถึงคุณ', array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
 				), $q_link, true);
 			}
-			if (!$is_draft && $event_type === 'update' && $row) {
-				$req_id = intval($row['cat'] ?? ($row['posted'] ?? 0));
-				if ($req_id > 0 && (array_key_exists('comment', $data) || array_key_exists('category', $data))) {
-					$title = ($cmt_state === '' || intval($data['category'] ?? -1) === 0)
-						? '✅ คำขออนุญาตไปราชการของคุณได้รับการอนุมัติแล้ว'
-						: '✈️ อัปเดตสถานะคำขอไปราชการของคุณ';
-					mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
+
+			// แจ้งเจ้าของเรื่องเมื่อมีการอัปเดตสถานะ/อนุมัติ/ไม่อนุมัติ/ส่งคืนแก้ไข (ครั้งเดียวต่อ request)
+			if (!$is_draft && $event_type === 'update' && $row && $req_id > 0 && (array_key_exists('comment', $data) || array_key_exists('category', $data))) {
+				$is_return_edit = in_array($cmt_state, array('แก้ไข', 'แก้ไช', 'ส่งคืน'), true);
+				if ($cmt_state === '' || $cmt_state === 'อนุมัติ' || intval($data['category'] ?? -1) === 0) {
+					$title = '✅ คำขออนุญาตไปราชการของคุณได้รับการอนุมัติแล้ว';
+					$details = array($topic !== '' ? ('เรื่อง: ' . $topic) : '');
+				} elseif ($cmt_state === 'ไม่อนุมัติ') {
+					$title = '❌ คำขออนุญาตไปราชการของคุณไม่ได้รับอนุมัติ';
+					$details = array($topic !== '' ? ('เรื่อง: ' . $topic) : '');
+				} elseif ($is_return_edit) {
+					$title = '↩️ คำขออนุญาตไปราชการของคุณถูกส่งคืนเพื่อแก้ไข';
+					$details = array($topic !== '' ? ('เรื่อง: ' . $topic) : '');
+				} else {
+					$title = '✈️ อัปเดตสถานะคำขอไปราชการของคุณ';
+					$details = array(
 						$topic !== '' ? ('เรื่อง: ' . $topic) : '',
 						$cmt_state !== '' ? ('ขั้นตอนปัจจุบัน: ' . $cmt_state) : '',
-					), $q_link, true);
+					);
 				}
+				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, $details, $q_link, true);
+				$__tg_approval_notified_req[$row_id . ':' . $req_id] = true;
 			}
 		} elseif ($tbl === 'web_approval_comment' && $event_type === 'insert') {
 			$pid = intval($data['approval_id'] ?? 0);
 			$parent = $pid > 0 ? mo_tg_notify_fetch_row('web_approval', $pid) : null;
-			$req_id = $parent ? intval($parent['cat'] ?? ($parent['posted'] ?? 0)) : 0;
-			if ($req_id > 0) {
+			$req_id = $parent
+				? intval(!empty($parent['cat']) ? $parent['cat'] : ($parent['posted'] ?? 0))
+				: 0;
+			$dedup_key = $pid . ':' . $req_id;
+			if ($req_id > 0 && empty($__tg_approval_notified_req[$dedup_key])) {
 				$topic = mo_tg_notify_clean_text($parent['topic'] ?? '');
 				$cmt = mo_tg_notify_clean_text($data['comment'] ?? ($data['detail'] ?? ''));
-				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => $req_id)), '✅ มีการพิจารณา/อนุมัติคำขอไปราชการของคุณ', array(
+				if ($cmt === 'อนุมัติ') {
+					$title = '✅ คำขออนุญาตไปราชการของคุณได้รับการอนุมัติแล้ว';
+				} elseif ($cmt === 'ไม่อนุมัติ') {
+					$title = '❌ คำขออนุญาตไปราชการของคุณไม่ได้รับอนุมัติ';
+				} elseif (in_array($cmt, array('แก้ไข', 'แก้ไช', 'ส่งคืน'), true)) {
+					$title = '↩️ คำขออนุญาตไปราชการของคุณถูกส่งคืนเพื่อแก้ไข';
+				} else {
+					$title = '✅ มีการพิจารณา/อนุมัติคำขอไปราชการของคุณ';
+				}
+				mo_tg_notify_send_to('approval', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
 					$topic !== '' ? ('เรื่อง: ' . $topic) : '',
 					$cmt !== '' ? ('ความเห็น: ' . $cmt) : '',
 				), 'name=approval&file=readapproval&id=' . $pid, true);
+				$__tg_approval_notified_req[$dedup_key] = true;
 			}
 		}
 
@@ -734,6 +769,11 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 			$c1 = trim((string)($data['comment1'] ?? ($row['comment1'] ?? '')));
 			$q_link = $row_id > 0 ? ('name=car&file=readcar&id=' . $row_id) : '';
 			$is_draft = in_array($c1, array('A', '1', 'รอเสนอแฟ้ม', 'รอเสนอ'), true);
+			$req_id = intval(
+				!empty($row['cat']) ? $row['cat']
+				: (!empty($row['posted']) ? $row['posted']
+				: ($data['cat'] ?? ($data['posted'] ?? 0)))
+			);
 
 			if (!$is_draft && isset($data['category']) && $c1 !== '') {
 				$cat_car = trim((string)$data['category']);
@@ -752,38 +792,74 @@ function mo_telegram_dispatch_db_event($event_type, $table, $data, $row_id = 0, 
 					}
 				}
 				if (!empty($rec)) {
+					$is_only_owner = ($req_id > 0 && count($rec) === 1 && intval($rec[0]['user_id'] ?? 0) === $req_id);
 					if ($c1 === 'อนุญาต') {
 						$car_title = '✅ คำขอใช้รถยนต์ราชการได้รับการอนุญาตแล้ว';
 					} elseif ($c1 === 'ไม่อนุญาต') {
 						$car_title = '❌ คำขอใช้รถยนต์ราชการไม่ได้รับอนุญาต';
+					} elseif (in_array($c1, array('ส่งคืน', 'แก้ไข', 'แก้ไช'), true)) {
+						$car_title = '↩️ คำขอใช้รถยนต์ราชการของคุณถูกส่งคืนเพื่อแก้ไข';
+					} elseif (in_array($c1, array('ยกเลิก', 'ยกเลิกการอนุญาต'), true)) {
+						$car_title = '❌ คำขอใช้รถยนต์ราชการของคุณถูกยกเลิก';
+					} elseif ($is_only_owner) {
+						$car_title = '🚗 อัปเดตสถานะการจองรถยนต์ของคุณ';
 					} else {
 						$car_title = '🚗 มีคำขอใช้รถยนต์ราชการเสนอมาถึงคุณ';
 					}
 					mo_tg_notify_send_to('car', $rec, $car_title, array(
 						$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
 					), $q_link, true);
+					foreach ($rec as $__rc) {
+						$__ruid = intval($__rc['user_id'] ?? 0);
+						if ($__ruid > 0) {
+							$__tg_car_notified_req[$row_id . ':' . $__ruid] = true;
+						}
+					}
 				}
 			}
-			if (!$is_draft && $event_type === 'update' && $row && $c1 !== 'อนุญาต' && $c1 !== 'ไม่อนุญาต') {
-				$req_id = intval($row['posted'] ?? ($row['cat'] ?? 0));
-				if ($req_id > 0 && array_key_exists('comment1', $data)) {
-					$title = ($c1 === '') ? '✅ คำขอใช้รถยนต์ราชการของคุณได้รับการอนุมัติแล้ว' : '🚗 อัปเดตสถานะการจองรถยนต์ของคุณ';
-					mo_tg_notify_send_to('car', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
-						$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
-					), $q_link, true);
+			if (!$is_draft && $event_type === 'update' && $row && $req_id > 0 && array_key_exists('comment1', $data) && empty($__tg_car_notified_req[$row_id . ':' . $req_id])) {
+				if ($c1 === '' || $c1 === 'อนุญาต') {
+					$title = '✅ คำขอใช้รถยนต์ราชการของคุณได้รับการอนุมัติแล้ว';
+				} elseif ($c1 === 'ไม่อนุญาต') {
+					$title = '❌ คำขอใช้รถยนต์ราชการของคุณไม่ได้รับอนุญาต';
+				} elseif (in_array($c1, array('ส่งคืน', 'แก้ไข', 'แก้ไช'), true)) {
+					$title = '↩️ คำขอใช้รถยนต์ราชการของคุณถูกส่งคืนเพื่อแก้ไข';
+				} elseif (in_array($c1, array('ยกเลิก', 'ยกเลิกการอนุญาต'), true)) {
+					$title = '❌ คำขอใช้รถยนต์ราชการของคุณถูกยกเลิก';
+				} else {
+					$title = '🚗 อัปเดตสถานะการจองรถยนต์ของคุณ';
 				}
+				mo_tg_notify_send_to('car', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
+					$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
+				), $q_link, true);
+				$__tg_car_notified_req[$row_id . ':' . $req_id] = true;
 			}
 		} elseif ($tbl === 'web_car_comment' && $event_type === 'insert') {
 			$pid = intval($data['car_id'] ?? 0);
 			$parent = $pid > 0 ? mo_tg_notify_fetch_row('web_car', $pid) : null;
-			$req_id = $parent ? intval($parent['posted'] ?? ($parent['cat'] ?? 0)) : 0;
-			if ($req_id > 0) {
+			$req_id = $parent
+				? intval(!empty($parent['cat']) ? $parent['cat'] : ($parent['posted'] ?? 0))
+				: 0;
+			$dedup_key = $pid . ':' . $req_id;
+			if ($req_id > 0 && empty($__tg_car_notified_req[$dedup_key])) {
 				$topic = mo_tg_notify_clean_text($parent['topic'] ?? '');
-				$cmt = mo_tg_notify_clean_text($data['comment'] ?? ($data['detail'] ?? ''));
-				mo_tg_notify_send_to('car', array(array('account_type' => 'user', 'user_id' => $req_id)), '✅ มีการพิจารณา/อนุมัติการจองรถยนต์ของคุณ', array(
+				$cmt = mo_tg_notify_clean_text($data['comment1'] ?? ($data['comment'] ?? ($data['detail'] ?? '')));
+				if ($cmt === 'อนุญาต') {
+					$title = '✅ คำขอใช้รถยนต์ราชการของคุณได้รับการอนุญาตแล้ว';
+				} elseif ($cmt === 'ไม่อนุญาต') {
+					$title = '❌ คำขอใช้รถยนต์ราชการของคุณไม่ได้รับอนุญาต';
+				} elseif (in_array($cmt, array('ส่งคืน', 'แก้ไข', 'แก้ไช'), true)) {
+					$title = '↩️ คำขอใช้รถยนต์ราชการของคุณถูกส่งคืนเพื่อแก้ไข';
+				} elseif (in_array($cmt, array('ยกเลิก', 'ยกเลิกการอนุญาต'), true)) {
+					$title = '❌ คำขอใช้รถยนต์ราชการของคุณถูกยกเลิก';
+				} else {
+					$title = '✅ มีการพิจารณา/อนุมัติการจองรถยนต์ของคุณ';
+				}
+				mo_tg_notify_send_to('car', array(array('account_type' => 'user', 'user_id' => $req_id)), $title, array(
 					$topic !== '' ? ('เรื่อง/สถานที่: ' . $topic) : '',
 					$cmt !== '' ? ('ความเห็น: ' . $cmt) : '',
 				), 'name=car&file=readcar&id=' . $pid, true);
+				$__tg_car_notified_req[$dedup_key] = true;
 			}
 		}
 
