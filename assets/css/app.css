@@ -1015,15 +1015,41 @@ img[src$="myoffice/4.png"] { background: #FF0000; }
 
 /* Thai distributed text justification for memo bodies */
 .mo-memo-body p:not([style*="text-align"]):not(.mo-justify-normal),
+.mo-memo-body li:not([style*="text-align"]):not(.mo-justify-normal),
+.mo-memo-body p[style*="text-align:justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal),
+.mo-memo-body p[style*="text-align: justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal),
+.mo-memo-body li[style*="text-align:justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal),
+.mo-memo-body li[style*="text-align: justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal),
 .mo-thai-dist {
 	text-align: justify;
 	text-justify: inter-character;
 	text-align-last: left;
 }
 .mo-memo-body th p:not([style*="text-align"]):not(.mo-thai-dist),
-.mo-memo-body td p:not([style*="text-align"]):not(.mo-thai-dist) {
+.mo-memo-body td p:not([style*="text-align"]):not(.mo-thai-dist),
+.mo-memo-body th li:not([style*="text-align"]):not(.mo-thai-dist),
+.mo-memo-body td li:not([style*="text-align"]):not(.mo-thai-dist) {
 	text-align: inherit;
 	text-justify: auto;
+}
+.mo-memo-body th p[style*="text-align:justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body th p[style*="text-align: justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body td p[style*="text-align:justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body td p[style*="text-align: justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body th li[style*="text-align:justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body th li[style*="text-align: justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body td li[style*="text-align:justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),
+.mo-memo-body td li[style*="text-align: justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist) {
+	text-justify: inter-word;
+	text-align-last: left;
+}
+.mo-memo-body th p.mo-thai-dist,
+.mo-memo-body td p.mo-thai-dist,
+.mo-memo-body th li.mo-thai-dist,
+.mo-memo-body td li.mo-thai-dist {
+	text-align: justify;
+	text-justify: inter-character;
+	text-align-last: left;
 }
 .mo-justify-normal {
 	text-align: justify;

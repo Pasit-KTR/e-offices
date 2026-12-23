@@ -490,7 +490,7 @@
 
 	function runAll(root) {
 		var scope = root || document;
-		var selector = '.mo-thai-dist, .mo-memo-body p, .mo-memo-body > div, .tkk6-indent, .app-indent, .nola-indent, .mo-doc-indent';
+		var selector = '.mo-thai-dist, .mo-memo-body p, .mo-memo-body > div, .mo-memo-body li, .tkk6-indent, .app-indent, .nola-indent, .mo-doc-indent';
 		var list = scope.querySelectorAll(selector);
 		if (!list || !list.length) return;
 		var seen = (typeof Set !== 'undefined') ? new Set() : null;

@@ -298,6 +298,94 @@ function mo_fonts_raw_css() {
 	return $css;
 }
 
+function mo_fonts_thai_justify_css($scope_prefix = '', $editor_mode = false) {
+	$dist_rule = 'text-align:justify;text-justify:inter-character;text-align-last:left;';
+	$norm_rule = 'text-align:justify;text-justify:inter-word;text-align-last:left;';
+	$td_reset  = 'text-align:inherit;text-justify:auto;';
+	$just_sel = function ($base) {
+		return $base . '[style*="text-align:justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal),'
+			. $base . '[style*="text-align: justify" i]:not([style*="inter-word" i]):not([style*="auto" i]):not(.mo-justify-normal)';
+	};
+	$td_just_sel = function ($base) {
+		return $base . '[style*="text-align:justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist),'
+			. $base . '[style*="text-align: justify" i]:not([style*="inter-character" i]):not([style*="distribute" i]):not(.mo-thai-dist)';
+	};
+
+	if ($editor_mode) {
+		$dist_targets = array(
+			'body > p:not([style*="text-align"]):not(.mo-justify-normal)',
+			'body > div:not([style*="text-align"]):not(.mo-justify-normal)',
+			'li:not([style*="text-align"]):not(.mo-justify-normal)',
+			$just_sel('body > p'),
+			$just_sel('body > div'),
+			$just_sel('li'),
+			'.mo-thai-dist',
+		);
+		$cell_reset = array(
+			'th p:not([style*="text-align"]):not(.mo-thai-dist)',
+			'td p:not([style*="text-align"]):not(.mo-thai-dist)',
+			'th li:not([style*="text-align"]):not(.mo-thai-dist)',
+			'td li:not([style*="text-align"]):not(.mo-thai-dist)',
+		);
+		$cell_just_reset = array(
+			$td_just_sel('th p'),
+			$td_just_sel('td p'),
+			$td_just_sel('th li'),
+			$td_just_sel('td li'),
+		);
+		$cell_dist = array(
+			'th p.mo-thai-dist',
+			'td p.mo-thai-dist',
+			'th li.mo-thai-dist',
+			'td li.mo-thai-dist',
+		);
+		return implode(',', $dist_targets) . '{' . $dist_rule . "}\n"
+			. ".mo-justify-normal{" . $norm_rule . "}\n"
+			. ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}\n"
+			. implode(',', $cell_reset) . '{' . $td_reset . "}\n"
+			. implode(',', $cell_just_reset) . '{text-justify:inter-word;text-align-last:left;}' . "\n"
+			. implode(',', $cell_dist) . '{' . $dist_rule . "}\n";
+	}
+
+	$sp = trim((string)$scope_prefix);
+	$p  = ($sp !== '') ? ($sp . ' .mo-memo-body') : '.mo-memo-body';
+	$dist_targets = array(
+		$p . ' p:not([style*="text-align"]):not(.mo-justify-normal)',
+		$p . ' li:not([style*="text-align"]):not(.mo-justify-normal)',
+		$just_sel($p . ' p'),
+		$just_sel($p . ' li'),
+		($sp !== '' ? ($p . ' .mo-thai-dist') : '.mo-thai-dist'),
+	);
+	$norm_sel = ($sp !== '') ? ($p . ' .mo-justify-normal') : '.mo-justify-normal';
+	$cell_reset = array(
+		$p . ' th p:not([style*="text-align"]):not(.mo-thai-dist)',
+		$p . ' td p:not([style*="text-align"]):not(.mo-thai-dist)',
+		$p . ' th li:not([style*="text-align"]):not(.mo-thai-dist)',
+		$p . ' td li:not([style*="text-align"]):not(.mo-thai-dist)',
+	);
+	$cell_just_reset = array(
+		$td_just_sel($p . ' th p'),
+		$td_just_sel($p . ' td p'),
+		$td_just_sel($p . ' th li'),
+		$td_just_sel($p . ' td li'),
+	);
+	$cell_dist = array(
+		$p . ' th p.mo-thai-dist',
+		$p . ' td p.mo-thai-dist',
+		$p . ' th li.mo-thai-dist',
+		$p . ' td li.mo-thai-dist',
+	);
+	$out = implode(',', $dist_targets) . '{' . $dist_rule . "}\n"
+		. $norm_sel . '{' . $norm_rule . "}\n";
+	if ($sp === '') {
+		$out .= ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}\n";
+	}
+	$out .= implode(',', $cell_reset) . '{' . $td_reset . "}\n"
+		. implode(',', $cell_just_reset) . '{text-justify:inter-word;text-align-last:left;}' . "\n"
+		. implode(',', $cell_dist) . '{' . $dist_rule . "}\n";
+	return $out;
+}
+
 function mo_fonts_render_css() {
 	$cfg = mo_fonts_load_config();
 	$css = mo_fonts_raw_css();
@@ -309,14 +397,11 @@ function mo_fonts_render_css() {
 
 	$css .= ".mo-memo-body,.mo-memo-body font[size=\"3\"]{font-family:'{$df_css}',Sarabun,sans-serif;font-size:{$ds};line-height:1.5;color:#000;word-break:normal;overflow-wrap:break-word;line-break:strict;text-align:left;}\n";
 	$css .= ".mo-memo-body p{margin:0 0 4px 0;}\n";
-	$css .= ".mo-memo-body p:not([style*=\"text-align\"]):not(.mo-justify-normal),.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}\n";
-	$css .= ".mo-justify-normal{text-align:justify;text-justify:inter-word;text-align-last:left;}\n";
-	$css .= ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}\n";
 	$css .= ".mo-memo-body table{border-collapse:collapse;max-width:100% !important;margin:6px 0;font-family:inherit;font-size:inherit;line-height:1.25;color:#000;}\n";
 	$css .= ".mo-memo-body table[border]:not([border=\"0\"]) th,.mo-memo-body table[border]:not([border=\"0\"]) td{border:1px solid #000;}\n";
 	$css .= ".mo-memo-body th,.mo-memo-body td{padding:3px 6px;vertical-align:top;word-break:normal;overflow-wrap:break-word;line-break:strict;}\n";
-	$css .= ".mo-memo-body th p,.mo-memo-body td p,.mo-memo-body th p:not([style*=\"text-align\"]):not(.mo-thai-dist),.mo-memo-body td p:not([style*=\"text-align\"]):not(.mo-thai-dist){margin:0;text-align:inherit;text-justify:auto;}\n";
-	$css .= ".mo-memo-body th p.mo-thai-dist,.mo-memo-body td p.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}\n";
+	$css .= ".mo-memo-body th p,.mo-memo-body td p{margin:0;}\n";
+	$css .= mo_fonts_thai_justify_css();
 	$css .= ".mo-memo-body thead{display:table-header-group;}\n";
 	$css .= ".mo-memo-body tr{break-inside:avoid;page-break-inside:avoid;}\n";
 	$css .= "@media screen{div.mo-memo-body{overflow-x:auto;}}\n";

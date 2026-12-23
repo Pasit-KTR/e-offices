@@ -74,22 +74,7 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	margin-bottom: 0 !important;
 	line-height: 1.15 !important;
 }
-.tkk1-print-shell .mo-memo-body p:not([style*="text-align"]):not(.mo-justify-normal),
-.tkk1-print-shell .mo-memo-body .mo-thai-dist {
-	text-align: justify;
-	text-justify: inter-character;
-	text-align-last: left;
-}
-.tkk1-print-shell .mo-memo-body .mo-justify-normal {
-	text-align: justify;
-	text-justify: inter-word;
-	text-align-last: left;
-}
-.tkk1-print-shell .mo-memo-body th p:not([style*="text-align"]):not(.mo-thai-dist),
-.tkk1-print-shell .mo-memo-body td p:not([style*="text-align"]):not(.mo-thai-dist) {
-	text-align: inherit;
-	text-justify: auto;
-}
+<?php if (function_exists('mo_fonts_thai_justify_css')) echo mo_fonts_thai_justify_css('.tkk1-print-shell'); ?>
 .tkk1-print-shell .mo-memo-body.tkk1-center {
 	text-align: center !important;
 }

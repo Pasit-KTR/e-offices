@@ -202,7 +202,7 @@ if(!$arr['supper']['id']){
 	</tr> 
 <?php foreach ($detailBlocks as $block) { if (trim($block) === '') continue; ?>
 	<tr>
-		<td align="left"><FONT size=3><?php echo $block;?></FONT></td>
+		<td align="left" class="mo-memo-body"><?php echo $block;?></td>
 	</tr> 
 <?php } ?>
 	<tr class="tkk1-no-break">

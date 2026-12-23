@@ -57,18 +57,21 @@ if (!class_exists('FCKeditor')) {
 			$a4_w_lbl = rtrim(rtrim(number_format($a4_content_cm, 2, '.', ''), '0'), '.');
 
 			$raw_font_css = function_exists('mo_fonts_raw_css') ? mo_fonts_raw_css() : '';
+			$editor_justify_css = function_exists('mo_fonts_thai_justify_css')
+				? mo_fonts_thai_justify_css('', true)
+				: ("body > p:not([style*=\"text-align\"]):not(.mo-justify-normal),body > div:not([style*=\"text-align\"]):not(.mo-justify-normal),li:not([style*=\"text-align\"]):not(.mo-justify-normal),.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}"
+					. ".mo-justify-normal{text-align:justify;text-justify:inter-word;text-align-last:left;}"
+					. ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}");
 			$content_style = $raw_font_css
 				. "html{background:#e2e8f0;min-height:100%;overflow-x:auto;overflow-y:auto;box-sizing:border-box;padding:12px 8px;}"
 				. "body{width:{$a4_content_css};min-height:18cm;margin:0 auto;padding:14px 18px;box-sizing:content-box;background:#ffffff;border:1px solid #cbd5e1;box-shadow:0 1px 6px rgba(15,23,42,0.16);overflow:visible;font-family:'{$def_font_css}',Sarabun,sans-serif;font-size:{$def_size};line-height:1.15;color:#000;word-break:normal;overflow-wrap:break-word;line-break:strict;text-align:left;}"
 				. "p,div,span,li{max-width:100%;word-break:normal;overflow-wrap:break-word;line-break:strict;}"
 				. "p{margin:0;}"
-				. "body > p:not([style*=\"text-align\"]):not(.mo-justify-normal),body > div:not([style*=\"text-align\"]):not(.mo-justify-normal),body > ul > li:not([style*=\"text-align\"]):not(.mo-justify-normal),body > ol > li:not([style*=\"text-align\"]):not(.mo-justify-normal),.mo-thai-dist{text-align:justify;text-justify:inter-character;text-align-last:left;}"
-				. ".mo-justify-normal{text-align:justify;text-justify:inter-word;text-align-last:left;}"
-				. ".mo-td-measuring,.mo-td-applied{text-align:left !important;text-justify:auto !important;}"
 				. "table{border-collapse:collapse;max-width:100%;}"
 				. "table[border]:not([border=\"0\"]) th,table[border]:not([border=\"0\"]) td{border:1px solid #000;}"
 				. "th,td{padding:3px 6px;vertical-align:top;word-break:normal;overflow-wrap:break-word;text-align:left;text-justify:auto;}"
-				. "th p,td p{margin:0;}";
+				. "th p,td p{margin:0;}"
+				. $editor_justify_css;
 
 			$html = '';
 			if (!$loaded) {
