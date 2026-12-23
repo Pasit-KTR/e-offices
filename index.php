@@ -30,6 +30,19 @@ if (
 	exit();
 }
 
+if (
+	($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+	&& ($_GET['mo_ajax'] ?? '') === '1'
+	&& ($_GET['name'] ?? '') === 'admin'
+	&& ($_GET['file'] ?? '') === 'media_optimizer'
+	&& !empty($MODPATHFILE)
+) {
+	$GLOBALS['MO_MEDIA_OPT_AJAX'] = true;
+	$GLOBALS['MO_NO_DATA_REWRITE'] = true;
+	include($MODPATHFILE);
+	exit();
+}
+
 //แถวเอกสารรอดำเนินการ: ชื่อแฟ้ม + จำนวนเรื่อง (ใช้ในเมนูซ้ายของหน้าแรก)
 function mo_wait($label, $num, $tone = '') {
 	$pill = $tone == 'info' ? 'mo-pill mo-pill--info' : 'mo-pill';
