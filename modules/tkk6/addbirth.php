@@ -399,25 +399,25 @@ else  if($_GET['op'] == "tkk6_edit" AND $_GET['action'] == "edit"){
 //echo $files1_name;
 		if ($files1 != '' )
 {
-               if ( $upload=copy( $files1, "tkk6/".TIMESTAMP."".$files1_name."")) {
+               if ( $upload=copy( $files1, DATA_DIR . "/tkk6/".TIMESTAMP."".$files1_name."")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $files_name ได้</font></center><br>";
                 }
 if ($filess != '' )
 {
-               if ( $upload=copy( $filess, "tkk6/".TIMESTAMP."".$filess_name."")) {
+               if ( $upload=copy( $filess, DATA_DIR . "/tkk6/".TIMESTAMP."".$filess_name."")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $files_name ได้</font></center><br>";
                 }
 if ($filesu != '' )
 {
-               if ( $upload=copy( $filesu, "tkk6/".TIMESTAMP."".$filesu_name."")) {
+               if ( $upload=copy( $filesu, DATA_DIR . "/tkk6/".TIMESTAMP."".$filesu_name."")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $fileu_name ได้</font></center><br>";
                 }
 if ($fileso != '' )
 {
-               if ( $upload=copy( $fileso, "tkk6/".TIMESTAMP."".$fileso_name."")) {
+               if ( $upload=copy( $fileso, DATA_DIR . "/tkk6/".TIMESTAMP."".$fileso_name."")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $fileu_name ได้</font></center><br>";
                 }
@@ -573,8 +573,7 @@ else if($_GET['op'] == "tkk6_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKK6," id='".$value."' "); 
 
 			@unlink("tkk6data/".$arr['tkk6']['post_date'].".txt");
-			@unlink("tkk6icon/".$arr['tkk6']['post_date'].".jpg");
-			@unlink("tkk6/".$arr['tkk6']['full_text']);
+			@unlink(DATA_DIR . "/tkk6/".$arr['tkk6']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -599,8 +598,7 @@ else if($_GET['op'] == "tkk6_del"){
 			$db->del(TB_TKK6," id='".$_GET['id']."' "); 
 
 			@unlink("tkk6data/".$arr['tkk6']['post_date'].".txt");
-			@unlink("tkk6icon/".$arr['tkk6']['post_date'].".jpg");
-			@unlink("tkk6/".$arr['tkk6']['full_text']);
+			@unlink(DATA_DIR . "/tkk6/".$arr['tkk6']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

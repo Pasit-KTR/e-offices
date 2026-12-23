@@ -437,8 +437,7 @@ else if($_GET['op'] == "car_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_CAR," id='".$value."' "); 
 
 			@unlink("cardata/".$arr['car']['post_date'].".txt");
-			@unlink("caricon/".$arr['car']['post_date'].".jpg");
-			@unlink("car/".$arr['car']['full_text']);
+			@unlink(DATA_DIR . "/car/".$arr['car']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -463,8 +462,7 @@ else if($_GET['op'] == "car_del"){
 			$db->del(TB_CAR," id='".$_GET['id']."' "); 
 
 			@unlink("cardata/".$arr['car']['post_date'].".txt");
-			@unlink("caricon/".$arr['car']['post_date'].".jpg");
-			@unlink("car/".$arr['car']['full_text']);
+			@unlink(DATA_DIR . "/car/".$arr['car']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

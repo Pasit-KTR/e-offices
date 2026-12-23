@@ -490,9 +490,8 @@ function moSpValidate() {
 			$db->del(TB_TKK2, " id='{$vid}' ");
 			if (!empty($arr['tkk2']['post_date'])) {
 				@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
-				@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
 			}
-			if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+			if (!empty($arr['tkk2']['full_text'])) @unlink(DATA_DIR . "/tkk2/" . $arr['tkk2']['full_text']);
 			$db->closedb();
 		}
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=admin&file=tkk2" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
@@ -508,9 +507,8 @@ function moSpValidate() {
 		$db->del(TB_TKK2, " id='{$vid}' ");
 		if (!empty($arr['tkk2']['post_date'])) {
 			@unlink("tkk2data/" . $arr['tkk2']['post_date'] . ".txt");
-			@unlink("tkk2icon/" . $arr['tkk2']['post_date'] . ".jpg");
 		}
-		if (!empty($arr['tkk2']['full_text'])) @unlink("tkk2/" . $arr['tkk2']['full_text']);
+		if (!empty($arr['tkk2']['full_text'])) @unlink(DATA_DIR . "/tkk2/" . $arr['tkk2']['full_text']);
 		$db->closedb();
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk2" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
 	} else {

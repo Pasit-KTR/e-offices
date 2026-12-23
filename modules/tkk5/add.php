@@ -23,13 +23,6 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 			//echo "<script language='javascript'>javascript:history.back()</script>";
 			//exit();
 		//}else{
-			//@copy ($FILE['tmp_name'] , "tkk5icon/".TIMESTAMP.".jpg" );
-			//$original_image = "tkk5icon/".TIMESTAMP.".jpg" ;
-		//	$desired_width = _Itkk5_W ;
-			//$desired_height = _Itkk5_H ;
-			//$image = new hft_image($original_image);
-			//$image->resize($desired_width, $desired_height, '0');
-			//$image->output_resized("tkk5icon/".TIMESTAMP.".jpg", "JPG");
 		//}
 		//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
@@ -108,7 +101,6 @@ else if($_GET['op'] == "tkk5_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKK5," id='".$value."' "); 
 			$db->closedb ();
 			@unlink("tkk5data/".$arr['tkk5']['post_date'].".txt");
-			@unlink("tkk5icon/".$arr['tkk5']['post_date'].".jpg");
 		}
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
@@ -129,7 +121,6 @@ else if($_GET['op'] == "tkk5_del"){
 		$db->del(TB_TKK5," id='".$_GET['id']."' "); 
 		$db->closedb ();
 		@unlink("tkk5data/".basename($_GET['prefix']).".txt");
-		@unlink("tkk5icon/".basename($_GET['prefix']).".jpg");
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบข่าวสาร/ประชาสัมพันธ์เรียบร้อยแล้ว</B></FONT><BR><BR>";

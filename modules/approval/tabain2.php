@@ -55,8 +55,8 @@ CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 
 		if ($FILES['tmp_name'] != '' )
 {
-			if (!empty($arr['approval']['full_text'])) @unlink("approval/" . $arr['approval']['full_text']);
-                if ( $upload=copy( $FILES['tmp_name'], "approval/".TIMESTAMP."_$FILES[name]")) {
+			if (!empty($arr['approval']['full_text'])) @unlink(DATA_DIR . "/approval/" . $arr['approval']['full_text']);
+                if ( $upload=copy( $FILES['tmp_name'], DATA_DIR . "/approval/".TIMESTAMP."_$FILES[name]")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";
                 }
@@ -200,8 +200,7 @@ else if($_GET['op'] == "approval_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_APPROVAL," id='".$value."' "); 
 
 			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
+			@unlink(DATA_DIR . "/approval/".$arr['approval']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -226,8 +225,7 @@ else if($_GET['op'] == "approval_del"){
 			$db->del(TB_APPROVAL," id='".$_GET['id']."' "); 
 
 			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
+			@unlink(DATA_DIR . "/approval/".$arr['approval']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

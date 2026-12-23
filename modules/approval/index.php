@@ -227,7 +227,7 @@ if ($op == "approval_read") {
 								$db->del(TB_TKK1, " id='" . $safe_id . "' ");
 
 								@unlink("tkk1data/" . $arr['tkk1']['post_date'] . ".txt");
-								@unlink("tkk1/" . $arr['tkk1']['full_text']);
+								@unlink(DATA_DIR . "/tkk1/" . $arr['tkk1']['full_text']);
 								$db->closedb();
 							}
 						}
@@ -253,7 +253,7 @@ if ($op == "approval_read") {
 						$db->del(TB_TKK1, " id='" . $safe_id . "' ");
 
 						@unlink("tkk1data/" . $arr['tkk1']['post_date'] . ".txt");
-						@unlink("tkk1/" . $arr['tkk1']['full_text']);
+						@unlink(DATA_DIR . "/tkk1/" . $arr['tkk1']['full_text']);
 						$db->closedb();
 						$ProcessOutput .= "<BR><BR>";
 						$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

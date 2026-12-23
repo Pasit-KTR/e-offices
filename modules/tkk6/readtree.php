@@ -45,8 +45,8 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 		}
 
 		if (!empty($FILES['tmp_name'])) {
-			@unlink("tkk6/" . $arr['tkk6']['full_text']);
-			if (!@copy($FILES['tmp_name'], "tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
+			@unlink(DATA_DIR . "/tkk6/" . $arr['tkk6']['full_text']);
+			if (!@copy($FILES['tmp_name'], DATA_DIR . "/tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
 				print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ {$FILES['name']} ได้</font></center><br>";
 			}
 			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
@@ -259,8 +259,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 			$arr['tkk6'] = $db->fetch($res['tkk6']);
 			$db->del(TB_TKK6, " id='" . $value . "' ");
 			@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
-			@unlink("tkk6/" . $arr['tkk6']['full_text']);
+			@unlink(DATA_DIR . "/tkk6/" . $arr['tkk6']['full_text']);
 			$db->closedb();
 		}
 		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
@@ -277,8 +276,7 @@ if ($_GET['op'] == "tkk6_edit" && $_GET['action'] == "edit") {
 		$arr['tkk6'] = $db->fetch($res['tkk6']);
 		$db->del(TB_TKK6, " id='" . $_GET['id'] . "' ");
 		@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-		@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
-		@unlink("tkk6/" . $arr['tkk6']['full_text']);
+		@unlink(DATA_DIR . "/tkk6/" . $arr['tkk6']['full_text']);
 		$db->closedb();
 		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
 		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR>";

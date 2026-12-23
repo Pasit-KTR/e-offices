@@ -56,8 +56,8 @@ if(CheckLevelUser($_SESSION['user_user'],$_GET['op'])){
 */
 		if ($filesw != '' )
 {
-			   unlink($arr['tkk2']['full_text'] ,"tkk2/".$arr['tkk2']['full_text']);
-               if ( $upload=copy( $filesw, "tkk2/".TIMESTAMP."_$filesw_name")) {
+			   if (!empty($arr['tkk2']['full_text'])) @unlink(DATA_DIR . "/tkk2/" . $arr['tkk2']['full_text']);
+               if ( $upload=copy( $filesw, DATA_DIR . "/tkk2/".TIMESTAMP."_$filesw_name")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $files_name ได้</font></center><br>";
 }
@@ -209,8 +209,7 @@ else if($_GET['op'] == "tkk2_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKK2," id='".$value."' "); 
 
 			@unlink("tkk2data/".$arr['tkk2']['post_date'].".txt");
-			@unlink("tkk2icon/".$arr['tkk2']['post_date'].".jpg");
-			@unlink("tkk2/".$arr['tkk2']['full_text']);
+			@unlink(DATA_DIR . "/tkk2/".$arr['tkk2']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -235,8 +234,7 @@ else if($_GET['op'] == "tkk2_del"){
 			$db->del(TB_TKK2," id='".$_GET['id']."' "); 
 
 			@unlink("tkk2data/".$arr['tkk2']['post_date'].".txt");
-			@unlink("tkk2icon/".$arr['tkk2']['post_date'].".jpg");
-			@unlink("tkk2/".$arr['tkk2']['full_text']);
+			@unlink(DATA_DIR . "/tkk2/".$arr['tkk2']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

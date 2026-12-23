@@ -164,7 +164,7 @@ else if($_GET['op'] == "tkk1_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKK1," id='".$value."' "); 
 
 			@unlink("tkk1data/".$arr['tkk1']['post_date'].".txt");
-			@unlink("tkk1/".$arr['tkk1']['full_text']);
+			@unlink(DATA_DIR . "/tkk1/".$arr['tkk1']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -189,7 +189,7 @@ else if($_GET['op'] == "tkk1_del"){
 			$db->del(TB_TKK1," id='".$_GET['id']."' "); 
 
 			@unlink("tkk1data/".$arr['tkk1']['post_date'].".txt");
-			@unlink("tkk1/".$arr['tkk1']['full_text']);
+			@unlink(DATA_DIR . "/tkk1/".$arr['tkk1']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

@@ -185,8 +185,7 @@ else if($_GET['op'] == "approval_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_APPROVAL," id='".$value."' "); 
 
 			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
+			@unlink(DATA_DIR . "/approval/".$arr['approval']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -211,8 +210,7 @@ else if($_GET['op'] == "approval_del"){
 			$db->del(TB_APPROVAL," id='".$_GET['id']."' "); 
 
 			@unlink("approvaldata/".$arr['approval']['post_date'].".txt");
-			@unlink("approvalicon/".$arr['approval']['post_date'].".jpg");
-			@unlink("approval/".$arr['approval']['full_text']);
+			@unlink(DATA_DIR . "/approval/".$arr['approval']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

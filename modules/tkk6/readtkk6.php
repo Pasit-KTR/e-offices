@@ -405,7 +405,7 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 				<?php if (!empty($arr['tkk6']['full_text'])): ?>
 					<div class="noprint" style="margin-top: 3mm;">
 						<span class="tkk6-label" style="color: #990000;">เอกสารแนบ</span>
-						[<a href="tkk6/<?= $esc(($arr['tkk6']['post_date'] ?? '') . ($arr['tkk6']['full_text'] ?? '')); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
+						[<a href="<?= $esc((defined('DATA_DIR') ? DATA_DIR : 'data') . '/tkk6/' . ($arr['tkk6']['post_date'] ?? '') . ($arr['tkk6']['full_text'] ?? '')); ?>" target="_blank" rel="noopener"><b>ไฟล์ที่ 1</b></a>]
 					</div>
 				<?php endif; ?>
 			</td>

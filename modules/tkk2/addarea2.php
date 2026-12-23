@@ -585,7 +585,6 @@ else if($_GET['op'] == "tkk2_del" AND $_GET['action'] == "multidel"){
 			$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE id='".$value."' ");
 			$arr['tkk2'] = $db->fetch($res['tkk2']);
 			$db->del(TB_TKK2," id='".$value."' "); 
-			@unlink("tkk2icon/".$arr['tkk2']['post_date'].".jpg");
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -608,7 +607,6 @@ $db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 			$res['tkk2'] = $db->select_query("SELECT * FROM ".TB_TKK2." WHERE id='".$_GET['id']."' ");
 			$arr['tkk2'] = $db->fetch($res['tkk2']);
 			$db->del(TB_TKK2," id='".$_GET['id']."' "); 
-			@unlink("tkk2icon/".$arr['tkk2']['post_date'].".jpg");
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

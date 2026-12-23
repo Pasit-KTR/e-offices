@@ -382,9 +382,8 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			$db->del(TB_TKK6, " id='{$vid}' ");
 			if (!empty($arr_d['post_date'])) {
 				@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
-				@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 			}
-			if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
+			if (!empty($arr_d['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr_d['full_text']);
 			$db->closedb();
 		}
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
@@ -399,9 +398,8 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$db->del(TB_TKK6, " id='{$rec_id}' ");
 		if (!empty($arr_d['post_date'])) {
 			@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 		}
-		if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
+		if (!empty($arr_d['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr_d['full_text']);
 		$db->closedb();
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=admin&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
 	} else {

@@ -35,9 +35,9 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 		$FILES = $_FILES['filesw'] ?? null;
 		if (!empty($FILES['tmp_name'])) {
 			if (!empty($arr_n['full_text'])) {
-				@unlink("tkknola/" . $arr_n['full_text']);
+				@unlink(DATA_DIR . "/tkknola/" . $arr_n['full_text']);
 			}
-			if (!@copy($FILES['tmp_name'], "tkknola/" . TIMESTAMP . "_" . $FILES['name'])) {
+			if (!@copy($FILES['tmp_name'], DATA_DIR . "/tkknola/" . TIMESTAMP . "_" . $FILES['name'])) {
 				print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ " . htmlspecialchars((string)$FILES['name'], ENT_QUOTES, 'UTF-8') . " ได้</font></center><br>";
 			}
 		}
@@ -592,10 +592,9 @@ document.addEventListener('DOMContentLoaded', function () {
 			$db->del(TB_TKKNOLA, " id='{$vid}' ");
 			if (!empty($arr_d['post_date'])) {
 				@unlink("tkknoladata/" . $arr_d['post_date'] . ".txt");
-				@unlink("tkknolaicon/" . $arr_d['post_date'] . ".jpg");
 			}
 			if (!empty($arr_d['full_text'])) {
-				@unlink("tkknola/" . $arr_d['full_text']);
+				@unlink(DATA_DIR . "/tkknola/" . $arr_d['full_text']);
 			}
 			$db->closedb();
 		}
@@ -615,10 +614,9 @@ document.addEventListener('DOMContentLoaded', function () {
 		$db->del(TB_TKKNOLA, " id='{$doc_id}' ");
 		if (!empty($arr_d['post_date'])) {
 			@unlink("tkknoladata/" . $arr_d['post_date'] . ".txt");
-			@unlink("tkknolaicon/" . $arr_d['post_date'] . ".jpg");
 		}
 		if (!empty($arr_d['full_text'])) {
-			@unlink("tkknola/" . $arr_d['full_text']);
+			@unlink(DATA_DIR . "/tkknola/" . $arr_d['full_text']);
 		}
 		$db->closedb();
 		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

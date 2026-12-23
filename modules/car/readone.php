@@ -80,8 +80,8 @@ if($_GET['op'] == "car_edit" AND $_GET['action'] == "edit"){
 
 		if ($FILES['tmp_name'] != '' )
 {
-			   unlink($arr['car']['full_text'] ,"car/".$arr['car']['full_text']);
-                if ( $upload=copy( $FILES['tmp_name'], "car/".TIMESTAMP."_$FILES[name]")) {
+			   if (!empty($arr['car']['full_text'])) @unlink(DATA_DIR . "/car/" . $arr['car']['full_text']);
+                if ( $upload=copy( $FILES['tmp_name'], DATA_DIR . "/car/".TIMESTAMP."_$FILES[name]")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";
                 }
@@ -397,8 +397,7 @@ else if($_GET['op'] == "car_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_CAR," id='".$value."' "); 
 
 			@unlink("cardata/".$arr['car']['post_date'].".txt");
-			@unlink("caricon/".$arr['car']['post_date'].".jpg");
-			@unlink("car/".$arr['car']['full_text']);
+			@unlink(DATA_DIR . "/car/".$arr['car']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -423,8 +422,7 @@ else if($_GET['op'] == "car_del"){
 			$db->del(TB_CAR," id='".$_GET['id']."' "); 
 
 			@unlink("cardata/".$arr['car']['post_date'].".txt");
-			@unlink("caricon/".$arr['car']['post_date'].".jpg");
-			@unlink("car/".$arr['car']['full_text']);
+			@unlink(DATA_DIR . "/car/".$arr['car']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

@@ -77,8 +77,8 @@ return false;
 
 		if ($FILES['tmp_name'] != '' )
 {
-			if (!empty($arr['tkknola']['full_text'])) @unlink("tkknola/" . $arr['tkknola']['full_text']);
-                if ( $upload=copy( $FILES['tmp_name'], "tkknola/".TIMESTAMP."_$FILES[name]")) {
+			if (!empty($arr['tkknola']['full_text'])) @unlink(DATA_DIR . "/tkknola/" . $arr['tkknola']['full_text']);
+                if ( $upload=copy( $FILES['tmp_name'], DATA_DIR . "/tkknola/".TIMESTAMP."_$FILES[name]")) {
                 }else{
                         print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ $FILES[name] ได้</font></center><br>";
                 }
@@ -201,8 +201,7 @@ else if($_GET['op'] == "tkknola_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKKNOLA," id='".$value."' "); 
 
 			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
+			@unlink(DATA_DIR . "/tkknola/".$arr['tkknola']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -227,8 +226,7 @@ else if($_GET['op'] == "tkknola_del"){
 			$db->del(TB_TKKNOLA," id='".$_GET['id']."' "); 
 
 			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
+			@unlink(DATA_DIR . "/tkknola/".$arr['tkknola']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

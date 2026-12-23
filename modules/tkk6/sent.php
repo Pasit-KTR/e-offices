@@ -406,8 +406,7 @@ function moTkk6CheckSent() {
 			$db->del(TB_TKK6, " id='{$vid}' ");
 			if ($row) {
 				@unlink("tkk6data/" . $row['post_date'] . ".txt");
-				@unlink("tkk6icon/" . $row['post_date'] . ".jpg");
-				@unlink("tkk6/" . $row['full_text']);
+				@unlink(DATA_DIR . "/tkk6/" . $row['full_text']);
 			}
 			$db->closedb();
 		}
@@ -426,8 +425,7 @@ function moTkk6CheckSent() {
 		$db->del(TB_TKK6, " id='{$rec_id}' ");
 		if ($row) {
 			@unlink("tkk6data/" . $row['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $row['post_date'] . ".jpg");
-			@unlink("tkk6/" . $row['full_text']);
+			@unlink(DATA_DIR . "/tkk6/" . $row['full_text']);
 		}
 		$db->closedb();
 		if (function_exists('mo_ui_result_card')) {

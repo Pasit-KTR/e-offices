@@ -169,7 +169,7 @@ $db->closedb ();
 <?php 
 					 if($arr['tkk6']['full_text']){ 	  
 ?>
-<FONT COLOR="#990000">เอกสารแนบ</FONT></B> [<a href="tkk6/<?=$arr['tkk6']['post_date'];?><?=$arr['tkk6']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</A>]  
+<FONT COLOR="#990000">เอกสารแนบ</FONT></B> [<a href="<?=DATA_DIR;?>/tkk6/<?=$arr['tkk6']['post_date'];?><?=$arr['tkk6']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</A>]  
 <BR>
 		  <?php  } else {
 		 echo "";

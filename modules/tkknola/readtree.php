@@ -57,8 +57,8 @@ if ($op === 'tkknola_edit' && $action === 'edit') {
 
 		$FILES = $_FILES['filesw'] ?? null;
 		if (!empty($FILES['tmp_name'])) {
-			if (!empty($arr_n['full_text'])) @unlink("tkknola/" . $arr_n['full_text']);
-			@copy($FILES['tmp_name'], "tkknola/" . TIMESTAMP . "_" . $FILES['name']);
+			if (!empty($arr_n['full_text'])) @unlink(DATA_DIR . "/tkknola/" . $arr_n['full_text']);
+			@copy($FILES['tmp_name'], DATA_DIR . "/tkknola/" . TIMESTAMP . "_" . $FILES['name']);
 		}
 
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);

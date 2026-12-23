@@ -174,7 +174,7 @@ $db->closedb ();
 <?php 
 					 if($arr['tkknola']['full_text']){ 	  
 ?>
-<br><FONT COLOR="#990000">เอกสารแนบ</FONT></B> [<a href="tkknola/<?=$arr['tkknola']['post_date'];?><?=$arr['tkknola']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>]  
+<br><FONT COLOR="#990000">เอกสารแนบ</FONT></B> [<a href="<?=DATA_DIR;?>/tkknola/<?=$arr['tkknola']['post_date'];?><?=$arr['tkknola']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>]  
 <BR>
 		  <?php  } else {
 		 echo "";
@@ -324,8 +324,7 @@ else if($_GET['op'] == "tkknola_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKKNOLA," id='".$value."' "); 
 
 			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
+			@unlink(DATA_DIR . "/tkknola/".$arr['tkknola']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
@@ -350,8 +349,7 @@ else if($_GET['op'] == "tkknola_del"){
 			$db->del(TB_TKKNOLA," id='".$_GET['id']."' "); 
 
 			@unlink("tkknoladata/".$arr['tkknola']['post_date'].".txt");
-			@unlink("tkknolaicon/".$arr['tkknola']['post_date'].".jpg");
-			@unlink("tkknola/".$arr['tkknola']['full_text']);
+			@unlink(DATA_DIR . "/tkknola/".$arr['tkknola']['full_text']);
 		$db->closedb ();
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

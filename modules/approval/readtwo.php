@@ -775,10 +775,9 @@ if ($op === 'approval_edit' && $action === 'edit') {
 			$db->del(TB_APPROVAL, " id='{$vid}' ");
 			if (!empty($arr_d['post_date'])) {
 				@unlink("approvaldata/" . $arr_d['post_date'] . ".txt");
-				@unlink("approvalicon/" . $arr_d['post_date'] . ".jpg");
 			}
 			if (!empty($arr_d['full_text'])) {
-				@unlink("approval/" . $arr_d['full_text']);
+				@unlink(DATA_DIR . "/approval/" . $arr_d['full_text']);
 			}
 			$db->closedb();
 		}
@@ -798,10 +797,9 @@ if ($op === 'approval_edit' && $action === 'edit') {
 		$db->del(TB_APPROVAL, " id='{$doc_id}' ");
 		if (!empty($arr_d['post_date'])) {
 			@unlink("approvaldata/" . $arr_d['post_date'] . ".txt");
-			@unlink("approvalicon/" . $arr_d['post_date'] . ".jpg");
 		}
 		if (!empty($arr_d['full_text'])) {
-			@unlink("approval/" . $arr_d['full_text']);
+			@unlink(DATA_DIR . "/approval/" . $arr_d['full_text']);
 		}
 		$db->closedb();
 		$ProcessOutput .= "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";

@@ -265,7 +265,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 
 				<!-- ไฟล์แนบ (ถ้ามี) -->
 				<?php if (!empty($tkk6['full_text'])):
-					$att_href = file_exists($data_dir . '/tkk6/' . $tkk6['full_text']) ? ($data_dir . '/tkk6/' . $tkk6['full_text']) : ('tkk6/' . $tkk6['full_text']);
+					$att_href = $data_dir . '/tkk6/' . $tkk6['full_text'];
 				?>
 				<div class="mb-3">
 					<a href="<?= htmlspecialchars($att_href, ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="btn btn-outline-danger btn-sm">📎 เปิดดูเอกสารแนบ</a>
@@ -407,9 +407,8 @@ function moSentkruValidate() {
 			$db->del(TB_TKK6, " id='{$vid}' ");
 			if (!empty($arr['tkk6']['post_date'])) {
 				@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-				@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
 			}
-			if (!empty($arr['tkk6']['full_text'])) @unlink("tkk6/" . $arr['tkk6']['full_text']);
+			if (!empty($arr['tkk6']['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr['tkk6']['full_text']);
 			$db->closedb();
 		}
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
@@ -425,9 +424,8 @@ function moSentkruValidate() {
 		$db->del(TB_TKK6, " id='{$vid}' ");
 		if (!empty($arr['tkk6']['post_date'])) {
 			@unlink("tkk6data/" . $arr['tkk6']['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $arr['tkk6']['post_date'] . ".jpg");
 		}
-		if (!empty($arr['tkk6']['full_text'])) @unlink("tkk6/" . $arr['tkk6']['full_text']);
+		if (!empty($arr['tkk6']['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr['tkk6']['full_text']);
 		$db->closedb();
 		echo '<div class="container py-4 text-center"><div class="alert alert-success">ได้ทำการลบเรียบร้อยแล้ว</div><a href="?name=user&file=tkk6" class="btn btn-outline-primary btn-sm">กลับหน้าจัดการ</a></div>';
 	} else {

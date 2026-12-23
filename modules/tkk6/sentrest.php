@@ -67,9 +67,9 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 
 		if (!empty($FILES['tmp_name'])) {
 			if (!empty($arr_t['full_text'])) {
-				@unlink("tkk6/" . $arr_t['full_text']);
+				@unlink(DATA_DIR . "/tkk6/" . $arr_t['full_text']);
 			}
-			if (!@copy($FILES['tmp_name'], "tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
+			if (!@copy($FILES['tmp_name'], DATA_DIR . "/tkk6/" . TIMESTAMP . "_" . $FILES['name'])) {
 				print "<center><font color='red'>เกิดความผิดพลาด ไม่สามารถ UpLoad ไฟล์ " . htmlspecialchars((string)$FILES['name'], ENT_QUOTES, 'UTF-8') . " ได้</font></center><br>";
 			}
 		}
@@ -343,9 +343,8 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 			$db->del(TB_TKK6, " id='{$vid}' ");
 			if (!empty($arr_d['post_date'])) {
 				@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
-				@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 			}
-			if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
+			if (!empty($arr_d['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr_d['full_text']);
 			$db->closedb();
 		}
 		echo "<BR><BR><CENTER><A HREF=\"?name=user&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR><FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR><A HREF=\"?name=user&file=tkk6\"><B>กลับหน้า จัดการ</B></A></CENTER><BR><BR>";
@@ -360,9 +359,8 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$db->del(TB_TKK6, " id='{$doc_id}' ");
 		if (!empty($arr_d['post_date'])) {
 			@unlink("tkk6data/" . $arr_d['post_date'] . ".txt");
-			@unlink("tkk6icon/" . $arr_d['post_date'] . ".jpg");
 		}
-		if (!empty($arr_d['full_text'])) @unlink("tkk6/" . $arr_d['full_text']);
+		if (!empty($arr_d['full_text'])) @unlink(DATA_DIR . "/tkk6/" . $arr_d['full_text']);
 		$db->closedb();
 		echo "<BR><BR><CENTER><A HREF=\"?name=admin&file=main\"><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR><FONT COLOR=\"#336600\"><B>ได้ทำการลบเรียบร้อยแล้ว</B></FONT><BR><BR><A HREF=\"?name=admin&file=tkk6\"><B>กลับหน้า จัดการขุมความรู้</B></A></CENTER><BR><BR>";
 	} else {

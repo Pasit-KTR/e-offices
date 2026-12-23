@@ -590,8 +590,7 @@ else if($_GET['op'] == "tkk2_del" AND $_GET['action'] == "multidel"){
 			$db->del(TB_TKK2," id='".$value."' "); 
 
 			@unlink("tkk2data/".$arr['tkk2']['post_date'].".txt");
-			@unlink("tkk2icon/".$arr['tkk2']['post_date'].".jpg");
-			@unlink("tkk2/".$arr['tkk2']['full_text']);
+			@unlink(DATA_DIR . "/tkk2/".$arr['tkk2']['full_text']);
 			$db->closedb ();
 		}
 		$ProcessOutput .= "<BR><BR>";
