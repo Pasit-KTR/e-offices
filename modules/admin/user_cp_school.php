@@ -451,7 +451,7 @@ elseif ($op === "user_add") {
 							</div>
 							<div class="col-12 col-md-6">
 								<label for="HIRE_DATE" class="form-label fw-semibold small text-secondary">วันที่บรรจุ / เริ่มปฏิบัติงาน</label>
-								<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control">
+								<input type="date" name="HIRE_DATE" id="HIRE_DATE" data-thdp-confirm="1" class="form-control">
 							</div>
 
 							<!-- อัปโหลดรูปประจำตัว & ลายเซ็น -->
@@ -779,7 +779,7 @@ elseif ($op === "minepass_edit") {
 							</div>
 							<div class="col-12 col-md-6">
 								<label for="HIRE_DATE" class="form-label fw-semibold small text-secondary">วันที่บรรจุ / เริ่มปฏิบัติงาน</label>
-								<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control" value="<?= htmlspecialchars($__sch_hd, ENT_QUOTES, 'UTF-8') ?>">
+								<input type="date" name="HIRE_DATE" id="HIRE_DATE" data-thdp-confirm="1" class="form-control" value="<?= htmlspecialchars($__sch_hd, ENT_QUOTES, 'UTF-8') ?>">
 								<?php if ($__sch_svc['valid']): ?>
 									<div class="form-text text-success fw-semibold">อายุราชการ: <?= htmlspecialchars($__sch_svc['label'], ENT_QUOTES, 'UTF-8') ?></div>
 								<?php endif; ?>

@@ -134,9 +134,9 @@ marquee { font-family: var(--mo-font); }
 
 /* ---------- ฟอร์ม ---------- */
 input, select:not(.form-select), textarea, button { font-family: var(--mo-font); }
-input:not(.btn):not(.form-control):not(.form-check-input), select:not(.form-select), textarea:not(.form-control), button:not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link) { font-size: 15px; color: var(--mo-text); }
-input[type=text], input[type=password], input[type=email], input[type=number], input[type=date],
-input[type=search], input[type=tel], input[type=url], input:not([type]), select:not(.form-select), textarea {
+:where(input:not(.btn):not(.form-control):not(.form-check-input), select:not(.form-select):not(.mo-thdp-sel), textarea:not(.form-control), button:not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link):not([class*="mo-thdp-"])) { font-size: 15px; color: var(--mo-text); }
+:where(input[type=text], input[type=password], input[type=email], input[type=number], input[type=date],
+input[type=search], input[type=tel], input[type=url], input:not([type]), select:not(.form-select):not(.mo-thdp-sel), textarea) {
 	border: 1px solid var(--mo-border);
 	border-radius: var(--mo-radius-sm);
 	padding: 6px 8px;
@@ -144,13 +144,13 @@ input[type=search], input[type=tel], input[type=url], input:not([type]), select:
 	max-width: 100%;
 	transition: border-color .15s, box-shadow .15s;
 }
-input[type=text]:focus, input[type=password]:focus, input:not([type]):focus, select:not(.form-select):focus, textarea:focus {
+:where(input[type=text]:focus, input[type=password]:focus, input:not([type]):focus, select:not(.form-select):not(.mo-thdp-sel):focus, textarea:focus) {
 	border-color: var(--mo-primary);
 	box-shadow: 0 0 0 3px rgba(11, 92, 173, .18);
 	outline: none;
 }
 textarea { line-height: 1.5; }
-input[type=submit]:not(.btn), input[type=button]:not(.btn), input[type=reset]:not(.btn), button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link) {
+:where(input[type=submit]:not(.btn), input[type=button]:not(.btn), input[type=reset]:not(.btn), button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link):not([class*="mo-thdp-"])) {
 	border: 1px solid var(--mo-primary);
 	border-radius: var(--mo-radius-sm);
 	background: var(--mo-primary);
@@ -159,8 +159,8 @@ input[type=submit]:not(.btn), input[type=button]:not(.btn), input[type=reset]:no
 	cursor: pointer;
 	line-height: 1.4;
 }
-input[type=submit]:not(.btn):hover, input[type=button]:not(.btn):hover, button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link):hover { background: var(--mo-primary-dark); border-color: var(--mo-primary-dark); }
-input[type=reset]:not(.btn) { background: #fff; color: var(--mo-primary); }
+:where(input[type=submit]:not(.btn):hover, input[type=button]:not(.btn):hover, button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link):not([class*="mo-thdp-"]):hover) { background: var(--mo-primary-dark); border-color: var(--mo-primary-dark); }
+:where(input[type=reset]:not(.btn)) { background: #fff; color: var(--mo-primary); }
 input[type=checkbox], input[type=radio] { accent-color: var(--mo-primary); width: 16px; height: 16px; vertical-align: middle; }
 input[type=file] { max-width: 100%; }
 

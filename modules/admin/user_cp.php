@@ -499,7 +499,7 @@ else if($_GET['op'] == "user_add"){
                                           </tr>
                                           <tr>
                                             <td><div align="right"><b>วันที่บรรจุ / เริ่มปฏิบัติงาน :</b></div></td>
-                                            <td><input type="date" name="HIRE_DATE" id="HIRE_DATE" /> <small>ใช้คำนวณอายุราชการและสิทธิวันลาพักผ่อนสะสม</small></td>
+                                            <td><input type="date" name="HIRE_DATE" id="HIRE_DATE" data-thdp-confirm="1" /> <small>ใช้คำนวณอายุราชการและสิทธิวันลาพักผ่อนสะสม</small></td>
                                           </tr>
                                           <tr>
                                             <td><div align="right"><b>สังกัด :</b></div></td>
@@ -940,7 +940,7 @@ else if($_GET['op'] == "minepass_edit"){
 						</div>
 						<div class="col-12 col-md-6">
 							<label class="form-label fw-semibold small" for="HIRE_DATE">วันที่บรรจุ / วันเริ่มปฏิบัติงาน <span class="text-muted fw-normal">(กรณีย้ายมาให้ใช้วันบรรจุเดิม)</span></label>
-							<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control" value="<?= htmlspecialchars($__cur_hd, ENT_QUOTES, 'UTF-8') ?>">
+							<input type="date" name="HIRE_DATE" id="HIRE_DATE" data-thdp-confirm="1" class="form-control" value="<?= htmlspecialchars($__cur_hd, ENT_QUOTES, 'UTF-8') ?>">
 							<?php if ($__svc_info['valid']): ?>
 								<div class="form-text text-success fw-semibold">อายุราชการ / อายุงานปัจจุบัน: <?= htmlspecialchars($__svc_info['label'], ENT_QUOTES, 'UTF-8') ?></div>
 							<?php else: ?>
