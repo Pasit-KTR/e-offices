@@ -455,18 +455,22 @@ $GLOBALS['MO_AUTO_ROLLOVER'] = isset($__mo_ycfg['auto_rollover']) ? (bool)$__mo_
 
 $__init_latest = $__mo_ycfg['latest_year'] !== '' ? $__mo_ycfg['latest_year'] : mo_current_be_year();
 
-// ตรวจสอบและสลับปีอัตโนมัติเมื่อถึงวันที่ 1 มกราคม ของปี พ.ศ. ใหม่ (หากสร้างฐานข้อมูลรอไว้แล้ว)
+// ตรวจสอบและสลับปีอัตโนมัติเมื่อถึงวันที่ 1 มกราคม ของปี พ.ศ. ใหม่ หรือหลังปิดทำการวันทำการสุดท้ายของปี (หากสร้างฐานข้อมูลรอไว้แล้ว)
 $__rollover_file = dirname(__FILE__) . '/year_rollover.in.php';
 if (is_file($__rollover_file)) {
     require_once $__rollover_file;
-    if ($GLOBALS['MO_AUTO_ROLLOVER'] && !empty($GLOBALS['MO_YEARS']) && intval(mo_current_be_year()) > intval($__init_latest)) {
-        if (!defined('MO_LATEST_YEAR')) {
-            define('MO_LATEST_YEAR', $__init_latest);
+    if ($GLOBALS['MO_AUTO_ROLLOVER'] && !empty($GLOBALS['MO_YEARS'])) {
+        $__now_be_i = intval(mo_current_be_year());
+        $__lat_i    = intval($__init_latest);
+        $__maybe_due = ($__now_be_i > $__lat_i)
+            || ($__now_be_i === $__lat_i && isset($GLOBALS['MO_YEARS'][(string)($__lat_i + 1)]) && intval(date('n')) === 12 && intval(date('j')) >= 19);
+        if ($__maybe_due) {
+            $__rolled = mo_auto_rollover_if_due($__init_latest);
+            if ($__rolled !== null && $__rolled !== '') {
+                $__init_latest = $__rolled;
+            }
         }
-        $__rolled = mo_auto_rollover_if_due();
-        if ($__rolled !== null && $__rolled !== '') {
-            $__init_latest = $__rolled;
-        }
+        unset($__now_be_i, $__lat_i, $__maybe_due, $__rolled);
     }
 }
 unset($__rollover_file);
