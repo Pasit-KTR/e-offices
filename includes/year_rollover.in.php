@@ -66,6 +66,23 @@ if (!function_exists('mo_year_db_table_count')) {
 	}
 }
 
+if (!function_exists('mo_year_db_is_initialized')) {
+	/**
+	 * Check whether a yearly DB has core operational tables (web_user & web_tkk2),
+	 * rather than merely tbl_cnt > 0 (since web_holidays may be pre-populated early).
+	 */
+	function mo_year_db_is_initialized($ycfg) {
+		$rc = mo_rollover_connect($ycfg);
+		if (empty($rc['ok'])) return false;
+		$conn = $rc['conn'];
+		$q1 = @mysqli_query($conn, "SHOW TABLES LIKE 'web_user'");
+		$q2 = @mysqli_query($conn, "SHOW TABLES LIKE 'web_tkk2'");
+		$ok = ($q1 && @mysqli_num_rows($q1) > 0 && $q2 && @mysqli_num_rows($q2) > 0);
+		@mysqli_close($conn);
+		return $ok;
+	}
+}
+
 if (!function_exists('mo_clone_year_database')) {
 	/**
 	 * Clone database schema + master data (and fiscal-year leave data) from $src_yr into $dst_yr.
@@ -239,6 +256,10 @@ if (!function_exists('mo_clone_year_database')) {
 		@mysqli_close($src);
 		@mysqli_close($dst);
 
+		if (function_exists('mo_rollover_sync_holidays')) {
+			@mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false);
+		}
+
 		if (!empty($errors)) {
 			return array(
 				'ok'     => ($created_tables > 0),
@@ -259,10 +280,10 @@ if (!function_exists('mo_clone_year_database')) {
 
 if (!function_exists('mo_rollover_sync_holidays')) {
 	/**
-	 * Sync web_holidays rows from $src_ycfg into $dst_ycfg (additive / upsert by holiday_date)
-	 * so holidays entered for the upcoming year before rollover are guaranteed to exist in the new year DB.
+	 * Sync web_holidays rows from $src_ycfg into $dst_ycfg.
+	 * When $overwrite is false (default), preserves holidays already edited directly in $dst_ycfg.
 	 */
-	function mo_rollover_sync_holidays($src_ycfg, $dst_ycfg) {
+	function mo_rollover_sync_holidays($src_ycfg, $dst_ycfg, $overwrite = false) {
 		$src_res = mo_rollover_connect($src_ycfg);
 		if (empty($src_res['ok'])) return 0;
 		$dst_res = mo_rollover_connect($dst_ycfg);
@@ -286,9 +307,14 @@ if (!function_exists('mo_rollover_sync_holidays')) {
 				$yl_e = mysqli_real_escape_string($dst, (string)($row['yearla'] ?? ''));
 				$cb_i = intval($row['created_by'] ?? 0);
 				$ca_i = intval($row['created_at'] ?? 0);
-				$sql = "INSERT INTO `web_holidays` (`holiday_date`, `title`, `yearla`, `created_by`, `created_at`) "
-					. "VALUES ('{$hd_e}', '{$tt_e}', '{$yl_e}', '{$cb_i}', '{$ca_i}') "
-					. "ON DUPLICATE KEY UPDATE `title`=VALUES(`title`), `yearla`=VALUES(`yearla`)";
+				if ($overwrite) {
+					$sql = "INSERT INTO `web_holidays` (`holiday_date`, `title`, `yearla`, `created_by`, `created_at`) "
+						. "VALUES ('{$hd_e}', '{$tt_e}', '{$yl_e}', '{$cb_i}', '{$ca_i}') "
+						. "ON DUPLICATE KEY UPDATE `title`=VALUES(`title`), `yearla`=VALUES(`yearla`)";
+				} else {
+					$sql = "INSERT IGNORE INTO `web_holidays` (`holiday_date`, `title`, `yearla`, `created_by`, `created_at`) "
+						. "VALUES ('{$hd_e}', '{$tt_e}', '{$yl_e}', '{$cb_i}', '{$ca_i}')";
+				}
 				if (@mysqli_query($dst, $sql)) {
 					$synced++;
 				}
@@ -298,6 +324,145 @@ if (!function_exists('mo_rollover_sync_holidays')) {
 		@mysqli_close($src);
 		@mysqli_close($dst);
 		return $synced;
+	}
+}
+
+if (!function_exists('mo_rollover_sync_master_and_leave')) {
+	/**
+	 * Refresh master tables (users, schools, workgroups, categories) and fiscal-year leave tables
+	 * from $src_yr into an already-prepared $dst_yr DB at rollover time, without touching
+	 * any document/saraban tables in $dst_yr and preserving pre-entered $dst_yr holidays.
+	 */
+	function mo_rollover_sync_master_and_leave($src_yr, $dst_yr) {
+		$years = !empty($GLOBALS['MO_YEARS']) && is_array($GLOBALS['MO_YEARS'])
+			? $GLOBALS['MO_YEARS']
+			: (mo_years_load_config()['years'] ?? array());
+
+		$src_yr = (string)$src_yr;
+		$dst_yr = (string)$dst_yr;
+		if (!isset($years[$src_yr]) || !isset($years[$dst_yr]) || $src_yr === $dst_yr) {
+			return array('ok' => false, 'tables' => 0, 'rows' => 0);
+		}
+
+		$src_res = mo_rollover_connect($years[$src_yr]);
+		if (empty($src_res['ok'])) return array('ok' => false, 'tables' => 0, 'rows' => 0);
+		$dst_res = mo_rollover_connect($years[$dst_yr]);
+		if (empty($dst_res['ok'])) {
+			@mysqli_close($src_res['conn']);
+			return array('ok' => false, 'tables' => 0, 'rows' => 0);
+		}
+
+		$src = $src_res['conn'];
+		$dst = $dst_res['conn'];
+		@set_time_limit(300);
+
+		$wipe_set = array_flip(mo_rollover_wipe_tables(false));
+		$dst_tables = array();
+		$qd = @mysqli_query($dst, "SHOW TABLES");
+		while ($qd && ($r = @mysqli_fetch_row($qd))) {
+			$dst_tables[(string)$r[0]] = true;
+		}
+
+		$src_tables = array();
+		$qs = @mysqli_query($src, "SHOW FULL TABLES");
+		while ($qs && ($r = @mysqli_fetch_row($qs))) {
+			$tname = (string)($r[0] ?? '');
+			$ttype = strtoupper((string)($r[1] ?? 'BASE TABLE'));
+			if ($tname !== '' && $ttype === 'BASE TABLE') {
+				$src_tables[] = $tname;
+			}
+		}
+
+		@mysqli_query($dst, "SET FOREIGN_KEY_CHECKS=0");
+		@mysqli_query($dst, "SET UNIQUE_CHECKS=0");
+
+		$synced_tables = 0;
+		$synced_rows = 0;
+
+		foreach ($src_tables as $tbl) {
+			if (isset($wipe_set[$tbl])) continue;
+			if ($tbl === 'web_holidays' || $tbl === 'web_years_category') continue;
+
+			if (empty($dst_tables[$tbl])) {
+				$qc = @mysqli_query($src, "SHOW CREATE TABLE `{$tbl}`");
+				$rc = $qc ? @mysqli_fetch_row($qc) : false;
+				$create_sql = ($rc && !empty($rc[1])) ? (string)$rc[1] : '';
+				if ($create_sql === '') continue;
+				$create_sql = preg_replace('/^CREATE TABLE\s+/i', 'CREATE TABLE IF NOT EXISTS ', $create_sql, 1);
+				if (!@mysqli_query($dst, $create_sql)) continue;
+				$dst_tables[$tbl] = true;
+			}
+
+			$src_cols = array();
+			$qsc = @mysqli_query($src, "SHOW COLUMNS FROM `{$tbl}`");
+			while ($qsc && ($cr = @mysqli_fetch_assoc($qsc))) {
+				$src_cols[] = (string)$cr['Field'];
+			}
+			$dst_cols_map = array();
+			$qdc = @mysqli_query($dst, "SHOW COLUMNS FROM `{$tbl}`");
+			while ($qdc && ($cr = @mysqli_fetch_assoc($qdc))) {
+				$dst_cols_map[(string)$cr['Field']] = true;
+			}
+			$common_cols = array();
+			foreach ($src_cols as $c) {
+				if (isset($dst_cols_map[$c])) $common_cols[] = $c;
+			}
+			if (empty($common_cols)) continue;
+
+			$col_sql_parts = array();
+			foreach ($common_cols as $c) {
+				$col_sql_parts[] = '`' . str_replace('`', '``', $c) . '`';
+			}
+			$col_sql = implode(',', $col_sql_parts);
+
+			$q_rows = @mysqli_query($src, "SELECT {$col_sql} FROM `{$tbl}`", MYSQLI_USE_RESULT);
+			if (!$q_rows) continue;
+
+			$batch = array();
+			$batch_count = 0;
+			$tbl_rows = 0;
+			while ($row = @mysqli_fetch_assoc($q_rows)) {
+				$vals = array();
+				foreach ($common_cols as $c) {
+					$v = array_key_exists($c, $row) ? $row[$c] : null;
+					if ($tbl === 'web_user' && $c === 'pageview') {
+						$v = '0';
+					}
+					if ($v === null) {
+						$vals[] = 'NULL';
+					} else {
+						$vals[] = "'" . mysqli_real_escape_string($dst, (string)$v) . "'";
+					}
+				}
+				$batch[] = '(' . implode(',', $vals) . ')';
+				$batch_count++;
+				if ($batch_count >= 200) {
+					if (@mysqli_query($dst, "REPLACE INTO `{$tbl}` ({$col_sql}) VALUES " . implode(',', $batch))) {
+						$tbl_rows += $batch_count;
+					}
+					$batch = array();
+					$batch_count = 0;
+				}
+			}
+			if (!empty($batch)) {
+				if (@mysqli_query($dst, "REPLACE INTO `{$tbl}` ({$col_sql}) VALUES " . implode(',', $batch))) {
+					$tbl_rows += $batch_count;
+				}
+			}
+			@mysqli_free_result($q_rows);
+			$synced_tables++;
+			$synced_rows += $tbl_rows;
+		}
+
+		@mysqli_query($dst, "SET UNIQUE_CHECKS=1");
+		@mysqli_query($dst, "SET FOREIGN_KEY_CHECKS=1");
+		@mysqli_close($src);
+		@mysqli_close($dst);
+
+		// เติมวันหยุดที่ยังขาดจากปีเก่าโดยไม่ทับวันหยุดที่กำหนดไว้ใน DB ปีใหม่
+		mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false);
+
+		return array('ok' => true, 'tables' => $synced_tables, 'rows' => $synced_rows);
 	}
 }
 
@@ -422,16 +587,20 @@ if (!function_exists('mo_auto_rollover_if_due')) {
 					return null;
 				}
 				$tbl_cnt = mo_year_db_table_count($fresh_years[$target_be]);
+				$is_init = ($tbl_cnt > 0) && mo_year_db_is_initialized($fresh_years[$target_be]);
 
 				$ready = false;
-				if ($tbl_cnt === 0) {
-					$clone_res = mo_clone_year_database($fresh_latest, $target_be, array('wipe_leave' => false));
+				if ($tbl_cnt >= 0 && !$is_init) {
+					$clone_res = mo_clone_year_database($fresh_latest, $target_be, array(
+						'wipe_leave'      => false,
+						'allow_non_empty' => ($tbl_cnt > 0),
+					));
 					if (!empty($clone_res['ok'])) {
 						$ready = true;
 					} else {
 						error_log('[mo_auto_rollover] Clone failed for year ' . $target_be . ': ' . ($clone_res['error'] ?? 'unknown'));
 					}
-				} elseif ($tbl_cnt > 0) {
+				} elseif ($is_init) {
 					// แอดมินอาจกดเตรียมโครงสร้างล่วงหน้าไว้แล้ว -> ตรวจความพร้อม data_dir, web_years_category และซิงค์วันหยุดล่าสุด
 					$dst_dir = trim((string)($fresh_years[$target_be]['data_dir'] ?? ('data' . $target_be)));
 					if ($dst_dir !== '' && function_exists('mo_years_create_data_dir')) {
@@ -450,7 +619,8 @@ if (!function_exists('mo_auto_rollover_if_due')) {
 						@mysqli_close($rc_d['conn']);
 					}
 					if (isset($fresh_years[$fresh_latest])) {
-						mo_rollover_sync_holidays($fresh_years[$fresh_latest], $fresh_years[$target_be]);
+						// ซิงค์ข้อมูลตั้งต้น (บุคลากร/โรงเรียน/หมวดหมู่) + วันลาปีงบประมาณ + วันหยุดล่าสุดก่อนสลับขึ้นปีใหม่
+						mo_rollover_sync_master_and_leave($fresh_latest, $target_be);
 					}
 					$ready = true;
 				}

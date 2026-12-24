@@ -133,7 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_year_action'])) {
 				$mo_err = 'ปีที่เลือกเป็นปีหลักปัจจุบันอยู่แล้ว';
 			} else {
 				$wipe_leave = !empty($_POST['wipe_leave']);
-				$cres = mo_clone_year_database($latest_year, $target_yr, array('wipe_leave' => $wipe_leave));
+				$allow_partial = !mo_year_db_is_initialized($years[$target_yr]);
+				$cres = mo_clone_year_database($latest_year, $target_yr, array(
+					'wipe_leave'      => $wipe_leave,
+					'allow_non_empty' => $allow_partial,
+				));
 				if (!empty($cres['ok'])) {
 					if (function_exists('mo_sec_audit_log')) {
 						mo_sec_audit_log('prepare_future_year', (string)($_SESSION['admin_user'] ?? 'admin'), "เตรียมฐานข้อมูลปี พ.ศ. {$target_yr} จาก {$latest_year} ({$cres['tables']} ตาราง, {$cres['rows']} แถว)", 'admin');
@@ -772,6 +776,7 @@ mo_ui_table_start(array(
 foreach ($years as $yr => $ycfg) {
 	$tbl_cnt = mo_year_db_table_count($ycfg);
 	$db_ok = ($tbl_cnt >= 0);
+	$db_initialized = $db_ok && ($tbl_cnt > 0) && mo_year_db_is_initialized($ycfg);
 	$dir_ok = is_dir(dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . $ycfg['data_dir']);
 	$is_latest = ((string)$yr === (string)$latest_year);
 	$is_future = function_exists('mo_is_future_year') && mo_is_future_year($yr, $latest_year);
@@ -802,8 +807,10 @@ foreach ($years as $yr => $ycfg) {
 			<div class="mt-1">
 				<?php if (!$db_ok) { ?>
 					<?=mo_ui_badge('เชื่อมต่อไม่ได้', 'danger');?>
-				<?php } elseif ($tbl_cnt === 0) { ?>
+				<?php } elseif (!$db_initialized && $tbl_cnt === 0) { ?>
 					<?=mo_ui_badge('เชื่อมต่อได้ · ฐานข้อมูลเปล่า (0 ตาราง)', 'warning');?>
+				<?php } elseif (!$db_initialized) { ?>
+					<?=mo_ui_badge('เชื่อมต่อได้ · รอโคลนตารางหลัก (มี ' . $tbl_cnt . ' ตารางล่วงหน้า)', 'warning');?>
 				<?php } else { ?>
 					<?=mo_ui_badge('เชื่อมต่อได้ปกติ (' . $tbl_cnt . ' ตาราง)', 'success');?>
 				<?php } ?>
@@ -821,7 +828,7 @@ foreach ($years as $yr => $ycfg) {
 				<div class="d-flex flex-column align-items-center gap-1">
 					<?=mo_ui_badge('🔒 ซ่อนจากผู้ใช้ทั่วไป (ยังไม่ถึงปี)', 'secondary');?>
 					<span class="text-muted" style="font-size:0.75rem;">
-						<?=$tbl_cnt === 0 ? 'รอโคลนอัตโนมัติ 1 ม.ค. ' . mo_e($yr) : 'เตรียมฐานข้อมูลแล้ว · รอ 1 ม.ค. ' . mo_e($yr);?>
+						<?=!$db_initialized ? 'รอโคลนอัตโนมัติเมื่อขึ้นปี ' . mo_e($yr) : 'เตรียมฐานข้อมูลแล้ว · รอขึ้นปี ' . mo_e($yr);?>
 					</span>
 				</div>
 			<?php } elseif ($is_latest) { ?>
@@ -852,12 +859,12 @@ foreach ($years as $yr => $ycfg) {
 		</td>
 		<td class="text-center">
 			<div class="d-flex flex-wrap justify-content-center gap-1">
-				<?php if (!$is_future && $db_ok && $tbl_cnt > 0) { ?>
+				<?php if (!$is_future && $db_initialized) { ?>
 					<a href="index.php?name=tkk1&amp;file=tabainban&amp;op=tkk1_read&amp;yr=<?=urlencode($yr);?>" class="btn btn-outline-primary btn-sm">ดูรายงานปีนี้</a>
 				<?php } ?>
 				<a href="index.php?name=admin&amp;file=manage_years&amp;edit_year=<?=urlencode($yr);?>#mo-year-form" class="btn btn-outline-secondary btn-sm">แก้ไข DB</a>
 
-				<?php if ($db_ok && $tbl_cnt === 0 && !$is_latest) { ?>
+				<?php if ($db_ok && !$db_initialized && !$is_latest) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="prepare_future_year">
@@ -866,7 +873,7 @@ foreach ($years as $yr => $ycfg) {
 				</form>
 				<?php } ?>
 
-				<?php if (!$is_latest && $db_ok && $tbl_cnt > 0) { ?>
+				<?php if (!$is_latest && $db_initialized) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="set_latest">
@@ -875,7 +882,7 @@ foreach ($years as $yr => $ycfg) {
 				</form>
 				<?php } ?>
 
-				<?php if ($db_ok && $tbl_cnt > 0) { ?>
+				<?php if ($db_initialized) { ?>
 				<form method="post" action="index.php?name=admin&amp;file=manage_years" class="m-0">
 					<input type="hidden" name="mo_token" value="<?=mo_e($mo_token);?>">
 					<input type="hidden" name="mo_year_action" value="check_schema">

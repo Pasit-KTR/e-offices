@@ -70,10 +70,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 		$now   = time();
 
 		$exists = $db->fetch($db->select_query("SELECT id FROM web_holidays WHERE holiday_date='{$d_esc}' LIMIT 1"));
+		$mirrored_yr = '';
 		if (!empty($exists)) {
 			$upd = @mysql_query("UPDATE web_holidays SET title='{$t_esc}', yearla='{$y_esc}' WHERE id='" . intval($exists['id']) . "'");
 			if ($upd) {
-				$flash_msg  = 'อัปเดตข้อมูลวันหยุดราชการเรียบร้อยแล้ว';
+				$mirrored_yr = mo_tkk6_mirror_holiday_to_year_db($h_date, $h_title, $h_year, $uid, $now);
+				$flash_msg  = 'อัปเดตข้อมูลวันหยุดราชการเรียบร้อยแล้ว' . ($mirrored_yr !== '' ? " (บันทึกซิงค์ลงฐานข้อมูลปี พ.ศ. {$mirrored_yr} แล้ว)" : '');
 				$flash_type = 'success';
 			} else {
 				$flash_msg  = 'ไม่สามารถอัปเดตข้อมูลวันหยุดราชการได้';
@@ -82,7 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 		} else {
 			$ins = @mysql_query("INSERT INTO web_holidays (holiday_date, title, yearla, created_by, created_at) VALUES ('{$d_esc}', '{$t_esc}', '{$y_esc}', '{$uid}', '{$now}')");
 			if ($ins) {
-				$flash_msg  = 'บันทึกวันหยุดราชการเรียบร้อยแล้ว';
+				$mirrored_yr = mo_tkk6_mirror_holiday_to_year_db($h_date, $h_title, $h_year, $uid, $now);
+				$flash_msg  = 'บันทึกวันหยุดราชการเรียบร้อยแล้ว' . ($mirrored_yr !== '' ? " (บันทึกซิงค์ลงฐานข้อมูลปี พ.ศ. {$mirrored_yr} แล้ว)" : '');
 				$flash_type = 'success';
 			} else {
 				$flash_msg  = 'ไม่สามารถบันทึกวันหยุดราชการได้';
@@ -153,6 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 		$added = 0;
 		$updated = 0;
 		$imported_years = array();
+		$mirrored_years = array();
 
 		foreach ($picks as $idx_raw) {
 			$idx = (string)$idx_raw;
@@ -171,11 +175,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 				if (@mysql_query("UPDATE web_holidays SET title='{$t_esc}', yearla='{$y_esc}' WHERE id='" . intval($exists['id']) . "'")) {
 					$updated++;
 					$imported_years[$yr_be] = true;
+					$myr = mo_tkk6_mirror_holiday_to_year_db($d, $t, $yr_be, $uid, $now);
+					if ($myr !== '') $mirrored_years[$myr] = true;
 				}
 			} else {
 				if (@mysql_query("INSERT INTO web_holidays (holiday_date, title, yearla, created_by, created_at) VALUES ('{$d_esc}', '{$t_esc}', '{$y_esc}', '{$uid}', '{$now}')")) {
 					$added++;
 					$imported_years[$yr_be] = true;
+					$myr = mo_tkk6_mirror_holiday_to_year_db($d, $t, $yr_be, $uid, $now);
+					if ($myr !== '') $mirrored_years[$myr] = true;
 				}
 			}
 		}
@@ -186,7 +194,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 		}
 
 		if ($added > 0 || $updated > 0) {
-			$flash_msg  = "นำเข้าวันหยุดจากปฏิทิน \"{$cal_lbl}\" เรียบร้อยแล้ว (เพิ่มใหม่ {$added} รายการ, อัปเดต {$updated} รายการ)";
+			$mirror_note = !empty($mirrored_years) ? (' · ซิงค์ลงฐานข้อมูลปี พ.ศ. ' . implode(', ', array_keys($mirrored_years)) . ' แล้ว') : '';
+			$flash_msg  = "นำเข้าวันหยุดจากปฏิทิน \"{$cal_lbl}\" เรียบร้อยแล้ว (เพิ่มใหม่ {$added} รายการ, อัปเดต {$updated} รายการ{$mirror_note})";
 			$flash_type = 'success';
 			if (!empty($imported_years) && isset($_GET['year']) && $_GET['year'] !== 'all' && !isset($imported_years[(string)$_GET['year']])) {
 				$_GET['year'] = 'all';
@@ -199,9 +208,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'add') {
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
 	$del_id = intval($_POST['id'] ?? 0);
 	if ($del_id > 0) {
+		$del_row = $db->fetch($db->select_query("SELECT holiday_date FROM web_holidays WHERE id='{$del_id}' LIMIT 1"));
+		$del_date = (string)($del_row['holiday_date'] ?? '');
 		$ok = @mysql_query("DELETE FROM web_holidays WHERE id='{$del_id}' LIMIT 1");
 		if ($ok) {
-			$flash_msg  = 'ลบรายการวันหยุดราชการเรียบร้อยแล้ว';
+			$mirrored_del = ($del_date !== '') ? mo_tkk6_delete_holiday_from_year_db($del_date) : '';
+			$flash_msg  = 'ลบรายการวันหยุดราชการเรียบร้อยแล้ว' . ($mirrored_del !== '' ? " (ลบออกจากฐานข้อมูลปี พ.ศ. {$mirrored_del} แล้ว)" : '');
 			$flash_type = 'success';
 		} else {
 			$flash_msg  = 'ไม่สามารถลบรายการได้';
