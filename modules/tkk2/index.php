@@ -128,7 +128,7 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				<?php if (!empty($_GET['ack_ok']) && intval($_GET['ack_ok']) > 0): ?>
 					<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2">
-						✅ บันทึกการรับเรื่องเรียบร้อยแล้ว
+						✅ บันทึกการรับเรื่องเรียบร้อยแล้ว (<?= intval($_GET['ack_ok']) ?> รายการ)
 					</span>
 				<?php endif; ?>
 				<?php if (!empty($_GET['ack_taken'])): ?>
@@ -144,13 +144,23 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 			</div>
 		<?php endif; ?>
 
-		<form name="myform2" id="myform2" method="post" action="?name=tkk2&file=tabain2&op=tkk2_edit&action=edit" enctype="multipart/form-data">
+		<?php
+		$__show_action_col = (($arr['user']['work'] ?? '') != 2);
+		$__cur_cat_param = (string)($_GET['category'] ?? $__my_uid);
+		$__ack_batch_url = '?name=tkk2&op=tkk2_read&action=ack_batch&category=' . urlencode($__cur_cat_param) . '&page=' . $page;
+		$__done_action_url = '?name=tkk2&file=tabain2&op=tkk2_edit&action=edit';
+		?>
+
+		<form name="myform2" id="myform2" method="post" action="<?= htmlspecialchars($__done_action_url, ENT_QUOTES, 'UTF-8') ?>" enctype="multipart/form-data">
 			<input type="hidden" name="CATEGORY" value="o">
 			<input type="hidden" name="EDIT" value="ดำเนินการแล้ว">
 			<input type="hidden" name="CAT" value="<?= $__my_uid ?>">
 			<input type="hidden" name="NAMECOM" value="<?= $__my_uid ?>">
 			<input type="hidden" name="ACTION" value="tkk2_edit">
-			<input type="hidden" name="list[]" id="mo-tkk2-done-id" value="">
+			<input type="hidden" name="DONE_MODE" id="mo-tkk2-done-mode" value="">
+			<input type="hidden" name="RETURN_CAT" value="<?= htmlspecialchars($__cur_cat_param, ENT_QUOTES, 'UTF-8') ?>">
+			<input type="hidden" name="RETURN_PAGE" value="<?= $page ?>">
+			<div id="mo-tkk2-batch-inputs"></div>
 
 			<div class="table-responsive">
 				<table class="table table-hover align-middle mb-0" style="font-size:0.9rem;">
@@ -161,15 +171,18 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 							<th class="text-center" style="min-width:140px;">จาก</th>
 							<th class="text-center" style="min-width:130px;">ถึง</th>
 							<th class="text-center" style="min-width:110px;">การปฏิบัติ</th>
-							<?php if (($arr['user']['work'] ?? '') != 2): ?>
+							<?php if ($__show_action_col): ?>
 								<th class="text-center" style="min-width:135px;">รับเรื่อง / ดำเนินการ</th>
+								<th class="text-center" style="width:46px;">
+									<input type="checkbox" class="form-check-input" id="mo-tkk2-check-all" title="เลือกทั้งหมด" aria-label="เลือกทั้งหมด">
+								</th>
 							<?php endif; ?>
 						</tr>
 					</thead>
 					<tbody>
 						<?php if (empty($docs)): ?>
 							<tr>
-								<td colspan="<?= (($arr['user']['work'] ?? '') != 2) ? '6' : '5' ?>" class="text-center text-muted py-4">ไม่มีหนังสือราชการเข้าใหม่</td>
+								<td colspan="<?= $__show_action_col ? '7' : '5' ?>" class="text-center text-muted py-4">ไม่มีหนังสือราชการเข้าใหม่</td>
 							</tr>
 						<?php else: ?>
 							<?php foreach ($docs as $doc):
@@ -256,7 +269,7 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 										<?php endif; ?>
 									</td>
 
-									<?php if (($arr['user']['work'] ?? '') != 2): ?>
+									<?php if ($__show_action_col): ?>
 										<td class="text-center">
 											<div class="d-flex flex-column align-items-center gap-1">
 												<?php if ($recInfo): ?>
@@ -270,11 +283,19 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 														</button>
 													<?php endif; ?>
 												<?php else: ?>
-													<a href="?name=tkk2&op=tkk2_read&action=ack&id=<?= $did ?>&category=<?= urlencode((string)($_GET['category'] ?? $__my_uid)) ?>&page=<?= $page ?>" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold">
+													<a href="?name=tkk2&op=tkk2_read&action=ack&id=<?= $did ?>&category=<?= urlencode($__cur_cat_param) ?>&page=<?= $page ?>" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold">
 														📥 รับเรื่อง
 													</a>
 												<?php endif; ?>
 											</div>
+										</td>
+										<td class="text-center">
+											<input type="checkbox"
+												class="form-check-input mo-tkk2-row-check"
+												value="<?= $did ?>"
+												data-received="<?= $recInfo ? '1' : '0' ?>"
+												data-can-done="<?= $canCheck ? '1' : '0' ?>"
+												aria-label="เลือกหนังสือ <?= htmlspecialchars((string)$doc['tabain'], ENT_QUOTES, 'UTF-8', false) ?>">
 										</td>
 									<?php endif; ?>
 								</tr>
@@ -287,24 +308,286 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 			<div class="card-footer bg-light border-top py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
 				<div class="small">
 					<?php
-					SplitPage($page, $totalpage, "?name=tkk2&op=tkk2_read&category=" . urlencode((string)($_GET['category'] ?? '')));
+					SplitPage($page, $totalpage, "?name=tkk2&op=tkk2_read&category=" . urlencode($__cur_cat_param));
 					echo $ShowSumPages;
 					echo $ShowPages;
 					?>
 				</div>
+				<?php if ($__show_action_col && !empty($docs)): ?>
+					<div class="d-flex flex-wrap align-items-center gap-2">
+						<button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" id="mo-tkk2-btn-select-all">
+							☑️ เลือกทั้งหมด
+						</button>
+						<button type="button" class="btn btn-outline-success btn-sm fw-semibold" id="mo-tkk2-btn-batch-ack">
+							📥 กดรับเรื่อง
+						</button>
+						<button type="button" class="btn btn-primary btn-sm fw-semibold" id="mo-tkk2-btn-batch-done">
+							✅ กดดำเนินการ
+						</button>
+					</div>
+				<?php endif; ?>
 			</div>
 		</form>
 	</div>
 </div>
+
+<?php if ($__show_action_col && !empty($docs)): ?>
+<div class="modal fade" id="mo-tkk2-done-modal" tabindex="-1" aria-labelledby="mo-tkk2-done-modal-title" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content border-0 shadow" style="border-radius:14px;overflow:hidden;">
+			<div class="modal-header bg-light border-bottom py-3">
+				<h6 class="modal-title fw-bold mb-0" id="mo-tkk2-done-modal-title">⚠️ พบรายการที่ยังไม่ได้รับเรื่อง</h6>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+			</div>
+			<div class="modal-body py-3">
+				<p class="mb-2">ท่านต้องการ <strong>บันทึกรับเรื่องพร้อมบันทึกดำเนินการทั้งหมด</strong> หรือ <strong>บันทึกดำเนินการเฉพาะเรื่องที่รับเรื่องแล้วเท่านั้น</strong>?</p>
+				<div class="bg-light rounded p-2 px-3 small mb-2 border" id="mo-tkk2-done-modal-summary"></div>
+				<div class="alert alert-warning py-2 px-3 small mb-0 d-none" id="mo-tkk2-done-modal-note"></div>
+			</div>
+			<div class="modal-footer border-top d-flex flex-column align-items-stretch gap-2 py-3">
+				<button type="button" class="btn btn-primary fw-semibold" id="mo-tkk2-modal-btn-all">
+					📥 บันทึกรับเรื่อง พร้อมบันทึกดำเนินการทั้งหมด
+				</button>
+				<button type="button" class="btn btn-outline-success fw-semibold" id="mo-tkk2-modal-btn-rec-only">
+					✅ บันทึกดำเนินการเฉพาะเรื่องที่รับแล้วเท่านั้น
+				</button>
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+					ยกเลิก
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
 <script type="text/javascript">
-function moTkk2MarkDone(docId) {
-	if (!confirm('ยืนยันว่าดำเนินการหนังสือฉบับนี้เรียบร้อยแล้ว?')) return;
-	var inp = document.getElementById('mo-tkk2-done-id');
-	var form = document.getElementById('myform2');
-	if (!inp || !form) return;
-	inp.value = String(docId);
-	HTMLFormElement.prototype.submit.call(form);
-}
+(function() {
+	var ACK_BATCH_URL = <?= json_encode($__ack_batch_url, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+	var DONE_ACTION_URL = <?= json_encode($__done_action_url, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+
+	function getRowCheckboxes() {
+		return Array.prototype.slice.call(document.querySelectorAll('.mo-tkk2-row-check'));
+	}
+
+	function submitBatch(actionUrl, ids, doneMode) {
+		var form = document.getElementById('myform2');
+		var box = document.getElementById('mo-tkk2-batch-inputs');
+		var modeInp = document.getElementById('mo-tkk2-done-mode');
+		if (!form || !box) return;
+		box.innerHTML = '';
+		for (var i = 0; i < ids.length; i++) {
+			var h = document.createElement('input');
+			h.type = 'hidden';
+			h.name = 'list[]';
+			h.value = String(ids[i]);
+			box.appendChild(h);
+		}
+		if (modeInp) {
+			modeInp.value = doneMode || '';
+		}
+		form.action = actionUrl;
+		HTMLFormElement.prototype.submit.call(form);
+	}
+
+	window.moTkk2MarkDone = function(docId) {
+		if (!confirm('ยืนยันว่าดำเนินการหนังสือฉบับนี้เรียบร้อยแล้ว?')) return;
+		submitBatch(DONE_ACTION_URL, [docId], '');
+	};
+
+	var checkAllEl = document.getElementById('mo-tkk2-check-all');
+	var btnSelectAll = document.getElementById('mo-tkk2-btn-select-all');
+	var btnBatchAck = document.getElementById('mo-tkk2-btn-batch-ack');
+	var btnBatchDone = document.getElementById('mo-tkk2-btn-batch-done');
+
+	function syncSelectUI() {
+		var boxes = getRowCheckboxes();
+		var checkedCount = 0;
+		for (var i = 0; i < boxes.length; i++) {
+			if (boxes[i].checked) checkedCount++;
+		}
+		var allChecked = (boxes.length > 0 && checkedCount === boxes.length);
+		if (checkAllEl) {
+			checkAllEl.checked = allChecked;
+			checkAllEl.indeterminate = (checkedCount > 0 && checkedCount < boxes.length);
+		}
+		if (btnSelectAll) {
+			if (allChecked) {
+				btnSelectAll.textContent = '☐ ยกเลิกเลือกทั้งหมด (' + checkedCount + ')';
+			} else if (checkedCount > 0) {
+				btnSelectAll.textContent = '☑️ เลือกทั้งหมด (เลือกแล้ว ' + checkedCount + ')';
+			} else {
+				btnSelectAll.textContent = '☑️ เลือกทั้งหมด';
+			}
+		}
+	}
+
+	function setAllChecked(state) {
+		var boxes = getRowCheckboxes();
+		for (var i = 0; i < boxes.length; i++) {
+			boxes[i].checked = !!state;
+		}
+		syncSelectUI();
+	}
+
+	if (checkAllEl) {
+		checkAllEl.addEventListener('change', function() {
+			setAllChecked(checkAllEl.checked);
+		});
+	}
+
+	if (btnSelectAll) {
+		btnSelectAll.addEventListener('click', function() {
+			var boxes = getRowCheckboxes();
+			var allChecked = boxes.length > 0 && boxes.every(function(cb) { return cb.checked; });
+			setAllChecked(!allChecked);
+		});
+	}
+
+	var rowBoxes = getRowCheckboxes();
+	for (var i = 0; i < rowBoxes.length; i++) {
+		rowBoxes[i].addEventListener('change', syncSelectUI);
+	}
+
+	if (btnBatchAck) {
+		btnBatchAck.addEventListener('click', function() {
+			var checked = getRowCheckboxes().filter(function(cb) { return cb.checked; });
+			if (checked.length === 0) {
+				alert('กรุณาติ๊กเลือกรายการหนังสืออย่างน้อย 1 รายการ');
+				return;
+			}
+			var unreceivedIds = checked
+				.filter(function(cb) { return cb.getAttribute('data-received') !== '1'; })
+				.map(function(cb) { return cb.value; });
+			if (unreceivedIds.length === 0) {
+				alert('รายการที่เลือกทั้งหมดมีการรับเรื่องเรียบร้อยแล้ว');
+				return;
+			}
+			var msg = 'ยืนยันการรับเรื่องหนังสือจำนวน ' + unreceivedIds.length + ' รายการ?';
+			if (unreceivedIds.length < checked.length) {
+				msg += '\n(ข้ามรายการที่รับเรื่องแล้ว ' + (checked.length - unreceivedIds.length) + ' รายการ)';
+			}
+			if (!confirm(msg)) return;
+			submitBatch(ACK_BATCH_URL, unreceivedIds, '');
+		});
+	}
+
+	// Modal state for batch done when unreceived items are selected
+	var pendingAllIds = [];
+	var pendingRecIds = [];
+	var modalEl = document.getElementById('mo-tkk2-done-modal');
+	var modalSummaryEl = document.getElementById('mo-tkk2-done-modal-summary');
+	var modalNoteEl = document.getElementById('mo-tkk2-done-modal-note');
+	var modalBtnAll = document.getElementById('mo-tkk2-modal-btn-all');
+	var modalBtnRecOnly = document.getElementById('mo-tkk2-modal-btn-rec-only');
+
+	function showDoneModal() {
+		if (!modalEl) return;
+		if (window.bootstrap && window.bootstrap.Modal) {
+			window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+		} else {
+			// Fallback if Bootstrap JS has not loaded
+			var msg = 'พบรายการที่ยังไม่ได้รับเรื่อง\n'
+				+ 'กด "ตกลง (OK)" เพื่อบันทึกรับเรื่อง พร้อมบันทึกดำเนินการทั้งหมด (' + pendingAllIds.length + ' รายการ)\n'
+				+ 'กด "ยกเลิก (Cancel)" เพื่อยกเลิก';
+			if (confirm(msg)) {
+				submitBatch(DONE_ACTION_URL, pendingAllIds, 'all_with_ack');
+			}
+		}
+	}
+
+	if (modalBtnAll) {
+		modalBtnAll.addEventListener('click', function() {
+			if (pendingAllIds.length === 0) return;
+			submitBatch(DONE_ACTION_URL, pendingAllIds, 'all_with_ack');
+		});
+	}
+
+	if (modalBtnRecOnly) {
+		modalBtnRecOnly.addEventListener('click', function() {
+			if (pendingRecIds.length === 0) return;
+			submitBatch(DONE_ACTION_URL, pendingRecIds, 'received_only');
+		});
+	}
+
+	if (btnBatchDone) {
+		btnBatchDone.addEventListener('click', function() {
+			var checked = getRowCheckboxes().filter(function(cb) { return cb.checked; });
+			if (checked.length === 0) {
+				alert('กรุณาติ๊กเลือกรายการหนังสืออย่างน้อย 1 รายการ');
+				return;
+			}
+			var recCanDone = [];
+			var unrecCanDone = [];
+			var cannotDoneCount = 0;
+
+			for (var j = 0; j < checked.length; j++) {
+				var cb = checked[j];
+				var isRec = (cb.getAttribute('data-received') === '1');
+				var canDone = (cb.getAttribute('data-can-done') === '1');
+				if (!canDone) {
+					cannotDoneCount++;
+					continue;
+				}
+				if (isRec) {
+					recCanDone.push(cb.value);
+				} else {
+					unrecCanDone.push(cb.value);
+				}
+			}
+
+			if (recCanDone.length === 0 && unrecCanDone.length === 0) {
+				alert('รายการที่เลือกอยู่ในสถานะที่ไม่สามารถกดดำเนินการแล้วได้ (เช่น รอนำส่งกลุ่ม หรือคืนแก้ไข)');
+				return;
+			}
+
+			// หากทุกรายการที่ดำเนินการได้รับเรื่องแล้วทั้งหมด -> ยืนยันและบันทึกทันที
+			if (unrecCanDone.length === 0) {
+				var cmsg = 'ยืนยันว่าดำเนินการหนังสือที่เลือกจำนวน ' + recCanDone.length + ' รายการเรียบร้อยแล้ว?';
+				if (cannotDoneCount > 0) {
+					cmsg += '\n(ข้ามรายการที่ไม่สามารถกดดำเนินการได้ ' + cannotDoneCount + ' รายการ)';
+				}
+				if (!confirm(cmsg)) return;
+				submitBatch(DONE_ACTION_URL, recCanDone, 'received_only');
+				return;
+			}
+
+			// กรณีมีรายการที่ยังไม่รับเรื่องปนอยู่ -> เปิดป็อปอัพให้ผู้ใช้เลือก
+			pendingRecIds = recCanDone;
+			pendingAllIds = recCanDone.concat(unrecCanDone);
+
+			if (modalSummaryEl) {
+				modalSummaryEl.innerHTML =
+					'<div>เลือกทั้งหมด: <strong>' + checked.length + '</strong> รายการ</div>' +
+					'<div class="mt-1">• รับเรื่องแล้ว (พร้อมดำเนินการ): <strong class="text-success">' + recCanDone.length + '</strong> รายการ</div>' +
+					'<div>• ยังไม่ได้รับเรื่อง: <strong class="text-warning-emphasis">' + unrecCanDone.length + '</strong> รายการ</div>';
+			}
+			if (modalNoteEl) {
+				if (cannotDoneCount > 0) {
+					modalNoteEl.textContent = 'หมายเหตุ: มี ' + cannotDoneCount + ' รายการที่อยู่ในสถานะไม่สามารถปิดดำเนินการจากหน้านี้ได้ ระบบจะข้ามรายการดังกล่าวให้อัตโนมัติ';
+					modalNoteEl.classList.remove('d-none');
+				} else {
+					modalNoteEl.textContent = '';
+					modalNoteEl.classList.add('d-none');
+				}
+			}
+			if (modalBtnAll) {
+				modalBtnAll.textContent = '📥 บันทึกรับเรื่อง พร้อมบันทึกดำเนินการทั้งหมด (' + pendingAllIds.length + ' รายการ)';
+			}
+			if (modalBtnRecOnly) {
+				if (pendingRecIds.length > 0) {
+					modalBtnRecOnly.disabled = false;
+					modalBtnRecOnly.textContent = '✅ บันทึกดำเนินการเฉพาะเรื่องที่รับแล้วเท่านั้น (' + pendingRecIds.length + ' รายการ)';
+				} else {
+					modalBtnRecOnly.disabled = true;
+					modalBtnRecOnly.textContent = '✅ บันทึกดำเนินการเฉพาะเรื่องที่รับแล้วเท่านั้น (ไม่มีเรื่องที่รับแล้ว)';
+				}
+			}
+			showDoneModal();
+		});
+	}
+
+	syncSelectUI();
+})();
 </script>
 		<?php
 	} else {
