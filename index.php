@@ -275,8 +275,6 @@ $stat_now = $arr['online']['ct_count'];
 <BR>
 <font color="#FF0000"><u>User Online</u></font>
 <?php  include('modules/useronline/counter_show.php');?>
-
-&nbsp;&nbsp;&nbsp;<img src="images/app.gif " >  <A HREF="images/admin/teamict.html" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 700, objectHeight: 800} )" class="highslide">ติดต่อผู้พัฒนา</A>	<img src="images/app.gif " >
 </center>
 <?php  } ?>
 <?php 

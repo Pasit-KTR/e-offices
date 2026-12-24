@@ -218,7 +218,6 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 			<?php if ($__show_links) { ?>
 			<div class="mo-login-links">
 				<a href="?name=user&amp;file=nopass">ลืมรหัสผ่าน?</a>
-				<a href="images/admin/teamict.html" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 700, objectHeight: 800} )" class="highslide">ติดต่อผู้พัฒนา</a>
 			</div>
 			<?php } ?>
 		</div>
