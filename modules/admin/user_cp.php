@@ -109,12 +109,22 @@ if(($_GET['op'] ?? '') == ""){
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 	}
 	$res_u = $db->select_query("SELECT * FROM `" . TB_user . "` WHERE level>3 AND status!='2' {$sort_order_sql}");
+	require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+	$__list_pt_opts = mo_leave_policy_type_options();
+	$__list_pt_cls = array(
+		'civil_servant' => 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25',
+		'gov_employee'  => 'bg-success bg-opacity-10 text-success border border-success border-opacity-25',
+		'permanent_emp' => 'bg-info bg-opacity-10 text-info-emphasis border border-info border-opacity-25',
+		'temp_emp'      => 'bg-warning bg-opacity-25 text-dark border border-warning',
+		'contractor'    => 'bg-secondary bg-opacity-10 text-secondary border',
+	);
+	$__thai_short_months = array(1=>'ม.ค.',2=>'ก.พ.',3=>'มี.ค.',4=>'เม.ย.',5=>'พ.ค.',6=>'มิ.ย.',7=>'ก.ค.',8=>'ส.ค.',9=>'ก.ย.',10=>'ต.ค.',11=>'พ.ย.',12=>'ธ.ค.');
 	$by_wg = array();
 	$total_users = 0;
 	while ($res_u && ($u = $db->fetch($res_u))) {
 		$un_k = (string)($u['username'] ?? '');
 		if ($un_k !== '' && isset($auth_roles_by_un[$un_k])) {
-			foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
+			foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level', 'personnel_type', 'hire_date') as $rk) {
 				if (array_key_exists($rk, $auth_roles_by_un[$un_k])) {
 					$u[$rk] = $auth_roles_by_un[$un_k][$rk];
 				}
@@ -266,10 +276,25 @@ if(($_GET['op'] ?? '') == ""){
 							$extra_badges[] = $__rd['label'];
 						}
 					}
+					$u_pt_key = trim((string)($u['personnel_type'] ?? ''));
+					$u_pt_lbl = ($u_pt_key !== '' && isset($__list_pt_opts[$u_pt_key])) ? $__list_pt_opts[$u_pt_key] : '';
+					$u_pt_cls = ($u_pt_key !== '' && isset($__list_pt_cls[$u_pt_key])) ? $__list_pt_cls[$u_pt_key] : 'bg-light text-muted border';
+					$u_hd_raw = trim((string)($u['hire_date'] ?? ''));
+					$u_hd_txt = '';
+					if ($u_hd_raw !== '' && $u_hd_raw !== '0000-00-00' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $u_hd_raw, $__hm)) {
+						$__hd_d = intval($__hm[3]);
+						$__hd_m = intval($__hm[2]);
+						$__hd_y = intval($__hm[1]) + 543;
+						$__hd_svc = mo_leave_policy_service_duration($u_hd_raw);
+						$u_hd_txt = $__hd_d . ' ' . ($__thai_short_months[$__hd_m] ?? '') . ' ' . $__hd_y
+							. ($__hd_svc['valid'] ? (' (' . $__hd_svc['label'] . ')') : '');
+					}
 					$sblob = mb_strtolower(
 						trim((string)($u['username'] ?? '')) . ' ' .
 						trim((string)($u['category_name'] ?? '')) . ' ' .
+						$u_pt_lbl . ' ' .
 						trim((string)($u['posit'] ?? '')) . ' ' .
+						$u_hd_txt . ' ' .
 						$g['name'] . ' ' . $tier_label . ' ' . implode(' ', $extra_badges),
 						'UTF-8'
 					);
@@ -307,8 +332,18 @@ if(($_GET['op'] ?? '') == ""){
 						<td class="text-muted font-monospace"><?= htmlspecialchars((string)($u['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
 						<td>
 							<div class="fw-semibold text-dark"><?= htmlspecialchars((string)($u['category_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
+							<div class="mt-1 mb-1">
+								<span class="badge <?= $u_pt_cls ?>" style="font-size:10.5px;font-weight:600;">
+									<?= htmlspecialchars($u_pt_lbl !== '' ? $u_pt_lbl : 'ยังไม่ระบุประเภท', ENT_QUOTES, 'UTF-8') ?>
+								</span>
+							</div>
 							<?php if (!empty($u['posit'])): ?>
 								<div class="text-muted" style="font-size:11.5px;"><?= htmlspecialchars((string)$u['posit'], ENT_QUOTES, 'UTF-8') ?></div>
+							<?php endif; ?>
+							<?php if ($u_hd_txt !== ''): ?>
+								<div class="text-secondary" style="font-size:11px;">📅 บรรจุ <?= htmlspecialchars($u_hd_txt, ENT_QUOTES, 'UTF-8') ?></div>
+							<?php else: ?>
+								<div class="text-warning-emphasis" style="font-size:11px;">📅 ยังไม่ระบุวันบรรจุ</div>
 							<?php endif; ?>
 						</td>
 						<td>
