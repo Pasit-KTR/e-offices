@@ -2,7 +2,9 @@
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once('includes/director_proxy.in.php');
 require_once(__DIR__ . '/holiday_helper.php');
+require_once(dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php');
 $__proxy = mo_proxy_resolve_actor($db);
+$__auto_leave_on = mo_leave_policy_auto_enabled();
 if ($__proxy['requested'] && !$__proxy['active']) {
 	mo_proxy_render_banner($__proxy, 'ลากิจส่วนตัว');
 	return;
@@ -175,73 +177,129 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 //======================================================== END ======= UPLOAD 1 ============
 //==========================================================================================
 
-//ทำการเพิ่มข้อมูลลงดาต้าเบส (ตรวจสอบโดยระบบอัตโนมัติ + คำนวณปีงบประมาณจากวันเริ่มลา)
+//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
-		$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
-		$db->add_db(TB_TKK6,array(
-			"category"=>$__route['category'],
-			"yearla"=>$__auto_yearla,
-			"address"=>"$_POST[ADDRESS]",
-			"date"=>"$_POST[DATE]",
-			"topic"=>"$_POST[TOPIC]",
-			"name"=>"$_POST[NAME]",
-			"position"=>"$_POST[POSITION]",
-			"kom"=>"$_POST[KOM]",
-			"la"=>"$_POST[LA]",
-			"numpoi"=>"$_POST[NUMPOI]",
-			"date1"=>"$_POST[DATE1]",
-			"date2"=>"$_POST[DATE2]",
-			"reason"=>"$_POST[REASON]",
-			"tel"=>"$_POST[TEL]",
-			"satanti"=>"$_POST[SATANTI]",
-			"comment1"=>$__route['comment1'],
-			"laysen2"=>$__route['laysen2'],
-			"namecom"=>$__route['namecom'],
-			"update_date"=>"".TIMESTAMP."",
-			"cat"=>"$_POST[CAT]",
-			"post_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",
-			"full_text"=>"$new1_upload"));
+		if ($__auto_leave_on) {
+			$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
+			$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
+			$__row_data = array(
+				"category"=>$__route['category'],
+				"yearla"=>$__auto_yearla,
+				"address"=>"$_POST[ADDRESS]",
+				"date"=>"$_POST[DATE]",
+				"topic"=>"$_POST[TOPIC]",
+				"name"=>"$_POST[NAME]",
+				"position"=>"$_POST[POSITION]",
+				"kom"=>"$_POST[KOM]",
+				"la"=>"$_POST[LA]",
+				"numpoi"=>"$_POST[NUMPOI]",
+				"date1"=>"$_POST[DATE1]",
+				"date2"=>"$_POST[DATE2]",
+				"reason"=>"$_POST[REASON]",
+				"tel"=>"$_POST[TEL]",
+				"satanti"=>"$_POST[SATANTI]",
+				"comment1"=>$__route['comment1'],
+				"laysen2"=>$__route['laysen2'],
+				"namecom"=>$__route['namecom'],
+				"update_date"=>"".TIMESTAMP."",
+				"cat"=>"$_POST[CAT]",
+				"post_date"=>"".TIMESTAMP."",
+				"enable_comment"=>"1",
+				"full_text"=>"$new1_upload");
+		} else {
+			$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
+			$__row_data = array(
+				"category"=>$__pool_cat,
+				"yearla"=>"$_POST[YEARLA]",
+				"address"=>"$_POST[ADDRESS]",
+				"date"=>"$_POST[DATE]",
+				"topic"=>"$_POST[TOPIC]",
+				"name"=>"$_POST[NAME]",
+				"position"=>"$_POST[POSITION]",
+				"kom"=>"$_POST[KOM]",
+				"la"=>"$_POST[LA]",
+				"numpoi"=>"$_POST[NUMPOI]",
+				"date1"=>"$_POST[DATE1]",
+				"date2"=>"$_POST[DATE2]",
+				"reason"=>"$_POST[REASON]",
+				"tel"=>"$_POST[TEL]",
+				"satanti"=>"$_POST[SATANTI]",
+				"comment1"=>"3",
+				"cat"=>"$_POST[CAT]",
+				"post_date"=>"".TIMESTAMP."",
+				"enable_comment"=>"1",
+				"full_text"=>"$new1_upload");
+		}
+		$db->add_db(TB_TKK6,$__row_data);
 		$db->closedb ();
 } else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส (ตรวจสอบโดยระบบอัตโนมัติ + คำนวณปีงบประมาณจากวันเริ่มลา)
+			//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
-		$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
-		$db->add_db(TB_TKK6,array(
-			"category"=>$__route['category'],
-			"yearla"=>$__auto_yearla,
-			"address"=>"$_POST[ADDRESS]",
-			"date"=>"$_POST[DATE]",
-			"topic"=>"$_POST[TOPIC]",
-			"name"=>"$_POST[NAME]",
-			"position"=>"$_POST[POSITION]",
-			"kom"=>"$_POST[KOM]",
-			"la"=>"$_POST[LA]",
-			"numpoi"=>"$_POST[NUMPOI]",
-			"date1"=>"$_POST[DATE1]",
-			"date2"=>"$_POST[DATE2]",
-			"reason"=>"$_POST[REASON]",
-			"satanti"=>"$_POST[SATANTI]",
-			"tel"=>"$_POST[TEL]",
-			"comment1"=>$__route['comment1'],
-			"laysen2"=>$__route['laysen2'],
-			"namecom"=>$__route['namecom'],
-			"update_date"=>"".TIMESTAMP."",
-			"cat"=>"$_POST[CAT]",
-			"post_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"));
+		if ($__auto_leave_on) {
+			$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
+			$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
+			$__row_data = array(
+				"category"=>$__route['category'],
+				"yearla"=>$__auto_yearla,
+				"address"=>"$_POST[ADDRESS]",
+				"date"=>"$_POST[DATE]",
+				"topic"=>"$_POST[TOPIC]",
+				"name"=>"$_POST[NAME]",
+				"position"=>"$_POST[POSITION]",
+				"kom"=>"$_POST[KOM]",
+				"la"=>"$_POST[LA]",
+				"numpoi"=>"$_POST[NUMPOI]",
+				"date1"=>"$_POST[DATE1]",
+				"date2"=>"$_POST[DATE2]",
+				"reason"=>"$_POST[REASON]",
+				"satanti"=>"$_POST[SATANTI]",
+				"tel"=>"$_POST[TEL]",
+				"comment1"=>$__route['comment1'],
+				"laysen2"=>$__route['laysen2'],
+				"namecom"=>$__route['namecom'],
+				"update_date"=>"".TIMESTAMP."",
+				"cat"=>"$_POST[CAT]",
+				"post_date"=>"".TIMESTAMP."",
+				"enable_comment"=>"1");
+		} else {
+			$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
+			$__row_data = array(
+				"category"=>$__pool_cat,
+				"yearla"=>"$_POST[YEARLA]",
+				"address"=>"$_POST[ADDRESS]",
+				"date"=>"$_POST[DATE]",
+				"topic"=>"$_POST[TOPIC]",
+				"name"=>"$_POST[NAME]",
+				"position"=>"$_POST[POSITION]",
+				"kom"=>"$_POST[KOM]",
+				"la"=>"$_POST[LA]",
+				"numpoi"=>"$_POST[NUMPOI]",
+				"date1"=>"$_POST[DATE1]",
+				"date2"=>"$_POST[DATE2]",
+				"reason"=>"$_POST[REASON]",
+				"satanti"=>"$_POST[SATANTI]",
+				"tel"=>"$_POST[TEL]",
+				"comment1"=>"3",
+				"cat"=>"$_POST[CAT]",
+				"post_date"=>"".TIMESTAMP."",
+				"enable_comment"=>"1");
+		}
+		$db->add_db(TB_TKK6,$__row_data);
 		$db->closedb ();
 }
 
 		if ($__proxy['active']) {
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลากิจส่วนตัว (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
-		$__done_lbl = htmlspecialchars((string)($__route['target_label'] ?? 'ผู้บังคับบัญชา'), ENT_QUOTES, 'UTF-8');
+		$__done_lbl = ($__auto_leave_on && !empty($__route['target_label'])) ? htmlspecialchars((string)$__route['target_label'], ENT_QUOTES, 'UTF-8') : '';
+		$__save_msg = $__proxy['active']
+			? 'ได้ทำการบันทึกลากิจส่วนตัวในนาม ผอ.เขต เรียบร้อยแล้ว'
+			: ($__auto_leave_on
+				? ('ได้ทำการบันทึก ตรวจสอบโดยระบบ (ปีงบประมาณ ' . htmlspecialchars((string)($__auto_yearla ?? ''), ENT_QUOTES, 'UTF-8') . ') และเสนอ ' . $__done_lbl . ' เรียบร้อยแล้ว')
+				: 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว');
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลากิจส่วนตัวในนาม ผอ.เขต เรียบร้อยแล้ว' : ('ได้ทำการบันทึก ตรวจสอบโดยระบบ (ปีงบประมาณ ' . htmlspecialchars($__auto_yearla, ENT_QUOTES, 'UTF-8') . ') และเสนอ ' . $__done_lbl . ' เรียบร้อยแล้ว')) . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . $__save_msg . "</B></FONT><BR><BR>";
 	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
@@ -279,7 +337,7 @@ $res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$a
 <FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=adddis&op=tkk6_add&action=add<?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
 <?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <tr><td width="100%" align="center"><font size="3" color="#FF0000"><B>บันทึกขอลากิจส่วนตัว ของ <?php  echo $arr['user']['category_name'];?></B></font>
-<BR><INPUT TYPE="hidden" NAME="YEARLA" VALUE="<?=mo_tkk6_fiscal_year_be();?>">
+<BR><INPUT TYPE="hidden" NAME="YEARLA" VALUE="<?=$__auto_leave_on ? mo_tkk6_fiscal_year_be() : ($arr['yearla']['name'] ?? '');?>">
 <table width="1000" height="300">
  <tr> 
     <td width="330" height="22" align="right" valign="top"><strong>เขียนที่ :</strong></td>

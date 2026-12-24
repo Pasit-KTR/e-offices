@@ -4,6 +4,7 @@ require_once('includes/director_proxy.in.php');
 require_once(__DIR__ . '/holiday_helper.php');
 require_once(dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php');
 $__proxy = mo_proxy_resolve_actor($db);
+$__auto_leave_on = mo_leave_policy_auto_enabled();
 if ($__proxy['requested'] && !$__proxy['active']) {
 	mo_proxy_render_banner($__proxy, 'ลาพักผ่อน');
 	return;
@@ -121,19 +122,24 @@ function IsNumeric(sText,obj)
 			exit();
 		}
 
-		//ทำการเพิ่มข้อมูลลงดาต้าเบส (ตรวจสอบโดยระบบอัตโนมัติ + คำนวณปีงบประมาณจากวันเริ่มลา)
+		//ทำการเพิ่มข้อมูลลงดาต้าเบส
 		mo_require_valid_date_range($_POST['DATE1'] ?? '', $_POST['DATE2'] ?? '', $_POST['NUMPOI'] ?? null);
 		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
-		$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
-		$__direct_route = ($__proxy['active'] || $is_school_dir)
+		$__save_yearla = $__auto_leave_on ? mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '') : (string)($_POST['YEARLA'] ?? '');
+		$__direct_route = ($__auto_leave_on && ($__proxy['active'] || $is_school_dir))
 			? mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'rest')
 			: null;
-		$save_cat_rest = $__direct_route ? $__direct_route['category'] : (string)$delegate_id;
-		$save_c1_rest  = $__direct_route ? $__direct_route['comment1'] : "B";
-		$save_rs_rest  = ($__proxy['active'] || $is_school_dir) ? "" : (string)$delegate_id;
-		$db->add_db(TB_TKK6, array(
+		if ($__auto_leave_on) {
+			$save_cat_rest = $__direct_route ? $__direct_route['category'] : (string)$delegate_id;
+			$save_c1_rest  = $__direct_route ? $__direct_route['comment1'] : "B";
+		} else {
+			$save_cat_rest = $__proxy['active'] ? "LA_POOL" : ($is_school_dir ? "LA_SCH" : (string)$delegate_id);
+			$save_c1_rest  = ($__proxy['active'] || $is_school_dir) ? "4" : "B";
+		}
+		$save_rs_rest = ($__proxy['active'] || $is_school_dir) ? "" : (string)$delegate_id;
+		$__rest_row = array(
 			"category"       => $save_cat_rest,
-			"yearla"         => $__auto_yearla,
+			"yearla"         => $__save_yearla,
 			"address"        => "$_POST[ADDRESS]",
 			"date"           => "$_POST[DATE]",
 			"topic"          => "$_POST[TOPIC]",
@@ -148,13 +154,16 @@ function IsNumeric(sText,obj)
 			"tel"            => "$_POST[TEL]",
 			"satanti"        => "$_POST[SATANTI]",
 			"comment1"       => $save_c1_rest,
-			"laysen2"        => "SYSTEM",
-			"namecom"        => "ตรวจสอบโดยระบบ",
-			"update_date"    => "" . TIMESTAMP . "",
 			"cat"            => "$_POST[CAT]",
 			"post_date"      => "" . TIMESTAMP . "",
 			"enable_comment" => "1"
-		));
+		);
+		if ($__auto_leave_on) {
+			$__rest_row['laysen2']     = "SYSTEM";
+			$__rest_row['namecom']     = "ตรวจสอบโดยระบบ";
+			$__rest_row['update_date'] = "" . TIMESTAMP . "";
+		}
+		$db->add_db(TB_TKK6, $__rest_row);
 		$db->closedb();
 
 		$ProcessOutput .= "<BR><BR>";
@@ -163,11 +172,17 @@ function IsNumeric(sText,obj)
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาพักผ่อน (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
 		$__rest_tgt_lbl = $__direct_route ? htmlspecialchars((string)$__direct_route['target_label'], ENT_QUOTES, 'UTF-8') : '';
-		$done_msg_rest = $__proxy['active']
-			? 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว'
-			: ($is_school_dir
-				? ('ได้ทำการบันทึก ตรวจสอบโดยระบบ (ปีงบประมาณ ' . htmlspecialchars($__auto_yearla, ENT_QUOTES, 'UTF-8') . ') และเสนอ ' . $__rest_tgt_lbl . ' เรียบร้อยแล้ว')
-				: ('ได้ทำการบันทึก (ปีงบประมาณ ' . htmlspecialchars($__auto_yearla, ENT_QUOTES, 'UTF-8') . ') และนำส่งผู้รับมอบงานเรียบร้อยแล้ว'));
+		if ($__proxy['active']) {
+			$done_msg_rest = 'ได้ทำการบันทึกลาพักผ่อนในนาม ผอ.เขต เรียบร้อยแล้ว';
+		} elseif ($__auto_leave_on) {
+			$done_msg_rest = $is_school_dir
+				? ('ได้ทำการบันทึก ตรวจสอบโดยระบบ (ปีงบประมาณ ' . htmlspecialchars($__save_yearla, ENT_QUOTES, 'UTF-8') . ') และเสนอ ' . $__rest_tgt_lbl . ' เรียบร้อยแล้ว')
+				: ('ได้ทำการบันทึก (ปีงบประมาณ ' . htmlspecialchars($__save_yearla, ENT_QUOTES, 'UTF-8') . ') และนำส่งผู้รับมอบงานเรียบร้อยแล้ว');
+		} else {
+			$done_msg_rest = $is_school_dir
+				? 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่รับเรื่องลา (ผู้บริหารสถานศึกษา) เรียบร้อยแล้ว'
+				: 'ได้ทำการบันทึกและนำส่งผู้รับมอบงานเรียบร้อยแล้ว';
+		}
 		$done_url_rest = $__proxy['active']
 			? '?name=tkk6&file=from&op=tkk6_add&for_director=1'
 			: ($is_school_dir ? ('?name=tkk6&file=myla2&category=' . $arr['user']['id']) : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id']));
@@ -193,11 +208,19 @@ else if($_GET['op'] == "tkk6_add"){
 			$_POST['CAT'] = $arr['user']['id'];
 			$_POST['CATEGORY'] = $arr['user']['id'];
 		}
-	//ดึงค่า (คำนวณปีงบประมาณปัจจุบันอัตโนมัติ + สร้าง/ยกยอดสิทธิวันลาพักผ่อนตามเกณฑ์อัตโนมัติหากยังไม่มี)
+	//ดึงค่า
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
 		mo_leave_policy_ensure_schema($db);
-		$__auto_fy = mo_tkk6_fiscal_year_be();
-		$arr['yearla'] = array('name' => $__auto_fy);
+		if ($__auto_leave_on) {
+			$__auto_fy = mo_tkk6_fiscal_year_be();
+			$arr['yearla'] = array('name' => $__auto_fy);
+		} else {
+			$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id DESC LIMIT 1");
+			$arr['yearla'] = $res['yearla'] ? ($db->fetch($res['yearla']) ?: array()) : array();
+			$__auto_fy = trim((string)($arr['yearla']['name'] ?? ''));
+			if ($__auto_fy === '') $__auto_fy = mo_tkk6_fiscal_year_be();
+			$arr['yearla']['name'] = $__auto_fy;
+		}
 
 		$res['working'] = $db->select_query("SELECT * FROM ".TB_WORKING_CAT." WHERE id='".$arr['user']['working']."'  ");
 		$arr['working'] = $db->fetch($res['working']);
@@ -205,7 +228,12 @@ else if($_GET['op'] == "tkk6_add"){
 		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$arr['user']['sangkad']."'  ");
 		$arr['usersch'] = $db->fetch($res['usersch']);
 
-		$__auto_cat_row = mo_leave_policy_auto_rollover_user($db, $arr['user'], $__auto_fy, false);
+		if ($__auto_leave_on) {
+			$__auto_cat_row = mo_leave_policy_auto_rollover_user($db, $arr['user'], $__auto_fy, false);
+		} else {
+			$q_cat_cur = $db->select_query("SELECT * FROM ".TB_TKK6_CAT." WHERE cat='".intval($arr['user']['id'])."' and yearla='".mysql_real_escape_string($__auto_fy)."' ORDER BY id ASC LIMIT 1");
+			$__auto_cat_row = $q_cat_cur ? ($db->fetch($q_cat_cur) ?: array()) : array();
+		}
 		$__policy_prev  = mo_leave_policy_compute_prev_year_summary($db, intval($arr['user']['id'] ?? 0), $__auto_fy);
 		$__policy_eval  = mo_leave_policy_calc_entitlement($arr['user'], $__auto_fy, $__policy_prev['prev_cum'], $__policy_prev['prev_claim'], $__policy_prev['prev_used']);
 
@@ -230,11 +258,13 @@ if ($__proxy['active']) {
 <?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <tr><td width="100%" align="center"><font size="3" color="blue"><B>บันทึกลาพักผ่อน ของ  <?=$arr['user']['category_name'];?></B></font>
 <BR>
+<?php if ($__auto_leave_on): ?>
 <div class="small text-muted mb-1">ปีงบประมาณ <?= htmlspecialchars($__auto_fy, ENT_QUOTES, 'UTF-8'); ?> · <?= htmlspecialchars((string)$__policy_eval['note'], ENT_QUOTES, 'UTF-8'); ?></div>
+<?php endif; ?>
 <?php
 $__tot_allow = round((float)($arr['category']['cumulative'] ?? 0) + (float)($arr['category']['claim'] ?? 0), 1);
 $__remain_rest = round($__tot_allow - $sumrest, 1);
-if (!$__policy_eval['eligible'] && $__tot_allow <= 0) {
+if ($__auto_leave_on && !$__policy_eval['eligible'] && $__tot_allow <= 0) {
 ?>
 <font color=red><b><?= htmlspecialchars((string)$__policy_eval['note'], ENT_QUOTES, 'UTF-8'); ?></b></font>
 <?php } elseif (($arr['category']['cumulative'] ?? '') === '' && ($arr['category']['claim'] ?? '') === '') { ?>

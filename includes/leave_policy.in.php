@@ -71,8 +71,9 @@ if (!function_exists('mo_leave_policy_defaults')) {
 					'can_carry'             => false,
 				),
 			),
-			'default_type' => 'civil_servant',
-			'updated_at'   => 0,
+			'default_type'      => 'civil_servant',
+			'auto_leave_system' => false,
+			'updated_at'        => 0,
 		);
 	}
 }
@@ -110,15 +111,48 @@ if (!function_exists('mo_leave_policy_load')) {
 		if (!empty($data['default_type']) && isset($merged['types'][(string)$data['default_type']])) {
 			$merged['default_type'] = (string)$data['default_type'];
 		}
+		$merged['auto_leave_system'] = !empty($data['auto_leave_system']);
 		$merged['updated_at'] = intval($data['updated_at'] ?? 0);
 		return $merged;
 	}
 }
 
+if (!function_exists('mo_leave_policy_auto_enabled')) {
+	/**
+	 * ตรวจสอบว่าเปิดใช้งาน "ระบบตรวจสอบและส่งใบลาอัตโนมัติ (ข้ามเจ้าหน้าที่วันลา)" หรือไม่
+	 * ค่าเริ่มต้น = false (ปิดไว้ก่อน เพื่อใช้ระบบเดิมผ่านเจ้าหน้าที่วันลาจนกว่าแอดมินจะกดเปิด)
+	 */
+	function mo_leave_policy_auto_enabled() {
+		$cfg = mo_leave_policy_load();
+		return !empty($cfg['auto_leave_system']);
+	}
+}
+
+if (!function_exists('mo_leave_policy_set_auto')) {
+	function mo_leave_policy_set_auto($enabled) {
+		$cfg = mo_leave_policy_load();
+		$cfg['auto_leave_system'] = (bool)$enabled;
+		$cfg['updated_at'] = time();
+		$json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		if ($json === false || @file_put_contents(mo_leave_policy_config_path(), $json . "\n", LOCK_EX) === false) {
+			return array('ok' => false, 'error' => 'ไม่สามารถบันทึกไฟล์ includes/leave_policy_config.json ได้');
+		}
+		return array(
+			'ok'      => true,
+			'enabled' => $cfg['auto_leave_system'],
+			'message' => $cfg['auto_leave_system']
+				? 'เปิดใช้งานระบบใบลาอัตโนมัติ (ตรวจสอบโดยระบบ · ไม่ผ่านเจ้าหน้าที่วันลา) เรียบร้อยแล้ว'
+				: 'ปิดระบบใบลาอัตโนมัติแล้ว (กลับไปใช้ระบบเดิมผ่านเจ้าหน้าที่วันลา)',
+		);
+	}
+}
+
 if (!function_exists('mo_leave_policy_save')) {
 	function mo_leave_policy_save($input_types) {
+		$existing = mo_leave_policy_load();
 		$defaults = mo_leave_policy_defaults();
 		$payload = $defaults;
+		$payload['auto_leave_system'] = !empty($existing['auto_leave_system']);
 		foreach ($defaults['types'] as $tk => $tdef) {
 			$in = isset($input_types[$tk]) && is_array($input_types[$tk]) ? $input_types[$tk] : array();
 			$annual  = max(0.0, min(60.0, round((float)($in['annual_days'] ?? $tdef['annual_days']), 1)));
@@ -156,7 +190,9 @@ if (!function_exists('mo_leave_policy_save')) {
 
 if (!function_exists('mo_leave_policy_reset')) {
 	function mo_leave_policy_reset() {
+		$existing = mo_leave_policy_load();
 		$defaults = mo_leave_policy_defaults();
+		$defaults['auto_leave_system'] = !empty($existing['auto_leave_system']);
 		$defaults['updated_at'] = time();
 		$json = json_encode($defaults, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		if ($json === false || @file_put_contents(mo_leave_policy_config_path(), $json . "\n", LOCK_EX) === false) {

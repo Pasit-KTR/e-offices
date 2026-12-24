@@ -40,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_leave_policy_actio
 		$act = trim((string)$_POST['mo_leave_policy_action']);
 		if ($act === 'reset') {
 			$res = mo_leave_policy_reset();
+		} elseif ($act === 'toggle_auto') {
+			$want = !empty($_POST['auto_leave_system']);
+			$res = mo_leave_policy_set_auto($want);
 		} else {
 			$res = mo_leave_policy_save((array)($_POST['policy'] ?? array()));
 		}
@@ -47,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_leave_policy_actio
 			$mo_msg = (string)$res['message'];
 			if (function_exists('mo_sec_audit_log')) {
 				$actor = (string)($_SESSION['admin_user'] ?? ($_SESSION['user_user'] ?? 'staff'));
-				mo_sec_audit_log('leave_policy_' . ($act === 'reset' ? 'reset' : 'save'), $actor, $mo_msg, $is_admin ? 'admin' : 'user');
+				mo_sec_audit_log('leave_policy_' . $act, $actor, $mo_msg, $is_admin ? 'admin' : 'user');
 			}
 		} else {
 			$mo_err = (string)($res['error'] ?? 'เกิดข้อผิดพลาดในการบันทึก');
@@ -56,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mo_leave_policy_actio
 }
 
 $policy_cfg = mo_leave_policy_load();
+$auto_on    = !empty($policy_cfg['auto_leave_system']);
 $mo_token   = mo_form_token_new('admin_leave_policy');
 ?>
 <div class="container-xl py-3 px-2 px-md-3" style="max-width:1120px;">
@@ -97,6 +101,39 @@ mo_ui_page_header(
 mo_ui_alert($mo_msg, 'success');
 mo_ui_alert($mo_err, 'danger');
 ?>
+
+	<!-- สวิตช์ เปิด / ปิด ระบบตรวจสอบและส่งใบลาอัตโนมัติ -->
+	<div class="card border-0 shadow-sm mb-3 <?= $auto_on ? 'border-start border-success border-4' : 'border-start border-secondary border-4'; ?>">
+		<div class="card-body py-3 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+			<div style="max-width:720px;">
+				<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+					<h6 class="fw-bold mb-0 text-dark">🤖 ระบบตรวจสอบและส่งใบลาอัตโนมัติ (ข้ามเจ้าหน้าที่วันลา)</h6>
+					<?php if ($auto_on): ?>
+						<span class="badge rounded-pill text-bg-success px-3 py-1">🟢 เปิดใช้งานอยู่</span>
+					<?php else: ?>
+						<span class="badge rounded-pill text-bg-secondary px-3 py-1">⚪ ปิดอยู่ (ใช้ระบบเดิมผ่านเจ้าหน้าที่วันลา)</span>
+					<?php endif; ?>
+				</div>
+				<div class="small text-muted">
+					<?php if ($auto_on): ?>
+						ใบลาใหม่จะคำนวณปีงบประมาณและวันลาพักผ่อนสะสมอัตโนมัติ แสดงคำว่า <strong>"ตรวจสอบโดยระบบ"</strong> และส่งตรงถึง ผอ.กลุ่มงาน / ผู้บริหาร โดยไม่ต้องผ่านเจ้าหน้าที่วันลา
+					<?php else: ?>
+						ใบลาใหม่จะยังคงส่งผ่าน <strong>เจ้าหน้าที่วันลา</strong> เหมือนเดิมทุกขั้นตอน — สามารถทยอยกรอก <em>ประเภทบุคลากร / วันที่บรรจุ</em> และตั้งค่าเกณฑ์ด้านล่างเตรียมไว้ล่วงหน้าได้ เมื่อพร้อมแล้วค่อยกดเปิดใช้งานที่นี่ครับ
+					<?php endif; ?>
+				</div>
+			</div>
+			<form method="post" action="index.php?name=admin&amp;file=leave_policy" class="m-0" onsubmit="return confirm('<?= $auto_on ? 'ยืนยันการปิดระบบใบลาอัตโนมัติ (กลับไปใช้ระบบเดิมผ่านเจ้าหน้าที่วันลา)?' : 'ยืนยันการเปิดใช้งานระบบใบลาอัตโนมัติ (ตรวจสอบโดยระบบ · ข้ามขั้นตอนเจ้าหน้าที่วันลา)?'; ?>');">
+				<input type="hidden" name="mo_token" value="<?= mo_e($mo_token); ?>">
+				<input type="hidden" name="mo_leave_policy_action" value="toggle_auto">
+				<input type="hidden" name="auto_leave_system" value="<?= $auto_on ? '0' : '1'; ?>">
+				<?php if ($auto_on): ?>
+					<button type="submit" class="btn btn-outline-danger fw-semibold px-4">⏸️ ปิดระบบอัตโนมัติ</button>
+				<?php else: ?>
+					<button type="submit" class="btn btn-success fw-semibold px-4">▶️ เปิดใช้งานระบบอัตโนมัติ</button>
+				<?php endif; ?>
+			</form>
+		</div>
+	</div>
 
 	<div class="alert alert-info border-0 shadow-sm small mb-3">
 		<div class="fw-bold mb-1">💡 หลักการคำนวณอัตโนมัติของระบบ</div>

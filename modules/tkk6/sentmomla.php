@@ -1,6 +1,8 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once __DIR__ . '/holiday_helper.php';
+require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+$__auto_leave_on = mo_leave_policy_auto_enabled();
 
 $op     = trim((string)($_GET['op'] ?? ''));
 $action = trim((string)($_GET['action'] ?? ''));
@@ -32,16 +34,21 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		$owner_u = $owner_id > 0
 			? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array())
 			: array();
-		$route = mo_tkk6_auto_route_after_system_check($db, $owner_u, 'rest');
-		$next_cat  = $route['category'];
-		$next_c1   = $route['comment1'];
-		$route_lbl = (string)$route['target_label'];
-		$auto_yr   = !empty($old_row['date1'])
-			? mo_tkk6_fiscal_year_be((string)$old_row['date1'])
-			: (!empty($old_row['yearla']) ? trim((string)$old_row['yearla']) : mo_tkk6_fiscal_year_be());
-		$update_fields['yearla']  = $auto_yr;
-		$update_fields['laysen2'] = $route['laysen2'];
-		$update_fields['namecom'] = $route['namecom'];
+		if ($__auto_leave_on) {
+			$route = mo_tkk6_auto_route_after_system_check($db, $owner_u, 'rest');
+			$next_cat  = $route['category'];
+			$next_c1   = $route['comment1'];
+			$route_lbl = (string)$route['target_label'];
+			$auto_yr   = !empty($old_row['date1'])
+				? mo_tkk6_fiscal_year_be((string)$old_row['date1'])
+				: (!empty($old_row['yearla']) ? trim((string)$old_row['yearla']) : mo_tkk6_fiscal_year_be());
+			$update_fields['yearla']  = $auto_yr;
+			$update_fields['laysen2'] = $route['laysen2'];
+			$update_fields['namecom'] = $route['namecom'];
+		} else {
+			$next_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner_u) : 'LA_POOL';
+			$next_c1  = '4';
+		}
 	}
 
 	if ($doc_id <= 0 || $next_cat === '' || $post_c1 === '') {
@@ -57,7 +64,9 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 
 	$next_url = '?name=tkk6&op=tkk6_read&category=' . intval($arr_u['id'] ?? 0);
 	$done_msg = $is_accept
-		? ('รับปฏิบัติงานแทนเรียบร้อยแล้ว — ตรวจสอบโดยระบบและเสนอ ' . ($route_lbl !== '' ? $route_lbl : 'ผู้บังคับบัญชา') . ' อัตโนมัติ')
+		? ($__auto_leave_on
+			? ('รับปฏิบัติงานแทนเรียบร้อยแล้ว — ตรวจสอบโดยระบบและเสนอ ' . ($route_lbl !== '' ? $route_lbl : 'ผู้บังคับบัญชา') . ' อัตโนมัติ')
+			: 'รับปฏิบัติงานแทนและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว')
 		: 'ส่งกลับเจ้าของเรื่องเรียบร้อยแล้ว';
 	if (function_exists('mo_ui_result_card')) {
 		mo_ui_result_card($done_msg, $next_url, 'success', 1);
@@ -136,7 +145,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 					<div class="tkk6-pick-group" style="flex-direction:column;gap:10px;">
 						<label class="tkk6-pick-item">
 							<input type="radio" name="COMMENT1" id="rdo1" value="4">
-							<span class="text-success">รับปฏิบัติงานแทน (ตรวจสอบโดยระบบและเสนอผู้บังคับบัญชาอัตโนมัติ)</span>
+							<span class="text-success"><?= $__auto_leave_on ? 'รับปฏิบัติงานแทน (ตรวจสอบโดยระบบและเสนอผู้บังคับบัญชาอัตโนมัติ)' : 'รับปฏิบัติงานแทน (ส่งต่อเจ้าหน้าที่วันลา)' ?></span>
 						</label>
 						<label class="tkk6-pick-item">
 							<input type="radio" name="COMMENT1" id="rdo2" value="A">
