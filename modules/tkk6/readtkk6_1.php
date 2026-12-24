@@ -71,15 +71,22 @@ $sum_before = function ($leave_name) use ($db, $uid_sql, $yl_esc, $doc_id) {
 };
 
 $cur_days = round((float)($arr_tkk6['numpoi'] ?? 0), 1);
-$poi   = $sum_before('ป่วย');
+$__tr_used_gen = array('sick' => 0.0, 'personal' => 0.0);
+if (is_file(dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php')) {
+	require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+	$__tr_used_gen = mo_leave_policy_get_prior_transfer_used($db, $uid_sql, $yearla);
+}
+$poi   = round($sum_before('ป่วย') + (float)($__tr_used_gen['sick'] ?? 0), 1);
 $lapoi = ($la_word === 'ป่วย') ? $cur_days : 0.0;
-$kit   = $sum_before('กิจส่วนตัว');
+$kit   = round($sum_before('กิจส่วนตัว') + (float)($__tr_used_gen['personal'] ?? 0), 1);
 $lakit = ($la_word === 'กิจส่วนตัว') ? $cur_days : 0.0;
 $klod  = $sum_before('คลอดบุตร');
 $laklod = ($la_word === 'คลอดบุตร') ? $cur_days : 0.0;
 
 // ข้อมูลผู้ตรวจสอบ (laysen2)
-$verifier_id = intval($arr_tkk6['laysen2'] ?? 0);
+$verifier_raw = trim((string)($arr_tkk6['laysen2'] ?? ''));
+$is_sys_verifier = (strtoupper($verifier_raw) === 'SYSTEM');
+$verifier_id = $is_sys_verifier ? 0 : intval($verifier_raw);
 $arr_verifier = false;
 if ($verifier_id > 0) {
 	$res_v = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$verifier_id}' LIMIT 1");
@@ -210,13 +217,15 @@ if ($la_type === '') {
 	width: 100%;
 	border-collapse: collapse;
 	margin-bottom: 4mm;
-	font-size: 14pt !important;
-	line-height: 1.15 !important;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-stats-table th,
 .tkk6-stats-table td {
 	border: 1px solid #000000;
-	padding: 3px 6px;
+	padding: 4px 6px;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 	color: #000000;
 	vertical-align: middle;
 }
@@ -225,15 +234,22 @@ if ($la_type === '') {
 	text-align: center;
 	background: #f8f9fa;
 }
+.tkk6-stats-table td {
+	font-weight: 400 !important;
+}
 .tkk6-cols-table {
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-cols-table > tbody > tr > td {
 	vertical-align: top;
 	padding-top: 4mm;
 	text-align: left;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-comment-item {
 	padding-bottom: 3mm;
@@ -463,41 +479,46 @@ function printPage() {
 									</thead>
 									<tbody>
 										<tr>
-											<td style="text-align: left; font-weight: 700;">ลาป่วย</td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($poi); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($lapoi); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($poi + $lapoi); ?></td>
+											<td style="text-align: left;">ลาป่วย</td>
+											<td style="text-align: center;"><?= $fmt_num($poi); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($lapoi); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($poi + $lapoi); ?></td>
 										</tr>
 										<tr>
-											<td style="text-align: left; font-weight: 700;">ลากิจส่วนตัว</td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($kit); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($lakit); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($kit + $lakit); ?></td>
+											<td style="text-align: left;">ลากิจส่วนตัว</td>
+											<td style="text-align: center;"><?= $fmt_num($kit); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($lakit); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($kit + $lakit); ?></td>
 										</tr>
 										<tr>
-											<td style="text-align: left; font-weight: 700;">ลาคลอดบุตร</td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($klod); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($laklod); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $fmt_num($klod + $laklod); ?></td>
+											<td style="text-align: left;">ลาคลอดบุตร</td>
+											<td style="text-align: center;"><?= $fmt_num($klod); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($laklod); ?></td>
+											<td style="text-align: center;"><?= $fmt_num($klod + $laklod); ?></td>
 										</tr>
 									</tbody>
 								</table>
 							</div>
 
 							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
-								<?php
-								$__ver_info = ($verifier_id > 0 && function_exists('mo_doc_actor_info'))
-									? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $arr_verifier)
-									: array('name' => ($arr_verifier['category_name'] ?? ''), 'posit' => ($arr_verifier['posit'] ?? ''), 'laysen' => ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg') ? ($verifier_id . '.jpg') : ''));
-								?>
-								<?php if (!empty($__ver_info['laysen']) && is_file('laysen/' . $__ver_info['laysen'])): ?>
-									<div><img src="laysen/<?= mo_e((string)$__ver_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
-								<?php endif; ?>
-								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-								<?php if ($verifier_id > 0 || $arr_verifier): ?>
-									<?php if (!empty($__ver_info['name'])): ?><div>(<?= mo_e((string)$__ver_info['name']); ?>)</div><?php endif; ?>
-									<?php if (!empty($__ver_info['posit'])): ?>
-										<div><?= mo_e((string)$__ver_info['posit']); ?></div>
+								<?php if ($is_sys_verifier): ?>
+									<div>ลงชื่อ ...... <strong>ตรวจสอบโดยระบบ</strong> ...... ผู้ตรวจสอบ</div>
+									<div>(ตรวจสอบโดยระบบ)</div>
+								<?php else: ?>
+									<?php
+									$__ver_info = ($verifier_id > 0 && function_exists('mo_doc_actor_info'))
+										? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $arr_verifier)
+										: array('name' => ($arr_verifier['category_name'] ?? ''), 'posit' => ($arr_verifier['posit'] ?? ''), 'laysen' => ($verifier_id > 0 && is_file('laysen/' . $verifier_id . '.jpg') ? ($verifier_id . '.jpg') : ''));
+									?>
+									<?php if (!empty($__ver_info['laysen']) && is_file('laysen/' . $__ver_info['laysen'])): ?>
+										<div><img src="laysen/<?= mo_e((string)$__ver_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+									<?php endif; ?>
+									<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
+									<?php if ($verifier_id > 0 || $arr_verifier): ?>
+										<?php if (!empty($__ver_info['name'])): ?><div>(<?= mo_e((string)$__ver_info['name']); ?>)</div><?php endif; ?>
+										<?php if (!empty($__ver_info['posit'])): ?>
+											<div><?= mo_e((string)$__ver_info['posit']); ?></div>
+										<?php endif; ?>
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>

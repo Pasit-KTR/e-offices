@@ -67,9 +67,11 @@ if ($la_raw === '') {
 	$doc_heading = 'แบบใบลา' . $la_raw;
 }
 
-$applicant_uid = intval($review_tkk6['cat'] ?? 0);
-$checker_uid   = intval($review_tkk6['laysen2'] ?? 0);
-$delegate_uid  = intval($review_tkk6['reason'] ?? 0);
+$applicant_uid  = intval($review_tkk6['cat'] ?? 0);
+$checker_raw    = trim((string)($review_tkk6['laysen2'] ?? ''));
+$is_sys_checker = (strtoupper($checker_raw) === 'SYSTEM');
+$checker_uid    = $is_sys_checker ? 0 : intval($checker_raw);
+$delegate_uid   = intval($review_tkk6['reason'] ?? 0);
 
 $snap_applicant = function_exists('mo_doc_actor_info')
 	? mo_doc_actor_info('web_tkk6', $review_doc_id, 'applicant', $review_applicant)
@@ -178,6 +180,9 @@ $snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_deleg
 	font-weight: 700 !important;
 	text-align: center;
 	background: #f8f9fa;
+}
+.tkk6-stats-table td {
+	font-weight: 400 !important;
 }
 .tkk6-cols-table {
 	width: 100%;
@@ -467,44 +472,69 @@ $snap_delegate = ($review_mode === 'rest' && ($delegate_uid > 0 || $review_deleg
 							</tr>
 						</thead>
 						<tbody>
+							<?php
+							$__tr_used = array('rest' => 0.0, 'sick' => 0.0, 'personal' => 0.0);
+							if (is_array($review_category) && (isset($review_category['prev_used_rest']) || isset($review_category['prev_used_sick']) || isset($review_category['prev_used_personal']))) {
+								$__tr_used['rest']     = max(0.0, round((float)($review_category['prev_used_rest'] ?? 0), 1));
+								$__tr_used['sick']     = max(0.0, round((float)($review_category['prev_used_sick'] ?? 0), 1));
+								$__tr_used['personal'] = max(0.0, round((float)($review_category['prev_used_personal'] ?? 0), 1));
+							} elseif ($applicant_uid > 0 && !empty($review_yearla) && is_file(dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php')) {
+								require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+								if (isset($db) && is_object($db) && method_exists($db, 'connectdb')) {
+									$__was_closed = empty($db->connect_db);
+									if ($__was_closed) {
+										@$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+									}
+									$__tr_used = mo_leave_policy_get_prior_transfer_used($db, $applicant_uid, $review_yearla);
+									if ($__was_closed) {
+										@$db->closedb();
+									}
+								}
+							}
+							?>
 							<?php if ($review_mode === 'rest'):
-								$r0 = (float)($review_stats['rest'] ?? 0);
+								$r0 = round((float)($review_stats['rest'] ?? 0) + $__tr_used['rest'], 1);
 								$r1 = (float)($review_stats['rest1'] ?? 0);
 							?>
 								<tr>
-									<td style="text-align: center; font-weight: 700;">ลาพักผ่อน</td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r1)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($r0 + $r1)); ?></td>
+									<td style="text-align: left;">ลาพักผ่อน</td>
+									<td style="text-align: center;"><?= $esc($fmt_num($r0)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($r1)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($r0 + $r1)); ?></td>
 								</tr>
 							<?php else:
-								$p0 = (float)($review_stats['poi'] ?? 0);   $p1 = (float)($review_stats['poi1'] ?? 0);
-								$k0 = (float)($review_stats['kit'] ?? 0);   $k1 = (float)($review_stats['kit1'] ?? 0);
+								$p0 = round((float)($review_stats['poi'] ?? 0) + $__tr_used['sick'], 1);   $p1 = (float)($review_stats['poi1'] ?? 0);
+								$k0 = round((float)($review_stats['kit'] ?? 0) + $__tr_used['personal'], 1);   $k1 = (float)($review_stats['kit1'] ?? 0);
 								$m0 = (float)($review_stats['klod'] ?? 0);  $m1 = (float)($review_stats['klod1'] ?? 0);
 							?>
 								<tr>
-									<td style="text-align: left; font-weight: 700;">ลาป่วย</td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p0)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p1)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($p0 + $p1)); ?></td>
+									<td style="text-align: left;">ลาป่วย</td>
+									<td style="text-align: center;"><?= $esc($fmt_num($p0)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($p1)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($p0 + $p1)); ?></td>
 								</tr>
 								<tr>
-									<td style="text-align: left; font-weight: 700;">ลากิจส่วนตัว</td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k0)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k1)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($k0 + $k1)); ?></td>
+									<td style="text-align: left;">ลากิจส่วนตัว</td>
+									<td style="text-align: center;"><?= $esc($fmt_num($k0)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($k1)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($k0 + $k1)); ?></td>
 								</tr>
 								<tr>
-									<td style="text-align: left; font-weight: 700;">ลาคลอดบุตร</td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m0)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m1)); ?></td>
-									<td style="text-align: center; font-weight: 700;"><?= $esc($fmt_num($m0 + $m1)); ?></td>
+									<td style="text-align: left;">ลาคลอดบุตร</td>
+									<td style="text-align: center;"><?= $esc($fmt_num($m0)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($m1)); ?></td>
+									<td style="text-align: center;"><?= $esc($fmt_num($m0 + $m1)); ?></td>
 								</tr>
 							<?php endif; ?>
 						</tbody>
 					</table>
 
-					<?php if ($snap_checker): ?>
+					<?php if ($is_sys_checker): ?>
+						<div style="text-align: center; margin: 4mm 0;">
+							<div>ลงชื่อ ...... <strong>ตรวจสอบโดยระบบ</strong> ...... ผู้ตรวจสอบ</div>
+							<div>(ตรวจสอบโดยระบบ)</div>
+						</div>
+					<?php elseif ($snap_checker): ?>
 						<div style="text-align: center; margin: 4mm 0;">
 							<?php if (!empty($snap_checker['laysen']) && is_file('laysen/' . $snap_checker['laysen'])): ?>
 								<div><img src="laysen/<?= $esc($snap_checker['laysen']); ?>" alt="" class="tkk6-sign-img"></div>

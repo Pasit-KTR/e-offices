@@ -1,6 +1,7 @@
 <?php 
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
 require_once('includes/director_proxy.in.php');
+require_once(__DIR__ . '/holiday_helper.php');
 $__proxy = mo_proxy_resolve_actor($db);
 if ($__proxy['requested'] && !$__proxy['active']) {
 	mo_proxy_render_banner($__proxy, 'ลาป่วย');
@@ -179,12 +180,13 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 //======================================================== END ======= UPLOAD 1 ============
 //==========================================================================================
 
-//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
+//ทำการเพิ่มข้อมูลลงดาต้าเบส (ตรวจสอบโดยระบบอัตโนมัติ + คำนวณปีงบประมาณจากวันเริ่มลา)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
+		$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
 		$db->add_db(TB_TKK6,array(
-			"category"=>$__pool_cat,
-			"yearla"=>"$_POST[YEARLA]",
+			"category"=>$__route['category'],
+			"yearla"=>$__auto_yearla,
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
 			"topic"=>"$_POST[TOPIC]",
@@ -198,19 +200,23 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 			"reason"=>"$_POST[REASON]",
 			"satanti"=>"$_POST[SATANTI]",
 			"tel"=>"$_POST[TEL]",
-			"comment1"=>"3",
+			"comment1"=>$__route['comment1'],
+			"laysen2"=>$__route['laysen2'],
+			"namecom"=>$__route['namecom'],
+			"update_date"=>"".TIMESTAMP."",
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1",
 			"full_text"=>"$new1_upload"));
 		$db->closedb ();
 } else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส
-		$__pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($arr['user']) : 'LA_POOL';
+			//ทำการเพิ่มข้อมูลลงดาต้าเบส (ตรวจสอบโดยระบบอัตโนมัติ + คำนวณปีงบประมาณจากวันเริ่มลา)
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+		$__auto_yearla = mo_tkk6_fiscal_year_be($_POST['DATE1'] ?? '');
+		$__route = mo_tkk6_auto_route_after_system_check($db, $arr['user'], 'general');
 		$db->add_db(TB_TKK6,array(
-			"category"=>$__pool_cat,
-			"yearla"=>"$_POST[YEARLA]",
+			"category"=>$__route['category'],
+			"yearla"=>$__auto_yearla,
 			"address"=>"$_POST[ADDRESS]",
 			"date"=>"$_POST[DATE]",
 			"topic"=>"$_POST[TOPIC]",
@@ -224,7 +230,10 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 			"reason"=>"$_POST[REASON]",
 			"satanti"=>"$_POST[SATANTI]",
 			"tel"=>"$_POST[TEL]",
-			"comment1"=>"3",
+			"comment1"=>$__route['comment1'],
+			"laysen2"=>$__route['laysen2'],
+			"namecom"=>$__route['namecom'],
+			"update_date"=>"".TIMESTAMP."",
 			"cat"=>"$_POST[CAT]",
 			"post_date"=>"".TIMESTAMP."",
 			"enable_comment"=>"1"));
@@ -234,9 +243,10 @@ copy($_FILES["files1"]["tmp_name"], DATA_DIR."/tkk6/$new1_upload");
 		if ($__proxy['active']) {
 			mo_proxy_audit($__proxy, 'proxy_leave_add', 'ขออนุญาตลาป่วย (' . (string)($_POST['DATE1'] ?? '') . ' - ' . (string)($_POST['DATE2'] ?? '') . ')');
 		}
+		$__done_lbl = htmlspecialchars((string)($__route['target_label'] ?? 'ผู้บังคับบัญชา'), ENT_QUOTES, 'UTF-8');
 		$ProcessOutput .= "<BR><BR>";
 		$ProcessOutput .= "<CENTER><IMG SRC=\"images/icon/login-welcome.gif\" BORDER=\"0\"></A><BR><BR>";
-		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาป่วยในนาม ผอ.เขต เรียบร้อยแล้ว' : 'ได้ทำการบันทึกและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว') . "</B></FONT><BR><BR>";
+		$ProcessOutput .= "<FONT COLOR=\"#336600\"><B>" . ($__proxy['active'] ? 'ได้ทำการบันทึกลาป่วยในนาม ผอ.เขต เรียบร้อยแล้ว' : ('ได้ทำการบันทึก ตรวจสอบโดยระบบ (ปีงบประมาณ ' . htmlspecialchars($__auto_yearla, ENT_QUOTES, 'UTF-8') . ') และเสนอ ' . $__done_lbl . ' เรียบร้อยแล้ว')) . "</B></FONT><BR><BR>";
 	$ProcessOutput .= "<meta http-equiv=\"refresh\" content=\"1 ;url=" . ($__proxy['active'] ? '?name=tkk6&file=from&op=tkk6_add&for_director=1' : ('?name=tkk6&file=sentline&op=tkk6_read&category=' . $arr['user']['id'])) . "\">";
 		$ProcessOutput .= "</CENTER>";
 		$ProcessOutput .= "<BR><BR>";
@@ -275,7 +285,7 @@ else if($_GET['op'] == "tkk6_add"){
 <FORM NAME="myform" METHOD=POST ACTION="?name=tkk6&file=addsick&op=tkk6_add&action=add<?=$__proxy['qs_amp'];?>" enctype="multipart/form-data" id="myform" onSubmit="return checkregis()">
 <?php if ($__proxy['active']) { ?><input type="hidden" name="for_director" value="1"><?php } ?>
 <tr><td width="100%" align="center"><font size="3" color="#FF0000"><B>บันทึกลาป่วยของ<?=$arr['user']['category_name'];?></B></font>
-<BR>	<INPUT TYPE="hidden" NAME="YEARLA" VALUE="<?=$arr['yearla']['name'];?>">
+<BR>	<INPUT TYPE="hidden" NAME="YEARLA" VALUE="<?=mo_tkk6_fiscal_year_be();?>">
 <table width="1000" height="300">
   <tr> 
     <td width="330" height="22" align="right" valign="top"><strong>เขียนที่ :</strong></td>

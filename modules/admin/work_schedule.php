@@ -64,6 +64,11 @@ mo_ui_page_header(
 				📅 2. จัดการวันหยุดราชการ
 			</a>
 		</li>
+		<li class="nav-item">
+			<a class="nav-link bg-white border text-dark fw-semibold" href="index.php?name=admin&amp;file=leave_policy">
+				🏖️ 3. ตั้งค่าเกณฑ์วันลาพักผ่อน
+			</a>
+		</li>
 	</ul>
 
 <?php
@@ -102,7 +107,7 @@ mo_ui_alert($mo_err, 'danger');
 	</div>
 
 	<!-- เมนูย่อย 2: จัดการวันหยุดราชการ -->
-	<div class="card shadow-sm border">
+	<div class="card shadow-sm border mb-3">
 		<div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
 			<h6 class="fw-bold mb-0">📅 2. จัดการวันหยุดราชการ</h6>
 			<span class="badge text-bg-light border text-dark">ปี พ.ศ. <?=mo_e($cur_be_year);?>: <?=number_format($holiday_count);?> วัน</span>
@@ -113,6 +118,22 @@ mo_ui_alert($mo_err, 'danger');
 			</div>
 			<a href="index.php?name=tkk6&amp;file=holidays" class="btn btn-outline-primary fw-semibold px-4">
 				เปิดหน้าจัดการวันหยุดราชการ →
+			</a>
+		</div>
+	</div>
+
+	<!-- เมนูย่อย 3: ตั้งค่าเกณฑ์วันลาพักผ่อน -->
+	<div class="card shadow-sm border">
+		<div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+			<h6 class="fw-bold mb-0">🏖️ 3. ตั้งค่าเกณฑ์วันลาพักผ่อนและวันลาสะสม</h6>
+			<span class="badge text-bg-light border text-dark">รองรับการเปลี่ยนระเบียบ/กฎหมาย</span>
+		</div>
+		<div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+			<div class="small text-muted">
+				กำหนดสิทธิวันลาประจำปี เงื่อนไขบรรจุใหม่ และเพดานสะสมแยกตามประเภทบุคลากร (ข้าราชการ / พนักงานราชการ / ลูกจ้างประจำ / ลูกจ้างชั่วคราว / จ้างเหมาบริการ)
+			</div>
+			<a href="index.php?name=admin&amp;file=leave_policy" class="btn btn-outline-primary fw-semibold px-4">
+				เปิดหน้าตั้งค่าเกณฑ์วันลาพักผ่อน →
 			</a>
 		</div>
 	</div>

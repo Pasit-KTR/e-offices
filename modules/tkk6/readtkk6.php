@@ -90,13 +90,15 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	width: 100%;
 	border-collapse: collapse;
 	margin-bottom: 4mm;
-	font-size: 15pt !important;
-	line-height: 1.15 !important;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 }
 .tkk6-stats-table th,
 .tkk6-stats-table td {
 	border: 1px solid #000000;
-	padding: 3px 6px;
+	padding: 4px 6px;
+	font-size: 16pt !important;
+	line-height: 1.25 !important;
 	color: #000000;
 	vertical-align: middle;
 }
@@ -104,6 +106,9 @@ $__pm = function_exists('mo_print_margins') ? mo_print_margins() : array('top'=>
 	font-weight: 700 !important;
 	text-align: center;
 	background: #f8f9fa;
+}
+.tkk6-stats-table td {
+	font-weight: 400 !important;
 }
 .tkk6-cols-table {
 	width: 100%;
@@ -251,7 +256,10 @@ $applicant_id = intval($arr['tkk6']['cat'] ?? 0);
 $res_applicant = $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $applicant_id . "' ");
 $applicant_user = $res_applicant ? $db->fetch($res_applicant) : false;
 
-$yearla_val = trim((string)($arr['yearla']['name'] ?? ($arr['tkk6']['yearla'] ?? '')));
+$yearla_val = trim((string)($arr['tkk6']['yearla'] ?? ''));
+if ($yearla_val === '') {
+	$yearla_val = trim((string)($arr['yearla']['name'] ?? ''));
+}
 $res['category'] = $db->select_query(
 	"SELECT * FROM " . TB_TKK6_CAT . " WHERE cat='" . $applicant_id . "' AND yearla='" . mysql_real_escape_string($yearla_val) . "' "
 );
@@ -266,6 +274,11 @@ $sql7 = "SELECT SUM(numpoi) AS tt7 FROM web_tkk6 WHERE cat='" . $uid_sql . "' AN
 $dbquery7 = mysql_query($sql7);
 $result7 = $dbquery7 ? mysql_fetch_array($dbquery7) : false;
 $rest = (float)($result7['tt7'] ?? 0);
+if (is_file(dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php')) {
+	require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+	$__tr_used_rest = mo_leave_policy_get_prior_transfer_used($db, $uid_sql, $yearla_val);
+	$rest = round($rest + (float)($__tr_used_rest['rest'] ?? 0), 1);
+}
 
 $sql8 = "SELECT numpoi AS tt8 FROM web_tkk6 WHERE cat='" . $uid_sql . "' AND yearla='" . $yl_esc . "' AND la='" . $la_esc . "' AND id='" . $doc_id . "' ";
 $dbquery8 = mysql_query($sql8);
@@ -273,7 +286,9 @@ $result8 = $dbquery8 ? mysql_fetch_array($dbquery8) : false;
 $rest1 = (float)($result8['tt8'] ?? 0);
 
 // ผู้ตรวจสอบ (laysen2)
-$checker_id = intval($arr['tkk6']['laysen2'] ?? 0);
+$checker_raw = trim((string)($arr['tkk6']['laysen2'] ?? ''));
+$is_sys_checker = (strtoupper($checker_raw) === 'SYSTEM');
+$checker_id = $is_sys_checker ? 0 : intval($checker_raw);
 $res_checker = $checker_id > 0 ? $db->select_query("SELECT * FROM " . TB_user . " WHERE id='" . $checker_id . "' ") : false;
 $checker_user = $res_checker ? $db->fetch($res_checker) : false;
 
@@ -430,29 +445,34 @@ $date_to   = !empty($arr['tkk6']['date2']) ? thainumDigit((string)thai_date_full
 									</thead>
 									<tbody>
 										<tr>
-											<td style="text-align: left; font-weight: 700;">ลาพักผ่อน</td>
-											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest, 1))); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest1, 1))); ?></td>
-											<td style="text-align: center; font-weight: 700;"><?= $esc(thainumDigit((string)round($rest + $rest1, 1))); ?></td>
+											<td style="text-align: left;">ลาพักผ่อน</td>
+											<td style="text-align: center;"><?= $esc(thainumDigit((string)round($rest, 1))); ?></td>
+											<td style="text-align: center;"><?= $esc(thainumDigit((string)round($rest1, 1))); ?></td>
+											<td style="text-align: center;"><?= $esc(thainumDigit((string)round($rest + $rest1, 1))); ?></td>
 										</tr>
 									</tbody>
 								</table>
 							</div>
 
 							<div class="tkk6-no-break" style="text-align: center; margin: 4mm 0;">
-								<?php
-								$__chk_info = ($checker_id > 0 && function_exists('mo_doc_actor_info'))
-									? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $checker_user)
-									: array('name' => ($checker_user['category_name'] ?? ''), 'posit' => ($checker_user['posit'] ?? ''), 'laysen' => ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg') ? ($checker_id . '.jpg') : ''));
-								?>
-								<?php if (!empty($__chk_info['laysen']) && is_file('laysen/' . $__chk_info['laysen'])): ?>
-									<div><img src="laysen/<?= $esc($__chk_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
-								<?php endif; ?>
-								<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
-								<?php if ($checker_id > 0 || $checker_user): ?>
-									<?php if (!empty($__chk_info['name'])): ?><div>(<?= $esc($__chk_info['name']); ?>)</div><?php endif; ?>
-									<?php if (!empty($__chk_info['posit'])): ?>
-										<div><?= $esc($__chk_info['posit']); ?></div>
+								<?php if ($is_sys_checker): ?>
+									<div>ลงชื่อ ...... <strong>ตรวจสอบโดยระบบ</strong> ...... ผู้ตรวจสอบ</div>
+									<div>(ตรวจสอบโดยระบบ)</div>
+								<?php else: ?>
+									<?php
+									$__chk_info = ($checker_id > 0 && function_exists('mo_doc_actor_info'))
+										? mo_doc_actor_info('web_tkk6', $doc_id, 'checker', $checker_user)
+										: array('name' => ($checker_user['category_name'] ?? ''), 'posit' => ($checker_user['posit'] ?? ''), 'laysen' => ($checker_id > 0 && is_file('laysen/' . $checker_id . '.jpg') ? ($checker_id . '.jpg') : ''));
+									?>
+									<?php if (!empty($__chk_info['laysen']) && is_file('laysen/' . $__chk_info['laysen'])): ?>
+										<div><img src="laysen/<?= $esc($__chk_info['laysen']); ?>" alt="" class="tkk6-sign-img"></div>
+									<?php endif; ?>
+									<div>ลงชื่อ ................................. ผู้ตรวจสอบ</div>
+									<?php if ($checker_id > 0 || $checker_user): ?>
+										<?php if (!empty($__chk_info['name'])): ?><div>(<?= $esc($__chk_info['name']); ?>)</div><?php endif; ?>
+										<?php if (!empty($__chk_info['posit'])): ?>
+											<div><?= $esc($__chk_info['posit']); ?></div>
+										<?php endif; ?>
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>

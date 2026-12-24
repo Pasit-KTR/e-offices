@@ -83,6 +83,19 @@ if (!function_exists('mo_year_db_is_initialized')) {
 	}
 }
 
+if (!function_exists('mo_rollover_fiscal_start_date')) {
+	/**
+	 * Return the start date (YYYY-MM-DD) of the Thai fiscal year for a given BE year.
+	 * Example: BE 2570 (CE 2027) -> '2026-10-01' (covers Q1 Oct-Dec 2569 + year-end rollover Dec 31 + all of 2570).
+	 */
+	function mo_rollover_fiscal_start_date($dst_yr) {
+		$be = intval($dst_yr);
+		if ($be < 2500) return '';
+		$ce_prev = $be - 543 - 1;
+		return sprintf('%04d-10-01', $ce_prev);
+	}
+}
+
 if (!function_exists('mo_clone_year_database')) {
 	/**
 	 * Clone database schema + master data (and fiscal-year leave data) from $src_yr into $dst_yr.
@@ -183,7 +196,14 @@ if (!function_exists('mo_clone_year_database')) {
 				if (empty($cols)) continue;
 				$col_sql = implode(',', $cols);
 
-				$q_rows = @mysqli_query($src, "SELECT * FROM `{$tbl}`", MYSQLI_USE_RESULT);
+				$sel_where = '';
+				if ($tbl === 'web_holidays') {
+					$fstart = mo_rollover_fiscal_start_date($dst_yr);
+					if ($fstart !== '') {
+						$sel_where = " WHERE `holiday_date` >= '" . mysqli_real_escape_string($src, $fstart) . "'";
+					}
+				}
+				$q_rows = @mysqli_query($src, "SELECT * FROM `{$tbl}`{$sel_where}", MYSQLI_USE_RESULT);
 				if ($q_rows) {
 					$batch = array();
 					$batch_count = 0;
@@ -257,7 +277,7 @@ if (!function_exists('mo_clone_year_database')) {
 		@mysqli_close($dst);
 
 		if (function_exists('mo_rollover_sync_holidays')) {
-			@mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false);
+			@mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false, mo_rollover_fiscal_start_date($dst_yr));
 		}
 
 		if (!empty($errors)) {
@@ -282,8 +302,9 @@ if (!function_exists('mo_rollover_sync_holidays')) {
 	/**
 	 * Sync web_holidays rows from $src_ycfg into $dst_ycfg.
 	 * When $overwrite is false (default), preserves holidays already edited directly in $dst_ycfg.
+	 * When $min_date (YYYY-MM-DD) is provided, only copies holidays on or after $min_date (e.g. fiscal year start).
 	 */
-	function mo_rollover_sync_holidays($src_ycfg, $dst_ycfg, $overwrite = false) {
+	function mo_rollover_sync_holidays($src_ycfg, $dst_ycfg, $overwrite = false, $min_date = '') {
 		$src_res = mo_rollover_connect($src_ycfg);
 		if (empty($src_res['ok'])) return 0;
 		$dst_res = mo_rollover_connect($dst_ycfg);
@@ -298,7 +319,12 @@ if (!function_exists('mo_rollover_sync_holidays')) {
 		$qs = @mysqli_query($src, "SHOW TABLES LIKE 'web_holidays'");
 		$qd = @mysqli_query($dst, "SHOW TABLES LIKE 'web_holidays'");
 		if ($qs && @mysqli_num_rows($qs) > 0 && $qd && @mysqli_num_rows($qd) > 0) {
-			$qr = @mysqli_query($src, "SELECT holiday_date, title, yearla, created_by, created_at FROM `web_holidays` ORDER BY holiday_date ASC");
+			$where_sql = '';
+			$min_date = trim((string)$min_date);
+			if ($min_date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $min_date)) {
+				$where_sql = " WHERE `holiday_date` >= '" . mysqli_real_escape_string($src, $min_date) . "'";
+			}
+			$qr = @mysqli_query($src, "SELECT holiday_date, title, yearla, created_by, created_at FROM `web_holidays`{$where_sql} ORDER BY holiday_date ASC");
 			while ($qr && ($row = @mysqli_fetch_assoc($qr))) {
 				$hd = trim((string)($row['holiday_date'] ?? ''));
 				if ($hd === '') continue;
@@ -459,8 +485,8 @@ if (!function_exists('mo_rollover_sync_master_and_leave')) {
 		@mysqli_close($src);
 		@mysqli_close($dst);
 
-		// เติมวันหยุดที่ยังขาดจากปีเก่าโดยไม่ทับวันหยุดที่กำหนดไว้ใน DB ปีใหม่
-		mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false);
+		// เติมวันหยุดตั้งแต่ต้นปีงบประมาณเป็นต้นไปจากปีเก่าโดยไม่ทับวันหยุดที่กำหนดไว้ใน DB ปีใหม่
+		mo_rollover_sync_holidays($years[$src_yr], $years[$dst_yr], false, mo_rollover_fiscal_start_date($dst_yr));
 
 		return array('ok' => true, 'tables' => $synced_tables, 'rows' => $synced_rows);
 	}

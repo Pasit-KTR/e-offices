@@ -1,162 +1,136 @@
-
-<SCRIPT LANGUAGE='JAVASCRIPT' TYPE='TEXT/JAVASCRIPT'>
- <!--
-var win=null;
-function NewWindow(mypage,myname,w,h,pos,infocus){
-if(pos=="random"){myleft=(screen.width)?Math.floor(Math.random()*(screen.width-w)):100;mytop=(screen.height)?Math.floor(Math.random()*((screen.height-h)-75)):100;}
-if(pos=="center"){myleft=(screen.width)?(screen.width-w)/2:100;mytop=(screen.height)?(screen.height-h)/2:100;}
-else if((pos!='center' && pos!="random") || pos==null){myleft=0;mytop=20}
-settings="width=" + w + ",height=" + h + ",top=" + mytop + ",left=" + myleft + ",scrollbars=yes,location=no,directories=no,status=no,menubar=no,toolbar=no,resizable=no";win=window.open(mypage,myname,settings);
-win.focus();}
-// -->
-</script>
-<?php 
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-?>
-
-	<TABLE cellSpacing=0 cellPadding=0 width=100% height=345 border=0>
-      <TBODY>
-        <TR>
-
-          <TD vAlign=top>
-
-		  <?php 
-if($_GET['op'] == "tkknola_read"){
-	//////////////////////////////////////////// กรณีแก้ไข Form
-	if(CheckLevelUser($_SESSION['user_user'], $_GET['op'])){
-{
-
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-
-
-	//ดึงค่า
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['yearla'] = $db->select_query("SELECT * FROM ".TB_YEARLA_CAT." ORDER BY id ");
-		$arr['yearla'] = $db->fetch($res['yearla']);		
-
-?>
-		
-				<TABLE width="100%" align=center cellSpacing=0 cellPadding=0 border=0 >
-
- <table width="100%" cellspacing="2" cellpadding="1" >
-  <tr bgcolor="#336633" height=25>
-   <td width="20"  align=center ><font color="#FFFFFF"><B>ประเภท</B></font></td>
-   <td  align=center width="250"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
-   <td width="250"  align=center ><font color="#FFFFFF"><B>ผู้ส่งเรื่อง</B></font></td>
-   <td width="250" align=center ><font color="#FFFFFF"><B>ผู้ผ่านเรื่อง</B></font></td>
-   <td width="150" align=center ><font color="#FFFFFF"><B>สถานะ</B></font></td>
-   <td width="80" align=center ><font color="#FFFFFF"><B>ยกเลิก</B></font></td>
-  </tr>   
-<?php 
-//แสดงข่าวสาร/ประชาสัมพันธ์ 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$limit = 10 ;
-$SUMPAGE = $db->num_rows(TB_TKKNOLA,"id","$SQLwhere");
-$page=$_GET['page'];
-if (empty($page)){
-	$page=1;
+<?php
+$is_admin = !empty($_SESSION['admin_user']);
+if ($is_admin) {
+	CheckAdmin($_SESSION['admin_user'], $_SESSION['admin_pwd'] ?? '');
+} else {
+	CheckUser($_SESSION['user_user'] ?? '', $_SESSION['user_pwd'] ?? '');
 }
-$rt = $SUMPAGE%$limit ;
-$totalpage = ($rt!=0) ? floor($SUMPAGE/$limit)+1 : floor($SUMPAGE/$limit); 
-$goto = ($page-1)*$limit ;
 
-$res['tkknola'] = $db->select_query("SELECT * FROM ".TB_TKKNOLA." WHERE yearla='".$arr['yearla']['name']."' ORDER BY id DESC LIMIT $goto, $limit ");
-$count=0;
-while($arr['tkknola'] = $db->fetch($res['tkknola'])){
-	if ($count==0) { echo "<TR>"; }
+$op = trim((string)($_GET['op'] ?? 'tkknola_read'));
+if ($op === '' || $op === 'tkknola_read') {
+	if ($is_admin || CheckLevelUser($_SESSION['user_user'] ?? '', 'tkknola_read')) {
+		$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+
+		$yearla_name = '';
+		$res_yl = $db->select_query("SELECT name FROM " . TB_YEARLA_CAT . " ORDER BY id DESC LIMIT 1");
+		if ($res_yl && ($yl = $db->fetch($res_yl))) {
+			$yearla_name = trim((string)($yl['name'] ?? ''));
+		}
+		if ($yearla_name === '' && !empty($arr['year']['name'])) {
+			$yearla_name = trim((string)$arr['year']['name']);
+		}
+		$yl_esc = mysql_real_escape_string($yearla_name);
+
+		$where_sql = ($yearla_name !== '') ? "yearla='{$yl_esc}'" : '1=1';
+		$limit = 15;
+		$SUMPAGE = intval($db->num_rows(TB_TKKNOLA, 'id', $where_sql));
+		$page = max(1, intval($_GET['page'] ?? 1));
+		$totalpage = $SUMPAGE > 0 ? (int)ceil($SUMPAGE / $limit) : 1;
+		if ($page > $totalpage) $page = $totalpage;
+		$goto = ($page - 1) * $limit;
+
+		$rows = array();
+		$owner_ids = array();
+		$res_n = $db->select_query("SELECT * FROM " . TB_TKKNOLA . " WHERE {$where_sql} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+		while ($res_n && ($r = $db->fetch($res_n))) {
+			$rows[] = $r;
+			$oid = intval($r['cat'] ?? 0);
+			if ($oid > 0) $owner_ids[$oid] = $oid;
+		}
+
+		$owners_map = array();
+		if (!empty($owner_ids)) {
+			$in_ids = implode(',', array_values($owner_ids));
+			$res_o = $db->select_query("SELECT id, school, status, level FROM " . TB_user . " WHERE id IN ({$in_ids})");
+			while ($res_o && ($orow = $db->fetch($res_o))) {
+				$owners_map[intval($orow['id'])] = $orow;
+			}
+		}
+		$db->closedb();
 ?>
-			<tr bgcolor="#E6FEDE">
-     <td align="center" >
-      <IMG SRC="myoffice/100.png">
-     </td> 
-     <td ><A HREF="javascript:NewWindow('popup2.php?name=tkknola&file=readtkknola_1&id=<?php echo $arr['tkknola']['id'];?>','acepopup','1024','720','center','front');"><?php echo $arr['tkknola']['topic'];?></A> 
-	 </td>
-     <td > <CENTER><?php  echo $arr['tkknola']['name'];?><br><?php echo ThaiTimeConvert($arr['tkknola']['post_date'],'','');?></CENTER></td>
-	 <td align="center"  >
- <?=$arr['tkknola']['namecom'];?><br>
-	<?php 
-					 if($arr['tkknola']['update_date']){ 	  
+<div class="container-xl py-3 px-2 px-md-3">
+<?php
+		mo_ui_page_header(
+			'ทะเบียนขอยกเลิกวันลา',
+			'รายการขอยกเลิกวันลา ปีงบประมาณ ' . $yearla_name
+		);
+
+		mo_ui_card_start('รายการขอยกเลิกวันลา (' . number_format($SUMPAGE) . ' รายการ)');
+		if (empty($rows)) {
+			mo_ui_empty('ไม่พบรายการขอยกเลิกวันลาในปีงบประมาณ ' . $yearla_name);
+		} else {
+			mo_ui_table_start(array(
+				array('label' => 'ที่', 'class' => 'text-center', 'width' => '52'),
+				'เรื่อง',
+				'ผู้ส่งเรื่อง',
+				'ผู้ผ่านเรื่อง',
+				array('label' => 'สถานะ', 'class' => 'text-center', 'width' => '130'),
+				array('label' => 'จัดการ', 'class' => 'text-center', 'width' => '110'),
+			), 'table table-hover table-striped table-bordered align-middle mb-0 small');
+
+			$no = $goto + 1;
+			$has_user_session = !empty($_SESSION['user_user']) || $is_admin;
+			foreach ($rows as $r) {
+				$rid = intval($r['id'] ?? 0);
+				$oid = intval($r['cat'] ?? 0);
+				$owner_row = ($oid > 0 && isset($owners_map[$oid])) ? $owners_map[$oid] : array();
+				$is_sch_dir = function_exists('mo_is_school_director_user')
+					? mo_is_school_director_user($owner_row)
+					: (intval($owner_row['status'] ?? 0) === 4 || intval($owner_row['level'] ?? 0) === 3);
+				$sch_name = $is_sch_dir ? trim((string)($owner_row['school'] ?? '')) : '';
+
+				$popup_url = "popup2.php?name=tkknola&file=readtkknola_1&id={$rid}";
+				$post_time = !empty($r['post_date']) ? trim((string)ThaiTimeConvert($r['post_date'], '', '')) : '';
+				$upd_time = !empty($r['update_date']) ? trim((string)ThaiTimeConvert($r['update_date'], '', '')) : '-';
+				$c1 = trim((string)($r['comment1'] ?? ''));
+				$is_archived = ($c1 === 'จัดเก็บ' || (string)($r['category'] ?? '') === '2');
+
+				$st_cls = 'text-bg-secondary';
+				if ($c1 === 'จัดเก็บ' || $c1 === 'อนุญาต') $st_cls = 'text-bg-success';
+				elseif ($c1 === 'ไม่อนุญาต') $st_cls = 'text-bg-danger';
+				elseif ($c1 === 'ส่งคืน') $st_cls = 'text-bg-warning text-dark';
+				elseif ($c1 !== '') $st_cls = 'text-bg-info text-dark';
+
+				$del_href = '?name=tkknola&file=index2&op=tkknola_del&id=' . $rid . '&prefix=' . urlencode((string)($r['post_date'] ?? ''));
 ?>
-  <?php echo ThaiTimeConvert($arr['tkknola']['update_date'],'','');?>
-		  <?php  } else {
-		 echo "-";
-	 }?>
-	 </td>
-<td align="center"  ><?=$arr['tkknola']['comment1'];?></td>
-
-	 <td align=center >
-
-<?php 
-					 if($arr['tkknola']['comment1']!='จัดเก็บ'){ 	  
+		<tr>
+			<td class="text-center text-muted fw-semibold"><?=$no++;?></td>
+			<td>
+				<a href="javascript:NewWindow('<?=mo_e($popup_url);?>','acepopup','1024','720','center','front');" class="fw-semibold text-decoration-none"><?=mo_e($r['topic'] ?? 'ขอยกเลิกวันลา');?></a>
+			</td>
+			<td>
+				<div class="fw-semibold text-dark"><?=mo_e($r['name'] ?? '-');?></div>
+				<?php if ($sch_name !== ''): ?><div class="text-primary" style="font-size:11.5px;">🏫 <?=mo_e($sch_name);?></div><?php endif; ?>
+				<?php if ($post_time !== ''): ?><div class="text-muted" style="font-size:11px;"><?=mo_e($post_time);?></div><?php endif; ?>
+			</td>
+			<td>
+				<div class="text-dark"><?=mo_e(($r['namecom'] ?? '') !== '' ? $r['namecom'] : '-');?></div>
+				<div class="text-muted" style="font-size:11px;"><?=mo_e($upd_time);?></div>
+			</td>
+			<td class="text-center">
+				<span class="badge rounded-pill <?=$st_cls;?>"><?=mo_e($c1 !== '' ? $c1 : 'รอดำเนินการ');?></span>
+			</td>
+			<td class="text-center text-nowrap">
+				<?php if ($is_archived): ?>
+					<span class="badge rounded-pill text-bg-success">✓ เสร็จสิ้น</span>
+				<?php elseif ($has_user_session && $c1 !== 'จัดเก็บ'): ?>
+					<a href="<?=mo_e($del_href);?>" onclick="return confirm('คุณมั่นใจในการลบหัวข้อนี้ ?');" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold">🗑️ ลบ</a>
+				<?php else: ?>
+					<span class="text-muted">-</span>
+				<?php endif; ?>
+			</td>
+		</tr>
+<?php
+			}
+			mo_ui_table_end();
+			mo_ui_pagination($page, $totalpage, '?name=tkknola&file=tabainnola&op=tkknola_read');
+		}
+		mo_ui_card_end();
 ?>
-<?php 
-
-if($_SESSION['user_user']){
-	//Admin Login Show Icon
-?>
-				  <a href="javascript:Confirm('?name=tkknola&file=index2&op=tkknola_del&id=<?php  echo $arr['tkknola']['id'];?>&prefix=<?php  echo $arr['tkknola']['post_date'];?>','คุณมั่นใจในการลบหัวข้อนี้ ?');"><IMG SRC="images/delete.gif" border="0" alt="ลบ" ></a>
-<?php 
-}
-?>
-		  <?php  } else {
-		 echo "";
-	 }?>
- <?php 
-					 if($arr['tkknola']['category']==2){ 	  
-?>
-<IMG SRC="images/tick.png">
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 </td>
-	 
-	 </TR>
-	<?php 
-$count++;
-if (($count%1) == 0) { echo ""; $count=0; }
-}
-$db->closedb ();
-//จบการแสดงข่าวสาร
-?> 				
-			<!-- End tkk3 -->
-
-				</table>
-
- </form>		</TR></TD></TABLE>
-				<BR>
-				<table border="0" cellpadding="0" cellspacing="1" width="100%" align=center>
-					<tr>
-						<td>
-				<?php 
-				SplitPage($page,$totalpage,"?name=tkknola&file=indexsent&op=tkknola_read&category=".$_GET['category']."");
-				echo $ShowPages ;
-
-				?> 
-			
-					
-			<!-- End tkk3 -->
-<?php 
+</div>
+<?php
+	} else {
+		echo $PermissionFalse;
 	}
-?>	
-
-<?php 
-	}else{
-		//กรณีไม่ผ่าน
-		$ProcessOutput = $PermissionFalse ;
-	}
-	echo $ProcessOutput ;
 }
 ?>
-
-						<BR><BR>
-					</TD>
-				</TR>
-			</TABLE>
-			<BR><BR>
-			<!-- Admin -->
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>

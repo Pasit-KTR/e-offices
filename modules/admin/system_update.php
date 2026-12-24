@@ -31,6 +31,7 @@ function mo_upd_is_protected($rel) {
 		'includes/captcha_status.txt',
 		'includes/saraban_status.txt',
 		'includes/time_config.json',
+		'includes/leave_policy_config.json',
 		'includes/custom_fonts.json',
 		'includes/tkk1_format_config.json',
 		'includes/system_images.json',

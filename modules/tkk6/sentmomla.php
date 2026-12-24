@@ -1,5 +1,6 @@
 <?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+require_once __DIR__ . '/holiday_helper.php';
 
 $op     = trim((string)($_GET['op'] ?? ''));
 $action = trim((string)($_GET['action'] ?? ''));
@@ -15,19 +16,33 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 	$post_c1   = trim((string)($_POST['COMMENT1'] ?? ''));
 	$is_accept = ($post_c1 === '4' || $post_c1 === '2');
 	$reason    = $is_accept ? (string)intval($arr_u['id'] ?? 0) : '';
-	$pool_cat  = 'LA_POOL';
+	$next_cat  = trim((string)($_POST['CATEGORY'] ?? ''));
+	$next_c1   = 'A';
+	$route_lbl = '';
+	$update_fields = array(
+		"reason"         => $reason,
+		"namecom"        => htmlspecialchars((string)($arr_u['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'),
+		"update_date"    => "" . TIMESTAMP . "",
+		"enable_comment" => "1"
+	);
+
 	if ($is_accept && $doc_id > 0) {
-		$old_row = $db->fetch($db->select_query("SELECT cat FROM " . TB_TKK6 . " WHERE id='{$doc_id}' LIMIT 1")) ?: array();
+		$old_row = $db->fetch($db->select_query("SELECT cat, date1, yearla FROM " . TB_TKK6 . " WHERE id='{$doc_id}' LIMIT 1")) ?: array();
 		$owner_id = intval($old_row['cat'] ?? 0);
-		if ($owner_id > 0) {
-			$owner_u = $db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array();
-			if (function_exists('mo_tkk6_pool_for_user')) {
-				$pool_cat = mo_tkk6_pool_for_user($owner_u);
-			}
-		}
+		$owner_u = $owner_id > 0
+			? ($db->fetch($db->select_query("SELECT * FROM " . TB_user . " WHERE id='{$owner_id}' LIMIT 1")) ?: array())
+			: array();
+		$route = mo_tkk6_auto_route_after_system_check($db, $owner_u, 'rest');
+		$next_cat  = $route['category'];
+		$next_c1   = $route['comment1'];
+		$route_lbl = (string)$route['target_label'];
+		$auto_yr   = !empty($old_row['date1'])
+			? mo_tkk6_fiscal_year_be((string)$old_row['date1'])
+			: (!empty($old_row['yearla']) ? trim((string)$old_row['yearla']) : mo_tkk6_fiscal_year_be());
+		$update_fields['yearla']  = $auto_yr;
+		$update_fields['laysen2'] = $route['laysen2'];
+		$update_fields['namecom'] = $route['namecom'];
 	}
-	$next_cat  = $is_accept ? $pool_cat : trim((string)($_POST['CATEGORY'] ?? ''));
-	$next_c1   = $is_accept ? '4' : 'A';
 
 	if ($doc_id <= 0 || $next_cat === '' || $post_c1 === '') {
 		$db->closedb();
@@ -35,19 +50,14 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 		exit();
 	}
 
-	$db->update_db(TB_TKK6, array(
-		"category"       => $next_cat,
-		"comment1"       => htmlspecialchars($next_c1, ENT_QUOTES, 'UTF-8'),
-		"reason"         => $reason,
-		"namecom"        => htmlspecialchars((string)($arr_u['category_name'] ?? ''), ENT_QUOTES, 'UTF-8'),
-		"update_date"    => "" . TIMESTAMP . "",
-		"enable_comment" => "1"
-	), " id='{$doc_id}' ");
+	$update_fields['category'] = $next_cat;
+	$update_fields['comment1'] = htmlspecialchars($next_c1, ENT_QUOTES, 'UTF-8');
+	$db->update_db(TB_TKK6, $update_fields, " id='{$doc_id}' ");
 	$db->closedb();
 
 	$next_url = '?name=tkk6&op=tkk6_read&category=' . intval($arr_u['id'] ?? 0);
 	$done_msg = $is_accept
-		? 'รับปฏิบัติงานแทนและนำส่งเจ้าหน้าที่วันลาเรียบร้อยแล้ว'
+		? ('รับปฏิบัติงานแทนเรียบร้อยแล้ว — ตรวจสอบโดยระบบและเสนอ ' . ($route_lbl !== '' ? $route_lbl : 'ผู้บังคับบัญชา') . ' อัตโนมัติ')
 		: 'ส่งกลับเจ้าของเรื่องเรียบร้อยแล้ว';
 	if (function_exists('mo_ui_result_card')) {
 		mo_ui_result_card($done_msg, $next_url, 'success', 1);
@@ -126,7 +136,7 @@ if ($op === 'tkk6_edit' && $action === 'edit') {
 					<div class="tkk6-pick-group" style="flex-direction:column;gap:10px;">
 						<label class="tkk6-pick-item">
 							<input type="radio" name="COMMENT1" id="rdo1" value="4">
-							<span class="text-success">รับปฏิบัติงานแทน (ส่งต่อเจ้าหน้าที่วันลา)</span>
+							<span class="text-success">รับปฏิบัติงานแทน (ตรวจสอบโดยระบบและเสนอผู้บังคับบัญชาอัตโนมัติ)</span>
 						</label>
 						<label class="tkk6-pick-item">
 							<input type="radio" name="COMMENT1" id="rdo2" value="A">

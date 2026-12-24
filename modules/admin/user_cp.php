@@ -386,12 +386,19 @@ else if($_GET['op'] == "user_add" AND $_GET['action'] == "add"){
 			$ProcessOutput .= "<BR><BR>";
 		}else{
 			//ทำการเพิ่มข้อมูลลงดาต้าเบส
+			require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
 			$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
+			mo_leave_policy_ensure_schema($db);
+			$add_ptype = trim((string)($_POST['PERSONNEL_TYPE'] ?? ''));
+			$add_hdate = trim((string)($_POST['HIRE_DATE'] ?? ''));
+			if ($add_hdate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $add_hdate)) $add_hdate = '';
 			$db->add_db(TB_user,array(
 				"username"=>"$_POST[USERNAME]",
 				"password"=>"".md5($_POST['PASSWORD'])."",
 				"category_name"=>"$_POST[CATEGORY_NAME]",
 				"posit"=>"$_POST[POSIT]",
+				"personnel_type"=>$add_ptype,
+				"hire_date"=>$add_hdate,
 				"school"=>"$_POST[SCHOOL]",
 				"working"=>"$_POST[WORKING]",
 				"work"=>"$_POST[WORK]",
@@ -475,6 +482,24 @@ else if($_GET['op'] == "user_add"){
 												?>
 											</SELECT>
 											</td>
+                                          </tr>
+											<tr>
+                                            <td><div align="right"><b>ประเภทบุคลากร :</b></div></td>
+                                            <td>
+                                            	<?php
+                                            	require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+                                            	$__pt_opts_add = mo_leave_policy_type_options();
+                                            	?>
+                                            	<select name="PERSONNEL_TYPE" id="PERSONNEL_TYPE">
+                                            		<?php foreach ($__pt_opts_add as $__ptk => $__ptl): ?>
+                                            			<option value="<?= htmlspecialchars($__ptk, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($__ptl, ENT_QUOTES, 'UTF-8') ?></option>
+                                            		<?php endforeach; ?>
+                                            	</select>
+                                            </td>
+                                          </tr>
+                                          <tr>
+                                            <td><div align="right"><b>วันที่บรรจุ / เริ่มปฏิบัติงาน :</b></div></td>
+                                            <td><input type="date" name="HIRE_DATE" id="HIRE_DATE" /> <small>ใช้คำนวณอายุราชการและสิทธิวันลาพักผ่อนสะสม</small></td>
                                           </tr>
                                           <tr>
                                             <td><div align="right"><b>สังกัด :</b></div></td>
@@ -606,12 +631,19 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			}
 			$URLre = "?name=admin&file=user_cp#wg-" . $new_working;
 
+			$post_ptype = trim((string)($_POST['PERSONNEL_TYPE'] ?? ''));
+			$post_hdate = trim((string)($_POST['HIRE_DATE'] ?? ''));
+			if ($post_hdate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $post_hdate)) {
+				$post_hdate = '';
+			}
 			$base_update_fields = array(
-				"username"      => $post_username,
-				"password"      => $NewPass,
-				"category_name" => $post_name,
-				"posit"         => $new_posit,
-				"working"       => (string)$new_working,
+				"username"       => $post_username,
+				"password"       => $NewPass,
+				"category_name"  => $post_name,
+				"posit"          => $new_posit,
+				"personnel_type" => $post_ptype,
+				"hire_date"      => $post_hdate,
+				"working"        => (string)$new_working,
 				"work"          => $mapped['work'],
 				"school"        => (string)($_POST['SCHOOL'] ?? ''),
 				"level"         => $mapped['level'],
@@ -639,12 +671,18 @@ else if($_GET['op'] == "minepass_edit" AND $_GET['action'] == "edit"){
 			$uname_esc = mysql_real_escape_string($post_username);
 			foreach ($target_dbs as $tdb) {
 				$db->connectdb($tdb, DB_USERNAME, DB_PASSWORD);
-				// ตรวจสอบคอลัมน์ la_school / lab / worktime / room_mgr / driver_mgr อัตโนมัติ
+				// ตรวจสอบคอลัมน์ la_school / lab / worktime / room_mgr / driver_mgr / personnel_type / hire_date อัตโนมัติ
 				foreach (array('la_school', 'lab', 'worktime', 'room_mgr', 'driver_mgr') as $__rc) {
 					$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__rc}'");
 					if (!$__chk || !$db->fetch($__chk)) {
 						$__after = ($__rc === 'la_school') ? 'la' : 'car';
 						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__rc}` VARCHAR(5) NOT NULL DEFAULT '' AFTER `{$__after}`");
+					}
+				}
+				foreach (array('personnel_type' => "VARCHAR(30) NOT NULL DEFAULT '' AFTER `posit`", 'hire_date' => "VARCHAR(10) NOT NULL DEFAULT '' AFTER `personnel_type`") as $__lc => $__ldef) {
+					$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__lc}'");
+					if (!$__chk || !$db->fetch($__chk)) {
+						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__lc}` {$__ldef}");
 					}
 				}
 				$update_fields = $base_update_fields;
@@ -706,7 +744,7 @@ else if($_GET['op'] == "minepass_edit"){
 				: $db->select_query("SELECT * FROM `" . TB_user . "` WHERE id='{$edit_id}' LIMIT 1");
 			$au = $q_au ? $db->fetch($q_au) : null;
 			if ($au) {
-				foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level') as $rk) {
+				foreach (array('room_mgr', 'driver_mgr', 'saraban', 'raekha', 'la', 'la_school', 'worktime', 'rad', 'car', 'lab', 'odgroup', 'work', 'level', 'personnel_type', 'hire_date') as $rk) {
 					if (array_key_exists($rk, $au)) {
 						$u[$rk] = $au[$rk];
 					}
@@ -861,7 +899,7 @@ else if($_GET['op'] == "minepass_edit"){
 						</div>
 					</div>
 
-					<div class="row g-3 mb-4">
+					<div class="row g-3 mb-3">
 						<div class="col-12 col-md-6" id="mo-working-wrap" style="<?= ($cur_tier === 'director' || $cur_tier === 'deputy') ? 'display:none;' : '' ?>">
 							<label class="form-label fw-semibold small" for="WORKING">กลุ่มงาน</label>
 							<select name="WORKING" id="WORKING" class="form-select">
@@ -876,6 +914,38 @@ else if($_GET['op'] == "minepass_edit"){
 						<div class="col-12 col-md-6">
 							<label class="form-label fw-semibold small" for="SCHOOL">สังกัด</label>
 							<input type="text" name="SCHOOL" id="SCHOOL" class="form-control" value="<?= htmlspecialchars((string)($u['school'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+						</div>
+					</div>
+
+					<?php
+					require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+					$__pt_opts = mo_leave_policy_type_options();
+					$__cur_pt  = trim((string)($u['personnel_type'] ?? ''));
+					if ($__cur_pt === '' || !isset($__pt_opts[$__cur_pt])) $__cur_pt = 'civil_servant';
+					$__cur_hd  = trim((string)($u['hire_date'] ?? ''));
+					if ($__cur_hd === '0000-00-00') $__cur_hd = '';
+					$__svc_info = mo_leave_policy_service_duration($__cur_hd);
+					?>
+					<div class="row g-3 mb-4 p-3 rounded-3 bg-light border mx-0">
+						<div class="col-12 mt-0">
+							<div class="fw-bold text-primary small">🏖️ ข้อมูลสำหรับคำนวณสิทธิวันลาพักผ่อนและวันลาสะสม</div>
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label fw-semibold small" for="PERSONNEL_TYPE">ประเภทบุคลากร</label>
+							<select name="PERSONNEL_TYPE" id="PERSONNEL_TYPE" class="form-select">
+								<?php foreach ($__pt_opts as $__ptk => $__ptl): ?>
+									<option value="<?= htmlspecialchars($__ptk, ENT_QUOTES, 'UTF-8') ?>"<?= $__cur_pt === $__ptk ? ' selected' : '' ?>><?= htmlspecialchars($__ptl, ENT_QUOTES, 'UTF-8') ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="col-12 col-md-6">
+							<label class="form-label fw-semibold small" for="HIRE_DATE">วันที่บรรจุ / วันเริ่มปฏิบัติงาน <span class="text-muted fw-normal">(กรณีย้ายมาให้ใช้วันบรรจุเดิม)</span></label>
+							<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control" value="<?= htmlspecialchars($__cur_hd, ENT_QUOTES, 'UTF-8') ?>">
+							<?php if ($__svc_info['valid']): ?>
+								<div class="form-text text-success fw-semibold">อายุราชการ / อายุงานปัจจุบัน: <?= htmlspecialchars($__svc_info['label'], ENT_QUOTES, 'UTF-8') ?></div>
+							<?php else: ?>
+								<div class="form-text text-muted">ระบุวันบรรจุเพื่อให้ระบบคำนวณเกณฑ์ 6 เดือน / 1 ปี / 10 ปีอัตโนมัติ</div>
+							<?php endif; ?>
 						</div>
 					</div>
 

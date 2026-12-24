@@ -272,12 +272,19 @@ elseif ($op === "user_add" && $action === "add") {
 			$db->closedb();
 			echo '<div class="container py-5" style="max-width:520px;"><div class="card border-0 shadow-sm text-center p-4"><div class="alert alert-danger mb-3">ชื่อผู้ใช้ <strong>' . htmlspecialchars((string)$_POST['USERNAME'], ENT_QUOTES, 'UTF-8') . '</strong> มีในระบบแล้ว ไม่สามารถเพิ่มซ้ำได้</div><a href="javascript:history.back();" class="btn btn-outline-secondary btn-sm">กลับไปแก้ไข</a></div></div>';
 		} else {
+			require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+			mo_leave_policy_ensure_schema($db);
+			$add_ptype = trim((string)($_POST['PERSONNEL_TYPE'] ?? 'civil_servant'));
+			$add_hdate = trim((string)($_POST['HIRE_DATE'] ?? ''));
+			if ($add_hdate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $add_hdate)) $add_hdate = '';
 			$db->add_db(TB_user, array(
-				"username"      => trim((string)$_POST['USERNAME']),
-				"password"      => md5((string)($_POST['PASSWORD'] ?? '')),
-				"category_name" => trim((string)$_POST['CATEGORY_NAME']),
-				"posit"         => trim((string)$_POST['POSIT']),
-				"school"        => trim((string)($_POST['SCHOOL'] ?? '')),
+				"username"       => trim((string)$_POST['USERNAME']),
+				"password"       => md5((string)($_POST['PASSWORD'] ?? '')),
+				"category_name"  => trim((string)$_POST['CATEGORY_NAME']),
+				"posit"          => trim((string)$_POST['POSIT']),
+				"personnel_type" => $add_ptype,
+				"hire_date"      => $add_hdate,
+				"school"         => trim((string)($_POST['SCHOOL'] ?? '')),
 				"working"       => trim((string)$_POST['WORKING']),
 				"sangkad"       => trim((string)$_POST['SANGKAD']),
 				"cotton"        => trim((string)$_POST['COTTON']),
@@ -430,6 +437,22 @@ elseif ($op === "user_add") {
 									<?php endforeach; ?>
 								</select>
 							</div>
+							<?php
+							require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+							$__add_pt_opts = mo_leave_policy_type_options();
+							?>
+							<div class="col-12 col-md-6">
+								<label for="PERSONNEL_TYPE" class="form-label fw-semibold small text-secondary">ประเภทบุคลากร</label>
+								<select name="PERSONNEL_TYPE" id="PERSONNEL_TYPE" class="form-select">
+									<?php foreach ($__add_pt_opts as $__ptk => $__ptl): ?>
+										<option value="<?= htmlspecialchars($__ptk, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($__ptl, ENT_QUOTES, 'UTF-8') ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="HIRE_DATE" class="form-label fw-semibold small text-secondary">วันที่บรรจุ / เริ่มปฏิบัติงาน</label>
+								<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control">
+							</div>
 
 							<!-- อัปโหลดรูปประจำตัว & ลายเซ็น -->
 							<div class="col-12 pt-2 border-top">
@@ -483,12 +506,17 @@ elseif ($op === "minepass_edit" && $action === "edit") {
 			echo '<div class="container py-5" style="max-width:520px;"><div class="card border-0 shadow-sm text-center p-4"><div class="alert alert-danger mb-3">กรุณากรอกข้อมูลต่างๆ ให้ครบถ้วน</div><a href="javascript:history.back();" class="btn btn-outline-secondary btn-sm">กลับไปแก้ไข</a></div></div>';
 		} else {
 			$NewPass = !empty($_POST['PASSWORD']) ? md5((string)$_POST['PASSWORD']) : (string)($_POST['oldpass'] ?? '');
+			$edit_ptype = trim((string)($_POST['PERSONNEL_TYPE'] ?? 'civil_servant'));
+			$edit_hdate = trim((string)($_POST['HIRE_DATE'] ?? ''));
+			if ($edit_hdate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $edit_hdate)) $edit_hdate = '';
 			$upd_data = array(
-				"username"      => trim((string)$_POST['USERNAME']),
-				"password"      => $NewPass,
-				"category_name" => trim((string)$_POST['CATEGORY_NAME']),
-				"posit"         => trim((string)$_POST['POSIT']),
-				"school"        => trim((string)($_POST['SCHOOL'] ?? '')),
+				"username"       => trim((string)$_POST['USERNAME']),
+				"password"       => $NewPass,
+				"category_name"  => trim((string)$_POST['CATEGORY_NAME']),
+				"posit"          => trim((string)$_POST['POSIT']),
+				"personnel_type" => $edit_ptype,
+				"hire_date"      => $edit_hdate,
+				"school"         => trim((string)($_POST['SCHOOL'] ?? '')),
 				"working"       => trim((string)$_POST['WORKING']),
 				"sangkad"       => trim((string)$_POST['SANGKAD']),
 				"cotton"        => trim((string)$_POST['COTTON']),
@@ -520,10 +548,18 @@ elseif ($op === "minepass_edit" && $action === "edit") {
 			}
 
 			$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+			require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+			mo_leave_policy_ensure_schema($db);
 			$db->update_db(TB_user, $upd_data, " id='{$edit_id}' ");
 			$__auth_db = function_exists('mo_user_auth_db') ? (string)mo_user_auth_db() : '';
 			if ($__auth_db !== '' && $__auth_db !== DB_NAME) {
 				$db->connectdb($__auth_db, DB_USERNAME, DB_PASSWORD);
+				foreach (array('personnel_type' => "VARCHAR(30) NOT NULL DEFAULT '' AFTER `posit`", 'hire_date' => "VARCHAR(10) NOT NULL DEFAULT '' AFTER `personnel_type`") as $__lc => $__ldef) {
+					$__chk = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "` LIKE '{$__lc}'");
+					if (!$__chk || !$db->fetch($__chk)) {
+						@$db->select_query("ALTER TABLE `" . TB_user . "` ADD COLUMN `{$__lc}` {$__ldef}");
+					}
+				}
 				$__cols = array();
 				$__cq = $db->select_query("SHOW COLUMNS FROM `" . TB_user . "`");
 				while ($__cq && ($__cr = $db->fetch($__cq))) {
@@ -723,6 +759,30 @@ elseif ($op === "minepass_edit") {
 										<option value="<?= intval($ct['id']) ?>" <?= ((string)$ct['id'] === (string)($u['cotton'] ?? $u['work'] ?? '') ? 'selected' : '') ?>><?= htmlspecialchars((string)$ct['category_name'], ENT_QUOTES, 'UTF-8') ?></option>
 									<?php endforeach; ?>
 								</select>
+							</div>
+							<?php
+							require_once dirname(dirname(__DIR__)) . '/includes/leave_policy.in.php';
+							$__sch_pt_opts = mo_leave_policy_type_options();
+							$__sch_pt = trim((string)($u['personnel_type'] ?? ''));
+							if ($__sch_pt === '' || !isset($__sch_pt_opts[$__sch_pt])) $__sch_pt = 'civil_servant';
+							$__sch_hd = trim((string)($u['hire_date'] ?? ''));
+							if ($__sch_hd === '0000-00-00') $__sch_hd = '';
+							$__sch_svc = mo_leave_policy_service_duration($__sch_hd);
+							?>
+							<div class="col-12 col-md-6">
+								<label for="PERSONNEL_TYPE" class="form-label fw-semibold small text-secondary">ประเภทบุคลากร</label>
+								<select name="PERSONNEL_TYPE" id="PERSONNEL_TYPE" class="form-select">
+									<?php foreach ($__sch_pt_opts as $__ptk => $__ptl): ?>
+										<option value="<?= htmlspecialchars($__ptk, ENT_QUOTES, 'UTF-8') ?>" <?= $__sch_pt === $__ptk ? 'selected' : '' ?>><?= htmlspecialchars($__ptl, ENT_QUOTES, 'UTF-8') ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="HIRE_DATE" class="form-label fw-semibold small text-secondary">วันที่บรรจุ / เริ่มปฏิบัติงาน</label>
+								<input type="date" name="HIRE_DATE" id="HIRE_DATE" class="form-control" value="<?= htmlspecialchars($__sch_hd, ENT_QUOTES, 'UTF-8') ?>">
+								<?php if ($__sch_svc['valid']): ?>
+									<div class="form-text text-success fw-semibold">อายุราชการ: <?= htmlspecialchars($__sch_svc['label'], ENT_QUOTES, 'UTF-8') ?></div>
+								<?php endif; ?>
 							</div>
 						</div>
 

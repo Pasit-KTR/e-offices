@@ -277,3 +277,141 @@ if (!function_exists('mo_tkk6_delete_holiday_from_year_db')) {
 		return $deleted ? $target_yr : '';
 	}
 }
+
+if (!function_exists('mo_tkk6_fiscal_year_be')) {
+	/**
+	 * คำนวณปีงบประมาณราชการไทย (พ.ศ.) อัตโนมัติจากวันที่ (เช่น date1 ของใบลา):
+	 * - 1 ต.ค. – 31 ธ.ค. => ปี พ.ศ. + 1 (เช่น 24 ธ.ค. 2569 -> ปีงบประมาณ 2570)
+	 * - 1 ม.ค. – 30 ก.ย. => ปี พ.ศ. เดิม (เช่น 15 ม.ค. 2570 -> ปีงบประมาณ 2570)
+	 */
+	function mo_tkk6_fiscal_year_be($date_str = '') {
+		$tz_prev = @date_default_timezone_get();
+		if ($tz_prev !== 'Asia/Bangkok') {
+			@date_default_timezone_set('Asia/Bangkok');
+		}
+		try {
+			$raw = trim((string)$date_str);
+			$ts = ($raw !== '' && $raw !== '0000-00-00') ? @strtotime($raw) : false;
+			if ($ts === false) {
+				$ts = time();
+			}
+			$ce_yr = (int)date('Y', $ts);
+			$month = (int)date('n', $ts);
+			$be_yr = $ce_yr + 543;
+			if ($month >= 10) {
+				$be_yr += 1;
+			}
+			return (string)$be_yr;
+		} finally {
+			if ($tz_prev && $tz_prev !== 'Asia/Bangkok') {
+				@date_default_timezone_set($tz_prev);
+			}
+		}
+	}
+}
+
+if (!function_exists('mo_tkk6_is_system_checked')) {
+	function mo_tkk6_is_system_checked($tkk6_row_or_laysen2) {
+		$val = is_array($tkk6_row_or_laysen2)
+			? (string)($tkk6_row_or_laysen2['laysen2'] ?? '')
+			: (string)$tkk6_row_or_laysen2;
+		return strtoupper(trim($val)) === 'SYSTEM';
+	}
+}
+
+if (!function_exists('mo_tkk6_auto_route_after_system_check')) {
+	/**
+	 * เส้นทางส่งใบลาอัตโนมัติ (ตรวจสอบโดยระบบ — ข้ามขั้นตอนเจ้าหน้าที่วันลา):
+	 * - บุคลากรในกลุ่มงานที่มี ผอ.กลุ่ม -> ส่งตรง ผอ.กลุ่มงานของผู้ขอลา (comment1 = 5 หรือ 6)
+	 * - ผอ.กลุ่ม / รอง ผอ. / ผอ.โรงเรียน / กลุ่มที่ไม่มี ผอ.กลุ่ม -> ส่งตรง ผอ.สำนักงาน / รักษาการ (comment1 = 9 หรือ 10)
+	 * - กรณี ผอ.สำนักงานลาเอง (Proxy) -> ส่งให้รักษาราชการแทน หรือ รอง ผอ. (comment1 = 7 หรือ 8)
+	 * - Fallback ปลอดภัย: หากไม่พบผู้รับใดเลย ส่งเข้า Pool เจ้าหน้าที่วันลา (LA_POOL / LA_SCH)
+	 *
+	 * @param object $db
+	 * @param array  $owner_user แถวจาก web_user ของผู้ขอลา
+	 * @param string $mode 'general' (ลาป่วย/กิจ/คลอด) หรือ 'rest' (ลาพักผ่อน)
+	 * @return array{category:string, comment1:string, laysen2:string, namecom:string, target_label:string, used_fallback:bool}
+	 */
+	function mo_tkk6_auto_route_after_system_check($db, $owner_user, $mode = 'general') {
+		$is_rest   = ($mode === 'rest');
+		$c_gd      = $is_rest ? '6' : '5';
+		$c_dep     = $is_rest ? '8' : '7';
+		$c_dir     = $is_rest ? '10' : '9';
+		$c_pool    = $is_rest ? '4' : '3';
+		$tb_user   = defined('TB_user') ? TB_user : 'web_user';
+
+		$owner_id      = intval($owner_user['id'] ?? 0);
+		$owner_is_gd   = ((string)($owner_user['odgroup'] ?? '') === '4' || (string)($owner_user['work'] ?? '') === '4');
+		$owner_is_exec = in_array((string)($owner_user['work'] ?? ''), array('2', '3'), true);
+		$owner_wg      = trim((string)($owner_user['working'] ?? ''));
+		$owner_status  = (string)($owner_user['status'] ?? '');
+		$user_ord_sql  = function_exists('mo_user_order_sql') ? mo_user_order_sql('', true) : 'id ASC';
+
+		// 1) บุคลากรทั่วไปในกลุ่มงาน -> ส่งตรง ผอ.กลุ่มงานของผู้ขอลา
+		if (!$owner_is_gd && !$owner_is_exec && $owner_status === '1' && $owner_wg !== '' && $owner_wg !== '0') {
+			$wg_esc = mysql_real_escape_string($owner_wg);
+			$q_gd = $db->select_query(
+				"SELECT id, category_name FROM `{$tb_user}` "
+				. "WHERE working='{$wg_esc}' AND (odgroup='4' OR work='4') AND status='1' AND id!='{$owner_id}' "
+				. "ORDER BY {$user_ord_sql} LIMIT 1"
+			);
+			$gd = $q_gd ? $db->fetch($q_gd) : false;
+			if ($gd && intval($gd['id'] ?? 0) > 0) {
+				return array(
+					'category'      => (string)intval($gd['id']),
+					'comment1'      => $c_gd,
+					'laysen2'       => 'SYSTEM',
+					'namecom'       => 'ตรวจสอบโดยระบบ',
+					'target_label'  => 'ผู้อำนวยการกลุ่ม (' . trim((string)$gd['category_name']) . ')',
+					'used_fallback' => false,
+				);
+			}
+		}
+
+		// 2) ผอ.กลุ่ม / รอง ผอ. / ผอ.โรงเรียน / กลุ่มที่ไม่มี ผอ.กลุ่ม -> ส่งตรง ผอ.สำนักงาน หรือ รักษาราชการแทน
+		if (function_exists('mo_active_director_target')) {
+			$dir_tgt = mo_active_director_target($db);
+			if (!empty($dir_tgt['id']) && intval($dir_tgt['id']) > 0 && intval($dir_tgt['id']) !== $owner_id) {
+				$role_lbl = !empty($dir_tgt['is_acting']) ? 'รักษาราชการแทนผู้อำนวยการสำนักงาน' : 'ผู้อำนวยการสำนักงาน';
+				return array(
+					'category'      => (string)intval($dir_tgt['id']),
+					'comment1'      => $c_dir,
+					'laysen2'       => 'SYSTEM',
+					'namecom'       => 'ตรวจสอบโดยระบบ',
+					'target_label'  => $role_lbl . ' (' . trim((string)($dir_tgt['name'] ?? '')) . ')',
+					'used_fallback' => false,
+				);
+			}
+		}
+
+		// 3) กรณีผู้ขอลาคือตัว ผอ.สำนักงานเอง (หรือยังหา ผอ.ไม่ได้) -> ส่งให้รักษาราชการแทน หรือ รอง ผอ.
+		$q_alt = $db->select_query(
+			"SELECT id, category_name, odpr, work FROM `{$tb_user}` "
+			. "WHERE ((odpr='D2' AND status!='2') OR (work='3' AND status='1')) AND id!='{$owner_id}' "
+			. "ORDER BY (CASE WHEN odpr='D2' THEN 0 ELSE 1 END) ASC, {$user_ord_sql} LIMIT 1"
+		);
+		$alt = $q_alt ? $db->fetch($q_alt) : false;
+		if ($alt && intval($alt['id'] ?? 0) > 0) {
+			$is_act = ((string)($alt['odpr'] ?? '') === 'D2');
+			return array(
+				'category'      => (string)intval($alt['id']),
+				'comment1'      => $is_act ? $c_dir : $c_dep,
+				'laysen2'       => 'SYSTEM',
+				'namecom'       => 'ตรวจสอบโดยระบบ',
+				'target_label'  => ($is_act ? 'รักษาราชการแทนผู้อำนวยการสำนักงาน' : 'รองผู้อำนวยการสำนักงาน') . ' (' . trim((string)$alt['category_name']) . ')',
+				'used_fallback' => false,
+			);
+		}
+
+		// 4) Fallback ปลอดภัยหากยังไม่ตั้งค่าผู้บังคับบัญชาในระบบ
+		$pool_cat = function_exists('mo_tkk6_pool_for_user') ? mo_tkk6_pool_for_user($owner_user) : 'LA_POOL';
+		return array(
+			'category'      => $pool_cat,
+			'comment1'      => $c_pool,
+			'laysen2'       => 'SYSTEM',
+			'namecom'       => 'ตรวจสอบโดยระบบ',
+			'target_label'  => 'เจ้าหน้าที่วันลา',
+			'used_fallback' => true,
+		);
+	}
+}
