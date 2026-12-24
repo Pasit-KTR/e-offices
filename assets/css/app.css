@@ -133,7 +133,8 @@ h6 { color: #660099; font-size: 16px; }
 marquee { font-family: var(--mo-font); }
 
 /* ---------- ฟอร์ม ---------- */
-input, select:not(.form-select), textarea, button { font-family: var(--mo-font); font-size: 15px; color: var(--mo-text); }
+input, select:not(.form-select), textarea, button { font-family: var(--mo-font); }
+input:not(.btn):not(.form-control):not(.form-check-input), select:not(.form-select), textarea:not(.form-control), button:not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link) { font-size: 15px; color: var(--mo-text); }
 input[type=text], input[type=password], input[type=email], input[type=number], input[type=date],
 input[type=search], input[type=tel], input[type=url], input:not([type]), select:not(.form-select), textarea {
 	border: 1px solid var(--mo-border);
@@ -149,7 +150,7 @@ input[type=text]:focus, input[type=password]:focus, input:not([type]):focus, sel
 	outline: none;
 }
 textarea { line-height: 1.5; }
-input[type=submit], input[type=button], input[type=reset], button:not(.ck):not([class*="tox-"]) {
+input[type=submit]:not(.btn), input[type=button]:not(.btn), input[type=reset]:not(.btn), button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link) {
 	border: 1px solid var(--mo-primary);
 	border-radius: var(--mo-radius-sm);
 	background: var(--mo-primary);
@@ -158,8 +159,8 @@ input[type=submit], input[type=button], input[type=reset], button:not(.ck):not([
 	cursor: pointer;
 	line-height: 1.4;
 }
-input[type=submit]:hover, input[type=button]:hover, button:not(.ck):not([class*="tox-"]):hover { background: var(--mo-primary-dark); border-color: var(--mo-primary-dark); }
-input[type=reset] { background: #fff; color: var(--mo-primary); }
+input[type=submit]:not(.btn):hover, input[type=button]:not(.btn):hover, button:not(.ck):not([class*="tox-"]):not(.btn):not(.btn-close):not(.navbar-toggler):not(.dropdown-item):not(.nav-link):not(.accordion-button):not(.page-link):hover { background: var(--mo-primary-dark); border-color: var(--mo-primary-dark); }
+input[type=reset]:not(.btn) { background: #fff; color: var(--mo-primary); }
 input[type=checkbox], input[type=radio] { accent-color: var(--mo-primary); width: 16px; height: 16px; vertical-align: middle; }
 input[type=file] { max-width: 100%; }
 

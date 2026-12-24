@@ -79,6 +79,15 @@ button.navbar-toggler:hover {
 	border-color: var(--mo-primary);
 	color: #fff;
 }
+button.btn-close {
+	background-color: transparent;
+	border: 0;
+	padding: 0.25em;
+}
+button.btn-close:hover {
+	background-color: transparent;
+	border: 0;
+}
 .form-control, .form-select {
 	font-family: var(--mo-font);
 	border-color: var(--mo-border);
