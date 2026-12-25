@@ -40,6 +40,12 @@ $db->closedb();
 		</div>
 	</div>
 
+	<?php
+	$mo_circ_tab_mode   = 'office';
+	$mo_circ_tab_active = 'tkk3';
+	include __DIR__ . '/../../app/Views/partials/circular_tabs.php';
+	?>
+
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
 			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">

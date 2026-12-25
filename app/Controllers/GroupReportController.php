@@ -105,6 +105,26 @@ class GroupReportController extends Controller
 		] + $result);
 	}
 
+	public function tkk8Group(): void
+	{
+		$user   = $this->requireGroupReports();
+		if ($user === null) return;
+		$wg     = $this->model->getWorkgroup((int)($user['working'] ?? 0));
+		$year   = Security::activeYearName();
+		$search = Security::safeStr($_REQUEST['search'] ?? '', 120);
+		$page   = max(1, Security::safeInt($_GET['page'] ?? 1, 1));
+
+		$result  = $this->model->getTkk8Group((string)$wg['category_name'], $year, $search, $page, 20);
+		$baseUrl = '?name=tkk8&file=tabaingroup&op=tkk8_read' . ($search !== '' ? '&search=' . urlencode($search) : '');
+
+		$this->render('group_reports/tkk8_group', [
+			'groupName' => (string)$wg['category_name'],
+			'year'      => $year,
+			'search'    => $search,
+			'baseUrl'   => $baseUrl,
+		] + $result);
+	}
+
 	public function kamsangGroup(): void
 	{
 		$user   = $this->requireGroupReports();

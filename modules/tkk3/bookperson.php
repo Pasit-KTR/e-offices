@@ -49,6 +49,13 @@ $clear_url = '?name=tkk3&file=bookperson&category=' . $cat_param;
 		</div>
 	</div>
 
+	<?php
+	$mo_circ_tab_mode   = 'person';
+	$mo_circ_tab_active = 'tkk3';
+	$mo_circ_tab_cat    = $cat_param;
+	include __DIR__ . '/../../app/Views/partials/circular_tabs.php';
+	?>
+
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
 			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">

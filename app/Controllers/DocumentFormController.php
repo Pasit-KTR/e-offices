@@ -439,6 +439,94 @@ class DocumentFormController extends Controller
 		$this->handleCircularForm('tkk3', TB_TKK3, 'tkk3', 'tkk3text', '📨 ส่งหนังสือเวียนภายใน', '?name=tkk3&file=bookperson');
 	}
 
+	public function tkk8AddBook(): void
+	{
+		$user   = Security::requireUser();
+		$year   = Security::activeYearName();
+		$uid    = (int)($user['id'] ?? 0);
+		$myWgs  = $this->model->getWorkgroups((int)($user['working'] ?? 0));
+		$wgName = !empty($myWgs[0]['category_name']) ? (string)$myWgs[0]['category_name'] : '';
+		$error  = '';
+
+		$schoolGroups = $this->model->getSchoolsGroupedByAmp();
+		$schoolMap = [];
+		foreach ($schoolGroups as $grp) {
+			foreach ($grp['schools'] as $sch) {
+				$schoolMap[(int)$sch['id']] = (string)$sch['name'];
+			}
+		}
+
+		$selectedIds = [];
+		if (isset($_POST['CATEGORY']) && is_array($_POST['CATEGORY'])) {
+			foreach ($_POST['CATEGORY'] as $sid) {
+				$i = (int)$sid;
+				if ($i > 0 && isset($schoolMap[$i])) {
+					$selectedIds[$i] = $i;
+				}
+			}
+		}
+
+		if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'add') {
+			if (Security::isReadonlyYear()) {
+				$error = 'ไม่สามารถส่งเอกสารได้เนื่องจากอยู่ในโหมดดูย้อนหลัง';
+			} elseif (!Security::verifyCsrf()) {
+				$error = 'แบบฟอร์มหมดอายุ กรุณารีเฟรชแล้วลองใหม่อีกครั้ง';
+			} else {
+				$topic  = Security::safeStr($_POST['TOPIC'] ?? '', 500);
+				$detail = trim((string)($_POST['DETAIL'] ?? ''));
+
+				if ($topic === '') {
+					$error = 'กรุณากรอกชื่อเรื่อง';
+				} elseif (empty($selectedIds)) {
+					$error = 'กรุณาเลือกโรงเรียนปลายทางอย่างน้อย 1 แห่ง';
+				} else {
+					$u1 = Security::handleUpload('files1', 'tkk8');
+					$u2 = Security::handleUpload('files2', 'tkk8');
+					$u3 = Security::handleUpload('files3', 'tkk8');
+					$u4 = Security::handleUpload('files4', 'tkk8');
+					foreach ([$u1, $u2, $u3, $u4] as $u) {
+						if (!$u['ok']) {
+							$error = $u['error'];
+							break;
+						}
+					}
+					if ($error === '') {
+						$this->model->createCircularDoc(TB_TKK8, 'tkk8text', [
+							'year'       => $year,
+							'recipients' => array_values($selectedIds),
+							'cat'        => $uid,
+							'topic'      => $topic,
+							'namecom'    => $wgName,
+							'posted'     => (string)($user['category_name'] ?? ''),
+							'detail'     => $detail,
+							'full_text'  => $u1['filename'],
+							'full_texts' => $u2['filename'],
+							'full_textu' => $u3['filename'],
+							'full_texto' => $u4['filename'],
+						]);
+						$this->renderResult(
+							'ส่งหนังสือเวียนไปยังโรงเรียนเรียบร้อยแล้ว (' . count($selectedIds) . ' แห่ง)',
+							'?name=tkk8&file=bookperson&category=' . $uid,
+							'success',
+							1,
+							$topic
+						);
+						return;
+					}
+				}
+			}
+		}
+
+		$this->render('forms/circular_schools_addbook', [
+			'user'         => $user,
+			'year'         => $year,
+			'wgName'       => $wgName,
+			'schoolGroups' => $schoolGroups,
+			'selectedIds'  => $selectedIds,
+			'error'        => $error,
+		]);
+	}
+
 	public function tkk9AddBook(): void
 	{
 		$this->handleCircularForm('tkk9', TB_TKK9, 'tkk9', 'tkk9text', '📄 ส่งเอกสารส่วนบุคคล', '?name=tkk9&file=bookperson');

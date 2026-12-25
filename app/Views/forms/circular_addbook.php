@@ -10,6 +10,12 @@ use App\Core\Security;
 		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
 	</div>
 
+	<?php if ($mod === 'tkk3'):
+		$mo_circ_tab_mode   = 'add';
+		$mo_circ_tab_active = 'tkk3';
+		include __DIR__ . '/../partials/circular_tabs.php';
+	endif; ?>
+
 	<?php if ($error !== ''): ?>
 		<div class="alert alert-danger py-2 px-3 small fw-semibold"><?= Security::e($error) ?></div>
 	<?php endif; ?>

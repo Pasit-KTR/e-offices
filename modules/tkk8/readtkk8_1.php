@@ -1,225 +1,183 @@
 <?php
-CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
-?>
+mo_require_any_login();
 
-<script type="text/javascript">
-function showemotion() {
-	emotion1.style.display = 'none';
-	emotion2.style.display = '';
-}
-function closeemotion() {
-	emotion1.style.display = '';
-	emotion2.style.display = 'none';
-}
+$doc_id = intval($_GET['id'] ?? 0);
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
 
-function emoticon(theSmilie) {
+$q_doc = $doc_id > 0 ? $db->select_query("SELECT * FROM " . TB_TKK8 . " WHERE id='{$doc_id}' LIMIT 1") : false;
+$doc = $q_doc ? $db->fetch($q_doc) : false;
 
-	document.form2.COMMENT.value += ' ' + theSmilie + ' ';
-	document.form2.COMMENT.focus();
-}
-</script>
-	<TABLE cellSpacing=0 cellPadding=0 width=100% height=420 border=0>
-        <TR>
-          <TD Valign=top>
-<BR>
+$detail_html = '';
+$received_list = array();
+$pending_list  = array();
+$data_dir = defined('DATA_DIR') ? rtrim((string)DATA_DIR, '/\\') : 'data';
 
-<?php 
-$_GET['id'] = intval($_GET['id']);
-//CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['user'] = $db->select_query("SELECT * FROM ".TB_user." WHERE username='".$_SESSION['user_user']."' ");
-		$arr['user'] = $db->fetch($res['user']);
-//แสดงข่าวสาร/ประชาสัมพันธ์
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkk8'] = $db->select_query("SELECT * FROM ".TB_TKK8." WHERE id='".$_GET['id']."' ");
-$arr['tkk8'] = $db->fetch($res['tkk8']);
-$db->closedb ();
-if(!$arr['tkk8']['id']){
-	echo "<BR><BR><BR><BR><CENTER><IMG SRC=\"images/icon/notview.gif\" BORDER=\"0\" ><BR><BR><B>ไม่มีเรื่อง</B></CENTER><BR><BR><BR><BR>";
-}else{
-$Filetkk8Topic = DATA_DIR."/tkk8text/".$arr['tkk8']['post_date'].".txt";
-	$file_open = @fopen($Filetkk8Topic, "r");
-	$content = (is_resource($file_open) && ($__sz = (int)@filesize($Filetkk8Topic)) > 0 ? @fread($file_open, $__sz) : "");
-	$Detail = stripslashes(FixQuotes($content));
-	if (function_exists('mo_sec_sanitize_html')) $Detail = mo_sec_sanitize_html($Detail);
-	//ทำการเพิ่มจำนวนคนเข้าชม
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$q['Pageview'] = "UPDATE ".TB_TKK8." SET pageview = pageview+1 WHERE id = '".$_GET['id']."' ";
-	$sql['Pageview'] = mysql_query ( $q['Pageview'] ) or sql_error ( "db-query",mysql_error() );
-	
-	$db->closedb ();
-?>
-<TABLE align=center cellSpacing=0 cellPadding=0 width=80%  border=0  >
-        <TR align="left">
-			<td width=90%></td>
-			<TD  width=10% align="right" valign="bottom"colspan="3"background="images/1234.jpg"><A HREF="?name=tkk8&file=bookperson&category=<?=$arr['user']['id'];?>"><B>ออกจากหน้านี้</B></A></TD>
-			
-			</TR>
-			</TABLE>
-		<table align="center" width="80%" border="0" cellspacing="0" cellpadding="0"background="images/1234.jpg">
-    		<TR>
-		<td width="80%"  colspan="5"><B>
-		เรื่อง : <?=$arr['tkk8']['topic'];?> (<?=$arr['tkk8']['pageview'];?>)</B>
-		</td>
-		</tr>
-		<tr>
-		<td>
-		<?=$Detail;?>
-		</td>
-		</tr>
-		<tr>
-		<td>
-	<?php 
-					 if($arr['tkk8']['full_text']){ 	  
-?>
-<FONT COLOR="blue"><B>เอกสารแนบ </B></FONT>: <a href="data/tkk8/<?=$arr['tkk8']['full_text'];?>" target="_blank"><b>ไฟล์ที่ 1</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <?php 
-					 if($arr['tkk8']['full_texts']){ 	  
-?>
-<a href="data/tkk8/<?=$arr['tkk8']['full_texts'];?>" target="_blank"><b>ไฟล์ที่ 2</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <?php 
-					 if($arr['tkk8']['full_textu']){ 	  
-?>
-<a href="data/tkk8/<?=$arr['tkk8']['full_textu'];?>"target="_blank"><b>ไฟล์ที่ 3</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?>
-	 <?php 
-					 if($arr['tkk8']['full_texto']){ 	  
-?>
-<a href="data/tkk8/<?=$arr['tkk8']['full_texto'];?>"target="_blank"><b>ไฟล์ที่ 4</b></A>
-		  <?php  } else {
-		 echo "";
-	 }?></td>
-				 <tr></table>
+if (!empty($doc)) {
+	@$db->select_query("UPDATE " . TB_TKK8 . " SET pageview = pageview + 1 WHERE id='{$doc_id}'");
 
-<table width="80%" align="center"  border="0" cellspacing="0" cellpadding="0"background="images/127.jpg">
-<tr>
-<td valign="top"width="50%" ><b>หน่วยงานที่รับหนังสือรับแล้ว</b><br>
-<?php 
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK8_COMMENT." WHERE tkk8_id='".$arr['tkk8']['id']."' and catno <>'' ORDER BY id ");
-	$count=0;
-	$i=0;
-	while($arr['comment'] = $db->fetch($res['comment'])){
+	$txt_file = $data_dir . '/tkk8text/' . basename((string)($doc['post_date'] ?? '')) . '.txt';
+	if (!empty($doc['post_date']) && is_file($txt_file)) {
+		$raw_txt = (string)@file_get_contents($txt_file);
+		$detail_html = trim(stripslashes(FixQuotes($raw_txt)));
+		if (function_exists('mo_sec_sanitize_html')) $detail_html = mo_sec_sanitize_html($detail_html);
+	}
 
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE id='".$arr['comment']['catno']."' ");
-		$arr['usersch'] = $db->fetch($res['usersch']);
-		$__cmt_actor = mo_comment_actor_info('web_tkk8_comment', $arr['comment'], $arr['usersch']);
+	$sch_order_sql = function_exists('mo_school_order_sql') ? mo_school_order_sql() : 'name ASC, id ASC';
+	$sch_map = array();
+	$sch_rank = array();
+	$rk = 0;
+	$q_sch = $db->select_query("SELECT id, name FROM " . TB_usersch . " ORDER BY {$sch_order_sql}");
+	while ($q_sch && ($sr = $db->fetch($q_sch))) {
+		$sid_k = intval($sr['id']);
+		$sch_map[$sid_k]  = trim((string)$sr['name']);
+		$sch_rank[$sid_k] = $rk++;
+	}
 
-		$count  ++;
-	$i++;
-?>
+	$received_map = array();
+	$q_cmt = $db->select_query("SELECT * FROM " . TB_TKK8_COMMENT . " WHERE tkk8_id='{$doc_id}' AND catno <> '' ORDER BY id ASC");
+	while ($q_cmt && ($cm = $db->fetch($q_cmt))) {
+		$sid = intval($cm['catno']);
+		if ($sid <= 0 || isset($received_map[$sid])) continue;
+		$received_map[$sid] = true;
+		$sch_name = $sch_map[$sid] ?? ('โรงเรียน #' . $sid);
+		$received_list[] = array(
+			'name' => $sch_name,
+			'date' => intval($cm['post_date'] ?? 0),
+			'rank' => $sch_rank[$sid] ?? 999999,
+		);
+	}
 
-<?=$i.".".$__cmt_actor['name'];?><br>
-</d>
-  
-<?php 
-}
-}
-//$db->closedb ();
-?>
-
-
-  <?php 
-//=======================================================================================================================================
-//			เริ่มแสดงรายชื่อบุคลากรที่ยังไม่รับหนังสือเวียน
-//=======================================================================================================================================
-?>
-
-<?php 
-	
-	//เรียกชื่อบุคลากรทั้งหมดมาเก็บค่าไว้
-	$sql="select * from web_usersch order by name";
-
-	$dbquery = mysql_query($sql);
-	$num_rows = mysql_num_rows($dbquery);
-	//echo $num_rows;
-	$i=0;
-	$j=1;
-	$tmpschoolname="";
-	$name="";
-	while ($i < $num_rows)
-	{
-
-		$result = mysql_fetch_array($dbquery);
-
-		$name = $result['name'];
-		$schoolid = $result['id'];
-
-		//echo $name." = ";
-		
-	//เรียกชื่อบุคลากรที่มีชื่อที่ต้องรับหนังสือ
-		$sql1="select * from web_tkk8 where web_tkk8.id='".$arr['tkk8']['id']."' and category like '%,".$schoolid.",%' order by id";
-		
-		$dbquery1 = mysql_query($sql1);
-		$num_rows1 = mysql_num_rows($dbquery1);
-
-		$result1 = mysql_fetch_array($dbquery1);
-		
-		if($num_rows1!=0)
-		{
-			//$name2 = $name2.",".$name." ";
-			//echo "พบในรายการรับ = ";
-			
-			//เริ่มกระบวนการตรวจสอบว่ารับหนังสือรึยัง
-			$sql2="select * from web_tkk8_comment where tkk8_id='".$arr['tkk8']['id']."' and catno = '".$schoolid."'";
-		
-			$dbquery2 = mysql_query($sql2);
-			$num_rows2 = mysql_num_rows($dbquery2);
-
-			$result2 = mysql_fetch_array($dbquery2);
-
-			if($num_rows2==0)
-			{
-				//echo "ยัง<br>";
-				$name1 = $name1." ".$j." . ".$name." <br>";
-				$j++;
-			} else {
-				//echo " รับแล้ว<br>";
+	$cat_raw = trim((string)($doc['category'] ?? ''));
+	if ($cat_raw !== '') {
+		$parts = array_filter(array_map('intval', explode(',', $cat_raw)), function($v) { return $v > 0; });
+		foreach (array_unique($parts) as $sid) {
+			if (!isset($received_map[$sid]) && isset($sch_map[$sid])) {
+				$pending_list[] = array(
+					'name' => $sch_map[$sid],
+					'rank' => $sch_rank[$sid] ?? 999999,
+				);
 			}
-			
-		}else{
-			//echo "no = <br>";
 		}
-		
+	}
 
-		$i++;
-	} 
-
-	if ($name1!=""){;
-	?>
-
-
-	<td width=50% valign="top"><FONT COLOR="#990000" ><b><u> หน่วยงานที่ยังไม่รับหนังสือ<br>
-
-
-<FONT COLOR="#ff0000"><?php  echo $name1; ?></font>
-<?php 
-	} else {
-?>
-	
-<b><u> หน่วยงานรับหนังสือครบแล้ว<br></u></b>
-
-
-	<?php 
-$db->closedb ();	
+	$sort_fn = function($a, $b) {
+		if ($a['rank'] !== $b['rank']) return $a['rank'] - $b['rank'];
+		return strcmp($a['name'], $b['name']);
+	};
+	usort($received_list, $sort_fn);
+	usort($pending_list, $sort_fn);
 }
-//=======================================================================================================================================
-//			จบการแสดงโรงเรียนที่ยังไม่รับหนังสือ
-//=======================================================================================================================================
+$db->closedb();
+$total_targets = count($received_list) + count($pending_list);
 ?>
-			
-			<!-- End tkk8 -->	
-		</td></tr>
-  </table>		
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
+<div class="container py-3 px-2 px-md-3" style="max-width:900px;">
+	<?php if (empty($doc)): ?>
+		<div class="alert alert-warning text-center shadow-sm border-0">ไม่พบข้อมูลหนังสือเวียนที่ระบุ</div>
+	<?php else: ?>
+		<div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
+			<div class="card-header bg-light border-bottom py-3 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+				<div class="d-flex align-items-center gap-2">
+					<img src="images/crut.png" height="36" alt="">
+					<div>
+						<h5 class="mb-0 fw-bold text-dark">🏫 รายละเอียดหนังสือเวียนไปยังโรงเรียน</h5>
+						<div class="text-muted small">
+							รหัสเอกสาร <strong>#<?= $doc_id ?></strong>
+							<?= !empty($doc['year']) ? (' · พ.ศ. ' . htmlspecialchars((string)$doc['year'], ENT_QUOTES, 'UTF-8')) : '' ?>
+							· 👁️ เข้าชม <?= number_format(intval($doc['pageview'] ?? 0)) ?> ครั้ง
+						</div>
+					</div>
+				</div>
+				<?php if ($total_targets > 0): ?>
+					<span class="badge <?= count($pending_list) === 0 ? 'text-bg-success' : 'text-bg-primary' ?> rounded-pill px-3 py-2">
+						รับแล้ว <?= count($received_list) ?> / <?= $total_targets ?> แห่ง
+					</span>
+				<?php endif; ?>
+			</div>
+
+			<div class="card-body p-3 p-md-4">
+				<div class="row g-3 mb-3 text-start">
+					<div class="col-12">
+						<div class="small text-muted">เรื่อง</div>
+						<div class="fw-bold text-primary fs-6"><?= htmlspecialchars((string)($doc['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
+					</div>
+					<div class="col-12 col-md-6">
+						<div class="small text-muted">ผู้ส่ง</div>
+						<div class="fw-semibold text-dark">👤 <?= htmlspecialchars(trim((string)($doc['posted'] ?? '')) !== '' ? (string)$doc['posted'] : '-', ENT_QUOTES, 'UTF-8') ?></div>
+					</div>
+					<div class="col-12 col-md-6">
+						<div class="small text-muted">วันที่ส่ง</div>
+						<div class="fw-semibold text-dark">🕒 <?= !empty($doc['post_date']) ? ThaiTimeConvert($doc['post_date'], '', '2') : '-' ?></div>
+					</div>
+				</div>
+
+				<?php if ($detail_html !== ''): ?>
+					<div class="p-3 bg-white rounded-3 border mb-3 text-start">
+						<div class="small fw-bold text-secondary mb-2">📝 รายละเอียดเพิ่มเติม</div>
+						<div class="small text-dark" style="line-height:1.7;word-break:break-word;"><?= $detail_html ?></div>
+					</div>
+				<?php endif; ?>
+
+				<div class="p-3 bg-light rounded-3 border mb-3 text-start">
+					<div class="small fw-bold text-dark mb-2">📎 รายการเอกสารแนบ</div>
+					<div class="d-flex flex-wrap gap-2">
+						<?php
+						$atts = array(
+							'full_text'  => array('📄 หนังสือนำ / ไฟล์ที่ 1', 'btn-outline-danger'),
+							'full_texts' => array('📎 แนบฉบับ 1', 'btn-outline-secondary'),
+							'full_textu' => array('📎 แนบฉบับ 2', 'btn-outline-secondary'),
+							'full_texto' => array('📎 แนบฉบับ 3', 'btn-outline-secondary'),
+						);
+						$has_att = false;
+						foreach ($atts as $col => $meta) {
+							$fn = trim((string)($doc[$col] ?? ''));
+							if ($fn === '') continue;
+							$has_att = true;
+							$href = is_file($data_dir . '/tkk8/' . $fn) ? ($data_dir . '/tkk8/' . $fn) : ('data/tkk8/' . $fn);
+							echo '<a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener" class="btn ' . $meta[1] . ' btn-sm fw-medium">' . $meta[0] . '</a>';
+						}
+						if (!$has_att) {
+							echo '<span class="text-muted small">ไม่มีเอกสารแนบ</span>';
+						}
+						?>
+					</div>
+				</div>
+
+				<div class="row g-3 text-start">
+					<div class="col-12 col-md-6">
+						<div class="border rounded-3 p-3 h-100 bg-success bg-opacity-10 border-success border-opacity-25">
+							<div class="fw-bold small text-success mb-2">✓ โรงเรียนที่รับแล้ว (<?= count($received_list) ?>)</div>
+							<?php if (empty($received_list)): ?>
+								<div class="small text-muted">ยังไม่มีโรงเรียนกดรับ</div>
+							<?php else: ?>
+								<ol class="mb-0 ps-3 small">
+									<?php foreach ($received_list as $it): ?>
+										<li class="mb-1">
+											<span class="text-dark fw-medium"><?= htmlspecialchars($it['name'], ENT_QUOTES, 'UTF-8') ?></span>
+											<?php if ($it['date'] > 0): ?>
+												<span class="text-muted d-block" style="font-size:0.78rem;"><?= ThaiTimeConvert($it['date'], '', '2') ?></span>
+											<?php endif; ?>
+										</li>
+									<?php endforeach; ?>
+								</ol>
+							<?php endif; ?>
+						</div>
+					</div>
+					<div class="col-12 col-md-6">
+						<div class="border rounded-3 p-3 h-100 bg-warning bg-opacity-10 border-warning border-opacity-25">
+							<div class="fw-bold small text-dark mb-2">⏳ โรงเรียนที่ยังไม่รับ (<?= count($pending_list) ?>)</div>
+							<?php if (empty($pending_list)): ?>
+								<div class="small text-success fw-semibold">รับครบทุกโรงเรียนแล้ว</div>
+							<?php else: ?>
+								<ol class="mb-0 ps-3 small">
+									<?php foreach ($pending_list as $it): ?>
+										<li class="mb-1 text-dark"><?= htmlspecialchars($it['name'], ENT_QUOTES, 'UTF-8') ?></li>
+									<?php endforeach; ?>
+								</ol>
+							<?php endif; ?>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	<?php endif; ?>
+</div>

@@ -16,6 +16,12 @@ use App\Core\Security;
 		</div>
 	</div>
 
+	<?php
+	$mo_circ_tab_mode   = 'group';
+	$mo_circ_tab_active = 'tkk3';
+	include __DIR__ . '/../partials/circular_tabs.php';
+	?>
+
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
 			<form method="get" action="index.php" class="row g-2 align-items-center" data-mo-year-picker="1">

@@ -183,6 +183,26 @@ class GroupReportModel
 		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
 	}
 
+	/** 4b) หนังสือเวียนไปยังโรงเรียนของกลุ่ม (tkk8/tabaingroup) */
+	public function getTkk8Group(string $groupName, string $year, string $search, int $page, int $limit = 20): array
+	{
+		$where  = ['namecom = ?', 'year = ?'];
+		$params = [$groupName, $year];
+		if ($search !== '') {
+			$where[]  = '(topic LIKE ? OR posted LIKE ?)';
+			$like = '%' . $search . '%';
+			$params[] = $like; $params[] = $like;
+		}
+		$whereSql = implode(' AND ', $where);
+		$total    = (int)Database::fetchValue("SELECT COUNT(*) FROM `" . TB_TKK8 . "` WHERE {$whereSql}", $params);
+		$pages    = max(1, (int)ceil($total / $limit));
+		$page     = max(1, min($page, $pages));
+		$offset   = ($page - 1) * $limit;
+
+		$rows = Database::fetchAll("SELECT * FROM `" . TB_TKK8 . "` WHERE {$whereSql} ORDER BY id DESC LIMIT {$limit} OFFSET {$offset}", $params);
+		return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+	}
+
 	/** 5) ทะเบียนคำสั่งของกลุ่ม (kamsang/kamsanggroup) */
 	public function getKamsangGroup(string $groupName, string $year, string $search, int $page, int $limit = 20): array
 	{

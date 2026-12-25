@@ -68,6 +68,13 @@ $db->closedb();
 		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
 	</div>
 
+	<?php
+	$mo_srv_tab_role   = 'school';
+	$mo_srv_tab_active = 'tkk4';
+	$mo_srv_tab_cat    = $sch_id;
+	include __DIR__ . '/../../app/Views/partials/school_recv_tabs.php';
+	?>
+
 	<div class="card border-0 shadow-sm mb-3">
 		<div class="card-body py-3">
 			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">

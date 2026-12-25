@@ -1,304 +1,127 @@
-<?php 
+<?php
 CheckUser($_SESSION['user_user'], $_SESSION['user_pwd']);
+
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$res['year'] = $db->select_query("SELECT * FROM " . TB_YEARS_CAT . " ORDER BY id DESC LIMIT 1");
+$arr['year'] = $res['year'] ? $db->fetch($res['year']) : array();
+$year_name = (string)($arr['year']['name'] ?? '');
+
+$search = trim((string)($_REQUEST['search'] ?? ''));
+$s_esc  = mysql_real_escape_string($search);
+$y_esc  = mysql_real_escape_string($year_name);
+
+$where_sql = "year='{$y_esc}'";
+if ($search !== '') {
+	$where_sql .= " AND (topic LIKE '%{$s_esc}%' OR posted LIKE '%{$s_esc}%')";
+}
+
+$limit = 20;
+$SUMPAGE = intval($db->num_rows(TB_TKK8, "id", $where_sql));
+$page = max(1, intval($_GET['page'] ?? 1));
+$totalpage = $SUMPAGE > 0 ? (int)ceil($SUMPAGE / $limit) : 1;
+if ($page > $totalpage) $page = $totalpage;
+$goto = ($page - 1) * $limit;
+
+$rows = array();
+$res['tkk8'] = $db->select_query("SELECT * FROM " . TB_TKK8 . " WHERE {$where_sql} ORDER BY id DESC LIMIT {$goto}, {$limit}");
+while ($res['tkk8'] && ($r = $db->fetch($res['tkk8']))) {
+	$rows[] = $r;
+}
+$db->closedb();
+$base_url = '?name=tkk8&file=tabainbook' . ($search !== '' ? '&search=' . urlencode($search) : '');
 ?>
-<?php 
-#[AllowDynamicProperties]
-class Paginator{
-	var $items_per_page;
-	var $items_total;
-	var $current_page;
-	var $num_pages;
-	var $mid_range;
-	var $low;
-	var $high;
-	var $limit;
-	var $return;
-	var $default_ipp;
-	var $querystring;
-	var $url_next;
-
-	function __construct()
-	{
-		$this->current_page = 1;
-		$this->mid_range = 7;
-		$this->items_per_page = $this->default_ipp;
-		$this->url_next = $this->url_next;
-	}
-	function paginate()
-	{
-
-		if(!is_numeric($this->items_per_page) OR $this->items_per_page <= 0) $this->items_per_page = $this->default_ipp;
-		$this->num_pages = ceil($this->items_total/$this->items_per_page);
-
-		if($this->current_page < 1 Or !is_numeric($this->current_page)) $this->current_page = 1;
-		if($this->current_page > $this->num_pages) $this->current_page = $this->num_pages;
-		$prev_page = $this->current_page-1;
-		$next_page = $this->current_page+1;
-
-
-		if($this->num_pages > 10)
-		{
-			$this->return = ($this->current_page != 1 And $this->items_total >= 10) ? "<a class=\"paginate\" href=\"".$this->url_next.$this->$prev_page."\">&laquo; ย้อนกลับ</a> ":"<span class=\"inactive\" href=\"#\">&laquo; ย้อนกลับ</span> ";
-
-			$this->start_range = $this->current_page - floor($this->mid_range/2);
-			$this->end_range = $this->current_page + floor($this->mid_range/2);
-
-			if($this->start_range <= 0)
-			{
-				$this->end_range += abs($this->start_range)+1;
-				$this->start_range = 1;
-			}
-			if($this->end_range > $this->num_pages)
-			{
-				$this->start_range -= $this->end_range-$this->num_pages;
-				$this->end_range = $this->num_pages;
-			}
-			$this->range = range($this->start_range,$this->end_range);
-
-			for($i=1;$i<=$this->num_pages;$i++)
-			{
-				if($this->range[0] > 2 And $i == $this->range[0]) $this->return .= " ... ";
-				if($i==1 Or $i==$this->num_pages Or in_array($i,$this->range))
-				{
-					$this->return .= ($i == $this->current_page And $_GET['Page'] != 'All') ? "<a title=\"Go to page $i of $this->num_pages\" class=\"current\" href=\"#\">$i</a> ":"<a class=\"paginate\" title=\"Go to page $i of $this->num_pages\" href=\"".$this->url_next.$i."\">$i</a> ";
-				}
-				if($this->range[$this->mid_range-1] < $this->num_pages-1 And $i == $this->range[$this->mid_range-1]) $this->return .= " ... ";
-			}
-			$this->return .= (($this->current_page != $this->num_pages And $this->items_total >= 10) And ($_GET['Page'] != 'All')) ? "<a class=\"paginate\" href=\"".$this->url_next.$next_page."\">ถัดไป &raquo;</a>\n":"<span class=\"inactive\" href=\"#\">&raquo; ถัดไป</span>\n";
-		}
-		else
-		{
-			for($i=1;$i<=$this->num_pages;$i++)
-			{
-				$this->return .= ($i == $this->current_page) ? "<a class=\"current\" href=\"#\">$i</a> ":"<a class=\"paginate\" href=\"".$this->url_next.$i."\">$i</a> ";
-			}
-		}
-		$this->low = ($this->current_page-1) * $this->items_per_page;
-		$this->high = ($_GET['ipp'] == 'All') ? $this->items_total:($this->current_page * $this->items_per_page)-1;
-		$this->limit = ($_GET['ipp'] == 'All') ? "":" LIMIT $this->low,$this->items_per_page";
-	}
-
-	function display_pages()
-	{
-		return $this->return;
-	}
-}
-?>
-<html>
-<head>
-
-</head>
-<style type="text/css"> 
-<!--
-	.paginate {
-	font-family: Arial, Helvetica, sans-serif;
-	font-size: .7em;
-	}
-	a.paginate {
-	border: 1px solid #000080;
-	padding: 2px 6px 2px 6px;
-	text-decoration: none;
-	color: #000080;
-	}
-	h2 {
-		font-size: 12pt;
-		color: #003366;
-		}
-		
-		 h2 {
-		line-height: 1.2em;
-		letter-spacing:-1px;
-		margin: 0;
-		padding: 0;
-		text-align: left;
-		}
-	a.paginate:hover {
-	background-color: #000080;
-	color: #FFF;
-	text-decoration: underline;
-	}
-	a.current {
-	border: 1px solid #000080;
-	font: bold .7em Arial,Helvetica,sans-serif;
-	padding: 2px 6px 2px 6px;
-	cursor: default;
-	background:#000080;
-	color: #FFF;
-	text-decoration: none;
-	}
-	span.inactive {
-	border: 1px solid #999;
-	font-family: Arial, Helvetica, sans-serif;
-	font-size: .7em;
-	padding: 2px 6px 2px 6px;
-	color: #999;
-	cursor: default;
-	}
--->
-</style>
-
-<body>
-<br>
-<form name="form3" method="post" action="?name=tkk8&file=tabainbook">
-  
-  <table width=1000  border="0" align="right" cellpadding="0" cellspacing="0">
-
-    <tr class="unnamed1">
-		<td  align="right" class="unnamed2">
-			<img src="images/admin/search.jpg" alt="s" width="19" height="18">
-		</td>
-		
-		<td width="100%" class="unnamed2">
-			<div align="right">
-			<strong>ระบุเงื่อนไข</strong>
-			</div>
-		</td>
-		<td align="right" >
-			<label>
-			</label>
-				<input name="search" type="text" id="search" value="<?=htmlspecialchars((string)($_REQUEST['search'] ?? ''), ENT_QUOTES, 'UTF-8');?>">
-		</td>
-      <td width="110">
-        <div align="right">
-          <input type="submit" name="Submit2" value="ค้นหา">
-        </div></td>
-    </tr>
-  </table>
-
-  <br>
-  </form>
-<?php 
-
-		$strSQL = "SELECT * FROM ".TB_TKK8." where id like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' or topic like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' or posted like '%" . mysql_real_escape_string((string)($search ?? "")) . "%' ";
-
-
-
-$objQuery = mysql_query($strSQL) or die ("Error Query [".$strSQL."]");
-$Num_Rows = mysql_num_rows($objQuery);
-
-$Per_Page = 20;   // Per Page
-
-$Page = $_GET["Page"];
-if(!$_GET["Page"])
-{
-	$Page=1;
-}
-
-$Prev_Page = $Page-1;
-$Next_Page = $Page+1;
-
-$Page_Start = (($Per_Page*$Page)-$Per_Page);
-if($Num_Rows<=$Per_Page)
-{
-	$Num_Pages =1;
-}
-else if(($Num_Rows % $Per_Page)==0)
-{
-	$Num_Pages =($Num_Rows/$Per_Page) ;
-}
-else
-{
-	$Num_Pages =($Num_Rows/$Per_Page)+1;
-	$Num_Pages = (int)$Num_Pages;
-}
-
-$strSQL .=" ORDER BY id desc LIMIT $Page_Start , $Per_Page";
-$objQuery  = mysql_query($strSQL);
-?>
-
-
-<br>
-<table width="1000"  border="1" align="center" cellpadding="0" cellspacing="0" bordercolor="#999999" bordercolordark="#FFFFFF">
-	
-	<tr>
-		<td colspan="8"><br>
-			มีข้อมูล จำนวน <b><?= $Num_Rows;?></b> รายการ 
-
-			<?php 
-			$pages = new Paginator;
-			$pages->items_total = $Num_Rows;
-			$pages->mid_range = 10;
-			$pages->current_page = $Page;
-			$pages->default_ipp = $Per_Page;
-			$pages->url_next = $_SERVER["PHP_SELF"]."?name=tkk3&file=tabainbook&search=$search&QueryString=value&Page=";
-
-			$pages->paginate();
-
-			echo $pages->display_pages()
-			?>
-			<br><font color="#FFFFFF">.</font>
-		</td>
-	</tr>
-
-	<tr bgcolor="#009900">
-		<td width="20" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">ที่</div></font></td>
-		<td class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">เรื่อง</div></font></td>
-	<td width="150" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">วัน เดือน ปี</div></font></td>
-		<td width="180" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">จาก</div></font></td>
-		<td width="150" class="unnamed2"><font color="#FFFFFF"><div align="center" class="style3">ตรวจสอบ</div></font></td>
-	</tr>
-   
-<?php 
-$i=1;
-while($objResult = mysql_fetch_array($objQuery))
-{
-
-  if ($i%2==0) 
-{
-	?><tr bgcolor="#FFFFC6" class="unnamed1"><?php 
-} else {
-	?><tr bgcolor="ffffff" class="unnamed1"><?php 
-} ?>
-
-    <td width="10" class="unnamed2"><div align="center"><?php  echo"$objResult[id]"; ?></div></td>
-	<td class="unnamed2">
-		<div align="left">
-		<A HREF="popup.php?name=tkk3&file=readtkk3_1&id=<?php  echo"$objResult[id]"; ?> " onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 600, objectHeight: 600} )" class="highslide"><font color="#000000" size="2" face="MS Sans Serif, Tahoma, sans-serif">&nbsp;<?php  echo"$objResult[topic]"; ?></A>
-			
+<div class="container-fluid px-0">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+		<div>
+			<h4 class="mb-0 fw-bold text-dark">
+				🏫 ทะเบียนหนังสือเวียนไปยังโรงเรียน
+				<span class="badge rounded-pill text-bg-light border text-secondary align-middle ms-1">ปี <?= htmlspecialchars($year_name, ENT_QUOTES, 'UTF-8') ?></span>
+				<span class="badge rounded-pill text-bg-primary align-middle ms-1"><?= number_format($SUMPAGE) ?></span>
+			</h4>
+			<div class="text-muted small">คลิกที่ชื่อเรื่องเพื่อเปิดดูรายละเอียด เอกสารแนบ และสถานะการรับของโรงเรียน</div>
 		</div>
-	</td>
-<td width="150"class="unnamed2"><div align="left">&nbsp;
+		<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+	</div>
 
-<?php echo ThaiTimeConvert("$objResult[post_date]",'','2');?>
+	<?php
+	$mo_circ_tab_mode   = 'office';
+	$mo_circ_tab_active = 'tkk8';
+	include __DIR__ . '/../../app/Views/partials/circular_tabs.php';
+	?>
 
+	<div class="card border-0 shadow-sm mb-3">
+		<div class="card-body py-3">
+			<form name="form3" method="get" action="index.php" class="row g-2 align-items-center">
+				<input type="hidden" name="name" value="tkk8">
+				<input type="hidden" name="file" value="tabainbook">
+				<div class="col-12 col-md-auto">
+					<label for="mo-s-tkk8" class="col-form-label fw-semibold text-secondary small mb-0">🔍 ค้นหาชื่อหนังสือ / ผู้ส่ง</label>
+				</div>
+				<div class="col-12 col-md">
+					<div class="input-group input-group-sm">
+						<input id="mo-s-tkk8" name="search" type="text" class="form-control" placeholder="พิมพ์ชื่อเรื่องหรือผู้ส่งที่ต้องการค้นหา..." value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+						<button type="submit" class="btn btn-outline-primary px-3 fw-semibold">ค้นหา</button>
+						<?php if ($search !== ''): ?>
+							<a href="?name=tkk8&amp;file=tabainbook" class="btn btn-outline-secondary">ล้างค่า</a>
+						<?php endif; ?>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
 
-	 </div></td>
-	<td width="150"class="unnamed2"><div align="left">&nbsp;<?php  echo"$objResult[posted]"; ?></div></td>
-	<td width="100"class="unnamed2"><div align="left">&nbsp;<A HREF="popup.php?name=tkk8&file=readtkk8_1&id=<?php  echo"$objResult[id]"; ?> " onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 600, objectHeight: 600} )" class="highslide"><font color="#000000" size="2" face="MS Sans Serif, Tahoma, sans-serif">&nbsp;ตรวจสอบการรับ</A></div></td>
-  </tr>
+	<?php if (empty($rows)): ?>
+		<div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-5">ไม่พบรายการทะเบียนหนังสือเวียนไปยังโรงเรียน</div></div>
+	<?php else: ?>
+		<!-- เดสก์ท็อป -->
+		<div class="card border-0 shadow-sm d-none d-lg-block">
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0 small">
+					<thead class="table-light border-bottom">
+						<tr class="text-secondary">
+							<th>เรื่อง</th>
+							<th class="text-center" style="width:170px;">วัน เดือน ปี</th>
+							<th style="width:220px;">จาก</th>
+						</tr>
+					</thead>
+					<tbody>
+					<?php foreach ($rows as $r):
+						$rid = intval($r['id']);
+					?>
+						<tr>
+							<td>
+								<a href="popup.php?name=tkk8&amp;file=readtkk8_1&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 620 })" class="highslide text-decoration-none fw-medium text-dark d-flex align-items-start gap-2">
+									<img src="images/krut.png" width="15" alt="" class="mt-1 flex-shrink-0">
+									<span><?= htmlspecialchars((string)($r['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
+								</a>
+							</td>
+							<td class="text-center text-muted text-nowrap"><?= !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '') : '-' ?></td>
+							<td class="text-secondary"><?= htmlspecialchars((string)($r['posted'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
 
-
-<?php 
-	$i++;
-}
-?>
-
-<tr>
-		<td colspan="8"><br>
-			มีข้อมูล จำนวน <b><?= $Num_Rows;?></b> รายการ 
-
-			<?php 
-			$pages = new Paginator;
-			$pages->items_total = $Num_Rows;
-			$pages->mid_range = 10;
-			$pages->current_page = $Page;
-			$pages->default_ipp = $Per_Page;
-			$pages->url_next = $_SERVER["PHP_SELF"]."?name=tkk3&file=tabainbook&search=$search&QueryString=value&Page=";
-
-			$pages->paginate();
-
-			echo $pages->display_pages()
-			?>
-			<br><font color="#FFFFFF">.</font>
-		</td>
-	</tr>
-</table>
-
-<br>
-		
-
-<?php 
-mysql_close();
-?>
-</body>
-</html>
+		<!-- มือถือ & แท็บเล็ต -->
+		<div class="card border-0 shadow-sm d-lg-none">
+			<div class="list-group list-group-flush">
+				<?php foreach ($rows as $r):
+					$rid = intval($r['id']);
+				?>
+					<div class="list-group-item py-2 px-3">
+						<a href="popup.php?name=tkk8&amp;file=readtkk8_1&amp;id=<?= $rid ?>" onclick="return hs.htmlExpand(this, { contentId: 'highslide-html', objectType: 'iframe', objectWidth: 800, objectHeight: 620 })" class="highslide text-decoration-none fw-medium text-dark d-flex align-items-start gap-2 mb-1">
+							<img src="images/krut.png" width="15" alt="" class="mt-1 flex-shrink-0">
+							<span><?= htmlspecialchars((string)($r['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
+						</a>
+						<div class="small text-muted ps-4">
+							<?= !empty($r['post_date']) ? ThaiTimeConvert($r['post_date'], '', '') : '-' ?> จาก <?= htmlspecialchars((string)($r['posted'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>
+						</div>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</div>
+	<?php endif; ?>
+	<?php if (function_exists('mo_ui_pagination')) mo_ui_pagination($page, $totalpage, $base_url); ?>
+</div>

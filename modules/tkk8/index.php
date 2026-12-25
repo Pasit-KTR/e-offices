@@ -1,63 +1,104 @@
-<?php 
+<?php
 CheckUsersch($_SESSION['usersch_user'], $_SESSION['usersch_pwd']);
-?>
-<TABLE align=center  cellSpacing=0 cellPadding=0 width=100% height="500"border=0>
-      <TBODY>
-        <TR>
-          <TD vAlign=top>
-<?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
-		$arr['usersch'] = $db->fetch($res['usersch']);
-?> 
-		  <A HREF="?name=tkk3&file=tabainperson">&nbsp;&nbsp;<img alt=ย้อนกลับ src="images/back.png" align="absmiddle" ></A>&nbsp;&nbsp;<B>หนังสือเวียนเข้าใหม่ของ<?php  echo $arr['usersch']['name'];?></B>
-<TABLE width="100%" align=center cellSpacing=1 cellPadding=0 border=0>
-  <tr bgcolor="#336633" height=25>
-		<td  align=center width="60%"><font color="#FFFFFF"><B>เรื่อง</B></font></td>
-		<td width="15%" align=center ><font color="#FFFFFF"><B>ว/ด/ป/ที่ส่ง</B></font></td>
-		<td width="20%"  align=center ><font color="#FFFFFF"><B>จาก</B></font></td>
-		<td width="5%"  align=center ><font color="#FFFFFF"><B>ดู</B></font></td>
-  </tr>  
- <?php 
-//	CheckUser($_SESSION['user_user']);
-		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$res['usersch'] = $db->select_query("SELECT * FROM ".TB_usersch." WHERE username='".$_SESSION['usersch_user']."' ");
-		$arr['usersch'] = $db->fetch($res['usersch']);
-//แสดงบทความ
-$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-$res['tkk8'] = $db->select_query("SELECT * FROM ".TB_TKK8." WHERE category like '%,".$arr['usersch']['id'].",%' ORDER by update_date DESC ");
-$count=0;
-$i=1;
-while($arr['tkk8'] = $db->fetch($res['tkk8']))
-	{
-	//Check Comment
-	$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$res['comment'] = $db->select_query("SELECT * FROM ".TB_TKK8_COMMENT." WHERE tkk8_id='".$arr['tkk8']['id']."' and catno='".$arr['usersch']['id']."' ORDER BY id ");
-	$arr['comment'] = $db->fetch($res['comment']);
-?>
- <?php 
-		if(($arr['tkk8']['id']!=$arr['comment']['tkk8_id'])){ 	  
-?>
-			<tr bgcolor="#FFFFFF">	
-			<td valign="top"><font color="#FF0000"><img src="images/new.png" width=15 align="absmidd">&nbsp;&nbsp;<?php echo $arr['tkk8']['topic'];?></font></td>
-			<td valign="top"align=center><font color="#FF0000"><?php echo ThaiTimeConvert($arr['tkk8']['post_date'],'','');?></font></td>
-			<td valign="top"align=center><font color="#FF0000"><?php  echo $arr['tkk8']['posted'];?></font></td>
-			<td valign="top"align=center><font color="#FF0000"><a href="?name=tkk8&file=readtkk8&id=<?php echo $arr['tkk8']['id'];?>"><img alt=อ่าน src="images/read.png" width=20/></A></font>
-			</td>
-		</tr>
-        <tr>
-             <td colspan="4" height="1" class="dotline" color=FFFF00></td>
-        </tr>
-<?php  } ?>
-<?php 
-}
-$db->closedb ();
-//จบการแสดงข่าวสาร
-?> 																																
-</table>
-		  </TD>
-        </TR>
-      </TBODY>
-    </TABLE>
 
+$db->connectdb(DB_NAME, DB_USERNAME, DB_PASSWORD);
+$sch_u_esc = mysql_real_escape_string((string)($_SESSION['usersch_user'] ?? ''));
+$q_sch = $db->select_query("SELECT * FROM " . TB_usersch . " WHERE username='{$sch_u_esc}' LIMIT 1");
+$arr['usersch'] = $q_sch ? $db->fetch($q_sch) : false;
+$sch_id   = intval($arr['usersch']['id'] ?? 0);
+$sch_name = trim((string)($arr['usersch']['name'] ?? ''));
+
+$docs = array();
+if ($sch_id > 0) {
+	$q_docs = $db->select_query(
+		"SELECT a.* FROM " . TB_TKK8 . " a "
+		. "LEFT JOIN " . TB_TKK8_COMMENT . " c ON a.id = c.tkk8_id AND c.catno = '{$sch_id}' "
+		. "WHERE a.category LIKE '%,{$sch_id},%' AND c.tkk8_id IS NULL "
+		. "ORDER BY a.update_date DESC, a.id DESC"
+	);
+	while ($q_docs && ($r = $db->fetch($q_docs))) {
+		$docs[] = $r;
+	}
+}
+$db->closedb();
+?>
+<div class="container-fluid px-0">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+		<div>
+			<h4 class="mb-0 fw-bold text-dark">
+				📨 หนังสือเวียนเข้าใหม่
+				<span class="badge rounded-pill text-bg-danger align-middle ms-1"><?= count($docs) ?></span>
+			</h4>
+			<?php if ($sch_name !== ''): ?>
+				<div class="text-muted small"><?= htmlspecialchars($sch_name, ENT_QUOTES, 'UTF-8') ?> — เปิดอ่านเอกสารแล้วกดปุ่ม <strong>จัดเก็บ / รับทราบ</strong> เพื่อลงทะเบียนรับ</div>
+			<?php endif; ?>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="?name=tkk8&amp;file=rub&amp;category=<?= $sch_id ?>" class="btn btn-outline-primary btn-sm">ทะเบียนรับหนังสือเวียน</a>
+			<a href="index.php" class="btn btn-outline-secondary btn-sm">&larr; กลับหน้าหลัก</a>
+		</div>
+	</div>
+
+	<?php if (empty($docs)): ?>
+		<div class="card border-0 shadow-sm">
+			<div class="card-body text-center text-muted py-5">ไม่มีหนังสือเวียนเข้าใหม่ในขณะนี้</div>
+		</div>
+	<?php else: ?>
+		<!-- เดสก์ท็อป -->
+		<div class="card border-0 shadow-sm d-none d-lg-block" style="border-radius:14px;overflow:hidden;">
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0 small">
+					<thead class="table-success">
+						<tr>
+							<th>เรื่อง</th>
+							<th class="text-center" style="width:165px;">ว/ด/ป ที่ส่ง</th>
+							<th class="text-center" style="width:210px;">จาก</th>
+							<th class="text-center" style="width:120px;">จัดการ</th>
+						</tr>
+					</thead>
+					<tbody>
+					<?php foreach ($docs as $d):
+						$did = intval($d['id']);
+					?>
+						<tr>
+							<td>
+								<a href="?name=tkk8&amp;file=readtkk8&amp;id=<?= $did ?>" class="text-decoration-none fw-semibold text-danger d-flex align-items-start gap-2">
+									<img src="images/krut.png" width="15" alt="" class="mt-1 flex-shrink-0">
+									<span><?= htmlspecialchars((string)($d['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
+								</a>
+							</td>
+							<td class="text-center text-muted text-nowrap"><?= !empty($d['post_date']) ? ThaiTimeConvert($d['post_date'], '', '') : '-' ?></td>
+							<td class="text-center text-secondary"><?= htmlspecialchars((string)($d['posted'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+							<td class="text-center">
+								<a href="?name=tkk8&amp;file=readtkk8&amp;id=<?= $did ?>" class="btn btn-primary btn-sm py-0 px-2 text-nowrap">เปิดอ่าน / รับ</a>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- มือถือ & แท็บเล็ต -->
+		<div class="card border-0 shadow-sm d-lg-none">
+			<div class="list-group list-group-flush">
+				<?php foreach ($docs as $d):
+					$did = intval($d['id']);
+				?>
+					<div class="list-group-item py-2 px-3">
+						<a href="?name=tkk8&amp;file=readtkk8&amp;id=<?= $did ?>" class="text-decoration-none fw-semibold text-danger d-flex align-items-start gap-2 mb-1">
+							<img src="images/krut.png" width="15" alt="" class="mt-1 flex-shrink-0">
+							<span><?= htmlspecialchars((string)($d['topic'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
+						</a>
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 ps-4">
+							<span class="small text-muted">
+								<?= !empty($d['post_date']) ? ThaiTimeConvert($d['post_date'], '', '') : '-' ?> จาก <?= htmlspecialchars((string)($d['posted'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>
+							</span>
+							<a href="?name=tkk8&amp;file=readtkk8&amp;id=<?= $did ?>" class="btn btn-primary btn-sm py-0 px-2">เปิดอ่าน / รับ</a>
+						</div>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</div>
+	<?php endif; ?>
+</div>
