@@ -322,7 +322,7 @@ if (isset($_GET['op']) && $_GET['op'] == "tkk2_read") {
 							📥 กดรับเรื่อง
 						</button>
 						<button type="button" class="btn btn-primary btn-sm fw-semibold" id="mo-tkk2-btn-batch-done">
-							✅ กดดำเนินการ
+							✅ กดดำเนินการแล้ว
 						</button>
 					</div>
 				<?php endif; ?>
