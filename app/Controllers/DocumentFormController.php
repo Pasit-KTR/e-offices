@@ -52,6 +52,20 @@ class DocumentFormController extends Controller
 		}
 		$extSelect = Security::safeStr($_POST['GROUP_SKA_SELECT'] ?? '', 80);
 		$extOtherText = Security::safeStr($_POST['GROUP_SKA_TEXT'] ?? ($_POST['GROUP_SKA'] ?? ''), 80);
+		$extEntries = [];
+		if (isset($_POST['GROUP_SKA_SELECT_LIST']) && is_array($_POST['GROUP_SKA_SELECT_LIST'])) {
+			$txtList = (isset($_POST['GROUP_SKA_TEXT_LIST']) && is_array($_POST['GROUP_SKA_TEXT_LIST'])) ? $_POST['GROUP_SKA_TEXT_LIST'] : [];
+			foreach ($_POST['GROUP_SKA_SELECT_LIST'] as $idx => $selVal) {
+				$s = Security::safeStr($selVal, 80);
+				$t = Security::safeStr($txtList[$idx] ?? '', 80);
+				$extEntries[] = ['select' => $s, 'text' => $t];
+			}
+		} else {
+			$extEntries[] = ['select' => $extSelect, 'text' => $extOtherText];
+		}
+		if (empty($extEntries)) {
+			$extEntries[] = ['select' => '', 'text' => ''];
+		}
 		$selectedSchoolIds = [];
 		if (isset($_POST['SCHOOL_IDS']) && is_array($_POST['SCHOOL_IDS'])) {
 			foreach ($_POST['SCHOOL_IDS'] as $sid) {
@@ -106,12 +120,25 @@ class DocumentFormController extends Controller
 						}
 					}
 				} else {
-					if ($extSelect === '__other__') {
-						$groupSka = $extOtherText;
-					} elseif ($extSelect !== '') {
-						$groupSka = $extSelect;
-					} else {
-						$groupSka = $extOtherText;
+					$extNames = [];
+					foreach ($extEntries as $entry) {
+						$name = ($entry['select'] === '__other__' || $entry['select'] === '')
+							? $entry['text']
+							: $entry['select'];
+						$name = trim($name);
+						if ($name !== '' && !in_array($name, $extNames, true)) {
+							$extNames[] = $name;
+						}
+					}
+					if (!empty($extNames)) {
+						$joinedExt = implode(', ', $extNames);
+						if (mb_strlen($joinedExt, 'UTF-8') <= 80) {
+							$groupSka = $joinedExt;
+						} else {
+							$suffix = ' และอีก ' . (count($extNames) - 1) . ' แห่ง';
+							$maxFirst = max(10, 80 - mb_strlen($suffix, 'UTF-8'));
+							$groupSka = mb_substr($extNames[0], 0, $maxFirst, 'UTF-8') . $suffix;
+						}
 					}
 				}
 
@@ -186,6 +213,7 @@ class DocumentFormController extends Controller
 			'destMode'          => $destMode,
 			'extSelect'         => $extSelect,
 			'extOtherText'      => $extOtherText,
+			'extEntries'        => $extEntries,
 			'selectedSchoolIds' => $selectedSchoolIds,
 			'error'             => $error,
 			'webAddress'        => defined('WEB_ADDRESS') ? (string)WEB_ADDRESS : '',

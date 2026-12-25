@@ -14,6 +14,7 @@ $priorities = [1 => 'ปกติ', 2 => 'ด่วน', 3 => 'ด่วนม�
 $isExtMode = (($destMode ?? 'internal') === 'external');
 $curExtSel = (string)($extSelect ?? '');
 $isOtherExt = ($curExtSel === '__other__');
+$curExtEntries = (!empty($extEntries) && is_array($extEntries)) ? $extEntries : [['select' => $curExtSel, 'text' => (string)($extOtherText ?? '')]];
 ?>
 <style>
 .mo-tkk4-card {
@@ -224,16 +225,36 @@ $isOtherExt = ($curExtSel === '__other__');
 					</div>
 
 					<div id="mo-dest-text-wrap" style="<?= $isExtMode ? '' : 'display:none;' ?>">
-						<select id="mo-tkk4-ext-select" name="GROUP_SKA_SELECT" class="form-select" onchange="moTkk4ToggleExtOther()"<?= $isExtMode ? ' required' : '' ?>>
-							<option value="">-- เลือกหน่วยงานนอกระบบ --</option>
-							<?php foreach (($externalAgencies ?? []) as $ag): ?>
-								<option value="<?= Security::e($ag['name']) ?>"<?= $curExtSel === $ag['name'] ? ' selected' : '' ?>><?= Security::e($ag['name']) ?></option>
+						<div id="mo-ext-list" class="d-flex flex-column gap-2">
+							<?php foreach ($curExtEntries as $eIdx => $entry):
+								$eSel = (string)($entry['select'] ?? '');
+								$eTxt = (string)($entry['text'] ?? '');
+								$eIsOther = ($eSel === '__other__');
+							?>
+							<div class="mo-ext-row border rounded-3 bg-light p-2">
+								<div class="d-flex gap-2 align-items-start">
+									<div class="flex-grow-1">
+										<select name="GROUP_SKA_SELECT_LIST[]" class="form-select mo-ext-select" onchange="moTkk4ToggleExtRowOther(this)"<?= $isExtMode ? ' required' : '' ?>>
+											<option value="">-- เลือกหน่วยงานนอกระบบ --</option>
+											<?php foreach (($externalAgencies ?? []) as $ag): ?>
+												<option value="<?= Security::e($ag['name']) ?>"<?= $eSel === $ag['name'] ? ' selected' : '' ?>><?= Security::e($ag['name']) ?></option>
+											<?php endforeach; ?>
+											<option value="__other__"<?= $eIsOther ? ' selected' : '' ?>>อื่น ๆ (ระบุชื่อหน่วยงานเอง)</option>
+										</select>
+										<div class="mo-ext-other-wrap mt-2" style="<?= ($isExtMode && $eIsOther) ? '' : 'display:none;' ?>">
+											<input type="text" name="GROUP_SKA_TEXT_LIST[]" class="form-control mo-ext-input" maxlength="80" placeholder="ระบุชื่อหน่วยงานปลายทาง..." value="<?= Security::e($eTxt) ?>"<?= ($isExtMode && $eIsOther) ? ' required' : '' ?>>
+										</div>
+									</div>
+									<?php if ($eIdx === 0): ?>
+										<button type="button" class="btn btn-success flex-shrink-0 fw-bold px-3" title="เพิ่มหน่วยงานนอกระบบ" onclick="moTkk4AddExtRow()" style="min-height:38px;">+</button>
+									<?php else: ?>
+										<button type="button" class="btn btn-outline-danger flex-shrink-0 fw-bold px-3" title="ลบรายการนี้" onclick="moTkk4RemoveExtRow(this)" style="min-height:38px;">&times;</button>
+									<?php endif; ?>
+								</div>
+							</div>
 							<?php endforeach; ?>
-							<option value="__other__"<?= $isOtherExt ? ' selected' : '' ?>>อื่น ๆ (ระบุชื่อหน่วยงานเอง)</option>
-						</select>
-						<div id="mo-dest-other-wrap" class="mt-2" style="<?= ($isExtMode && $isOtherExt) ? '' : 'display:none;' ?>">
-							<input type="text" id="mo-tkk4-ext-input" name="GROUP_SKA_TEXT" class="form-control" maxlength="80" placeholder="ระบุชื่อหน่วยงานปลายทาง..." value="<?= Security::e($extOtherText ?? '') ?>"<?= ($isExtMode && $isOtherExt) ? ' required' : '' ?>>
 						</div>
+						<div class="form-text text-muted small mt-1">กดปุ่ม <strong>+</strong> เพื่อเพิ่มหน่วยงานนอกระบบเพิ่มเติม (หากเพิ่มมากกว่า 1 หน่วยงาน ระบบจะติ๊ก <strong>ว (หนังสือเวียน)</strong> ให้อัตโนมัติ)</div>
 					</div>
 				</div>
 
@@ -285,34 +306,80 @@ function moTkk4PrHighlight() {
 function moTkk4ToggleDest(mode) {
 	var schWrap = document.getElementById('mo-dest-school-wrap');
 	var txtWrap = document.getElementById('mo-dest-text-wrap');
-	var extSel = document.getElementById('mo-tkk4-ext-select');
-	var extInput = document.getElementById('mo-tkk4-ext-input');
 	var tabCb = document.getElementById('mo-tkk4-tab');
 	if (mode === 'internal') {
 		if (schWrap) schWrap.style.display = '';
 		if (txtWrap) txtWrap.style.display = 'none';
-		if (extSel) extSel.required = false;
-		if (extInput) extInput.required = false;
+		document.querySelectorAll('.mo-ext-select, .mo-ext-input').forEach(function(el) { el.required = false; });
 		moTkk4UpdateCount();
 	} else {
 		if (schWrap) schWrap.style.display = 'none';
 		if (txtWrap) txtWrap.style.display = '';
-		if (extSel) extSel.required = true;
-		if (tabCb) tabCb.checked = false;
-		moTkk4ToggleExtOther();
+		document.querySelectorAll('.mo-ext-select').forEach(function(el) {
+			el.required = true;
+			moTkk4ToggleExtRowOther(el, false);
+		});
+		moTkk4UpdateExtTab();
 	}
 }
-function moTkk4ToggleExtOther() {
-	var extSel = document.getElementById('mo-tkk4-ext-select');
-	var otherWrap = document.getElementById('mo-dest-other-wrap');
-	var extInput = document.getElementById('mo-tkk4-ext-input');
+function moTkk4ToggleExtRowOther(selEl, autoFocus) {
+	if (!selEl) return;
+	var row = selEl.closest('.mo-ext-row');
+	if (!row) return;
+	var otherWrap = row.querySelector('.mo-ext-other-wrap');
+	var extInput = row.querySelector('.mo-ext-input');
 	var isExt = document.getElementById('mo-dest-ext') && document.getElementById('mo-dest-ext').checked;
-	var isOther = extSel && extSel.value === '__other__';
+	var isOther = selEl.value === '__other__';
 	if (otherWrap) otherWrap.style.display = (isExt && isOther) ? '' : 'none';
 	if (extInput) {
 		extInput.required = !!(isExt && isOther);
-		if (isExt && isOther) extInput.focus();
+		if (isExt && isOther && autoFocus !== false) extInput.focus();
 	}
+}
+function moTkk4AddExtRow() {
+	var list = document.getElementById('mo-ext-list');
+	if (!list) return;
+	var firstRow = list.querySelector('.mo-ext-row');
+	if (!firstRow) return;
+	var newRow = firstRow.cloneNode(true);
+	var sel = newRow.querySelector('.mo-ext-select');
+	if (sel) {
+		sel.value = '';
+		sel.required = true;
+	}
+	var otherWrap = newRow.querySelector('.mo-ext-other-wrap');
+	if (otherWrap) otherWrap.style.display = 'none';
+	var inp = newRow.querySelector('.mo-ext-input');
+	if (inp) {
+		inp.value = '';
+		inp.required = false;
+	}
+	var btn = newRow.querySelector('button');
+	if (btn) {
+		btn.className = 'btn btn-outline-danger flex-shrink-0 fw-bold px-3';
+		btn.title = 'ลบรายการนี้';
+		btn.innerHTML = '&times;';
+		btn.setAttribute('onclick', 'moTkk4RemoveExtRow(this)');
+	}
+	list.appendChild(newRow);
+	moTkk4UpdateExtTab();
+	if (sel) sel.focus();
+}
+function moTkk4RemoveExtRow(btnEl) {
+	var row = btnEl && btnEl.closest('.mo-ext-row');
+	if (!row) return;
+	var list = document.getElementById('mo-ext-list');
+	if (list && list.querySelectorAll('.mo-ext-row').length > 1) {
+		row.remove();
+	}
+	moTkk4UpdateExtTab();
+}
+function moTkk4UpdateExtTab() {
+	var isExt = document.getElementById('mo-dest-ext') && document.getElementById('mo-dest-ext').checked;
+	var tabCb = document.getElementById('mo-tkk4-tab');
+	if (!isExt || !tabCb) return;
+	var count = document.querySelectorAll('#mo-ext-list .mo-ext-row').length;
+	tabCb.checked = (count > 1);
 }
 function moTkk4UpdateCount() {
 	var cbs = document.querySelectorAll('.mo-sch-cb');

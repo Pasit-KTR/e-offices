@@ -250,40 +250,60 @@ copy($_FILES["files5"]["tmp_name"], DATA_DIR."/tkk4/$new5_upload");
 }	
 }	
 			  		//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$__cat_vals = array_values(array_unique(array_filter(array_map(function($v) {
+			return (string)intval($v);
+		}, (array)($_POST['CATEGORY'] ?? array())), function($v) {
+			return $v !== '';
+		})));
+		$__cat_str = ',' . implode(',', $__cat_vals) . ',';
+		$__update_data = array(
+			"category" => $__cat_str,
+			"praphet" => "$_POST[PRAPHET]",
+			"tabain" => "$_POST[TABAIN]",
+			"topic" => "$_POST[TOPIC]",
+			"ska2" => "$_POST[SKA2]",
+			"kom" => "$_POST[KOM]",
+			"group_ska" => "$_POST[GROUP_SKA]",
+			"date" => "$_POST[DATE]",
+			"update_date" => "".TIMESTAMP."",
+			"enable_comment" => "1",
+			"full_text" => "$new1_upload",
+			"full_texts" => "$new2_upload",
+			"full_textu" => "$new3_upload",
+			"full_texto" => "$new4_upload",
+			"full_texty" => "$new5_upload"
+		);
+		if (is_array($arr['tkk4']) && array_key_exists('target_schools', $arr['tkk4'])) {
+			$__update_data['target_schools'] = $__cat_str;
+		}
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-		$db->update_db(TB_TKK4,array(
-			"category"=>",".implode(",", $_POST['CATEGORY']).",",
-			"praphet"=>"$_POST[PRAPHET]",
-			"tabain"=>"$_POST[TABAIN]",
-			"topic"=>"$_POST[TOPIC]",
-			"ska2"=>"$_POST[SKA2]",
-			"kom"=>"$_POST[KOM]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
-			"date"=>"$_POST[DATE]",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1",
-			"full_text"=>"$new1_upload",
-			"full_texts"=>"$new2_upload",
-			"full_textu"=>"$new3_upload",
-			"full_texto"=>"$new4_upload",
-			"full_texty"=>"$new5_upload"
-		)," id=$_GET[id] ");
+		$db->update_db(TB_TKK4, $__update_data, " id=$_GET[id] ");
 		$db->closedb ();
 } else {
-			//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		//ทำการเพิ่มข้อมูลลงดาต้าเบส
+		$__cat_vals = array_values(array_unique(array_filter(array_map(function($v) {
+			return (string)intval($v);
+		}, (array)($_POST['CATEGORY'] ?? array())), function($v) {
+			return $v !== '';
+		})));
+		$__cat_str = ',' . implode(',', $__cat_vals) . ',';
+		$__update_data = array(
+			"category" => $__cat_str,
+			"praphet" => "$_POST[PRAPHET]",
+			"tabain" => "$_POST[TABAIN]",
+			"topic" => "$_POST[TOPIC]",
+			"ska2" => "$_POST[SKA2]",
+			"kom" => "$_POST[KOM]",
+			"group_ska" => "$_POST[GROUP_SKA]",
+			"date" => "$_POST[DATE]",
+			"update_date" => "".TIMESTAMP."",
+			"enable_comment" => "1"
+		);
+		if (is_array($arr['tkk4']) && array_key_exists('target_schools', $arr['tkk4'])) {
+			$__update_data['target_schools'] = $__cat_str;
+		}
 		$db->connectdb(DB_NAME,DB_USERNAME,DB_PASSWORD);
-	$db->update_db(TB_TKK4,array(
-			"category"=>",".implode(",", $_POST['CATEGORY']).",",
-			"praphet"=>"$_POST[PRAPHET]",
-			"tabain"=>"$_POST[TABAIN]",
-			"topic"=>"$_POST[TOPIC]",
-			"ska2"=>"$_POST[SKA2]",
-			"kom"=>"$_POST[KOM]",
-			"group_ska"=>"$_POST[GROUP_SKA]",
-			"date"=>"$_POST[DATE]",
-			"update_date"=>"".TIMESTAMP."",
-			"enable_comment"=>"1"
-		)," id=$_GET[id] ");
+		$db->update_db(TB_TKK4, $__update_data, " id=$_GET[id] ");
 		$db->closedb ();
 }
 		$ProcessOutput .= "<BR><BR>";
@@ -386,31 +406,117 @@ else if($_GET['op'] == "tkk4_edit"){
 					<label class="form-label fw-semibold small text-secondary mb-2">📨 ส่งถึง</label>
 
 					<?php if ($__has_preset): ?>
-						<input type="hidden" name="GROUP_SKA" value="<?= htmlspecialchars((string)($arr['tkk4']['group_ska'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
-						<?php foreach ($__preset_ids as $__pid): ?>
-							<input type="hidden" name="CATEGORY[]" value="<?= htmlspecialchars($__pid, ENT_QUOTES, 'UTF-8'); ?>">
-						<?php endforeach; ?>
+						<div id="moTkk4PresetView">
+							<input type="hidden" name="GROUP_SKA" value="<?= htmlspecialchars((string)($arr['tkk4']['group_ska'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-preset-field="1">
+							<?php foreach ($__preset_ids as $__pid): ?>
+								<input type="hidden" name="CATEGORY[]" value="<?= htmlspecialchars($__pid, ENT_QUOTES, 'UTF-8'); ?>" data-preset-field="1">
+							<?php endforeach; ?>
 
-						<div class="p-3 rounded-3 bg-light border">
-							<?php if ($__preset_is_ext): ?>
-								<div class="d-flex flex-wrap align-items-center gap-2">
-									<span class="badge bg-secondary">🏢 หน่วยงานนอกระบบ</span>
-									<span class="fw-semibold text-dark"><?= htmlspecialchars((string)($arr['tkk4']['group_ska'] ?? '-'), ENT_QUOTES, 'UTF-8'); ?></span>
+							<div class="p-3 rounded-3 bg-light border">
+								<?php if ($__preset_is_ext): ?>
+									<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+										<div class="d-flex flex-wrap align-items-center gap-2">
+											<span class="badge bg-secondary">🏢 หน่วยงานนอกระบบ</span>
+											<span class="fw-semibold text-dark"><?= htmlspecialchars((string)($arr['tkk4']['group_ska'] ?? '-'), ENT_QUOTES, 'UTF-8'); ?></span>
+										</div>
+										<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" onclick="moTkk4ToggleEditTarget(true)">
+											✏️ แก้ไข
+										</button>
+									</div>
+								<?php else: ?>
+									<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+										<span class="fw-semibold text-primary small">🏫 หน่วยงานในระบบ (โรงเรียนในสังกัด)</span>
+										<div class="d-flex align-items-center gap-2">
+											<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">เลือกไว้แล้ว <?= count($__preset_ids) ?> แห่ง</span>
+											<button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="moTkk4ToggleEditTarget(true)">
+												✏️ แก้ไข
+											</button>
+										</div>
+									</div>
+									<div class="d-flex flex-wrap gap-1" style="max-height:180px;overflow-y:auto;">
+										<?php foreach ($__preset_ids as $__pid):
+											$__sn = $__sch_name_map[intval($__pid)] ?? ('โรงเรียน #' . $__pid);
+										?>
+											<span class="badge bg-white text-dark border fw-normal py-1 px-2"><?= htmlspecialchars($__sn, ENT_QUOTES, 'UTF-8'); ?></span>
+										<?php endforeach; ?>
+									</div>
+								<?php endif; ?>
+								<div class="form-text text-muted mt-2 mb-0">กำหนดปลายทางไว้เรียบร้อยแล้วตั้งแต่ตอนออกเลขส่ง — กด <strong>แก้ไข</strong> หากต้องการเปลี่ยนโรงเรียนที่จะส่ง หรือแนบไฟล์แล้วกด <strong>บันทึกการส่ง</strong> ได้ทันที</div>
+							</div>
+						</div>
+
+						<div id="moTkk4EditTarget" style="display:none;">
+							<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+								<span class="small fw-semibold text-primary">✏️ กำลังแก้ไขปลายทางที่จะส่ง</span>
+								<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="moTkk4ToggleEditTarget(false)">
+									ยกเลิกการแก้ไข (ใช้ค่าเดิม)
+								</button>
+							</div>
+
+							<div class="p-3 rounded-3 bg-light border mb-2">
+								<div class="row g-2 align-items-center">
+									<div class="col-12 col-md-auto">
+										<label class="form-check-label d-flex align-items-center gap-2 fw-semibold" style="cursor:pointer;">
+											<input type="checkbox" class="form-check-input m-0" name="CATEGORY[]" value="0" data-edit-field="1" disabled<?= $__preset_is_ext ? ' checked' : ''; ?>>
+											<span>หน่วยงานนอกระบบ</span>
+										</label>
+									</div>
+									<div class="col-12 col-md">
+										<input type="text" name="GROUP_SKA" class="form-control form-control-sm" placeholder="ระบุชื่อหน่วยงานนอกระบบ (ถ้ามี)" value="<?= htmlspecialchars($__preset_is_ext ? (string)($arr['tkk4']['group_ska'] ?? '') : '', ENT_QUOTES, 'UTF-8'); ?>" data-edit-field="1" disabled>
+									</div>
 								</div>
-							<?php else: ?>
-								<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-									<span class="fw-semibold text-primary small">🏫 หน่วยงานในระบบ (โรงเรียนในสังกัด)</span>
-									<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">เลือกไว้แล้ว <?= count($__preset_ids) ?> แห่ง</span>
+							</div>
+
+							<div class="p-3 rounded-3 bg-light border">
+								<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+									<label class="form-check-label d-flex align-items-center gap-2 fw-semibold text-primary" style="cursor:pointer;">
+										<input type="checkbox" class="form-check-input m-0" name="GROUP_SKA" value="หน่วยงานในระบบ" id="chkEditInternal" data-edit-field="1" disabled onclick="myoffice(this.checked, 'z1')"<?= !$__preset_is_ext ? ' checked' : ''; ?>>
+										<span>🏫 โรงเรียนในสังกัด (คลิกเพื่อเลือกอำเภอ/โรงเรียน)</span>
+									</label>
+									<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" id="moTkk4SelectedCount">เลือกอยู่ <?= $__preset_is_ext ? 0 : count($__preset_ids); ?> แห่ง</span>
 								</div>
-								<div class="d-flex flex-wrap gap-1" style="max-height:180px;overflow-y:auto;">
-									<?php foreach ($__preset_ids as $__pid):
-										$__sn = $__sch_name_map[intval($__pid)] ?? ('โรงเรียน #' . $__pid);
-									?>
-										<span class="badge bg-white text-dark border fw-normal py-1 px-2"><?= htmlspecialchars($__sn, ENT_QUOTES, 'UTF-8'); ?></span>
-									<?php endforeach; ?>
+
+								<div id="groupz1" style="<?= !$__preset_is_ext ? '' : 'display:none;'; ?>" class="mt-3 pt-2 border-top">
+									<div class="d-flex flex-column gap-2">
+										<?php foreach ($__amps as $__amp):
+											$__aid = htmlspecialchars((string)$__amp['id'], ENT_QUOTES, 'UTF-8');
+											$__amp_selected = 0;
+											foreach ($__amp['schools'] as $__s_chk) {
+												if (in_array((string)intval($__s_chk['id']), $__preset_ids, true)) {
+													$__amp_selected++;
+												}
+											}
+										?>
+											<div class="rounded-3 border bg-white p-2 px-3">
+												<label class="form-check-label d-flex align-items-center gap-2 fw-semibold text-dark" style="cursor:pointer;">
+													<input type="checkbox" class="form-check-input m-0" onclick="myoffice(this.checked, '<?=$__aid;?>')"<?= $__amp_selected > 0 ? ' checked' : ''; ?>>
+													<span><?=htmlspecialchars((string)$__amp['category_name'], ENT_QUOTES, 'UTF-8');?></span>
+													<span class="badge <?= $__amp_selected > 0 ? 'bg-primary text-white' : 'bg-secondary bg-opacity-10 text-secondary'; ?> ms-auto" id="ampCount<?=$__aid;?>"><?= $__amp_selected > 0 ? ('เลือก ' . $__amp_selected . ' / ') : ''; ?><?=count($__amp['schools']);?> แห่ง</span>
+												</label>
+
+												<div id="group<?=$__aid;?>" style="<?= $__amp_selected > 0 ? '' : 'display:none;'; ?>" class="mt-2 pt-2 border-top">
+													<div class="d-flex gap-2 mb-2">
+														<button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="moTkk4CheckAll('group<?=$__aid;?>', true)">เลือกทั้งหมด</button>
+														<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="moTkk4CheckAll('group<?=$__aid;?>', false)">เอาออกทั้งหมด</button>
+													</div>
+													<div class="row g-2">
+														<?php foreach ($__amp['schools'] as $__sch):
+															$__is_checked = in_array((string)intval($__sch['id']), $__preset_ids, true);
+														?>
+															<div class="col-12 col-sm-6">
+																<label class="d-flex align-items-center gap-2 p-2 rounded border bg-light small m-0" style="cursor:pointer;">
+																	<input type="checkbox" class="form-check-input m-0" name="CATEGORY[]" value="<?=htmlspecialchars((string)$__sch['id'], ENT_QUOTES, 'UTF-8');?>" data-edit-field="1" data-amp-id="<?=$__aid;?>" disabled<?= $__is_checked ? ' checked' : ''; ?> onchange="moTkk4UpdateCounts()">
+																	<span><strong class="text-danger"><?=htmlspecialchars((string)$__sch['id'], ENT_QUOTES, 'UTF-8');?></strong> <?=htmlspecialchars((string)$__sch['name'], ENT_QUOTES, 'UTF-8');?></span>
+																</label>
+															</div>
+														<?php endforeach; ?>
+													</div>
+												</div>
+											</div>
+										<?php endforeach; ?>
+									</div>
 								</div>
-							<?php endif; ?>
-							<div class="form-text text-muted mt-2 mb-0">กำหนดปลายทางไว้เรียบร้อยแล้วตั้งแต่ตอนออกเลขส่ง — แนบไฟล์และกด <strong>บันทึกการส่ง</strong> ได้ทันที</div>
+							</div>
 						</div>
 					<?php else: ?>
 						<!-- Fallback สำหรับรายการเก่าที่ออกเลขไว้ก่อนมีระบบจำปลายทาง -->
@@ -518,15 +624,64 @@ function myoffice(val, group_num) {
 	var el = document.getElementById("group" + group_num);
 	if (el) el.style.display = val ? "" : "none";
 }
+function moTkk4ToggleEditTarget(isEdit) {
+	var presetView = document.getElementById("moTkk4PresetView");
+	var editView = document.getElementById("moTkk4EditTarget");
+	if (!presetView || !editView) return;
+	presetView.style.display = isEdit ? "none" : "";
+	editView.style.display = isEdit ? "" : "none";
+	var presetFields = presetView.querySelectorAll("[data-preset-field]");
+	for (var i = 0; i < presetFields.length; i++) presetFields[i].disabled = isEdit;
+	var editFields = editView.querySelectorAll("[data-edit-field]");
+	for (var j = 0; j < editFields.length; j++) editFields[j].disabled = !isEdit;
+	if (isEdit) moTkk4UpdateCounts();
+}
+function moTkk4UpdateCounts() {
+	var editView = document.getElementById("moTkk4EditTarget");
+	if (!editView) return;
+	var allSch = editView.querySelectorAll('input[type="checkbox"][name="CATEGORY[]"][data-amp-id]');
+	var total = 0;
+	var ampStats = {};
+	for (var i = 0; i < allSch.length; i++) {
+		var cb = allSch[i];
+		var aid = cb.getAttribute("data-amp-id");
+		if (!ampStats[aid]) ampStats[aid] = { total: 0, checked: 0 };
+		ampStats[aid].total++;
+		if (cb.checked) {
+			total++;
+			ampStats[aid].checked++;
+		}
+	}
+	var badge = document.getElementById("moTkk4SelectedCount");
+	if (badge) badge.textContent = "เลือกอยู่ " + total + " แห่ง";
+	for (var key in ampStats) {
+		var ab = document.getElementById("ampCount" + key);
+		if (!ab) continue;
+		var st = ampStats[key];
+		if (st.checked > 0) {
+			ab.textContent = "เลือก " + st.checked + " / " + st.total + " แห่ง";
+			ab.className = "badge bg-primary text-white ms-auto";
+		} else {
+			ab.textContent = st.total + " แห่ง";
+			ab.className = "badge bg-secondary bg-opacity-10 text-secondary ms-auto";
+		}
+	}
+}
 function moTkk4CheckAll(boxId, state) {
 	var box = document.getElementById(boxId);
 	if (!box) return;
 	var chks = box.querySelectorAll('input[type="checkbox"][name="CATEGORY[]"]');
 	for (var i = 0; i < chks.length; i++) chks[i].checked = state;
+	moTkk4UpdateCounts();
 }
 function checkregis() {
 	if (!document.myform.TOPIC.value.trim()) { alert("กรุณาใส่ชื่อเรื่อง"); document.myform.TOPIC.focus(); return false; }
 	if (!document.myform.DATE.value.trim()) { alert("กรุณากรอกวันเดือนปี"); document.myform.DATE.focus(); return false; }
+	var editView = document.getElementById("moTkk4EditTarget");
+	if (editView && editView.style.display !== "none") {
+		var checkedCats = editView.querySelectorAll('input[type="checkbox"][name="CATEGORY[]"]:checked');
+		if (!checkedCats.length) { alert("กรุณาเลือกหน่วยงานหรือโรงเรียนที่จะส่งอย่างน้อย 1 แห่ง"); return false; }
+	}
 	if (!document.myform.files1.value) { alert("กรุณาแนบไฟล์"); document.myform.files1.focus(); return false; }
 	return true;
 }
