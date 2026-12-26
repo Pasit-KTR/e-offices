@@ -112,7 +112,7 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 						<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
 						<span>เข้าสู่ระบบ</span>
 					</button>
-					<button type="button" id="<?=$__pfx;?>-bio-btn" class="btn btn-outline-success fw-semibold d-none align-items-center justify-content-center gap-2 py-2" aria-label="เข้าสู่ระบบด้วยลายนิ้วมือหรือใบหน้า">
+					<button type="button" id="<?=$__pfx;?>-bio-btn" class="btn btn-outline-success fw-semibold d-none align-items-center justify-content-center gap-2 py-2" aria-label="เข้าสู่ระบบด้วย Passkey">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
 							<path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
@@ -124,7 +124,7 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 							<path d="M8.65 22c.21-.66.45-1.32.57-2"/>
 							<path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
 						</svg>
-						<span>เข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า</span>
+						<span>เข้าสู่ระบบด้วย Passkey</span>
 					</button>
 				</div>
 				<div id="<?=$__pfx;?>-bio-msg" class="alert d-none py-2 px-3 mt-2 mb-0 small fw-semibold" role="status" aria-live="polite"></div>
@@ -157,7 +157,7 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 					.catch(function(){});
 				}
 
-				// ปุ่มเข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า (WebAuthn / Passkey)
+				// ปุ่มเข้าสู่ระบบด้วย Passkey (WebAuthn)
 				var bioBtn = document.getElementById(<?=json_encode($__pfx . '-bio-btn');?>);
 				var bioMsg = document.getElementById(<?=json_encode($__pfx . '-bio-msg');?>);
 				var userInput = document.getElementById(<?=json_encode($__pfx . '-user');?>);
@@ -190,7 +190,7 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 
 				bioBtn.addEventListener('click', function(){
 					bioBtn.disabled = true;
-					setBioMsg('info', 'กรุณาสแกนลายนิ้วมือ / ใบหน้าเพื่อเข้าสู่ระบบ...');
+					setBioMsg('info', 'กรุณายืนยันตัวตนด้วย Passkey เพื่อเข้าสู่ระบบ...');
 					var unameHint = userInput ? userInput.value.trim() : '';
 
 					fetch('pwa_auth.php', {
@@ -237,9 +237,9 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 						window.location.replace(fin.redirect || 'index.php');
 					})
 					.catch(function(err){
-						var msg = (err && err.message) ? err.message : 'ไม่สามารถเข้าสู่ระบบด้วยลายนิ้วมือได้';
+						var msg = (err && err.message) ? err.message : 'ไม่สามารถเข้าสู่ระบบด้วย Passkey ได้';
 						if (err && err.name === 'NotAllowedError') {
-							msg = 'ยกเลิกการสแกนลายนิ้วมือ หรือยังไม่ได้ลงทะเบียนลายนิ้วมือบนเครื่องนี้ (เข้าสู่ระบบด้วยรหัสผ่านแล้วไปตั้งค่าใน "แก้ไขข้อมูลส่วนตัว")';
+							msg = 'ยกเลิกการยืนยัน Passkey หรือยังไม่ได้สร้าง Passkey บนเครื่องนี้ (เข้าสู่ระบบด้วยรหัสผ่านแล้วไปตั้งค่าใน "แก้ไขข้อมูลส่วนตัว")';
 						}
 						setBioMsg('danger', msg);
 						bioBtn.disabled = false;

@@ -43,7 +43,7 @@ if ($action === 'pwa_restore') {
 	mo_pwa_json_exit($res);
 }
 
-// 2) เข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า (WebAuthn Assertion)
+// 2) เข้าสู่ระบบด้วย Passkey (WebAuthn Assertion)
 if ($action === 'webauthn_login_begin') {
 	$hint = isset($body['username']) ? trim((string)$body['username']) : '';
 	$res = mo_webauthn_begin_login($hint);
@@ -107,10 +107,10 @@ if ($action === 'webauthn_delete') {
 	$cid = isset($body['id']) ? intval($body['id']) : 0;
 	$ok = mo_webauthn_delete_credential($acct_type, $user_id, $cid);
 	if (!$ok) {
-		mo_pwa_json_exit(array('ok' => false, 'error' => 'ไม่พบรายการลายนิ้วมือที่ต้องการลบ'), 404);
+		mo_pwa_json_exit(array('ok' => false, 'error' => 'ไม่พบรายการ Passkey ที่ต้องการลบ'), 404);
 	}
 	if (function_exists('mo_sec_audit_log')) {
-		mo_sec_audit_log('webauthn_delete', $username, 'ลบอุปกรณ์ลายนิ้วมือ/ใบหน้า #' . $cid, $acct_type);
+		mo_sec_audit_log('webauthn_delete', $username, 'ลบ Passkey #' . $cid, $acct_type);
 	}
 	mo_pwa_json_exit(array('ok' => true));
 }

@@ -672,7 +672,7 @@ function mo_webauthn_finish_register($payload) {
 	unset($_SESSION['mo_webauthn_reg']);
 
 	if (!$sess || (time() - intval($sess['created_at'] ?? 0)) > 300) {
-		return array('ok' => false, 'error' => 'เซสชันการลงทะเบียนลายนิ้วมือหมดอายุ กรุณาลองใหม่อีกครั้ง');
+		return array('ok' => false, 'error' => 'เซสชันการลงทะเบียน Passkey หมดอายุ กรุณาลองใหม่อีกครั้ง');
 	}
 	if (!mo_pwa_ensure_schema()) {
 		return array('ok' => false, 'error' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้');
@@ -742,7 +742,7 @@ function mo_webauthn_finish_register($payload) {
 			throw new Exception('รูปแบบ Public Key ไม่รองรับ');
 		}
 	} catch (Exception $e) {
-		return array('ok' => false, 'error' => 'ตรวจสอบข้อมูลลายนิ้วมือไม่ผ่าน: ' . $e->getMessage());
+		return array('ok' => false, 'error' => 'ตรวจสอบข้อมูล Passkey ไม่ผ่าน: ' . $e->getMessage());
 	}
 
 	$link = mo_pwa_db_connect();
@@ -779,11 +779,11 @@ function mo_webauthn_finish_register($payload) {
 			`last_used_at`=VALUES(`last_used_at`)";
 
 	if (!@mysqli_query($link, $sql)) {
-		return array('ok' => false, 'error' => 'ไม่สามารถบันทึกข้อมูลลายนิ้วมือลงฐานข้อมูลได้');
+		return array('ok' => false, 'error' => 'ไม่สามารถบันทึกข้อมูล Passkey ลงฐานข้อมูลได้');
 	}
 
 	if (function_exists('mo_sec_audit_log')) {
-		mo_sec_audit_log('webauthn_register', $sess['username'], 'ลงทะเบียนลายนิ้วมือ/ใบหน้า: ' . $devName, $sess['account_type']);
+		mo_sec_audit_log('webauthn_register', $sess['username'], 'ลงทะเบียน Passkey: ' . $devName, $sess['account_type']);
 	}
 
 	return array(
@@ -836,7 +836,7 @@ function mo_webauthn_finish_login($payload) {
 	unset($_SESSION['mo_webauthn_auth']);
 
 	if (!$sess || (time() - intval($sess['created_at'] ?? 0)) > 300) {
-		return array('ok' => false, 'error' => 'เซสชันการยืนยันลายนิ้วมือหมดอายุ กรุณาลองใหม่อีกครั้ง');
+		return array('ok' => false, 'error' => 'เซสชันการยืนยัน Passkey หมดอายุ กรุณาลองใหม่อีกครั้ง');
 	}
 	if (!mo_pwa_ensure_schema()) {
 		return array('ok' => false, 'error' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้');
@@ -860,7 +860,7 @@ function mo_webauthn_finish_login($payload) {
 	if ($res) mysqli_free_result($res);
 
 	if (!$cred) {
-		return array('ok' => false, 'error' => 'ไม่พบข้อมูลลายนิ้วมือนี้ในระบบ กรุณาเข้าสู่ระบบด้วยรหัสผ่านแล้วผูกอุปกรณ์ใหม่ในหน้า "แก้ไขข้อมูลส่วนตัว"');
+		return array('ok' => false, 'error' => 'ไม่พบข้อมูล Passkey นี้ในระบบ กรุณาเข้าสู่ระบบด้วยรหัสผ่านแล้วเพิ่ม Passkey ใหม่ในหน้า "แก้ไขข้อมูลส่วนตัว"');
 	}
 
 	$clientData = @json_decode($clientDataRaw, true);
@@ -888,7 +888,7 @@ function mo_webauthn_finish_login($payload) {
 	$up = ($flags & 0x01) !== 0;
 	$uv = ($flags & 0x04) !== 0;
 	if (!$up || !$uv) {
-		return array('ok' => false, 'error' => 'การยืนยันตัวตนด้วยลายนิ้วมือ/ใบหน้าไม่สมบูรณ์');
+		return array('ok' => false, 'error' => 'การยืนยันตัวตนด้วย Passkey ไม่สมบูรณ์');
 	}
 
 	$newCount = unpack('N', substr($authDataRaw, 33, 4))[1];
@@ -939,7 +939,7 @@ function mo_webauthn_finish_login($payload) {
 	}
 
 	if (function_exists('mo_sec_audit_log')) {
-		mo_sec_audit_log('login_ok', $uname, 'เข้าสู่ระบบด้วยลายนิ้วมือ/ใบหน้า (' . $cred['device_name'] . ')', $acct);
+		mo_sec_audit_log('login_ok', $uname, 'เข้าสู่ระบบด้วย Passkey (' . $cred['device_name'] . ')', $acct);
 	}
 
 	return array(
@@ -979,31 +979,31 @@ function mo_pwa_auth_render_profile_widget($account_type, $user_id, $username = 
 				<path d="M8.65 22c.21-.66.45-1.32.57-2"/>
 				<path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
 			</svg>
-			<h5 class="mb-0 fw-bold" style="font-size:1.05rem;">ลายนิ้วมือ / สแกนใบหน้า และแอปมือถือ (PWA)</h5>
+			<h5 class="mb-0 fw-bold" style="font-size:1.05rem;">Passkey และแอปมือถือ (PWA)</h5>
 		</div>
 		<span class="badge bg-white text-dark fw-semibold" id="mo-pwa-mode-badge">กำลังตรวจสอบโหมด...</span>
 	</div>
 	<div class="card-body p-3 p-md-4">
 		<div id="mo-pwa-bio-alert" class="alert d-none py-2 px-3 small fw-semibold mb-3" role="alert"></div>
 
-		<!-- ส่วนที่ 1: ลายนิ้วมือ / สแกนใบหน้า -->
+		<!-- ส่วนที่ 1: Passkey -->
 		<div class="border rounded-3 p-3 bg-light mb-3">
 			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
 				<div>
-					<div class="fw-bold text-dark">🔐 เข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า (Passkey)</div>
-					<div class="small text-muted">ผูกอุปกรณ์เครื่องนี้เพื่อแตะสแกนนิ้วหรือใบหน้าเข้าสู่ระบบได้ทันที โดยไม่ต้องพิมพ์รหัสผ่าน</div>
+					<div class="fw-bold text-dark">🔐 เข้าสู่ระบบด้วย Passkey</div>
+					<div class="small text-muted">ผูก Passkey กับอุปกรณ์เครื่องนี้เพื่อเข้าสู่ระบบด้วยลายนิ้วมือ ใบหน้า หรือรหัสล็อกเครื่อง โดยไม่ต้องพิมพ์รหัสผ่าน</div>
 				</div>
 				<button type="button" class="btn btn-success btn-sm fw-semibold px-3" id="mo-btn-add-passkey"<?= !$can_webauthn_env ? ' disabled' : ''; ?>>
-					➕ เพิ่มลายนิ้วมือ / ใบหน้าเครื่องนี้
+					➕ เพิ่ม Passkey เครื่องนี้
 				</button>
 			</div>
 			<?php if (!$can_webauthn_env): ?>
-			<div class="small text-danger mt-1">⚠️ การใช้งานลายนิ้วมือต้องเปิดผ่าน HTTPS เท่านั้น</div>
+			<div class="small text-danger mt-1">⚠️ การใช้งาน Passkey ต้องเปิดผ่าน HTTPS เท่านั้น</div>
 			<?php endif; ?>
 
 			<div id="mo-passkey-list" class="mt-2">
 				<?php if (empty($creds)): ?>
-				<div class="small text-muted bg-white border rounded-2 p-2 px-3">ยังไม่ได้ผูกอุปกรณ์สำหรับสแกนลายนิ้วมือ/ใบหน้า</div>
+				<div class="small text-muted bg-white border rounded-2 p-2 px-3">ยังไม่ได้ผูก Passkey กับอุปกรณ์ใด ๆ</div>
 				<?php else: ?>
 				<div class="list-group list-group-flush border rounded-2 overflow-hidden">
 					<?php foreach ($creds as $c): ?>
@@ -1118,17 +1118,17 @@ function mo_pwa_auth_render_profile_widget($account_type, $user_id, $username = 
 	if (btnAdd) {
 		if (!window.PublicKeyCredential) {
 			btnAdd.disabled = true;
-			btnAdd.textContent = 'อุปกรณ์นี้ไม่รองรับลายนิ้วมือบนเว็บ';
+			btnAdd.textContent = 'อุปกรณ์นี้ไม่รองรับ Passkey';
 		}
 		btnAdd.addEventListener('click', function(){
 			if (!window.PublicKeyCredential) {
-				showAlert('warning', 'เบราว์เซอร์หรืออุปกรณ์นี้ไม่รองรับการสแกนลายนิ้วมือ/ใบหน้า (WebAuthn)');
+				showAlert('warning', 'เบราว์เซอร์หรืออุปกรณ์นี้ไม่รองรับการใช้งาน Passkey (WebAuthn)');
 				return;
 			}
 			btnAdd.disabled = true;
 			var origText = btnAdd.textContent;
-			btnAdd.textContent = '⏳ กรุณาสแกนลายนิ้วมือ / ใบหน้า...';
-			showAlert('info', 'กำลังเริ่มการยืนยันตัวตนกับอุปกรณ์...');
+			btnAdd.textContent = '⏳ กรุณายืนยันการสร้าง Passkey...';
+			showAlert('info', 'กำลังเริ่มการสร้าง Passkey บนอุปกรณ์...');
 
 			postApi({ action: 'webauthn_register_begin' })
 				.then(function(res){
@@ -1158,18 +1158,18 @@ function mo_pwa_auth_render_profile_widget($account_type, $user_id, $username = 
 				})
 				.then(function(fin){
 					if (!fin || !fin.ok) {
-						throw new Error((fin && fin.error) || 'บันทึกลายนิ้วมือไม่สำเร็จ');
+						throw new Error((fin && fin.error) || 'บันทึก Passkey ไม่สำเร็จ');
 					}
 					try { localStorage.setItem('mo_webauthn_registered', '1'); } catch(e) {}
-					showAlert('success', '✅ เพิ่มลายนิ้วมือ / ใบหน้าเรียบร้อยแล้ว! ครั้งต่อไปสามารถแตะสแกนเข้าสู่ระบบได้ทันที');
+					showAlert('success', '✅ เพิ่ม Passkey เรียบร้อยแล้ว! ครั้งต่อไปสามารถเข้าสู่ระบบด้วย Passkey ได้ทันที');
 					setTimeout(function(){ window.location.reload(); }, 900);
 				})
 				.catch(function(err){
 					var msg = (err && err.message) ? err.message : 'เกิดข้อผิดพลาด';
 					if (err && err.name === 'NotAllowedError') {
-						msg = 'คุณได้ยกเลิกการสแกนลายนิ้วมือ หรือหมดเวลา';
+						msg = 'คุณได้ยกเลิกการสร้าง Passkey หรือหมดเวลา';
 					} else if (err && err.name === 'InvalidStateError') {
-						msg = 'อุปกรณ์เครื่องนี้ลงทะเบียนลายนิ้วมือกับบัญชีนี้ไว้แล้ว';
+						msg = 'อุปกรณ์เครื่องนี้ลงทะเบียน Passkey กับบัญชีนี้ไว้แล้ว';
 					}
 					showAlert('danger', msg);
 					btnAdd.disabled = false;
@@ -1213,7 +1213,7 @@ function mo_pwa_auth_render_profile_widget($account_type, $user_id, $username = 
 			var delPk = ev.target.closest('[data-mo-del-passkey]');
 			if (delPk) {
 				var cid = parseInt(delPk.getAttribute('data-mo-del-passkey'), 10);
-				if (!cid || !confirm('ต้องการลบลายนิ้วมือ/ใบหน้าของอุปกรณ์นี้ใช่หรือไม่?')) return;
+				if (!cid || !confirm('ต้องการลบ Passkey ของอุปกรณ์นี้ใช่หรือไม่?')) return;
 				postApi({ action: 'webauthn_delete', id: cid })
 					.then(function(res){
 						if (!res || !res.ok) throw new Error((res && res.error) || 'ลบไม่สำเร็จ');
