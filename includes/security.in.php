@@ -731,14 +731,34 @@ function mo_staff_is_admin_id($uid) {
 }
 
 /**
+ * แปลงค่าขนาดจาก php.ini (เช่น 8M, 50M, 1G) เป็นไบต์
+ */
+function mo_sec_ini_bytes($val) {
+	$val = trim((string)$val);
+	if ($val === '' || $val === '0') return 0;
+	$last = strtolower(substr($val, -1));
+	$num = (float)$val;
+	switch ($last) {
+		case 'g':
+			$num *= 1024;
+		case 'm':
+			$num *= 1024;
+		case 'k':
+			$num *= 1024;
+	}
+	return (int)round($num);
+}
+
+/**
  * ตรวจสอบว่าเป็นคำขอแบบ JSON / AJAX หรือไม่
  */
 function mo_sec_is_json_request() {
 	if (($_GET['mo_ajax'] ?? '') === '1') return true;
 	if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') return true;
 	if (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false) return true;
+	if (stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== false) return true;
 	$script = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
-	return in_array($script, array('telegram_auth.php', 'social_auth.php', 'apply_stamp.php', 'stamp_info.php', 'tkk1_ref_lookup.php'), true);
+	return in_array($script, array('pwa_auth.php', 'telegram_auth.php', 'social_auth.php', 'apply_stamp.php', 'stamp_info.php', 'tkk1_ref_lookup.php'), true);
 }
 
 /**
@@ -825,13 +845,26 @@ function mo_sec_enforce_csrf() {
 	$is_authed = !empty($_SESSION['admin_user']) || !empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']);
 	if (!$is_authed) return;
 
-	// กรณีอัปโหลดไฟล์ใหญ่เกิน post_max_size จน PHP ล้าง $_POST และ $_FILES
-	if (empty($_POST) && empty($_FILES) && intval($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-		$script = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
-		if ($script === 'apply_stamp.php') {
-			return;
+	$content_len    = intval($_SERVER['CONTENT_LENGTH'] ?? 0);
+	$content_type   = strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? '')));
+	$is_json_body   = (strpos($content_type, 'application/json') !== false);
+	$is_form_body   = ($content_type === ''
+		|| strpos($content_type, 'application/x-www-form-urlencoded') !== false
+		|| strpos($content_type, 'multipart/form-data') !== false);
+	$post_max_bytes = mo_sec_ini_bytes(ini_get('post_max_size'));
+
+	// กรณีอัปโหลดไฟล์/ส่งข้อมูลใหญ่เกิน post_max_size จน PHP ล้าง $_POST และ $_FILES
+	// (ไม่เหมารวมคำขอ JSON เช่น application/json ที่ PHP ไม่ parse ลง $_POST อยู่แล้ว)
+	if (empty($_POST) && empty($_FILES) && $content_len > 0) {
+		$exceeded_limit = ($post_max_bytes > 0 && $content_len > $post_max_bytes);
+		if ($exceeded_limit || ($is_form_body && !$is_json_body)) {
+			$script = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+			if ($script === 'apply_stamp.php') {
+				return;
+			}
+			$limit_txt = $post_max_bytes > 0 ? (' สูงสุด ' . round($post_max_bytes / 1048576, 1) . ' MB') : '';
+			mo_sec_csrf_reject('ขนาดข้อมูลที่ส่งเกินกว่าที่เซิร์ฟเวอร์กำหนด (post_max_size' . $limit_txt . ')', 413);
 		}
-		mo_sec_csrf_reject('ขนาดข้อมูลที่ส่งเกินกว่าที่เซิร์ฟเวอร์กำหนด (post_max_size)', 413);
 	}
 
 	$candidates = array(
@@ -839,6 +872,20 @@ function mo_sec_enforce_csrf() {
 		$_POST['csrf_token'] ?? '',
 		$_SERVER['HTTP_X_CSRF_TOKEN'] ?? '',
 	);
+	if ($is_json_body && $content_len > 0 && ($post_max_bytes <= 0 || $content_len <= $post_max_bytes)) {
+		$raw_json = @file_get_contents('php://input');
+		if (is_string($raw_json) && $raw_json !== '') {
+			$decoded = @json_decode($raw_json, true);
+			if (is_array($decoded)) {
+				if (!empty($decoded['mo_csrf']) && is_string($decoded['mo_csrf'])) {
+					$candidates[] = $decoded['mo_csrf'];
+				}
+				if (!empty($decoded['csrf_token']) && is_string($decoded['csrf_token'])) {
+					$candidates[] = $decoded['csrf_token'];
+				}
+			}
+		}
+	}
 	if (function_exists('mo_csrf_ok')) {
 		foreach ($candidates as $cand) {
 			if (is_string($cand) && $cand !== '' && mo_csrf_ok($cand)) {

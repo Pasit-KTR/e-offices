@@ -98,11 +98,46 @@ function autoTab2(obj, typeCheck) {
 }
 function moPreviewImg(input, imgId) {
 	if (!input || !input.files || !input.files[0]) return;
+	var file = input.files[0];
 	var el = document.getElementById(imgId);
-	if (!el) return;
+	var isSign = (input.name === 'LAYSEN_PIC');
+	var maxW = isSign ? 600 : 800;
+	var maxH = isSign ? 400 : 960;
 	var reader = new FileReader();
-	reader.onload = function (e) { el.src = e.target.result; el.style.display = ''; };
-	reader.readAsDataURL(input.files[0]);
+	reader.onload = function (e) {
+		if (el) {
+			el.src = e.target.result;
+			el.style.display = '';
+		}
+		// ย่อขนาดภาพอัตโนมัติฝั่งเบราว์เซอร์เมื่อไฟล์ใหญ่ (> 500 KB) เพื่อไม่ให้เกิน post_max_size
+		if (file.size > 512000 && typeof DataTransfer === 'function' && typeof File === 'function') {
+			var img = new Image();
+			img.onload = function () {
+				var ratio = Math.min(1, maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
+				var w = Math.max(1, Math.round(img.width * ratio));
+				var h = Math.max(1, Math.round(img.height * ratio));
+				var cv = document.createElement('canvas');
+				cv.width = w;
+				cv.height = h;
+				var ctx = cv.getContext('2d');
+				if (!ctx) return;
+				ctx.fillStyle = '#ffffff';
+				ctx.fillRect(0, 0, w, h);
+				ctx.drawImage(img, 0, 0, w, h);
+				cv.toBlob(function (blob) {
+					if (!blob || blob.size >= file.size) return;
+					try {
+						var outFile = new File([blob], (isSign ? 'laysen' : 'profile') + '.jpg', { type: 'image/jpeg' });
+						var dt = new DataTransfer();
+						dt.items.add(outFile);
+						input.files = dt.files;
+					} catch (err) {}
+				}, 'image/jpeg', 0.88);
+			};
+			img.src = e.target.result;
+		}
+	};
+	reader.readAsDataURL(file);
 }
 function moSyncSchoolName(sel) {
 	var schSel = document.getElementById('SCHOOL');

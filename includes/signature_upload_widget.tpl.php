@@ -1153,28 +1153,57 @@ $__saraban_stack = ($__memo_font !== '' ? "'{$__memo_font}', " : "") . "'TH Sara
 				showError('ไม่สามารถบีบอัดภาพให้ต่ำกว่า ' + Math.round(maxOutputBytes / 1024) + ' KB ได้ (ขนาดปัจจุบัน ' + (blob.size / 1024).toFixed(1) + ' KB) กรุณาครอปหรือใช้ภาพที่เล็กกว่า');
 				return;
 			}
+			var ext = (blob.type === 'image/jpeg') ? 'jpg' : 'png';
+			var replaced = false;
 			if (typeof DataTransfer === 'function' && typeof File === 'function') {
 				try {
-					var ext = (blob.type === 'image/jpeg') ? 'jpg' : 'png';
 					var outFile = new File([blob], 'signature.' + ext, { type: blob.type });
 					var dt = new DataTransfer();
 					dt.items.add(outFile);
 					fileInput.files = dt.files;
+					if (fileInput.files && fileInput.files.length === 1 && fileInput.files[0].size <= maxOutputBytes) {
+						replaced = true;
+					}
 				} catch (err) {
-					submitBtn.disabled = false;
-					submitBtn.textContent = 'บันทึกการแก้ไข';
-					showError('เบราว์เซอร์ของคุณไม่รองรับการแปลงไฟล์ก่อนอัปโหลด กรุณาอัปเดตเบราว์เซอร์');
-					return;
+					replaced = false;
 				}
-			} else if (!fileInput.files || !fileInput.files.length) {
-				submitBtn.disabled = false;
-				submitBtn.textContent = 'บันทึกการแก้ไข';
-				showError('เบราว์เซอร์นี้ไม่รองรับการแก้พิกเซลลายเซ็นเดิม กรุณาเลือกไฟล์ภาพใหม่');
+			}
+
+			if (replaced) {
+				isSubmitting = true;
+				submitBtn.textContent = 'กำลังบันทึก...';
+				form.submit();
 				return;
 			}
-			isSubmitting = true;
-			submitBtn.textContent = 'กำลังบันทึก...';
-			form.submit();
+
+			// Fallback: ส่งไฟล์ที่บีบอัดแล้วผ่าน FormData โดยตรง (ป้องกันการส่งไฟล์ต้นฉบับขนาดใหญ่เกิน post_max_size)
+			if (typeof FormData === 'function' && typeof fetch === 'function') {
+				isSubmitting = true;
+				submitBtn.textContent = 'กำลังบันทึก...';
+				var fd = new FormData(form);
+				fd.set('filesw', blob, 'signature.' + ext);
+				fetch(form.getAttribute('action') || window.location.href, {
+					method: 'POST',
+					body: fd,
+					credentials: 'same-origin'
+				}).then(function (resp) {
+					return resp.text();
+				}).then(function (html) {
+					document.open();
+					document.write(html);
+					document.close();
+				}).catch(function () {
+					isSubmitting = false;
+					submitBtn.disabled = false;
+					submitBtn.textContent = 'บันทึกการแก้ไข';
+					showError('เกิดข้อผิดพลาดในการอัปโหลดลายเซ็น กรุณาลองใหม่อีกครั้ง');
+				});
+				return;
+			}
+
+			submitBtn.disabled = false;
+			submitBtn.textContent = 'บันทึกการแก้ไข';
+			showError('เบราว์เซอร์ของคุณไม่รองรับการบีบอัดไฟล์ก่อนอัปโหลด กรุณาอัปเดตเบราว์เซอร์หรือลดขนาดรูปภาพก่อนอัปโหลด');
 		});
 	});
 })();
