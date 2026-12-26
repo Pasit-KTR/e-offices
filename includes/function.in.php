@@ -555,8 +555,9 @@ function mo_enforce_session_idle_timeout() {
 		return;
 	}
 
+	$is_pwa_persist = !empty($_SESSION['mo_pwa_persistent']) && (!empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']));
 	$is_new_year_expired = mo_check_session_year_expired($_SESSION, $now, $cur_be_year, $cur_latest_year);
-	$is_idle_expired = ($last > 0 && ($now - $last) > MO_SESSION_IDLE_TIMEOUT);
+	$is_idle_expired = (!$is_pwa_persist && $last > 0 && ($now - $last) > MO_SESSION_IDLE_TIMEOUT);
 
 	if ($is_new_year_expired || $is_idle_expired) {
 		$exp_val = $is_new_year_expired ? 'new_year' : '1';

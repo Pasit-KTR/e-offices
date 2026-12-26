@@ -23,10 +23,17 @@ if ($__logout_u !== '') {
 	$db->closedb();
 }
 
+$__logout_reason = (string)($_GET['reason'] ?? '');
+if ($__logout_reason !== 'idle') {
+	require_once(dirname(dirname(dirname(__FILE__))) . '/includes/pwa_auth.in.php');
+	if (function_exists('mo_pwa_revoke_current_cookie')) {
+		mo_pwa_revoke_current_cookie();
+	}
+}
+
 session_unset();
 session_destroy();
 
-$__logout_reason = (string)($_GET['reason'] ?? '');
 if ($__logout_reason === 'idle' || $__logout_reason === 'new_year') {
 	$__exp_val = ($__logout_reason === 'new_year') ? 'new_year' : '1';
 	if (!headers_sent()) {
@@ -50,10 +57,10 @@ if ($__logout_reason === 'idle' || $__logout_reason === 'new_year') {
 				<h2 class="h5 fw-bold text-success mb-2">ออกจากระบบเรียบร้อยแล้ว</h2>
 				<p class="text-muted small mb-3">กำลังนำท่านกลับสู่หน้าหลักโดยอัตโนมัติ...</p>
 				<div class="d-grid">
-					<a href="index.php" class="btn btn-primary text-white fw-semibold" style="color:#ffffff !important;">กลับสู่หน้าหลักทันที</a>
+					<a href="index.php?logged_out=1" class="btn btn-primary text-white fw-semibold" style="color:#ffffff !important;">กลับสู่หน้าหลักทันที</a>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
-<meta http-equiv="refresh" content="2;url=index.php">
+<meta http-equiv="refresh" content="2;url=index.php?logged_out=1">

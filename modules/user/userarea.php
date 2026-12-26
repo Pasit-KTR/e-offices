@@ -457,6 +457,8 @@ function moPreviewAvatar(input) {
 <?php
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/social_login.in.php');
 mo_social_render_profile_widget('user', intval($arr['user']['id']));
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/pwa_auth.in.php');
+mo_pwa_auth_render_profile_widget('user', intval($arr['user']['id']), (string)($arr['user']['username'] ?? ''), (string)($arr['user']['category_name'] ?? ''));
 ?>
 <?php 
 	}else{

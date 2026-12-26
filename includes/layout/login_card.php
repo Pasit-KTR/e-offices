@@ -106,13 +106,147 @@ $__wrap_cls = $__standalone ? 'mo-login-wrap mo-login-wrap--standalone' : 'mo-lo
 				</div>
 				<?php } ?>
 
-				<div class="d-grid mt-3">
+				<input type="hidden" name="mo_is_pwa" value="0" class="mo-is-pwa-field">
+				<div class="d-grid gap-2 mt-3">
 					<button type="submit" name="submit" value="เข้าระบบ" class="btn btn-primary btn-lg fw-semibold">
 						<svg class="mo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
 						<span>เข้าสู่ระบบ</span>
 					</button>
+					<button type="button" id="<?=$__pfx;?>-bio-btn" class="btn btn-outline-success fw-semibold d-none align-items-center justify-content-center gap-2 py-2" aria-label="เข้าสู่ระบบด้วยลายนิ้วมือหรือใบหน้า">
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+							<path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+							<path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+							<path d="M2 12a10 10 0 0 1 18-6"/>
+							<path d="M2 16h.01"/>
+							<path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+							<path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+							<path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+							<path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+						</svg>
+						<span>เข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า</span>
+					</button>
 				</div>
+				<div id="<?=$__pfx;?>-bio-msg" class="alert d-none py-2 px-3 mt-2 mb-0 small fw-semibold" role="status" aria-live="polite"></div>
 			</form>
+			<script>
+			(function(){
+				var isPwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+				var pwaInput = document.querySelector('form[name=<?=json_encode($__form_name);?>] .mo-is-pwa-field');
+				if (pwaInput && isPwa) pwaInput.value = '1';
+
+				// กู้คืนเซสชันอัตโนมัติเฉพาะโหมดแอป (PWA Standalone) แบบ LINE
+				if (isPwa && !window.__moPwaRestoreTried && location.search.indexOf('logged_out=1') === -1) {
+					window.__moPwaRestoreTried = true;
+					fetch('pwa_auth.php', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+						body: JSON.stringify({ action: 'pwa_restore', is_pwa: 1 })
+					})
+					.then(function(r){ return r.json(); })
+					.then(function(res){
+						if (res && res.ok) {
+							var ov = document.createElement('div');
+							ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(255,255,255,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;color:#0f766e;';
+							ov.innerHTML = '<div class="spinner-border text-success" role="status"></div><div>กำลังเข้าสู่ระบบอัตโนมัติ...</div>';
+							if (document.body) document.body.appendChild(ov);
+							window.location.replace('index.php');
+						}
+					})
+					.catch(function(){});
+				}
+
+				// ปุ่มเข้าสู่ระบบด้วยลายนิ้วมือ / ใบหน้า (WebAuthn / Passkey)
+				var bioBtn = document.getElementById(<?=json_encode($__pfx . '-bio-btn');?>);
+				var bioMsg = document.getElementById(<?=json_encode($__pfx . '-bio-msg');?>);
+				var userInput = document.getElementById(<?=json_encode($__pfx . '-user');?>);
+				var isSecure = (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+				if (!bioBtn || !window.PublicKeyCredential || !isSecure) return;
+
+				bioBtn.classList.remove('d-none');
+				bioBtn.classList.add('d-flex');
+
+				function setBioMsg(type, txt) {
+					if (!bioMsg) return;
+					if (!txt) { bioMsg.className = 'alert d-none'; bioMsg.textContent = ''; return; }
+					bioMsg.className = 'alert alert-' + type + ' py-2 px-3 mt-2 mb-0 small fw-semibold';
+					bioMsg.textContent = txt;
+				}
+				function b64uToBuf(b64u) {
+					var pad = '='.repeat((4 - (b64u.length % 4)) % 4);
+					var b64 = (b64u + pad).replace(/-/g, '+').replace(/_/g, '/');
+					var bin = atob(b64);
+					var arr = new Uint8Array(bin.length);
+					for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+					return arr.buffer;
+				}
+				function bufToB64u(buf) {
+					var arr = new Uint8Array(buf);
+					var bin = '';
+					for (var i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+					return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+				}
+
+				bioBtn.addEventListener('click', function(){
+					bioBtn.disabled = true;
+					setBioMsg('info', 'กรุณาสแกนลายนิ้วมือ / ใบหน้าเพื่อเข้าสู่ระบบ...');
+					var unameHint = userInput ? userInput.value.trim() : '';
+
+					fetch('pwa_auth.php', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+						body: JSON.stringify({ action: 'webauthn_login_begin', username: unameHint })
+					})
+					.then(function(r){ return r.json(); })
+					.then(function(res){
+						if (!res || !res.ok || !res.publicKey) {
+							throw new Error((res && res.error) || 'ไม่สามารถเริ่มยืนยันตัวตนได้');
+						}
+						var pk = res.publicKey;
+						pk.challenge = b64uToBuf(pk.challenge);
+						if (Array.isArray(pk.allowCredentials)) {
+							pk.allowCredentials = pk.allowCredentials.map(function(c){
+								return { type: c.type, id: b64uToBuf(c.id) };
+							});
+						}
+						return navigator.credentials.get({ publicKey: pk });
+					})
+					.then(function(cred){
+						if (!cred || !cred.response) throw new Error('ไม่ได้รับข้อมูลจากอุปกรณ์');
+						return fetch('pwa_auth.php', {
+							method: 'POST',
+							credentials: 'same-origin',
+							headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+							body: JSON.stringify({
+								action: 'webauthn_login_finish',
+								id: cred.id,
+								clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+								authenticatorData: bufToB64u(cred.response.authenticatorData),
+								signature: bufToB64u(cred.response.signature),
+								is_pwa: isPwa ? 1 : 0
+							})
+						}).then(function(r){ return r.json(); });
+					})
+					.then(function(fin){
+						if (!fin || !fin.ok) {
+							throw new Error((fin && fin.error) || 'ยืนยันตัวตนไม่สำเร็จ');
+						}
+						setBioMsg('success', '✅ เข้าสู่ระบบสำเร็จ กำลังนำท่านเข้าสู่หน้าหลัก...');
+						window.location.replace(fin.redirect || 'index.php');
+					})
+					.catch(function(err){
+						var msg = (err && err.message) ? err.message : 'ไม่สามารถเข้าสู่ระบบด้วยลายนิ้วมือได้';
+						if (err && err.name === 'NotAllowedError') {
+							msg = 'ยกเลิกการสแกนลายนิ้วมือ หรือยังไม่ได้ลงทะเบียนลายนิ้วมือบนเครื่องนี้ (เข้าสู่ระบบด้วยรหัสผ่านแล้วไปตั้งค่าใน "แก้ไขข้อมูลส่วนตัว")';
+						}
+						setBioMsg('danger', msg);
+						bioBtn.disabled = false;
+					});
+				});
+			})();
+			</script>
 
 			<?php
 			$__show_tg_btn = ($__telegram !== '');

@@ -153,6 +153,12 @@ if (!$__is_post) {
 		}
 		$_SESSION['ip'] = $_SERVER['REMOTE_ADDR'];
 		$_SESSION['timestamp2'] = $now_ts;
+		if (($_POST['mo_is_pwa'] ?? '') === '1') {
+			require_once(dirname(dirname(dirname(__FILE__))) . '/includes/pwa_auth.in.php');
+			if (function_exists('mo_pwa_issue_token')) {
+				mo_pwa_issue_token('user', intval($arr['user']['id']), $__login_user);
+			}
+		}
 		$__online_u = mysql_real_escape_string($_SESSION['user_user']);
 		$__safe_ip = mysql_real_escape_string($_SESSION['ip']);
 		session_write_close();
@@ -207,6 +213,12 @@ if (!$__is_post) {
 		$_SESSION['usersch_pwd'] = $__pwd_hash;
 		$_SESSION['ip'] = $_SERVER['REMOTE_ADDR'];
 		$_SESSION['timestamp2'] = $now_ts;
+		if (($_POST['mo_is_pwa'] ?? '') === '1') {
+			require_once(dirname(dirname(dirname(__FILE__))) . '/includes/pwa_auth.in.php');
+			if (function_exists('mo_pwa_issue_token')) {
+				mo_pwa_issue_token('usersch', intval($arr['usersch']['id']), $__login_user);
+			}
+		}
 		$__online_u = mysql_real_escape_string($_SESSION['usersch_user']);
 		$__safe_ip = mysql_real_escape_string($_SESSION['ip']);
 		session_write_close();

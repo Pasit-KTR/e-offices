@@ -105,6 +105,23 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 		navigator.serviceWorker.register("sw.js").catch(function(){});
 	});
 }
+<?php
+$__mo_pwa_logged = (!empty($_SESSION['user_user']) || !empty($_SESSION['usersch_user']));
+$__mo_pwa_need_bind = ($__mo_pwa_logged && empty($_SESSION['mo_pwa_persistent']) && function_exists('mo_csrf_token'));
+if ($__mo_pwa_need_bind):
+?>
+// หากเปิดใช้งานในโหมดแอป (PWA Standalone) และยังไม่ได้ผูกโทเคนค้าง ให้ผูกอัตโนมัติแบบ LINE
+(function(){
+	var isPwa = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+	if (!isPwa || typeof fetch !== "function") return;
+	fetch("pwa_auth.php", {
+		method: "POST",
+		credentials: "same-origin",
+		headers: { "Content-Type": "application/json", "Accept": "application/json" },
+		body: JSON.stringify({ action: "pwa_enable_here", is_pwa: 1, csrf_token: <?=json_encode(mo_csrf_token());?> })
+	}).catch(function(){});
+})();
+<?php endif; ?>
 </script>
 </body>
 </html>

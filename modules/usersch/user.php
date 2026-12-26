@@ -186,6 +186,8 @@ else if($_GET['op'] == "minepass_edit"){
 <?php
 require_once(dirname(dirname(dirname(__FILE__))) . '/includes/social_login.in.php');
 mo_social_render_profile_widget('usersch', intval($arr['usersch']['id']));
+require_once(dirname(dirname(dirname(__FILE__))) . '/includes/pwa_auth.in.php');
+mo_pwa_auth_render_profile_widget('usersch', intval($arr['usersch']['id']), (string)($arr['usersch']['username'] ?? ''), (string)($arr['usersch']['category_name'] ?? ''));
 ?>
                               <?php 
 	}else{

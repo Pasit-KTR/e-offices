@@ -1,6 +1,10 @@
 (function () {
 	'use strict';
 
+	// โหมดแอป (PWA Standalone): ให้ค้างการใช้งานแบบแอป LINE โดยไม่ตัดออกจากระบบอัตโนมัติเมื่อไม่ได้ขยับหน้าจอ
+	var isPwaStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+	if (isPwaStandalone) return;
+
 	var script = document.currentScript;
 	if (!script) {
 		var scripts = document.getElementsByTagName('script');
